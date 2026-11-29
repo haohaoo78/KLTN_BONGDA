@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { schemaSql } from "./schema";
 import { matchOperationRulesSql } from "./matchOperationRulesMigration";
 import { matchOperationRulesBaseSql } from "./matchOperationRulesBaseMigration";
+import { tournamentDemoTimeSql } from "./tournamentDemoTimeMigration";
 
 export async function runMigrations(): Promise<void> {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -613,6 +614,7 @@ export async function runMigrations(): Promise<void> {
       },
       { version: 26, name: "versioned-match-operation-rules", sql: matchOperationRulesSql },
       { version: 27, name: "audited-legacy-match-regulation-basis", sql: matchOperationRulesBaseSql },
+      { version: 28, name: "development-tournament-scoped-time", sql: tournamentDemoTimeSql },
     ];
     const client = await pool.connect();
     try {

@@ -29,6 +29,7 @@ import {
 } from "../repositories/organizerRepository";
 import { config } from "../config";
 import { isRegistrationReviewEligible, isWithinAnyRegistrationPeriod } from "../services/registrationPeriod";
+import { tournamentNow, tournamentDemoTimeAllowed } from "../services/tournamentTime";
 import { getWorkflowState, saveWorkflowStep } from "../repositories/workflowStateRepository";
 import { listOperationRuleVersions } from "../repositories/matchOperationRulesRepository";
 import {
@@ -237,7 +238,7 @@ export const tournamentController = {
       const tournament = await getTournament(req.params.tournamentId);
       // Reviews are allowed only during the active registration window. A manual DEV close
       // changes the same tournament status as expiry, so both are rejected here.
-      const eligible = isRegistrationReviewEligible(tournament.status, tournament.registrationPeriods, Date.now());
+      const eligible = isRegistrationReviewEligible(tournament.status, tournament.registrationPeriods, (await tournamentNow(tournament.id)).getTime());
       res.json({ eligible, status: tournament.status, minPlayers: tournament.minPlayers, maxPlayersPerTeam: tournament.maxPlayersPerTeam, minGoalkeepers: tournament.minGoalkeepers });
     } catch (err) { next(err); }
   },
@@ -864,9 +865,10 @@ export const tournamentController = {
   async getRegistrationControlAvailability(req: Request, res: Response, next: NextFunction) {
     try {
       const tournament = await getTournament(req.params.id);
-      const enabled = isManualRegistrationControlEnabled();
+      const enabled = isManualRegistrationControlEnabled() && tournamentDemoTimeAllowed(tournament.id);
+      const now = (await tournamentNow(tournament.id)).getTime();
       const activePeriod = tournament.registrationPeriods?.some((period) =>
-        isWithinAnyRegistrationPeriod([period], Date.now()),
+        isWithinAnyRegistrationPeriod([period], now),
       ) ?? false;
       res.json({
         enabled,

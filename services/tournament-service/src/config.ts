@@ -9,7 +9,8 @@ function requireEnv(name: string, fallback?: string): string {
 export const config = {
   port: Number(process.env.PORT ?? 3003),
   nodeEnv: process.env.NODE_ENV ?? "development",
-  enableManualRegistrationControl: process.env.ENABLE_MANUAL_REGISTRATION_CONTROL === "true",
+  demoTimeEnabled: process.env.DEMO_TIME_ENABLED === "true",
+  demoTimeTournamentIds: (process.env.DEMO_TIME_TOURNAMENT_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean),
   databaseUrl: requireEnv(
     "DATABASE_URL",
     "postgresql://sfl:sfl_dev_password@localhost:5432/sfl_tournament",

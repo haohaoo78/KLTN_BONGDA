@@ -5,6 +5,7 @@ import { apiFetch } from "./client";
 import type { Institution } from "./institutions";
 
 export type Tournament = {
+  demoTimeOffsetMilliseconds?: number;
   id: string;
   name: string;
   description: string | null;
@@ -143,6 +144,7 @@ export type DrawPreview = {
 };
 
 export type LiveDrawSession = {
+  serverNow?: string;
   sessionId: string;
   tournamentId: string;
   status: "SCHEDULED" | "POSTPONED" | "LIVE" | "PAUSED" | "COMPLETED" | "CANCELLED" | "FINALIZED";
@@ -301,6 +303,7 @@ export type Match = {
 };
 
 export type LiveMatchSummary = Match & {
+  clockSnapshotAt?: string;
   homeScore: number;
   awayScore: number;
   clockPhase: MatchClockPhase | null;

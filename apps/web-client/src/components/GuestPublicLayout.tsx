@@ -10,6 +10,15 @@ export const guestNavigation = [
 
 export type GuestSection = typeof guestNavigation[number]["id"];
 
+export function GuestPageHeader({ section, description }: { section: string; description: string }) {
+  const title = guestNavigation.find(item => item.id === section)?.label ?? "SÂN CỎ";
+  return <section className="guest-page-header" aria-labelledby="guest-page-title">
+    <span className="guest-kicker">Bóng đá sinh viên · TP. Hồ Chí Minh</span>
+    <h1 id="guest-page-title">{title}</h1>
+    <p>{description}</p>
+  </section>;
+}
+
 export function GuestArrow() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
@@ -40,6 +49,7 @@ export function GuestPublicHeader({ activeSection, onNavigate, onLogin, onRegist
   }, []);
   function navigate(section: GuestSection) { setMenuOpen(false); onNavigate(section); }
   return <header className="guest-header">
+    <a className="guest-skip-link" href="#guest-main-content">Đến nội dung chính</a>
     <div className="guest-header-inner">
       <GuestBrand onHome={() => navigate("overview")} />
       <nav id="guest-main-navigation" className={`guest-navigation${menuOpen ? " is-open" : ""}`} aria-label="Điều hướng công khai">

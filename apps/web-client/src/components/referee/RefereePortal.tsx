@@ -38,7 +38,7 @@ export function RefereePortal({ path, fullName, revision }: { path: string; full
   else if (route.page === "overview") page = <RefereeOverviewPage items={items} fullName={fullName} />;
   else if (route.page === "assignments") page = <RefereeAssignmentsPage items={items} />;
   else if (route.page === "reports") page = <RefereeReportsPage items={items} />;
-  else if (route.page === "assignment" && detail.context) page = <RefereeMatchDetailPage context={detail.context} />;
+  else if (route.page === "assignment" && detail.context) page = <RefereeMatchDetailPage context={detail.context} refresh={detail.refresh} />;
   else if (route.page === "operation" && detail.context) page = <RefereeOperationPage key={route.matchId} context={detail.context} refresh={detail.refresh} refreshing={detail.loading} connected={connected} />;
   else if (route.page === "report" && detail.context) page = <RefereeReportDetailPage context={detail.context} />;
   else page = <div className="rf-card"><EmptyState title="Không tìm thấy trang"><RefereeLink href="/referee">Quay lại Tổng quan</RefereeLink></EmptyState></div>;

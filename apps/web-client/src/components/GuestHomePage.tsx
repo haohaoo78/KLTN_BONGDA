@@ -28,21 +28,43 @@ const phaseLabels: Record<string, string> = {
   EXTRA_TIME_FIRST_HALF: "Hiệp phụ 1", EXTRA_TIME_HALF_TIME: "Nghỉ hiệp phụ", EXTRA_TIME_SECOND_HALF: "Hiệp phụ 2", EXTRA_TIME_COMPLETE: "Hết hiệp phụ", PENALTIES: "Luân lưu", ENDED: "Đã kết thúc",
 };
 
+function validDate(value: string | null) {
+  return value && Number.isFinite(new Date(value).getTime()) ? new Date(value) : null;
+}
 function shortDate(value: string | null) {
-  if (!value || !Number.isFinite(new Date(value).getTime())) return "Chưa công bố";
-  return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value));
+  const date = validDate(value);
+  if (!date) return "Chưa công bố";
+  return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
 }
 function matchDay(value: string | null) {
-  return value ? new Date(value).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
+  return validDate(value)?.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) ?? "";
 }
 function matchTime(value: string | null) {
-  return value ? new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa xếp giờ";
+  return validDate(value)?.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }) ?? "Chưa xếp giờ";
 }
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toLocaleUpperCase("vi-VN");
 }
 function SectionHeading({ kicker, title, action, onAction }: { kicker?: string; title: string; action?: string; onAction?: () => void }) {
   return <div className="guest-section-heading"><div>{kicker ? <span className="guest-kicker">{kicker}</span> : null}<h2>{title}</h2></div>{action && onAction ? <button className="guest-text-link" type="button" onClick={onAction}>{action} <GuestArrow /></button> : null}</div>;
+}
+function MatchTabs({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const tabs = [["LIVE", "Đang diễn ra"], ["UPCOMING", "Sắp diễn ra"], ["FINISHED", "Đã kết thúc"]] as const;
+  return <div className="guest-match-tabs" role="tablist" aria-label="Trạng thái trận đấu">
+    {tabs.map(([id, label], index) => <button
+      id={`guest-match-tab-${id}`} key={id} type="button" role="tab"
+      aria-selected={value === id} aria-controls="guest-match-tab-content" tabIndex={value === id ? 0 : -1}
+      onClick={() => onChange(id)} onKeyDown={event => {
+        const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+          : event.key === "ArrowRight" ? (index + 1) % tabs.length
+          : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : null;
+        if (next === null) return;
+        event.preventDefault();
+        onChange(tabs[next][0]);
+        document.getElementById(`guest-match-tab-${tabs[next][0]}`)?.focus();
+      }}
+    >{label}</button>)}
+  </div>;
 }
 function TeamIdentity({ id, view }: { id: string | null; view: PublicMatchCenterPreview }) {
   const name = id ? view.teamNames.get(id) ?? "Đang cập nhật tên đội" : "Chưa xác định";
@@ -62,15 +84,16 @@ function MatchScore({ match, view }: { match: Match; view: PublicMatchCenterPrev
 function MatchStatus({ match, view }: { match: Match; view: PublicMatchCenterPreview }) {
   const live = match.status === "IN_PROGRESS" ? view.live.get(match.id) : undefined;
   if (live) {
-    const elapsed = live.elapsedSeconds + (live.isClockRunning && live.clockStartedAt ? Math.max(0, Math.floor((view.clockNow - new Date(live.clockStartedAt).getTime()) / 1000)) : 0);
+    const elapsed = live.elapsedSeconds + (live.isClockRunning && live.clockStartedAt ? Math.max(0, Math.floor((view.clockNow - new Date(live.clockSnapshotAt ?? live.clockStartedAt).getTime()) / 1000)) : 0);
     const phase = live.clockPhase ? phaseLabels[live.clockPhase] ?? "Đang cập nhật hiệp" : "Đang thi đấu";
     return <span className="guest-match-status is-live"><i aria-hidden="true" />LIVE · {phase}{live.isClockRunning ? ` · ${Math.floor(elapsed / 60)}′` : ""}</span>;
   }
-  const labels: Record<string, string> = { SCHEDULED: "Sắp diễn ra", LINEUP_CONFIRMED: "Đã xác nhận đội hình", IN_PROGRESS: "Đang thi đấu", FINISHED: "Kết thúc · chờ công nhận", VERIFIED: "Kết quả chính thức", LOCKED: "Kết quả chính thức", POSTPONED: "Tạm hoãn", CANCELLED: "Đã hủy" };
+  if (view.results.has(match.id)) return <span className="guest-match-status">Kết quả chính thức</span>;
+  const labels: Record<string, string> = { SCHEDULED: "Sắp diễn ra", LINEUP_CONFIRMED: "Đã xác nhận đội hình", IN_PROGRESS: "Đang thi đấu", FINISHED: "Kết thúc · chờ công nhận", VERIFIED: "Đang cập nhật kết quả", LOCKED: "Đang cập nhật kết quả", POSTPONED: "Tạm hoãn", CANCELLED: "Đã hủy" };
   return <span className="guest-match-status">{labels[match.status] ?? "Đang cập nhật"}</span>;
 }
 
-function StandingsPreview({ tournaments, loading, error: tournamentError, onRetry, onOpenTournament, onNavigate }: Pick<Props, "tournaments" | "loading" | "error" | "onRetry" | "onOpenTournament" | "onNavigate">) {
+function StandingsPreview({ tournaments, loading, error: tournamentError, onRetry, onOpenTournament, onNavigate, revision }: Pick<Props, "tournaments" | "loading" | "error" | "onRetry" | "onOpenTournament" | "onNavigate"> & { revision: Match[] }) {
   const [selected, setSelected] = useState("");
   const [groupId, setGroupId] = useState("");
   const [ranking, setRanking] = useState<FixtureGroupStandings | null>(null);
@@ -95,14 +118,14 @@ function StandingsPreview({ tournaments, loading, error: tournamentError, onRetr
       else setError("Không tải được bảng xếp hạng chính thức. Vui lòng thử lại.");
     }).finally(() => { if (active) setPending(false); });
     return () => { active = false; };
-  }, [current?.id, current?.competitionFormat, loading, tournamentError, retry]);
+  }, [current?.id, current?.competitionFormat, loading, tournamentError, retry, revision]);
   const group = ranking?.groups.find(row => row.groupId === groupId) ?? ranking?.groups[0];
   const identities = new Map(teams.map(team => [team.id, team]));
   return <section className="guest-standings" aria-label="Bảng xếp hạng rút gọn">
     <SectionHeading title="Bảng xếp hạng" />
     {!loading && tournaments.length ? <div className="guest-ranking-toolbar"><label>Giải đấu<select value={current?.id ?? ""} onChange={event => { setSelected(event.target.value); setGroupId(""); }}>{tournaments.map(tournament => <option key={tournament.id} value={tournament.id}>{tournament.name}</option>)}</select></label>{ranking && ranking.groups.length > 1 ? <label>Bảng đấu<select value={group?.groupId ?? ""} onChange={event => setGroupId(event.target.value)}>{ranking.groups.map(row => <option key={row.groupId} value={row.groupId}>{row.name}</option>)}</select></label> : null}</div> : null}
     {loading || pending ? <GuestSkeleton rows={4} label="Đang tải bảng xếp hạng chính thức" /> : tournamentError || error ? <GuestDataMessage title="Chưa tải được bảng xếp hạng" error onRetry={tournamentError ? onRetry : () => setRetry(value => value + 1)}>{tournamentError ?? error}</GuestDataMessage> : current?.competitionFormat === "KNOCKOUT" ? <div className="guest-knockout-preview"><GuestBall size={32} /><h3>Giải loại trực tiếp</h3><p>Theo dõi nhánh đấu và kết quả từng vòng của {current.name}.</p><button className="guest-text-link" type="button" onClick={() => onOpenTournament(current.id)}>Xem sơ đồ thi đấu <GuestArrow /></button></div> : group?.standings.length ? <>
-      <div className="guest-table-wrap"><table className="guest-ranking-table"><thead><tr><th scope="col">Hạng</th><th scope="col">Đội bóng</th><th scope="col">Trận</th><th scope="col">HS</th><th scope="col">Điểm</th></tr></thead><tbody>{group.standings.slice(0, 5).map(row => { const team = identities.get(row.teamId); return <tr key={row.teamId}><td>{row.groupRank > 0 ? row.groupRank : "—"}</td><td><span className="guest-ranking-team">{team?.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" /> : <GuestBall size={20} />}<strong>{team?.name ?? "Đang cập nhật tên đội"}</strong></span></td><td>{row.played}</td><td>{row.gd > 0 ? "+" : ""}{row.gd}</td><td><strong>{row.points}</strong></td></tr>; })}</tbody></table></div><p className="guest-data-note">{group.name} · Chỉ tính kết quả đã được công nhận chính thức.</p>
+      <div className="guest-table-wrap"><table className="guest-ranking-table"><thead><tr><th scope="col">Hạng</th><th scope="col">Đội bóng</th><th scope="col">Trận</th><th scope="col"><abbr title="Hiệu số bàn thắng">HS</abbr></th><th scope="col">Điểm</th></tr></thead><tbody>{group.standings.slice(0, 5).map(row => { const team = identities.get(row.teamId); return <tr key={row.teamId}><td>{row.groupRank > 0 ? row.groupRank : "—"}</td><td><span className="guest-ranking-team">{team?.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" /> : <GuestBall size={20} />}<strong>{team?.name ?? "Đang cập nhật tên đội"}</strong></span></td><td>{row.played}</td><td>{row.goalDifference > 0 ? "+" : ""}{row.goalDifference}</td><td><strong>{row.points}</strong></td></tr>; })}</tbody></table></div><p className="guest-data-note">{group.name} · Chỉ tính kết quả đã được công nhận chính thức.</p>
     </> : <GuestDataMessage title={unpublished ? "Chưa công bố chia bảng" : "Chưa có dữ liệu xếp hạng"}>{unpublished ? "Thành phần bảng và BXH sẽ xuất hiện sau khi công bố kết quả chia bảng." : "Bảng xếp hạng chính thức sẽ hiển thị khi dữ liệu của giải được công bố."}</GuestDataMessage>}
     <button className="guest-section-bottom-link guest-text-link" type="button" onClick={() => onNavigate("standings")}>Xem bảng xếp hạng đầy đủ <GuestArrow /></button>
   </section>;
@@ -142,7 +165,7 @@ function HomeMatchSections({ view, props, featured, standings }: { view: PublicM
   return <>
     <section className="guest-section guest-match-section" aria-label="Trung tâm trận đấu">
       <SectionHeading kicker="Nhịp đập sân cỏ" title="Trung tâm trận đấu" action="Tất cả lịch & kết quả" onAction={() => props.onNavigate("matches")} />
-      <div className="guest-match-bar"><div className="guest-match-tabs" role="tablist" aria-label="Trạng thái trận đấu">{tabs.map(([value, label]) => <button id={`guest-match-tab-${value}`} key={value} type="button" role="tab" aria-selected={stripStatus === value} aria-controls="guest-match-tab-content" onClick={() => setStripStatus(value)}>{label}</button>)}</div><span className={`guest-feed-status${view.feedConnected ? " is-connected" : ""}`}>{view.feedConnected ? <i aria-hidden="true" /> : null}{view.feedConnected ? "Đã kết nối dữ liệu trực tiếp" : "Chưa kết nối dữ liệu trực tiếp"}</span></div>
+      <div className="guest-match-bar"><MatchTabs value={stripStatus} onChange={setStripStatus} /><span className={`guest-feed-status${view.feedConnected ? " is-connected" : ""}`}>{view.feedConnected ? <i aria-hidden="true" /> : null}{view.feedConnected ? "Đã kết nối dữ liệu trực tiếp" : "Đang thử kết nối dữ liệu trực tiếp"}</span></div>
       <div id="guest-match-tab-content" role="tabpanel" aria-labelledby={`guest-match-tab-${stripStatus}`}>
         {loading ? <GuestSkeleton rows={1} label="Đang tải trung tâm trận đấu" /> : error ? <GuestDataMessage title="Chưa tải đầy đủ dữ liệu trận đấu" error onRetry={retry}>{error}</GuestDataMessage> : stripMatches.length ? <div className="guest-match-strip">{stripMatches.map(match => <button className="guest-strip-match" key={match.id} type="button" onClick={() => props.onOpenMatch(match.id)}><span className="guest-strip-meta">{tournamentNames.get(match.tournamentId) ?? "Giải đấu"}<small>{match.round || "Vòng đấu chưa công bố"}</small></span><span className="guest-strip-teams"><TeamIdentity id={match.homeTeamId} view={view} /><MatchScore match={match} view={view} /><TeamIdentity id={match.awayTeamId} view={view} /></span><span className="guest-strip-bottom"><MatchStatus match={match} view={view} /><small>{stripStatus === "UPCOMING" ? `${shortDate(match.matchDate)} · ` : ""}{match.venue || "Sân chưa công bố"}</small></span></button>)}</div> : <GuestDataMessage title={stripStatus === "LIVE" ? "Hiện chưa có trận đang diễn ra" : stripStatus === "UPCOMING" ? "Chưa có trận sắp diễn ra được công bố" : "Chưa có trận đã kết thúc"}>Theo dõi các trận đấu tại đây khi có dữ liệu công khai.</GuestDataMessage>}
       </div>
@@ -178,7 +201,7 @@ export function GuestHomePage(props: Props) {
       <div className="guest-hero-copy"><span className="guest-kicker">Bóng đá sinh viên · TP. Hồ Chí Minh</span><h1 id="guest-home-title">ĐAM MÊ TRÊN<br /><em>SÂN CỎ.</em></h1><p>Nền tảng quản lý và theo dõi bóng đá sinh viên TP.HCM. Kết nối giải đấu, đội bóng và những khoảnh khắc trên sân.</p><div className="guest-hero-actions"><button className="guest-button guest-button-primary" type="button" onClick={() => props.onNavigate("tournaments")}>Khám phá giải đấu <GuestArrow /></button><button className="guest-button guest-button-on-dark" type="button" onClick={() => props.onNavigate("matches")}>Lịch thi đấu</button></div></div>
       <figure className="guest-hero-image"><img src="/images/student-football-hero.jpg" alt="Ảnh minh họa sinh viên chơi bóng đá trên sân cỏ với trang phục cam và trắng" width="1536" height="1024" fetchPriority="high" /><figcaption>Cùng đam mê. Chung sân cỏ.</figcaption></figure>
     </section>
-    <LiveMatchCenterPanel tournaments={tournaments} teamNames={props.teamNames} returnPath="/" renderPreview={view => <HomeMatchSections view={view} props={{ ...props, tournaments }} featured={featuredSection} standings={<StandingsPreview {...props} tournaments={tournaments} />} />} />
+    <LiveMatchCenterPanel tournaments={tournaments} teamNames={props.teamNames} returnPath="/" renderPreview={view => <HomeMatchSections view={view} props={{ ...props, tournaments }} featured={featuredSection} standings={<StandingsPreview {...props} tournaments={tournaments} revision={view.matches} />} />} />
     <TeamsPreview institutions={props.institutions} onNavigate={props.onNavigate} onOpenTeam={props.onOpenTeam} />
   </div>;
 }

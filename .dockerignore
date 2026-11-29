@@ -8,5 +8,6 @@ node_modules
 coverage
 /output
 /backups
+/.local-legacy-config
 **/.env
 !**/.env.example

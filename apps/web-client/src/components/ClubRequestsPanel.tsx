@@ -10,6 +10,7 @@ import {
 
 type Props = {
   roles: UserRole[];
+  mode?: "applicant";
   institutionId: string | null;
   institutionName: string | null;
   institutions: Array<{ id: string; name: string }>;
@@ -25,14 +26,17 @@ const statusLabels = {
 
 export function ClubRequestsPanel({
   roles,
+  mode,
   institutionId,
   institutionName,
   institutions,
   email,
   onNotice,
 }: Props) {
-  const reviewer = roles.includes("BTC");
+  const reviewer = roles.includes("BTC") && mode !== "applicant";
   const applicant = roles.includes("TEAM_CAPTAIN");
+  const [formOpen, setFormOpen] = useState(false);
+  const [applicantStatus, setApplicantStatus] = useState("ALL");
   const [requests, setRequests] = useState<ClubRequest[]>([]);
   const [status, setStatus] = useState<ClubRequest["status"]>("PENDING");
   const [search, setSearch] = useState("");
@@ -78,12 +82,13 @@ export function ClubRequestsPanel({
 
   const visibleRequests = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("vi");
-    if (!term) return requests;
-    return requests.filter((request) =>
+    const scoped = requests.filter(request => reviewer || applicantStatus === "ALL" || request.status === applicantStatus);
+    if (!term) return scoped;
+    return scoped.filter((request) =>
       [request.name, request.shortName, request.captainName, request.contactEmail]
         .some((value) => value?.toLocaleLowerCase("vi").includes(term)),
     );
-  }, [requests, search]);
+  }, [requests, search, applicantStatus, reviewer]);
 
   if (!reviewer && !applicant) return null;
 
@@ -152,7 +157,7 @@ export function ClubRequestsPanel({
   return (
     <div className="institution-manager">
       {applicant ? (
-        <form className="create-panel" onSubmit={(event) => void handleSubmit(event)}>
+        <div className="actor-club-apply"><div className="panel-heading"><div><h2>Hồ sơ thành lập CLB</h2><p>Gửi hồ sơ theo phạm vi trường và theo dõi quyết định của BTC.</p></div><button type="button" className="primary-button" onClick={()=>setFormOpen(value=>!value)}>{formOpen ? "Thu gọn biểu mẫu" : "Đề nghị thành lập CLB"}</button></div><form hidden={!formOpen} className="create-panel" onSubmit={(event) => void handleSubmit(event)}>
           <div className="panel-title-row">
             <div>
               <span className="eyebrow">ĐĂNG KÝ CÂU LẠC BỘ</span>
@@ -191,11 +196,11 @@ export function ClubRequestsPanel({
           <button className="primary-button" disabled={submitting || !institutionId}>
             {submitting ? "Đang gửi…" : "Gửi BTC xét duyệt"} <span>↗</span>
           </button>
-        </form>
+        </form></div>
       ) : null}
 
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
-      <section className="panel data-panel">
+      <section className="panel data-panel">{!reviewer ? <label className="field actor-team-filter">Trạng thái hồ sơ CLB<select value={applicantStatus} onChange={event=>setApplicantStatus(event.target.value)}><option value="ALL">Tất cả / lịch sử</option><option value="PENDING">Chờ xử lý</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Đã từ chối</option></select></label> : null}
         <div className="panel-heading panel-heading-wrap">
           <div>
             <span className="eyebrow">{reviewer ? "XÉT DUYỆT THEO TRƯỜNG" : "THEO DÕI HỒ SƠ"}</span>

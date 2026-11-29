@@ -19,6 +19,7 @@ import type { PoolClient } from "pg";
 import { createKnockoutBracket, createThirdPlaceBracketDefinition } from "../services/knockoutBracket";
 import type { GroupLotDrawResolution } from "../services/hybridQualification";
 import { publishMatchUpdate } from "../realtime/matchRealtime";
+import { config } from "../config";
 
 export type AuditableGroupLotDraw = GroupLotDrawResolution & { groupId: string; resultSignature?: string };
 export type GroupLotDrawAudit = AuditableGroupLotDraw & {
@@ -415,6 +416,7 @@ export async function publishTournamentFixtureStructure(
 export async function listLiveMatchSummaries(): Promise<Array<Match & {
   homeScore: number; awayScore: number; clockPhase: string | null;
   elapsedSeconds: number; clockStartedAt: string | null; isClockRunning: boolean;
+  clockSnapshotAt?: string;
 }>> {
   const result = await getPool().query(`
     SELECT m.id, m.tournament_id, m.home_team_id, m.away_team_id, m.match_date, m.venue, m.round,
@@ -427,24 +429,28 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
              WHEN e.event_type = 'OWN_GOAL' AND e.team_id = m.home_team_id THEN 1 ELSE 0 END), 0)::INTEGER AS away_score,
            clock.phase AS clock_phase,
            clock.started_at AS clock_started_at,
+           CASE WHEN $1::boolean AND demo.enabled THEN NOW() ELSE NULL END AS clock_snapshot_at,
            COALESCE(clock.elapsed_seconds + CASE WHEN clock.is_running AND clock.started_at IS NOT NULL
-             THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - clock.started_at)))::INTEGER) ELSE 0 END, 0)::INTEGER AS elapsed_seconds,
+             THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() + CASE WHEN $1::boolean AND demo.enabled
+               THEN demo.offset_milliseconds * INTERVAL '1 millisecond' ELSE INTERVAL '0' END - clock.started_at)))::INTEGER) ELSE 0 END, 0)::INTEGER AS elapsed_seconds,
            COALESCE(clock.is_running, FALSE) AS is_clock_running
     FROM matches m
     LEFT JOIN match_events e ON e.match_id = m.id AND e.voided_at IS NULL AND e.visibility='PUBLIC'
     LEFT JOIN match_clock_states clock ON clock.match_id = m.id
+    LEFT JOIN match_demo_times demo ON demo.match_id = m.id
     WHERE m.status = 'IN_PROGRESS'
       AND NOT EXISTS (SELECT 1 FROM match_fixture_generations generation
         WHERE generation.draw_version_id=m.draw_version_id AND generation.publication_status='DRAFT'
           AND ((generation.stage='GROUP' AND m.group_id IS NOT NULL) OR (generation.stage='KNOCKOUT'
             AND EXISTS (SELECT 1 FROM match_bracket_slots slot WHERE slot.match_id=m.id))))
-    GROUP BY m.id, clock.match_id
+    GROUP BY m.id, clock.match_id, demo.match_id
     ORDER BY m.match_date ASC NULLS LAST, m.id
-  `);
+  `, [["development", "test"].includes(config.nodeEnv)]);
   return result.rows.map((row) => ({
     ...mapMatch(row), homeScore: row.home_score, awayScore: row.away_score,
     clockPhase: row.clock_phase, elapsedSeconds: row.elapsed_seconds,
     clockStartedAt: row.clock_started_at?.toISOString() ?? null,
+    ...(row.clock_snapshot_at ? { clockSnapshotAt: row.clock_snapshot_at.toISOString() } : {}),
     isClockRunning: row.is_clock_running,
   }));
 }

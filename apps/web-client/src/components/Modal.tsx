@@ -38,7 +38,7 @@ export function Modal({ open, title, description, onClose, children, className =
       if (event.key !== "Tab") return;
       const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
         "input:not([readonly]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])",
-      ) ?? []).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      ) ?? []).filter((element) => element.getAttribute("aria-hidden") !== "true" && element.getClientRects().length > 0);
       if (!focusable.length) {
         event.preventDefault();
         dialogRef.current?.focus();

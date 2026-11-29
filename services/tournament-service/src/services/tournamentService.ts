@@ -13,6 +13,7 @@ import type {
 import { AppError } from "../lib/errors";
 import { config } from "../config";
 import { isWithinAnyRegistrationPeriod, toRegistrationTimestamp } from "./registrationPeriod";
+import { tournamentNow, tournamentDemoTimeAllowed } from "./tournamentTime";
 import { isTeamRosterReady } from "./rosterReadiness";
 import { assertLockedTeamCountFitsFormat, assertRegistrationQueueCanBeLocked } from "./registrationQueueReadiness";
 import { getPublishedDrawVersion } from "../repositories/drawWorkflowRepository";
@@ -41,7 +42,7 @@ export async function closeExpiredRegistrations(): Promise<number> {
 
 export function isManualRegistrationControlEnabled(
   nodeEnv = config.nodeEnv,
-  featureEnabled = config.enableManualRegistrationControl,
+  featureEnabled = config.demoTimeEnabled,
 ): boolean {
   return featureEnabled && ["development", "test"].includes(nodeEnv);
 }
@@ -51,9 +52,16 @@ export async function manuallyControlRegistration(input: {
   actorId: string;
   action: "TEST_CLOSE" | "TEST_REOPEN";
 }): Promise<Tournament> {
-  if (!isManualRegistrationControlEnabled()) {
+  if (!isManualRegistrationControlEnabled() || !tournamentDemoTimeAllowed(input.tournamentId)) {
     throw new AppError(404, "Test registration controls are unavailable", "TEST_REGISTRATION_CONTROL_DISABLED");
   }
+  if (input.action === "TEST_CLOSE") {
+    const { advanceTournamentDemoTime, tournamentDemoWorkspace } = await import("./tournamentDemoTimeService");
+    const workspace = await tournamentDemoWorkspace(input.tournamentId);
+    await advanceTournamentDemoTime(input.tournamentId, input.actorId, "REGISTRATION_CLOSE", workspace.available ? workspace.revision : 0);
+    return getTournament(input.tournamentId);
+  }
+  // Existing reopen remains inside its original real/effective registration window.
   return setManualRegistrationStatus(input);
 }
 
@@ -75,7 +83,7 @@ export async function assertRegistrationOpen(
     throw new AppError(409, "Tournament registration is not open", "REGISTRATION_CLOSED");
   }
 
-  if (!isWithinAnyRegistrationPeriod(tournament.registrationPeriods, Date.now())) {
+  if (!isWithinAnyRegistrationPeriod(tournament.registrationPeriods, (await tournamentNow(tournamentId)).getTime())) {
     throw new AppError(409, "There is no active registration period", "REGISTRATION_CLOSED");
   }
 

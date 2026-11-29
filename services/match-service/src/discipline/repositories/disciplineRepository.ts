@@ -363,7 +363,8 @@ export async function updateComplaint(id: string, input: ComplaintUpdateInput, r
  const c=await getPool().connect();try{await c.query('BEGIN');const before=(await c.query('SELECT * FROM complaints WHERE id=$1 FOR UPDATE',[id])).rows[0];
  if(!before){await c.query('ROLLBACK');return null;}
  if(!['PENDING','UNDER_REVIEW'].includes(before.status))throw new AppError(409,'Complaint has already been decided','COMPLAINT_ALREADY_DECIDED');
- const after=(await c.query('UPDATE complaints SET status=$2,decision=$3,decision_reason=$4,reviewed_by=$5,reviewed_at=NOW() WHERE id=$1 RETURNING *',[id,input.status,input.decision??null,input.decisionReason??null,reviewedBy])).rows[0];
+ const { matchOperationNow } = await import('../../services/matchOperationTime');
+ const after=(await c.query('UPDATE complaints SET status=$2,decision=$3,decision_reason=$4,reviewed_by=$5,reviewed_at=$6 WHERE id=$1 RETURNING *',[id,input.status,input.decision??null,input.decisionReason??null,reviewedBy,await matchOperationNow(before.match_id)])).rows[0];
  await c.query('INSERT INTO complaint_review_history(complaint_id,actor_id,before_snapshot,after_snapshot) VALUES($1,$2,$3::jsonb,$4::jsonb)',[id,reviewedBy,JSON.stringify(before),JSON.stringify(after)]);
  await c.query('COMMIT');return mapComplaint(after);
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

@@ -59,7 +59,7 @@ type AssignedTournament = { id: string; name: string; status: string };
 
 function isRegistrationPeriodOpen(tournament: Tournament | undefined): boolean {
   if (tournament?.status !== "OPEN_REGISTRATION") return false;
-  const now = Date.now();
+  const now = Date.now() + (tournament.demoTimeOffsetMilliseconds ?? 0);
   return (tournament.registrationPeriods ?? []).some((period) => {
     const start = /^\d{4}-\d{2}-\d{2}$/.test(period.startDate)
       ? new Date(`${period.startDate}T00:00:00+07:00`).getTime() : new Date(period.startDate).getTime();

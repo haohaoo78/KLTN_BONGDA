@@ -7,6 +7,7 @@ import { requireTournamentManager } from "../middleware/requireTournamentManager
 import { requireTournamentVisibility } from "../middleware/requireTournamentVisibility";
 import { drawWorkflowController } from "../controllers/drawWorkflowController";
 import { matchOperationRulesController } from "../controllers/matchOperationRulesController";
+import { tournamentDemoTimeController } from "../controllers/tournamentDemoTimeController";
 
 const router: ExpressRouter = Router();
 router.get('/internal/tournaments/:tournamentId/operation-governance',requireTrustedGateway,matchOperationRulesController.governance);
@@ -158,6 +159,8 @@ router.post(
 );
 
 router.use("/tournaments/:tournamentId", requireTournamentManager);
+router.get("/tournaments/:tournamentId/demo-time", requireRole("BTC"), tournamentDemoTimeController.get);
+router.post("/tournaments/:tournamentId/demo-time", requireRole("BTC"), tournamentDemoTimeController.change);
 router.use("/registration-periods/:id", requireTournamentManager);
 router.use("/regulations/:id", requireTournamentManager);
 router.use("/regulation-versions/:id", requireTournamentManager);

@@ -1,3 +1,4 @@
+import { TournamentDemoTimeButton } from "./TournamentDemoTimeButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DrawCandidate, DrawPlanInput, DrawPreview, DrawVersion, LiveDrawScheduleInput, LiveDrawSession } from "../api/competition";
 import { useDialog } from "./DialogProvider";
@@ -147,6 +148,7 @@ export function DrawDemoAllocationWorkspace({ tournamentId, configuration, teams
   const [directAnnouncement, setDirectAnnouncement] = useState("");
   const [directLocation, setDirectLocation] = useState("");
   const [clock, setClock] = useState(Date.now());
+  const [demoOffset, setDemoOffset] = useState(0);
   const [drawing, setDrawing] = useState(false);
   const [working, setWorking] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(false);
@@ -293,9 +295,11 @@ export function DrawDemoAllocationWorkspace({ tournamentId, configuration, teams
 
   useEffect(() => {
     if (draft?.directStatus !== "SCHEDULED") return;
-    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    const offset = Math.max(liveSession?.serverNow ? Date.parse(liveSession.serverNow) - Date.now() : 0, demoOffset);
+    setClock(Date.now() + offset);
+    const timer = window.setInterval(() => setClock(Date.now() + offset), 1000);
     return () => window.clearInterval(timer);
-  }, [draft?.directStatus]);
+  }, [draft?.directStatus, demoOffset, liveSession?.serverNow]);
 
 
   useEffect(() => () => { if (animationTimerRef.current !== null) window.clearTimeout(animationTimerRef.current); }, []);
@@ -752,7 +756,7 @@ export function DrawDemoAllocationWorkspace({ tournamentId, configuration, teams
         <div><span>ĐÃ CÔNG BỐ LỊCH</span><strong>{draft.directEventName ?? directEventName}</strong><small>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "full", timeStyle: "short", timeZone: draft.directTimeZone ?? directTimeZone }).format(new Date(draft.directScheduledAt))} · {draft.directTimeZone ?? directTimeZone}</small>{draft.directAnnouncement ? <p>{draft.directAnnouncement}</p> : null}</div>
         {draft.directLocation ? <p>Địa điểm: {draft.directLocation}</p> : null}
         <div className="draw-demo-countdown">{new Date(draft.directScheduledAt).getTime() > clock ? <>Bắt đầu sau <strong>{Math.floor((new Date(draft.directScheduledAt).getTime() - clock) / 60_000)} phút {Math.floor(((new Date(draft.directScheduledAt).getTime() - clock) % 60_000) / 1000)} giây</strong></> : <strong>Đã đến giờ · Chờ BTC bắt đầu</strong>}</div>
-        <button type="button" className="button button-primary" disabled={working || new Date(draft.directScheduledAt).getTime() > clock} onClick={() => void beginDirectSimulation()}>Bắt đầu bốc thăm</button>
+        <button type="button" className="button button-primary" disabled={working || new Date(draft.directScheduledAt).getTime() > clock} onClick={() => void beginDirectSimulation()}>Bắt đầu bốc thăm</button><TournamentDemoTimeButton tournamentId={tournamentId} action="DRAW_START" revision={liveSession?.status} disabled={working} onChanged={data=>{const offset=Date.parse(data.effectiveNow!)-Date.now();setDemoOffset(offset);setClock(Date.now()+offset);onNotice("Đã đến giờ bốc thăm. BTC tiếp tục bằng nút Bắt đầu bốc thăm.");}}/>
         <button type="button" className="button button-secondary" disabled={directRevealedTeamIds.length > 0 || working} onClick={() => setEditingSchedule(true)}>Thay đổi lịch</button>
         <button type="button" className="button button-danger" disabled={directRevealedTeamIds.length > 0 || working} onClick={() => void cancelDirectSchedule()}>Hủy lịch</button>
       </div> : draft.directStatus === "LIVE" || draft.directStatus === "PAUSED" || draft.directStatus === "COMPLETED" ? <div className="draw-demo-direct-session-summary">

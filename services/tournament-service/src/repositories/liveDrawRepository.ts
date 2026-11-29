@@ -4,6 +4,7 @@ import { AppError } from "../lib/errors";
 import type { DrawVersion, LiveDrawPick, LiveDrawState, LiveDrawStatus } from "../models/drawWorkflow";
 import { sameUniqueTeamSet } from "../services/rosterWithdrawal";
 import { getLatestDrawVersion } from "./drawWorkflowRepository";
+import { tournamentNow } from "../services/tournamentTime";
 
 export type LiveDrawScheduleInput = {
   eventName: string;
@@ -102,6 +103,7 @@ async function loadState(client: PoolClient, row: SessionRow): Promise<LiveDrawS
   }));
   return {
     sessionId: row.id, tournamentId: row.tournament_id, status: row.status, method: row.method,
+    serverNow: (await tournamentNow(row.tournament_id, client)).toISOString(),
     eventName: row.event_name, scheduledAt: row.scheduled_at.toISOString(), timeZone: row.time_zone,
     announcement: row.announcement, location: row.location, totalPicks: row.total_picks, revealedCount: row.revealed_count,
     createdAt: row.created_at.toISOString(), completedAt: row.completed_at?.toISOString() ?? null,
@@ -197,7 +199,7 @@ export async function startScheduledLiveDraw(tournamentId: string, actorId: stri
     if (!session) throw new AppError(404, "Không tìm thấy lịch bốc thăm đang chờ", "LIVE_DRAW_NOT_FOUND");
     if (session.status === "LIVE") { const state = await loadState(client, session); await client.query("COMMIT"); return state; }
     if (session.status === "POSTPONED") throw new AppError(409, "Buổi lễ đang hoãn; BTC cần công bố lại lịch trước khi bắt đầu", "LIVE_DRAW_POSTPONED");
-    if (session.scheduled_at.getTime() > Date.now()) throw new AppError(409, "Chưa đến giờ theo đồng hồ máy chủ", "LIVE_DRAW_NOT_DUE");
+    if (session.scheduled_at.getTime() > (await tournamentNow(tournamentId, client)).getTime()) throw new AppError(409, "Chưa đến giờ theo đồng hồ máy chủ", "LIVE_DRAW_NOT_DUE");
     await lockTournament(client, tournamentId);
     const updated = await client.query<SessionRow>("UPDATE tournament_live_draw_sessions SET status='LIVE', updated_at=NOW() WHERE id=$1 RETURNING *", [session.id]);
     await addEvent(client, session.id, actorId, "STARTED", "BTC chủ động bắt đầu buổi lễ.");

@@ -1,20 +1,62 @@
-import {useEffect,useState} from "react";
-import {changeDemoTime,getDemoTime,type DemoTimeAction,type DemoTimeWorkspace} from "../../api/matchDemoTime";
-import type {RefereeMatchContext} from "../../api/refereePortal";
+import { useEffect, useState } from "react";
+import { changeDemoTime, getDemoTime, type DemoTimeAction, type DemoTimeWorkspace } from "../../api/matchDemoTime";
+import { getMatchClock } from "../../api/competition";
+import type { RefereeMatchContext } from "../../api/refereePortal";
+import "../demo-time.css";
 
-export function MatchDemoTimePanel({context,refresh,disabled=false}:{context:RefereeMatchContext;refresh:()=>void;disabled?:boolean}) {
- const [data,setData]=useState<DemoTimeWorkspace|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState("");
- useEffect(()=>{let active=true;setError("");void getDemoTime(context.match.id).then(d=>{if(active)setData(d);}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Không đọc được thời gian kiểm thử.");});return()=>{active=false;};},[context.match.id,context.clock.version]);
- if(!data?.available)return error?<p className="rf-inline-error" role="alert">{error}</p>:null;
- const canControl=context.assignment.isFinalAuthority&&context.assignment.capabilities.includes("FINALIZE")&&(!context.readiness||context.readiness.crewPublished);
- async function change(action:DemoTimeAction){if(!data||busy)return;setBusy(true);setError("");try{setData(await changeDemoTime(context.match.id,action,data.revision??0,context.clock.version));refresh();}catch(e){setError(e instanceof Error?e.message:"Không đổi được thời gian kiểm thử.");refresh();}finally{setBusy(false);}}
- const phase=context.clock.phase,playing=context.match.status==="IN_PROGRESS"&&context.clock.isRunning;
- const actions:DemoTimeAction[]=phase==="NOT_STARTED"?["LINEUP","PREMATCH","KICKOFF"]:playing?["ADVANCE_MINUTE","PERIOD_END"]:phase==="HALF_TIME"?["HALF_TIME_END"]:[];
- return <details className="rf-card rf-card-padding rf-demo-time"><summary><strong>Demo Mode</strong> · {data.enabled?"Đang bật cho trận này":"Đang tắt"}{data.used?" · Có lịch sử kiểm thử":""}</summary>
-  <p>Chỉ Development/Test trên giải DEMO được cho phép. Thời gian do backend quản lý; lịch chính thức giữ nguyên. Các thao tác lưu vẫn ghi dữ liệu thật của giải DEMO.</p>
-  <p>Thời gian kiểm thử: <strong>{new Date(context.clock.serverNow??data.effectiveNow!).toLocaleString("vi-VN")}</strong>. Mốc lập đội hình được lấy trước hạn điều lệ; khi chưa quy định hạn, dùng một phút trước giờ đấu làm mốc kiểm thử.</p>
-  {data.enabled?<p role="status">⚠ Trận đang dùng thời gian kiểm thử. Chuyển mốc không tự gửi đội hình, bắt đầu trận hoặc kết thúc hiệp. Không quay lùi thời gian; chỉ tắt trước khi bắt đầu hoặc sau khi kết thúc trận.</p>:null}
-  {canControl?<div className="rf-card-actions"><button className="rf-button" type="button" disabled={busy||disabled||Boolean(data.enabled&&phase!=="NOT_STARTED"&&phase!=="ENDED")} onClick={()=>void change(data.enabled?"DISABLE":"ENABLE")}>{busy?"Đang cập nhật…":data.enabled?"Tắt Demo Mode":"Bật Demo Mode"}</button>{data.enabled?actions.map(action=><button className="rf-button" key={action} type="button" disabled={busy||disabled} onClick={()=>void change(action)}>{data.actions?.[action]}</button>):null}</div>:<p>Chỉ trọng tài được giao quyền xác nhận cuối của trận được đổi thời gian.</p>}
-  {error?<p className="rf-inline-error" role="alert">{error}</p>:null}
- </details>;
+type Props = {
+  context?: RefereeMatchContext; matchId?: string; complaintId?: string; organizer?: boolean;
+  refresh: () => void; disabled?: boolean; actions?: DemoTimeAction[];
+};
+
+/** Existing match Demo API, rendered beside the relevant official action. */
+export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = false, refresh, disabled = false, actions }: Props) {
+  const id = context?.match.id ?? matchId ?? "";
+  const [data, setData] = useState<{ id: string; workspace: DemoTimeWorkspace; clockVersion: number } | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  useEffect(() => {
+    let active = true; setData(null); setError("");
+    const load = () => { if (id) void Promise.all([getDemoTime(id, complaintId), context ? Promise.resolve({ clock: context.clock }) : getMatchClock(id)])
+      .then(([workspace, { clock }]) => { if (active) setData({ id, workspace, clockVersion: clock.version }); }).catch(() => { if (active) setData(null); });
+    };
+    load(); const timer = window.setInterval(load, 10000); window.addEventListener("focus", load);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", load); };
+  }, [id, complaintId, context?.clock?.version, context?.match.status]);
+  const canControl = organizer || Boolean(context?.assignment.isFinalAuthority && context.assignment.capabilities.includes("FINALIZE") && context.readiness?.crewPublished !== false);
+  if (!canControl || data?.id !== id || !data.workspace.available) return null;
+  const workspace = data.workspace;
+  const phase = context?.clock.phase;
+  const selectedActions: DemoTimeAction[] = actions ?? (phase === "NOT_STARTED" ? ["PREMATCH", "KICKOFF"] : phase === "HALF_TIME" ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
+  const beforeMatch = phase === "NOT_STARTED" && ["SCHEDULED", "LINEUP_CONFIRMED"].includes(context?.match.status ?? "");
+  const preMatchTarget = (action: DemoTimeAction) => {
+    const kickoff = Date.parse(context?.schedule.scheduledDate ?? "");
+    const values = context?.operationRules?.rules.values;
+    const deadlines = [values?.lineupSubmissionMinutes, values?.lineupEditMinutes].filter((value): value is number => typeof value === "number");
+    return kickoff - (action === "LINEUP" ? (Math.max(0, ...deadlines) + 1) * 60000 : action === "PREMATCH" ? 60000 : 0);
+  };
+  // These milestones share one match clock. Switching off returns that clock to real time.
+  const canSwitchOff = (action: DemoTimeAction) => beforeMatch && workspace.enabled === true
+    && ["LINEUP", "PREMATCH", "KICKOFF"].includes(action)
+    && Date.parse(workspace.effectiveNow ?? "") >= preMatchTarget(action);
+  const available = (action: DemoTimeAction) => {
+    if (action === "DISABLE") return beforeMatch && workspace.enabled === true;
+    if (["COMPLAINT_END", "APPEAL_END"].includes(action)) return workspace.deadlines?.[action]?.allowed === true;
+    if (!context) return false;
+    if (["LINEUP", "PREMATCH", "KICKOFF"].includes(action)) return beforeMatch
+      && preMatchTarget(action) > Date.parse(workspace.effectiveNow ?? "");
+    if (action === "HALF_TIME_END") return phase === "HALF_TIME";
+    return action === "PERIOD_END" && context.match.status === "IN_PROGRESS" && context.clock.isRunning
+      && ["FIRST_HALF", "SECOND_HALF", "EXTRA_TIME_FIRST_HALF", "EXTRA_TIME_SECOND_HALF"].includes(phase ?? "");
+  };
+  async function advance(action: DemoTimeAction) {
+    if (busy || disabled || !available(action) || !data) return;
+    setBusy(true); setError(""); setNotice("");
+    try { const next = await changeDemoTime(id, action, workspace.revision ?? 0, context?.clock.version ?? data.clockVersion, complaintId); setData({ ...data, workspace: next }); setNotice(action === "DISABLE" ? "Đã tắt thời gian Demo trước trận; trận dùng thời gian thực. Đội trưởng tải lại đội hình để kiểm tra hạn gửi." : "Đã chuyển mốc Demo. Tiếp tục bằng thao tác nghiệp vụ chính thức."); refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Không chuyển được mốc thời gian."); refresh(); }
+    finally { setBusy(false); }
+  }
+  return <span className="demo-time-inline">{selectedActions.map(action => {
+    const off = canSwitchOff(action);
+    return <button className="rf-button demo-time-button" key={action} type="button" disabled={busy || disabled || (!off && !available(action))} aria-pressed={["LINEUP", "PREMATCH", "KICKOFF"].includes(action) && beforeMatch ? off : undefined} title={off ? "Tắt thời gian Demo trước trận và trở về thời gian thực. Các mốc trước trận dùng chung một đồng hồ; không đổi lịch hay đội hình." : workspace.deadlines?.[action]?.reason ?? "Chỉ chuyển mốc thời gian; tiếp tục bằng thao tác nghiệp vụ chính thức."} onClick={() => void advance(off ? "DISABLE" : action)}><span className="demo-time-label">Demo</span>{busy ? "Đang cập nhật…" : `${off ? "Tắt · " : ""}${workspace.actions?.[action] ?? action}`}</button>;
+  })}{notice ? <small role="status">{notice}</small> : null}{error ? <small className="rf-inline-error" role="alert">{error}</small> : null}</span>;
 }

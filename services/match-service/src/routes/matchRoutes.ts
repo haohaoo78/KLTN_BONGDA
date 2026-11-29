@@ -63,7 +63,7 @@ router.post("/tournaments/:tournamentId/fixtures/operation-rules/apply", require
 router.get("/matches/:matchId/result/manage", requireRole("REFEREE", "BTC"), matchController.getManagedMatchResultByMatchId);
 router.get("/matches/:matchId/clock", requireRole("REFEREE", "BTC"), matchController.getMatchClock);
 router.get("/matches/:matchId/demo-time",requireRole("REFEREE","BTC"),matchDemoTimeController.get);
-router.post("/matches/:matchId/demo-time",requireRole("REFEREE"),matchDemoTimeController.change);
+router.post("/matches/:matchId/demo-time",requireRole("REFEREE","BTC"),matchDemoTimeController.change);
 router.post("/matches/:matchId/clock-actions", requireRole("REFEREE"), matchController.applyMatchClockAction);
 router.get('/matches/:matchId/shootout',requireRole('REFEREE','BTC'),matchShootoutController.get);
 router.post('/matches/:matchId/shootout/actions',requireRole('REFEREE'),matchShootoutController.change);

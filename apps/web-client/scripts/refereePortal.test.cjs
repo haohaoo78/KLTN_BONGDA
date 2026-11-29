@@ -45,6 +45,35 @@ test('report API and print document retain real routes and no manual-score submi
  assert.match(api,/match-reports\/\$\{encodeURIComponent\(reportId\)\}\/confirm/);assert.match(after,/SAVE_DRAFT/);assert.match(after,/expectedVersion: version/);assert.doesNotMatch(after,/recordMatchResult\(/);assert.match(after,/maxLength=\{100\}/);assert.match(after,/window\.print\(\)/);
 });
 const {selectMatchLaw,resolveMatchOperationRules}=require('@sfl/shared');
+test('team event selection respects on-field, dismissal, temporary leave, second yellow and re-entry rules',()=>{
+ const {eventPlayers,playerState}=modules('refereeEventPresentation.ts');
+ const lineups=[{playerId:'h1',teamId:'h'},{playerId:'h2',teamId:'h'},{playerId:'h3',teamId:'h'},{playerId:'h4',teamId:'h'},{playerId:'h5',teamId:'h'},{playerId:'a1',teamId:'a'}];
+ const c={lineups,operationRules:{rules:{values:{returnSubstitutes:'NO'}}}};
+ const state={onField:new Set(['h1','a1']),dismissed:new Set(['h4']),temporarilyOff:new Set(['h3']),used:new Set(['h5']),yellow:new Map([['h1',1]])};
+ const ids=(type,incoming=false)=>eventPlayers(c,state,'h',type,incoming).map(p=>p.playerId);
+ assert.deepEqual(ids('GOAL'),['h1']);assert.deepEqual(ids('OWN_GOAL'),['h1']);assert.deepEqual(ids('PENALTY_GOAL'),['h1']);
+ assert.deepEqual(ids('SECOND_YELLOW_CARD'),['h1']);assert.deepEqual(ids('YELLOW_CARD'),['h1']);assert.deepEqual(ids('RED_CARD'),['h1']);
+ assert.deepEqual(ids('PLAYER_RETURN'),['h3']);assert.deepEqual(ids('SUBSTITUTION_OUT'),['h1','h3']);assert.deepEqual(ids('SUBSTITUTION_OUT',true),['h2']);
+ c.operationRules.rules.values.returnSubstitutes='YES';assert.deepEqual(ids('SUBSTITUTION_OUT',true),['h2','h5']);assert.equal(playerState(state,'h4'),'Bị truất quyền');
+});
+test('yellow picker retains a booked on-field player and records their next caution as second yellow',()=>{
+ const {eventForPlayer,eventPlayers}=modules('refereeEventPresentation.ts');
+ const {RefereePlayerPicker}=modules('RefereeTeamPanel.tsx');
+ const state={onField:new Set(['h1','h2']),dismissed:new Set(['h4']),temporarilyOff:new Set(['h3']),used:new Set(['h5']),yellow:new Map([['h1',1],['h3',1]])};
+ const c={lineups:[{playerId:'h1',teamId:'h',fullName:'Đã cảnh cáo',jerseyNumber:9},{playerId:'h2',teamId:'h',fullName:'Chưa cảnh cáo',jerseyNumber:10},{playerId:'h3',teamId:'h',fullName:'Rời sân'},{playerId:'h4',teamId:'h',fullName:'Truất quyền'},{playerId:'h5',teamId:'h',fullName:'Đã thay ra'},{playerId:'h6',teamId:'h',fullName:'Dự bị'}]};
+ for(const type of ['YELLOW_CARD','RED_CARD'])assert.deepEqual(eventPlayers(c,state,'h',type).map(p=>p.playerId),['h1','h2']);
+ assert.deepEqual(eventPlayers(c,state,'h','SECOND_YELLOW_CARD').map(p=>p.playerId),['h1']);
+ assert.equal(eventForPlayer('YELLOW_CARD',state,'h1'),'SECOND_YELLOW_CARD');assert.equal(eventForPlayer('YELLOW_CARD',state,'h2'),'YELLOW_CARD');assert.equal(eventForPlayer('RED_CARD',state,'h1'),'RED_CARD');
+ const html=renderToStaticMarkup(React.createElement(RefereePlayerPicker,{context:c,playing:state,teamId:'h',type:'YELLOW_CARD',value:'h1',label:'Cầu thủ nhận thẻ',onChange(){}}));
+ assert.match(html,/Đã cảnh cáo/);assert.match(html,/1 thẻ vàng/);assert.doesNotMatch(html,/Dự bị|Đã thay ra|Rời sân|Truất quyền/);
+});
+test('a pending dismissal offers a fixed replacement only when the existing match law permits it',()=>{
+ const {pendingReplacements}=modules('refereeEventPresentation.ts');
+ const state={reductions:[{teamId:'h',playerId:'red1',released:false,replaced:false},{teamId:'h',playerId:'red2',released:true,replaced:true},{teamId:'a',playerId:'away',released:true,replaced:false}]};
+ const c={operationRules:{rules:{values:{redCardReduction:'REST_OF_MATCH'}}}};
+ assert.deepEqual(pendingReplacements(c,state,'h'),[]);
+ c.operationRules.rules.values.redCardReduction='FUTSAL_TWO_MINUTES';assert.deepEqual(pendingReplacements(c,state,'h').map(r=>r.playerId),['red1']);
+});
 function operationRules(method='PENALTIES_ONLY',stage='GROUP'){
   const rules=selectMatchLaw('VFF_7_433_2023');Object.assign(rules.values,{periodMinutes:25,halfTimeMinutes:10,groupDrawPolicy:'ALLOW_DRAW'});
   return resolveMatchOperationRules({regulationVersion:1,footballFormat:7,competitionFormat:'GROUP_AND_KNOCKOUT',rankingCriteria:[],rules:{matchDurationMinutes:50,knockoutDecisionMethod:method,extraTimeMinutes:20}},{id:'qa-rules',rules},stage);
@@ -120,6 +149,20 @@ test('assignment page links details and never offers accept/refuse assignment', 
   const html = renderToStaticMarkup(React.createElement(RefereeAssignmentsPage, {items:[item]}));
   assert.match(html, /Lịch phân công/); assert.match(html, new RegExp(`/referee/assignments/${matchId}`));
   assert.doesNotMatch(html, /Chấp nhận|Từ chối nhiệm vụ|Xác nhận nhận/);
+});
+test('assignments stay grouped by tournament before local calendar day', () => {
+  const { RefereeAssignmentsPage } = modules('RefereeAssignmentsPage.tsx');
+  const first = {...item, tournament:{...item.tournament,id:'a',name:'Giải A'}, match:{...item.match,id:'first'},schedule:{...item.schedule,scheduledDate:'2026-12-17T17:30:00Z'}};
+  const nextDay = {...first,match:{...item.match,id:'next'},schedule:{...item.schedule,scheduledDate:'2026-12-18T17:30:00Z'}};
+  const other = {...first,tournament:{...item.tournament,id:'b',name:'Giải B'},match:{...item.match,id:'other'}};
+  const inputs=[nextDay,other,first];
+  const html=renderToStaticMarkup(React.createElement(RefereeAssignmentsPage,{items:inputs}));
+  const groups=[...html.matchAll(/<tr class="rf-assignment-group">([\s\S]*?)<\/tr>/g)].map(match=>match[1]);
+  assert.equal(groups.length,3);
+  assert.match(groups[0],/Giải A/);assert.match(groups[0],/18\/12\/2026/);
+  assert.match(groups[1],/Giải A/);assert.match(groups[1],/19\/12\/2026/);
+  assert.match(groups[2],/Giải B/);
+  assert.deepEqual(inputs.map(row=>row.match.id),['next','other','first']);
 });
 test('match details show identity, rules, lineup and own duty without operation forms', () => {
   const { RefereeMatchDetailPage } = modules('RefereeMatchDetailPage.tsx');
@@ -197,9 +240,9 @@ test('live operation shows capability tools with event modal closed initially', 
   const {RefereeOperationPage}=modules('RefereeOperationPage.tsx');const {DialogProvider}=load(path.join(root,'components/DialogProvider.tsx'));
   const context={...item,match:{...item.match,status:'IN_PROGRESS'},rules:{},lineups:[],events:[],crew:[],clock:{phase:'FIRST_HALF',isRunning:true,elapsedSeconds:60,totalElapsedSeconds:60,version:1},playerNames:{}};
   const render=(value)=>renderToStaticMarkup(React.createElement(DialogProvider,null,React.createElement(RefereeOperationPage,{context:value,refresh:()=>{}})));
-  const html=render(context);assert.match(html,/rf-scoreboard/);assert.match(html,/Ghi nhận diễn biến/);assert.match(html,/Tạm dừng thi đấu/);assert.match(html,/Công bố bù giờ/);assert.doesNotMatch(html,/Kết thúc hiệp|rf-event-form|rf-report-form|Chuẩn bị trận đấu/);
+  const html=render(context);assert.match(html,/rf-scoreboard/);assert.match(html,/rf-operation-team-grid/);assert.match(html,/Tạm dừng thi đấu/);assert.match(html,/Công bố bù giờ/);assert.doesNotMatch(html,/Kết thúc hiệp|rf-event-form|rf-report-form|Chuẩn bị trận đấu/);
   const observer=render({...context,assignment:{...item.assignment,isFinalAuthority:false,capabilities:['READ']}});
-  assert.doesNotMatch(observer,/Kết thúc hiệp|Ghi nhận diễn biến<|>Bàn thắng</);assert.match(observer,/chưa cho phép ghi diễn biến/);
+  assert.doesNotMatch(observer,/Kết thúc hiệp|Tạm dừng thi đấu|Công bố bù giờ/);assert.match(observer,/class="rf-team-event rf-kind-goal" disabled/);
 });
 test('post-match draft is initialized from recorded events and has no live toolbox', () => {
   const {RefereeOperationPage}=modules('RefereeOperationPage.tsx');const {DialogProvider}=load(path.join(root,'components/DialogProvider.tsx'));
@@ -319,15 +362,23 @@ test('substitution modal selects two real lineup players and sends a single idem
   const render=()=>{cursor=0;return RefereeOperationPage({context,refresh:()=>{}});};
   const nodes=tree=>{const list=[];function visit(node){if(Array.isArray(node)){node.forEach(visit);return;}if(!node||typeof node!=='object')return;list.push(node);visit(node.props?.children);}visit(tree);return list;};
   let tree=render();assert.equal(nodes(tree).find(n=>n.type?.name==='Modal').props.open,false);
-  nodes(tree).find(n=>n.type==='button'&&n.props.className?.includes('rf-tool-substitution_out')).props.onClick();tree=render();
+  nodes(tree).find(n=>n.type?.name==='RefereeTeamPanel'&&n.props.tone==='home').props.onEvent('SUBSTITUTION_OUT','h');tree=render();
   const modal=nodes(tree).find(n=>n.type?.name==='Modal');assert.equal(modal.props.open,true);
-  let selects=nodes(modal).filter(n=>n.type==='select');assert.equal(selects.length,4);selects[1].props.onChange({target:{value:'starter'}});selects[2].props.onChange({target:{value:'bench'}});tree=render();
+  const pickers=nodes(modal).filter(n=>n.type?.name==='RefereePlayerPicker');assert.equal(pickers.length,2);assert.equal(pickers[0].props.teamId,'h');assert.equal(pickers[1].props.incoming,true);pickers[0].props.onChange('starter');pickers[1].props.onChange('bench');tree=render();
   const form=nodes(tree).find(n=>n.type==='form'&&n.props.className==='rf-event-form');form.props.onSubmit({preventDefault(){}});await settle();
   assert.equal(calls.length,1);assert.equal(calls[0].eventType,'SUBSTITUTION_OUT');assert.equal(calls[0].playerId,'starter');assert.equal(calls[0].relatedPlayerId,'bench');assert.match(calls[0].operationId,/^[0-9a-f-]{36}$/);assert.equal(calls[0].expectedClockVersion,2);assert.equal(nodes(render()).find(n=>n.type?.name==='Modal').props.open,false);
+  const yellow={id:'yellow',matchId,teamId:'h',playerId:'starter',eventType:'YELLOW_CARD',phase:'FIRST_HALF',periodElapsedSeconds:30,minute:0,eventSequence:'1',createdAt:'2026-12-18T01:00:00Z',revision:1};
+  context.events=[yellow];tree=render();nodes(tree).find(n=>n.type?.name==='RefereeTeamPanel'&&n.props.tone==='home').props.onEvent('YELLOW_CARD','h');tree=render();
+  nodes(tree).find(n=>n.type?.name==='RefereePlayerPicker').props.onChange('starter');tree=render();assert.match(nodes(tree).find(n=>n.type?.name==='Modal').props.title,/thẻ vàng thứ hai/);
+  nodes(tree).find(n=>n.type==='form'&&n.props.className==='rf-event-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(calls[1].eventType,'SECOND_YELLOW_CARD');assert.equal(calls[1].playerId,'starter');
+  context.operationRules=operationRules();context.operationRules.rules.values.redCardReduction='FUTSAL_TWO_MINUTES';context.events=[{...yellow,id:'red',eventType:'RED_CARD'}];tree=render();
+  nodes(tree).find(n=>n.type?.name==='RefereeTeamPanel'&&n.props.tone==='home').props.onEvent('REPLACEMENT_IN','h','starter');tree=render();
+  const replacementModal=nodes(tree).find(n=>n.type?.name==='Modal'),replacementPickers=nodes(replacementModal).filter(n=>n.type?.name==='RefereePlayerPicker');assert.equal(replacementPickers.length,1,'Dismissed player is fixed; only the incoming player can be selected');assert.equal(replacementPickers[0].props.label,'Cầu thủ vào sân');
+  replacementPickers[0].props.onChange('bench');tree=render();nodes(tree).find(n=>n.type==='form'&&n.props.className==='rf-event-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(calls[2].eventType,'REPLACEMENT_IN');assert.equal(calls[2].playerId,'bench');assert.equal(calls[2].relatedPlayerId,'starter');
   const goal={id:'goal',matchId,teamId:'h',playerId:'starter',eventType:'GOAL',phase:'FIRST_HALF',periodElapsedSeconds:60,minute:1,eventSequence:'1',createdAt:'2026-12-18T01:00:00Z',revision:1};
   context.events=[goal,{...goal,id:'out',eventType:'SUBSTITUTION_OUT',periodElapsedSeconds:120,eventSequence:'2',substitutionId:'pair',relatedPlayerId:'bench'},{...goal,id:'in',playerId:'bench',eventType:'SUBSTITUTION_IN',periodElapsedSeconds:120,eventSequence:'3',substitutionId:'pair',relatedPlayerId:'starter'}];context.clock={...context.clock,phase:'SECOND_HALF',version:3};
   const corrections=[];api.correctMatchEvent=async(id,input)=>{corrections.push({id,input});return {event:{id:'corrected-goal'}};};tree=render();nodes(tree).find(n=>n.type?.name==='RefereeTimeline').props.onEdit(goal);tree=render();
-  const editModal=nodes(tree).find(n=>n.type?.name==='Modal');assert.equal(editModal.props.open,true);assert(nodes(editModal).some(n=>n.type==='option'&&n.props.value==='starter'),'The original on-field player remains selectable even after being substituted');
-  nodes(editModal).find(n=>n.type==='input'&&n.props.minLength===5).props.onChange({target:{value:'Correct the recorded goal with an audited reason'}});tree=render();nodes(tree).find(n=>n.type==='form'&&n.props.className==='rf-event-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(corrections.length,1);assert.equal(corrections[0].id,'goal');assert.equal(corrections[0].input.phase,'FIRST_HALF');assert.equal(corrections[0].input.expectedClockVersion,3);assert.equal(corrections[0].input.expectedRevision,1);assert.equal(calls.length,1);
+  const editModal=nodes(tree).find(n=>n.type?.name==='Modal');assert.equal(editModal.props.open,true);const picker=nodes(editModal).find(n=>n.type?.name==='RefereePlayerPicker');assert(picker.props.playing.onField.has('starter'),'The original on-field player remains selectable even after being substituted');
+  nodes(editModal).find(n=>n.type==='input'&&n.props.minLength===5).props.onChange({target:{value:'Correct the recorded goal with an audited reason'}});tree=render();nodes(tree).find(n=>n.type==='form'&&n.props.className==='rf-event-form').props.onSubmit({preventDefault(){}});await settle();assert.equal(corrections.length,1);assert.equal(corrections[0].id,'goal');assert.equal(corrections[0].input.phase,'FIRST_HALF');assert.equal(corrections[0].input.expectedClockVersion,3);assert.equal(corrections[0].input.expectedRevision,1);assert.equal(calls.length,3);
  }finally{Object.assign(React,originals);api.createMatchEvent=originalApi;api.correctMatchEvent=originalCorrection;dialog.useDialog=originalDialog;}
 });
