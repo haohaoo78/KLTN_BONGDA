@@ -429,7 +429,7 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
              WHEN e.event_type = 'OWN_GOAL' AND e.team_id = m.home_team_id THEN 1 ELSE 0 END), 0)::INTEGER AS away_score,
            clock.phase AS clock_phase,
            clock.started_at AS clock_started_at,
-           CASE WHEN $1::boolean AND demo.enabled THEN NOW() ELSE NULL END AS clock_snapshot_at,
+           NOW() AS clock_snapshot_at,
            COALESCE(clock.elapsed_seconds + CASE WHEN clock.is_running AND clock.started_at IS NOT NULL
              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() + CASE WHEN $1::boolean AND demo.enabled
                THEN demo.offset_milliseconds * INTERVAL '1 millisecond' ELSE INTERVAL '0' END - clock.started_at)))::INTEGER) ELSE 0 END, 0)::INTEGER AS elapsed_seconds,

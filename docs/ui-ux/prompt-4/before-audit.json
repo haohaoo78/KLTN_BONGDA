@@ -1,0 +1,1591 @@
+{
+  "phase": "before",
+  "base": "http://localhost:5173",
+  "startedAt": "2026-11-28T18:06:34.639Z",
+  "checks": [
+    {
+      "role": "GUEST",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "GUEST",
+      "name": "Navigate/reload/back: Trang chủ"
+    },
+    {
+      "role": "GUEST",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "GUEST",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "GUEST",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "GUEST",
+      "name": "Navigate/reload/back: Đội bóng"
+    },
+    {
+      "role": "GUEST",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "GUEST",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "GUEST",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "GUEST",
+      "name": "Guest authentication forms retain login, register and recovery controls"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Tổng quan"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Quản lý tài khoản"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Quản lý trường học"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Duyệt yêu cầu"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Đội bóng"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Multi-role selector preserves existing sessions and changes to actual roles only"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "ADMIN",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "BTC",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Tổng quan"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Giải đấu của tôi"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Duyệt yêu cầu"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Tất cả giải đấu"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Đội bóng"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "BTC",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "BTC",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "BTC",
+      "name": "Multi-role selector preserves existing sessions and changes to actual roles only"
+    },
+    {
+      "role": "BTC",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "BTC",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Tổng quan"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Đội bóng của tôi"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Giải đấu của đội"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Lịch của đội"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Yêu cầu & hồ sơ"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Danh bạ đội bóng"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Yêu cầu vai trò"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Multi-role selector preserves existing sessions and changes to actual roles only"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Tổng quan"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Đội bóng của tôi"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Giải đấu của tôi"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Lịch thi đấu của tôi"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Lời mời & yêu cầu"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Danh bạ đội bóng"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Yêu cầu vai trò"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Multi-role selector preserves existing sessions and changes to actual roles only"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "PLAYER",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Tổng quan"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Lịch phân công"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Biên bản trận đấu"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Referee lookup stays read-only on both shared sections"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Multi-role selector preserves existing sessions and changes to actual roles only"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "REFEREE",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Default screen, shell and readable viewport"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Trang chủ"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Giải đấu"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Lịch & kết quả"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Bảng xếp hạng"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Đội bóng"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Yêu cầu vai trò"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Thông báo"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Navigate/reload/back: Tài khoản của tôi"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Private section URL cannot grant extra roles"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Mobile shell, menu focus and layout at 390px and 768px"
+    },
+    {
+      "role": "VIEWER",
+      "name": "Same public tournaments, teams, draw, fixtures, schedule and rankings across actors"
+    }
+  ],
+  "failures": [
+    {
+      "role": "GUEST",
+      "name": "Public approved entries are not mislabeled as a locked official roster",
+      "error": "🎟️\nĐang chờ Ban tổ chức công bố kết quả\n\nVòng bảng & loại trực tiếp · 9 đội đã chốt. Kết quả phân bổ sẽ xuất hiện tại đây sau khi được xác lập chính thức."
+    },
+    {
+      "role": "PLAYER",
+      "name": "Dashboard never asserts official playing eligibility from accepted invitations",
+      "error": "Dashboard says eligible without an official individual roster source"
+    }
+  ],
+  "navigation": [
+    {
+      "role": "GUEST",
+      "roles": [],
+      "labels": [
+        "Trang chủ",
+        "Giải đấu",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Đội bóng"
+      ]
+    },
+    {
+      "role": "ADMIN",
+      "roles": [
+        "ADMIN",
+        "VIEWER"
+      ],
+      "labels": [
+        "Tổng quan",
+        "Quản lý tài khoản",
+        "Quản lý trường học",
+        "Duyệt yêu cầu",
+        "Giải đấu",
+        "Đội bóng",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    },
+    {
+      "role": "BTC",
+      "roles": [
+        "BTC",
+        "VIEWER"
+      ],
+      "labels": [
+        "Tổng quan",
+        "Giải đấu của tôi",
+        "Duyệt yêu cầu",
+        "Tất cả giải đấu",
+        "Đội bóng",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "roles": [
+        "TEAM_CAPTAIN",
+        "VIEWER"
+      ],
+      "labels": [
+        "Tổng quan",
+        "Đội bóng của tôi",
+        "Giải đấu của đội",
+        "Lịch của đội",
+        "Yêu cầu & hồ sơ",
+        "Giải đấu",
+        "Danh bạ đội bóng",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Yêu cầu vai trò",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    },
+    {
+      "role": "PLAYER",
+      "roles": [
+        "PLAYER",
+        "VIEWER"
+      ],
+      "labels": [
+        "Tổng quan",
+        "Đội bóng của tôi",
+        "Giải đấu của tôi",
+        "Lịch thi đấu của tôi",
+        "Lời mời & yêu cầu",
+        "Giải đấu",
+        "Danh bạ đội bóng",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Yêu cầu vai trò",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    },
+    {
+      "role": "REFEREE",
+      "roles": [
+        "REFEREE",
+        "VIEWER"
+      ],
+      "labels": [
+        "Tổng quan",
+        "Lịch phân công",
+        "Biên bản trận đấu",
+        "Giải đấu",
+        "Lịch & kết quả",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    },
+    {
+      "role": "VIEWER",
+      "roles": [
+        "VIEWER"
+      ],
+      "labels": [
+        "Trang chủ",
+        "Giải đấu",
+        "Lịch & kết quả",
+        "Bảng xếp hạng",
+        "Đội bóng",
+        "Yêu cầu vai trò",
+        "Thông báo",
+        "Tài khoản của tôi"
+      ]
+    }
+  ],
+  "data": [
+    {
+      "role": "GUEST",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "GUEST",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "GUEST",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "GUEST",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "GUEST",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "ADMIN",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "ADMIN",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "ADMIN",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "ADMIN",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "ADMIN",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "BTC",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "BTC",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "BTC",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "BTC",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "BTC",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "PLAYER",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "PLAYER",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "PLAYER",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "PLAYER",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "PLAYER",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "REFEREE",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "REFEREE",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "REFEREE",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "REFEREE",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "REFEREE",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "VIEWER",
+      "tournamentId": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "VIEWER",
+      "tournamentId": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "VIEWER",
+      "tournamentId": "248006af-5af3-4ff5-8486-47b80fc269b9",
+      "status": "OPEN_REGISTRATION",
+      "format": "ROUND_ROBIN",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "VIEWER",
+      "tournamentId": "9f765a91-b8ab-4716-a083-0cf8a113db1b",
+      "status": "OPEN_REGISTRATION",
+      "format": "GROUP_AND_KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    },
+    {
+      "role": "VIEWER",
+      "tournamentId": "d9fe5a04-5e71-41ec-b85c-f4567b294c68",
+      "status": "OPEN_REGISTRATION",
+      "format": "KNOCKOUT",
+      "fixtureCount": 0,
+      "scheduleCount": 0,
+      "drawPublished": false
+    }
+  ],
+  "permissions": [
+    {
+      "role": "GUEST",
+      "endpoint": "/users?limit=1",
+      "status": 401
+    },
+    {
+      "role": "GUEST",
+      "endpoint": "/institutions/manage",
+      "status": 401
+    },
+    {
+      "role": "GUEST",
+      "endpoint": "/my/tournaments",
+      "status": 401
+    },
+    {
+      "role": "GUEST",
+      "endpoint": "/teams/my/managed",
+      "status": 401
+    },
+    {
+      "role": "GUEST",
+      "endpoint": "/my/schedules/workspace",
+      "status": 401
+    },
+    {
+      "role": "ADMIN",
+      "endpoint": "/users?limit=1",
+      "status": 200
+    },
+    {
+      "role": "ADMIN",
+      "endpoint": "/institutions/manage",
+      "status": 200
+    },
+    {
+      "role": "ADMIN",
+      "endpoint": "/my/tournaments",
+      "status": 403
+    },
+    {
+      "role": "ADMIN",
+      "endpoint": "/teams/my/managed",
+      "status": 403
+    },
+    {
+      "role": "ADMIN",
+      "endpoint": "/my/schedules/workspace",
+      "status": 403
+    },
+    {
+      "role": "BTC",
+      "endpoint": "/users?limit=1",
+      "status": 403
+    },
+    {
+      "role": "BTC",
+      "endpoint": "/institutions/manage",
+      "status": 403
+    },
+    {
+      "role": "BTC",
+      "endpoint": "/my/tournaments",
+      "status": 200
+    },
+    {
+      "role": "BTC",
+      "endpoint": "/teams/my/managed",
+      "status": 403
+    },
+    {
+      "role": "BTC",
+      "endpoint": "/my/schedules/workspace",
+      "status": 403
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "endpoint": "/users?limit=1",
+      "status": 403
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "endpoint": "/institutions/manage",
+      "status": 403
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "endpoint": "/my/tournaments",
+      "status": 403
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "endpoint": "/teams/my/managed",
+      "status": 200
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "endpoint": "/my/schedules/workspace",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/users?limit=1",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/institutions/manage",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/my/tournaments",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/teams/my/managed",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/my/schedules/workspace",
+      "status": 403
+    },
+    {
+      "role": "PLAYER",
+      "endpoint": "/teams LIST vs foreign ITEM",
+      "listStatus": 200,
+      "listTotal": 49,
+      "foreignItemStatus": 403,
+      "privateFields": [
+        "representativeName",
+        "captainId",
+        "contactEmail",
+        "contactPhone",
+        "maxPlayers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    {
+      "role": "REFEREE",
+      "endpoint": "/users?limit=1",
+      "status": 403
+    },
+    {
+      "role": "REFEREE",
+      "endpoint": "/institutions/manage",
+      "status": 403
+    },
+    {
+      "role": "REFEREE",
+      "endpoint": "/my/tournaments",
+      "status": 403
+    },
+    {
+      "role": "REFEREE",
+      "endpoint": "/teams/my/managed",
+      "status": 403
+    },
+    {
+      "role": "REFEREE",
+      "endpoint": "/my/schedules/workspace",
+      "status": 200
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/users?limit=1",
+      "status": 403
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/institutions/manage",
+      "status": 403
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/my/tournaments",
+      "status": 403
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/teams/my/managed",
+      "status": 403
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/my/schedules/workspace",
+      "status": 403
+    },
+    {
+      "role": "VIEWER",
+      "endpoint": "/teams LIST vs foreign ITEM",
+      "listStatus": 200,
+      "listTotal": 49,
+      "foreignItemStatus": 403,
+      "privateFields": [
+        "representativeName",
+        "captainId",
+        "contactEmail",
+        "contactPhone",
+        "maxPlayers",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  ],
+  "browserErrors": [],
+  "writes": [],
+  "apiErrors": [
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/institutions/manage"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 401,
+      "path": "/api/auth/me"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "GUEST",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "ADMIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "ADMIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "ADMIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "ADMIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "ADMIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "BTC",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "BTC",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "BTC",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "BTC",
+      "status": 403,
+      "path": "/api/institutions/manage"
+    },
+    {
+      "role": "BTC",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "BTC",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 403,
+      "path": "/api/institutions/manage"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 403,
+      "path": "/api/institutions/manage"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "REFEREE",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "REFEREE",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 403,
+      "path": "/api/institutions/manage"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    }
+  ],
+  "finishedAt": "2026-11-28T18:10:16.374Z"
+}

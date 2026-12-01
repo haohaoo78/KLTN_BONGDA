@@ -329,7 +329,9 @@ export function BtcTournamentWorkspace({
   useEffect(() => {
     if (!manageTournamentId || !managedTournament) return;
     let active = true;
-    setWorkflowLoadedTournamentId("");
+    // Refresh progress in place for the same tournament. Unmounting an already
+    // loaded step would discard its selected match, tab and in-progress form.
+    setWorkflowLoadedTournamentId((loadedId) => loadedId === manageTournamentId ? loadedId : "");
     setWorkflowLoading(true);
     setManagedError(null);
     Promise.all([getTournamentWorkflowState(manageTournamentId), getCompletedWorkflowSteps(managedTournament)])

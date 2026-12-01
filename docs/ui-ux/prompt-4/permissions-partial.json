@@ -1,0 +1,39 @@
+{
+  "checks": [
+    "Admin cannot read tournament management workflow as an organizer",
+    "dataset.btc01 can read own tournament workflow"
+  ],
+  "requests": [
+    {
+      "label": "guest",
+      "path": "/tournaments?limit=100&offset=0",
+      "status": 200
+    },
+    {
+      "label": "guest",
+      "path": "/public/teams?limit=100&offset=0",
+      "status": 200
+    },
+    {
+      "label": "dataset.admin01",
+      "path": "/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/workflow-state",
+      "status": 403
+    },
+    {
+      "label": "dataset.btc01",
+      "path": "/my/tournaments",
+      "status": 200
+    },
+    {
+      "label": "dataset.btc01",
+      "path": "/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/workflow-state",
+      "status": 200
+    }
+  ],
+  "limits": [
+    "dataset.btc01 has no foreign public tournament in the current dataset"
+  ],
+  "errors": [],
+  "writes": [],
+  "error": "AssertionError [ERR_ASSERTION]: dataset.btc02@football.local\n\n401 !== 200\n\n    at login (C:\\Users\\win\\AppData\\Local\\Temp\\vscode-agent-codex-sandbox-ACXfgu\\sanco-prompt4-permissions.cjs:4:218)\n    at async C:\\Users\\win\\AppData\\Local\\Temp\\vscode-agent-codex-sandbox-ACXfgu\\sanco-prompt4-permissions.cjs:6:206"
+}

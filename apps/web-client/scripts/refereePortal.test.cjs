@@ -26,6 +26,69 @@ function load(file) {
   return module.exports;
 }
 const modules = (file) => load(path.join(root, 'components/referee', file));
+test('public statistics show an official goalless result without inventing unrecorded event counts',()=>{
+ const {PublicMatchDetailView}=load(path.join(root,'components/PublicMatchDetailView.tsx'));
+ const original=Object.fromEntries(['useState','useEffect','useMemo','useRef'].map(k=>[k,React[k]]));
+ React.useState=initial=>[typeof initial==='function'?initial():initial==='overview'?'statistics':initial,()=>{}];
+ React.useEffect=()=>{};React.useMemo=fn=>fn();React.useRef=value=>({current:value});
+ try{
+  const props={match:{id:'m',status:'VERIFIED',homeTeamId:'h',awayTeamId:'a'},state:{events:[],lineups:[],clock:null,clockTimeline:[],result:{homeScore:0,awayScore:0},stageScores:{total:{home:0,away:0}}},teamNames:new Map([['h','Home'],['a','Away']]),teamLogos:new Map(),players:new Map(),fixtures:null,standings:null,tournament:null,connected:false,loading:false,error:'',onBack(){},onRetry(){}};
+  const html=renderToStaticMarkup(React.createElement(PublicMatchDetailView,props));
+  assert.match(html,/<th>Bàn thắng<\/th><td>0<\/td><td>0<\/td>/);
+  assert.match(html,/<th>Thẻ vàng<\/th><td>Chưa ghi nhận sự kiện<\/td>/);
+  assert.doesNotMatch(html,/Chưa có dữ liệu kết quả/);
+ }finally{Object.assign(React,original);}
+});
+test('public clock timeline labels the resulting half without exposing internal phase codes',()=>{
+ const {PublicMatchDetailView}=load(path.join(root,'components/PublicMatchDetailView.tsx'));
+ const original=Object.fromEntries(['useState','useEffect','useMemo','useRef'].map(k=>[k,React[k]]));
+ React.useState=initial=>[typeof initial==='function'?initial():initial==='overview'?'timeline':initial,()=>{}];
+ React.useEffect=()=>{};React.useMemo=fn=>fn();React.useRef=value=>({current:value});
+ try{
+  const clockTimeline=[
+   {id:1,kind:'START_MATCH',label:'Trận bắt đầu',phase:'NOT_STARTED',nextPhase:'FIRST_HALF',occurredAt:'2026-11-29T14:36:41Z'},
+   {id:2,kind:'END_PERIOD',label:'Kết thúc hiệp',phase:'FIRST_HALF',nextPhase:'HALF_TIME',occurredAt:'2026-11-29T15:50:39Z'},
+   {id:3,kind:'START_NEXT_PERIOD',label:'Bắt đầu hiệp tiếp theo',phase:'HALF_TIME',nextPhase:'SECOND_HALF',occurredAt:'2026-11-29T16:07:24Z'}
+  ];
+  const props={match:{id:'m',status:'IN_PROGRESS',homeTeamId:'h',awayTeamId:'a'},state:{events:[],lineups:[],clock:null,clockTimeline},teamNames:new Map([['h','Home'],['a','Away']]),teamLogos:new Map(),players:new Map(),fixtures:null,standings:null,tournament:null,connected:true,loading:false,error:'',onBack(){},onRetry(){}};
+  const html=renderToStaticMarkup(React.createElement(PublicMatchDetailView,props));
+  assert.match(html,/Trận bắt đầu · Hiệp 1/);
+  assert.match(html,/Kết thúc hiệp · Hiệp 1/);
+  assert.match(html,/Bắt đầu hiệp tiếp theo · Hiệp 2/);
+  assert.doesNotMatch(html,/NOT_STARTED/);
+ }finally{Object.assign(React,original);}
+});
+test('public overview distinguishes live score from an official result',()=>{
+ const {PublicMatchDetailView}=load(path.join(root,'components/PublicMatchDetailView.tsx'));
+ const original=Object.fromEntries(['useState','useEffect','useMemo','useRef'].map(k=>[k,React[k]]));
+ React.useState=initial=>[typeof initial==='function'?initial():initial,()=>{}];
+ React.useEffect=()=>{};React.useMemo=fn=>fn();React.useRef=value=>({current:value});
+ try{
+  const props={match:{id:'m',status:'IN_PROGRESS',homeTeamId:'h',awayTeamId:'a'},state:{events:[],lineups:[],clock:null,clockTimeline:[],result:null,provisionalResult:null,stageScores:{regulation:{home:1,away:0},total:{home:1,away:0}}},teamNames:new Map([['h','Home'],['a','Away']]),teamLogos:new Map(),players:new Map(),fixtures:null,standings:null,tournament:null,connected:true,loading:false,error:'',onBack(){},onRetry(){}};
+  const html=renderToStaticMarkup(React.createElement(PublicMatchDetailView,props));
+  assert.match(html,/<h3>Tỷ số trực tiếp<\/h3>/);
+  assert.match(html,/Hai hiệp chính: 1 – 0/);
+  assert.doesNotMatch(html,/<h3>Kết quả chính thức<\/h3>/);
+  props.match={...props.match,status:'SCHEDULED',round:'Bảng A · Lượt 1 · Vòng 2',leg:1};
+  props.state.stageScores={regulation:{home:0,away:0},total:{home:0,away:0}};
+  const upcoming=renderToStaticMarkup(React.createElement(PublicMatchDetailView,props));
+  assert.match(upcoming,/Trận chưa diễn ra\./);
+  assert.doesNotMatch(upcoming,/Hai hiệp chính: 0 – 0/);
+  assert.doesNotMatch(upcoming,/Bảng A · Lượt 1 · Vòng 2 · Lượt 1/);
+ }finally{Object.assign(React,original);}
+});
+test('previous lineup approval does not claim readiness after eligibility changes',()=>{
+ const {RefereeLineups}=modules('RefereeMatchDetailPage.tsx');
+ const squad={teamId:'home',status:'SUBMITTED',reviewedAt:'2026-11-29T00:00:00Z',valid:false,issues:[{code:'SQUAD_PLAYER_INELIGIBLE',playerId:'p',message:'Cầu thủ đang bị treo giò trong trận này.'}]};
+ const context={home:{id:'home',name:'Home'},away:{id:'away',name:'Away'},lineups:[],playerNames:{p:'Test player'},preparation:{squads:[squad]}};
+ let html=renderToStaticMarkup(React.createElement(RefereeLineups,{context}));
+ assert.match(html,/Đã kiểm tra trước đó · đội hình cần cập nhật/);
+ assert.match(html,/Test player: /);
+ assert.doesNotMatch(html,/✓ Đã gửi · trọng tài đã kiểm tra/);
+ squad.valid=true;squad.issues=[];
+ html=renderToStaticMarkup(React.createElement(RefereeLineups,{context}));
+ assert.match(html,/✓ Đã gửi · trọng tài đã kiểm tra/);
+});
 test('report preparation and confirmation use independent MANAGE_REPORT and final authority capabilities',()=>{
  const {canPrepareReport,canConfirmReport}=modules('reportDocumentModel.ts');
  const context={match:{status:'FINISHED'},assignment:{isFinalAuthority:false,capabilities:['MANAGE_REPORT']},report:null};

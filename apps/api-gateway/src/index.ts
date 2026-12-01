@@ -126,6 +126,7 @@ function resolveTarget(req: IncomingMessage): string {
     rest.startsWith("/cards") ||
     rest.startsWith("/suspensions") ||
     rest.startsWith("/complaints") ||
+    rest.startsWith("/complaint-appeals") ||
     rest.startsWith("/disciplinary-decisions")
   ) {
     return config.matchServiceUrl;

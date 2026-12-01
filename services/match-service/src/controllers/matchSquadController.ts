@@ -13,6 +13,9 @@ import { demoTimeWorkspace } from "../services/matchDemoTimeService";
 const wrap=(task:(req:AuthenticatedRequest,res:Response)=>Promise<unknown>)=>async(req:AuthenticatedRequest,res:Response,next:NextFunction)=>{try{await task(req,res);}catch(e){next(e);}};
 async function captain(req:AuthenticatedRequest,matchId:string,teamId:string){
  await assertCanSubmitComplaintForTeam(req,teamId);const m=await getMatch(matchId);if(![m.homeTeamId,m.awayTeamId].includes(teamId))throw new AppError(403,"Đội không tham gia trận này.","SQUAD_TEAM_MISMATCH");
+ const operation=await readOperationSchedule(matchId);
+ if(!operation?.publication || operation.publication.voided || operation.publication.slots.length===0)
+  throw new AppError(409,"Trận chưa được phân công trọng tài chính thức. Đội trưởng sẽ có thể lập đội hình sau khi BTC công bố phân công.","SQUAD_REFEREE_ASSIGNMENT_REQUIRED");
 }
 export const matchSquadController={
  workspace:wrap(async(req,res)=>{

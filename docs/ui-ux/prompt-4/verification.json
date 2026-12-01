@@ -1,0 +1,114 @@
+{
+  "checks": [
+    "TEAM_CAPTAIN session, navigation and account actions retained",
+    "Captain private team selector and all six areas",
+    "Captain original member forms and unsaved-data guard",
+    "Captain CLB form and member requests use canonical handlers",
+    "Captain team/competition/status filters and six participation tabs",
+    "Captain personal schedule has genuine team and tournament scope",
+    "TEAM_CAPTAIN desktop/tablet/mobile responsiveness",
+    "PLAYER session, navigation and account actions retained",
+    "Player private membership never exposes captain controls",
+    "Player compact participations and six read-only detail tabs",
+    "Player schedule filters and selection semantics",
+    "Player invitation, membership and withdrawal groups preserve role requests",
+    "PLAYER desktop/tablet/mobile responsiveness",
+    "REFEREE session, navigation and account actions retained",
+    "Referee assignment routes, filters and empty state stay intact",
+    "Referee original report portal retained",
+    "REFEREE desktop/tablet/mobile responsiveness",
+    "BTC session, navigation and account actions retained",
+    "BTC management list preserves create form and owned tournaments",
+    "BTC public discovery stays separate from eight-step management",
+    "BTC desktop/tablet/mobile responsiveness",
+    "ADMIN session, navigation and account actions retained",
+    "Admin account table, filters and original detail/edit/create forms",
+    "Admin school CRUD, multiple BTC and history remain accessible",
+    "Admin CLB review still follows actual backend authority",
+    "ADMIN desktop/tablet/mobile responsiveness",
+    "VIEWER session, navigation and account actions retained",
+    "VIEWER desktop/tablet/mobile responsiveness",
+    "Guest and public design from Prompts 1/2 remain intact"
+  ],
+  "data": [
+    {
+      "role": "TEAM_CAPTAIN",
+      "email": "drawdemo.captain01@football.local",
+      "managedTeams": 1,
+      "registrations": 3
+    },
+    {
+      "role": "PLAYER",
+      "email": "drawdemo.player0001@football.local",
+      "invitations": 3
+    },
+    {
+      "role": "BTC",
+      "manageableTournaments": 7
+    }
+  ],
+  "errors": [],
+  "writes": [],
+  "apiErrors": [
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    },
+    {
+      "role": "VIEWER",
+      "status": 409,
+      "path": "/api/tournaments/146f17f0-e4ba-542f-b5e2-f86c1fae6f87/fixtures/group-standings/public"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Admin status stays on one line and original actions fit compact rows",
+    "Admin revised table remains contained on mobile"
+  ],
+  "errors": [],
+  "writes": [],
+  "sizes": {
+    "rowHeight": 135,
+    "statusHeight": 27.1875,
+    "buttons": [
+      "Xem",
+      "Sửa",
+      "Khóa",
+      "Vô hiệu hóa"
+    ]
+  }
+}

@@ -45,7 +45,16 @@ test('kickoff milestone works without renaming the tournament; it never starts t
 });
 test('preparation milestone uses the existing kickoff-relative point and preserves the schedule',async()=>{
  setup();const original=context.schedule.scheduledDate;await changeDemoTime('match','final',{action:'PREMATCH',expectedRevision:0,expectedClockVersion:0});
- assert.equal(context.schedule.scheduledDate,original);assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(original)-60000))<1000);assert.equal(match.status,'SCHEDULED');
+ assert.equal(context.schedule.scheduledDate,original);assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(original)-3*60000))<1000);assert.equal(match.status,'SCHEDULED');
+});
+test('lineup milestone stays before the three-minute preparation point even with zero-minute rule deadlines',async()=>{
+ setup();rules.rules.values.lineupSubmissionMinutes=0;rules.rules.values.lineupEditMinutes=0;
+ await changeDemoTime('match','final',{action:'LINEUP',expectedRevision:0,expectedClockVersion:0});
+ const lineupOffset=time.offset_milliseconds;
+ assert(Math.abs(Date.now()+lineupOffset-(Date.parse(context.schedule.scheduledDate)-4*60000))<1000);
+ await changeDemoTime('match','final',{action:'PREMATCH',expectedRevision:1,expectedClockVersion:0});
+ assert(time.offset_milliseconds>lineupOffset);
+ assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(context.schedule.scheduledDate)-3*60000))<1000);
 });
 
 test('pre-match milestones can be switched off and enabled again without changing schedule or lineups',async()=>{

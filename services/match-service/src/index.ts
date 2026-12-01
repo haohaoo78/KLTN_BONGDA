@@ -46,9 +46,9 @@ app.use((req, res, next) => {
 });
 app.use((req, res, next) => {
   const isDisciplineRoute =
-    /^\/(?:cards|suspensions|complaints|disciplinary-decisions)(?:\/|$)/.test(req.path) ||
+    /^\/(?:cards|suspensions|complaints|complaint-appeals|disciplinary-decisions)(?:\/|$)/.test(req.path) ||
     /^\/players\/[^/]+\/tournaments\/[^/]+\/suspension(?:\/|$)/.test(req.path) ||
-    /^\/tournaments\/[^/]+\/(?:cards|suspensions|complaints)(?:\/|$)/.test(req.path);
+    /^\/tournaments\/[^/]+\/(?:cards|suspensions|complaints|complaint-appeals)(?:\/|$)/.test(req.path);
   if (isDisciplineRoute) {
     disciplineRoutes(req, res, next);
     return;

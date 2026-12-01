@@ -10,6 +10,7 @@ import { clockAccrued,type ClockRow } from "../repositories/matchClockRepository
 import { publishMatchUpdate } from "../realtime/matchRealtime";
 import { complaintDeadline } from "./complaintDeadlineService";
 import { getPool as getDisciplinePool } from "../discipline/lib/db";
+import { notifyMatchCaptains } from "./matchPreparationNotification";
 
 const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
 export type DemoTimeAction = "ENABLE"|"DISABLE"|keyof typeof labels;
@@ -47,6 +48,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
   if(organizerDeadline&&!deadlineAction)throw new AppError(403,"BTC không điều khiển thời gian tác nghiệp của trọng tài.","FORBIDDEN");
   if(!organizerDeadline)await assertOperationActor(context,actorId,"FINALIZE");
   const client=await getPool().connect();
+   let preparationNotice: { teamIds: string[]; tournamentId: string; revision: number } | null = null;
   try {
    await client.query("BEGIN");
    const match=(await client.query("SELECT * FROM matches WHERE id=$1 FOR UPDATE",[matchId])).rows[0];
@@ -80,7 +82,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
      if(phase!=="NOT_STARTED")throw new AppError(409,"Trận đã bắt đầu; chỉ tiến trong hiệp hiện tại.","DEMO_TIME_PHASE_INVALID");
      const deadlines=[v.lineupSubmissionMinutes,v.lineupEditMinutes].filter((n):n is number=>typeof n==="number");
      // One minute before the actual configured deadline is a test navigation point, never a new deadline.
-     target=input.action==="LINEUP"?kickoff-(Math.max(0,...deadlines)+1)*60000:input.action==="PREMATCH"?kickoff-60000:kickoff;
+     target=input.action==="LINEUP"?kickoff-(Math.max(3,...deadlines)+1)*60000:input.action==="PREMATCH"?kickoff-3*60000:kickoff;
     } else if(input.action==="HALF_TIME_END"){
      if(phase!=="HALF_TIME"||!clock?.phase_started_at||v.halfTimeMinutes==null)throw new AppError(409,"Chưa ở giờ nghỉ hoặc thiếu thời lượng nghỉ trong quy tắc.","DEMO_TIME_PHASE_INVALID");
      target=new Date(clock.phase_started_at).getTime()+Number(v.halfTimeMinutes)*60000;
@@ -95,12 +97,14 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
    }
    const after=(await client.query(`INSERT INTO match_demo_times(match_id,enabled,offset_milliseconds,revision,updated_by) VALUES($1,$2,$3,1,$4)
     ON CONFLICT(match_id) DO UPDATE SET enabled=$2,offset_milliseconds=$3,revision=match_demo_times.revision+1,updated_by=$4,updated_at=NOW() RETURNING *`,[matchId,enabled,offset,actorId])).rows[0];
+    if(input.action==="PREMATCH")preparationNotice={teamIds:[match.home_team_id,match.away_team_id].filter(Boolean),tournamentId:match.tournament_id,revision:after.revision};
    // Invalidate forms opened before a time jump, without applying any clock transition.
    if(clock&&phase!=="NOT_STARTED")await client.query("UPDATE match_clock_states SET version=version+1 WHERE match_id=$1",[matchId]);
    await client.query("INSERT INTO match_demo_time_history(match_id,revision,action,actor_id,before_state,after_state,real_time,effective_time) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[matchId,after.revision,input.action,actorId,before??null,after,realNow,new Date(realNow.getTime()+(enabled?offset:0))]);
    await publishMatchUpdate(client,matchId,"match.demo-time.changed");
    await client.query("COMMIT");
   } catch(error){await client.query("ROLLBACK");throw error;} finally {client.release();}
-  return demoTimeWorkspace(matchId,input.complaintId);
+   const notificationFailures=preparationNotice?await notifyMatchCaptains(preparationNotice.teamIds,matchId,preparationNotice.tournamentId,"Đã đến giờ chuẩn bị trận",`Trận ${matchId} còn 3 phút trước giờ thi đấu. Trọng tài đang kiểm tra đội hình; chỉ điều chỉnh và gửi lại khi trọng tài yêu cầu.`, `demo-preparation:${matchId}:${preparationNotice.revision}`):[];
+   return {...await demoTimeWorkspace(matchId,input.complaintId),notificationFailures};
  });
 }

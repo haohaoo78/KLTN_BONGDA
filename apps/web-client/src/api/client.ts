@@ -51,6 +51,8 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   }
   if (code && (code.startsWith("SQUAD_") || code.startsWith("REFEREE_") || code.startsWith("MATCH_RULES_") || code.startsWith("MATCH_OPERATION_") || code.startsWith("MATCH_LINEUPS_") || code.startsWith("MATCH_KICKOFF_") || code.startsWith("RULES_") || ["INVALID_OPERATION_RULES", "LAW_REFERENCE_REQUIRED", "EXTRA_TIME_NOT_ALLOWED", "EXTRA_TIME_REQUIRED", "SHOOTOUT_NOT_ALLOWED", "FINAL_AUTHORITY_REQUIRED", "PUBLISHED_SCHEDULE_REQUIRED", "PUBLISHED_REFEREE_ASSIGNMENT_REQUIRED"].includes(code)) && message) return message;
   if ((code?.startsWith("REPORT_") || code?.startsWith("DISCIPLINE_") || code?.startsWith("STANDINGS_") || code?.startsWith("CORRECTION_") || code?.startsWith("GROUP_") || code?.startsWith("HEAD_TO_HEAD_") || code?.startsWith("FAIR_PLAY_") || code?.startsWith("QUALIFICATION_")) && message) return message;
+  // An invalid event chain is a business-rule rejection, not a stale version.
+  if ((code === "EVENT_CHAIN_INVALID" || code === "EVENT_PERIOD_EXPIRED") && message) return message;
   if (status === 409) return "Dữ liệu đã thay đổi hoặc bị xung đột. Hãy tải lại rồi thử lại.";
   return message || "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";
 }

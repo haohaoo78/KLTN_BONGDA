@@ -49,6 +49,11 @@ export async function assertCanManageTournament(
   if (response.status === 403) {
     throw new AppError(403, "You are not assigned to manage this tournament", "FORBIDDEN");
   }
+  // Tournament service deliberately conceals tournaments outside this actor's
+  // management scope with 404. Preserve that response instead of reporting an outage.
+  if (response.status === 404) {
+    throw new AppError(404, "Tournament not found", "TOURNAMENT_NOT_FOUND");
+  }
   if (!response.ok) {
     throw new AppError(502, "Tournament authorization could not be verified", "UPSTREAM_ERROR");
   }

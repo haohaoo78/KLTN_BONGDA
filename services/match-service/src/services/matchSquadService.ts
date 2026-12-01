@@ -11,6 +11,7 @@ import { getTournamentScheduleSettings } from "../scheduling/services/scheduling
 import { squadEntries,squadRecord,squadHistory,squadTransaction,replaceSquadEntries,type SquadQuery } from "../repositories/matchSquadRepository";
 import { publishMatchUpdate } from "../realtime/matchRealtime";
 import { validateSquad } from "./matchSquadValidation";
+import { notifyMatchCaptains } from "./matchPreparationNotification";
 import { getPublishedDraw } from "./fixtureGenerationService";
 const signature=(r:EffectiveMatchRules)=>createHash("sha256").update(JSON.stringify(r)).digest("hex");
 const revision=(n:unknown)=>{if(!Number.isInteger(n)||Number(n)<0)throw new AppError(400,"Cần expectedRevision không âm để tránh ghi đè đội hình.","SQUAD_VERSION_REQUIRED");return Number(n);};
@@ -30,6 +31,15 @@ export async function matchRoster(tournamentId:string,teamId:string,matchId:stri
 }
 function teamInMatch(match:any,teamId:string){if(![match.home_team_id,match.away_team_id].includes(teamId))throw new AppError(403,"Đội không tham gia trận này.","SQUAD_TEAM_MISMATCH");}
 function beforeMatch(match:any){if(!["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status))throw new AppError(409,"Trạng thái trận không cho phép chỉnh đội hình trước trận. Trong trận phải dùng sự kiện phù hợp.","SQUAD_MATCH_LOCKED");}
+export function assertSquadTimeWindow(effectiveNow:number,kickoff:number,squad:{status:string;submittedAt:string|null},values:{lineupEditMinutes?:number|null;lineupSubmissionMinutes?:number|null},submit:boolean,confirm:boolean){
+ if(!Number.isFinite(kickoff))throw new AppError(409,"Lịch thi đấu chưa có thời gian hợp lệ.","SQUAD_SCHEDULE_INVALID");
+ const preparationStarted=effectiveNow>=kickoff-3*60000;
+ const correctionRequested=squad.status==="CHANGES_REQUESTED"&&squad.submittedAt!==null;
+ if(preparationStarted&&(!correctionRequested||effectiveNow>=kickoff))throw new AppError(409,"Đã vào thời gian chuẩn bị trận. Chỉ đội hình đã gửi và được trọng tài yêu cầu điều chỉnh mới có thể gửi lại trước giờ thi đấu.","SQUAD_PREPARATION_LOCKED");
+ if(preparationStarted&&!submit)throw new AppError(409,"Trong thời gian chuẩn bị, hãy gửi lại đội hình điều chỉnh để trọng tài kiểm tra; không lưu nháp.","SQUAD_PREPARATION_SUBMIT_REQUIRED");
+ const deadlines=[...(!confirm?[values.lineupEditMinutes]:[]),...(submit?[values.lineupSubmissionMinutes]:[])];
+ if(!preparationStarted&&deadlines.some(deadline=>typeof deadline==="number"&&effectiveNow>kickoff-deadline*60000))throw new AppError(409,"Đã qua hạn đội hình theo điều lệ. Cần xử lý theo thẩm quyền thay đổi sát giờ, không tự bỏ hạn.","SQUAD_DEADLINE_PASSED");
+}
 export async function readTeamSquad(match:any,teamId:string,q:SquadQuery=getPool(),rules?:EffectiveMatchRules){
  teamInMatch(match,teamId);const [record,entries,roster,effective]=await Promise.all([squadRecord(q,match.id,teamId),squadEntries(q,match.id,teamId),matchRoster(match.tournament_id,teamId,match.id,q),rules??getEffectiveMatchRules(match.id,q)]);
  const issues=validateSquad(entries,roster,effective);
@@ -55,9 +65,8 @@ export async function saveSquad(matchId:string,teamId:string,actorId:string,inpu
   const {squad,roster,rules}=await readTeamSquad(m,teamId,c);if(squad.revision!==expected)throw new AppError(409,"Đội hình đã thay đổi ở thiết bị khác. Hãy tải lại trước khi lưu.","SQUAD_VERSION_CONFLICT");
   if(roster.captainId!==actorId)throw new AppError(403,"Bạn không còn là người đại diện hiện tại của đội.","SQUAD_CAPTAIN_CHANGED");
   const v=rules.rules.values,submit=input.submit===true||input.confirm===true;
-  const deadlines=[...(!input.confirm?[v.lineupEditMinutes]:[]),...(submit?[v.lineupSubmissionMinutes]:[])];
   const effectiveNow=(await matchOperationNow(matchId,c)).getTime();
-  if(deadlines.some(deadline=>typeof deadline==="number"&&effectiveNow>Date.parse(context.schedule.scheduledDate)-deadline*60000))throw new AppError(409,"Đã qua hạn đội hình theo điều lệ. Cần xử lý theo thẩm quyền thay đổi sát giờ, không tự bỏ hạn.","SQUAD_DEADLINE_PASSED");
+   assertSquadTimeWindow(effectiveNow,Date.parse(context.schedule.scheduledDate),squad,v,submit,input.confirm===true);
   const parsed=input.confirm?squad.entries:parseSquadEntries(input.entries),entries=input.append?[...squad.entries,...parsed]:parsed,issues=validateSquad(entries,roster,rules,submit);
   if(issues.length)throw new AppError(409,"Đội hình chưa hợp lệ.","SQUAD_INVALID",{issues});
   await replaceSquadEntries(c,matchId,teamId,entries,submit?actorId:null);
@@ -72,15 +81,17 @@ export async function saveSquad(matchId:string,teamId:string,actorId:string,inpu
 export async function reviewSquad(matchId:string,teamId:string,actorId:string,expectedInput:unknown,approve:boolean,note:string){
  if(note.length>2000)throw new AppError(400,"Nội dung kiểm tra tối đa 2000 ký tự.","SQUAD_INVALID");
  const expected=revision(expectedInput);
- return squadTransaction(matchId,async(c,m)=>{teamInMatch(m,teamId);beforeMatch(m);const {squad}=await readTeamSquad(m,teamId,c);if(squad.revision!==expected)throw new AppError(409,"Đội hình vừa thay đổi.","SQUAD_VERSION_CONFLICT");
+  const result=await squadTransaction(matchId,async(c,m)=>{teamInMatch(m,teamId);beforeMatch(m);const {squad}=await readTeamSquad(m,teamId,c);if(squad.revision!==expected)throw new AppError(409,"Đội hình vừa thay đổi.","SQUAD_VERSION_CONFLICT");
   if(approve&&!squad.valid)throw new AppError(409,"Đội trưởng chưa gửi đội hình hợp lệ.","SQUAD_INVALID",{issues:squad.issues});
   if(!approve&&!note.trim())throw new AppError(400,"Cần nêu nội dung phải điều chỉnh.","SQUAD_REASON_REQUIRED");
   if(!squad.revision)throw new AppError(409,"Chưa có bản đội hình để kiểm tra.","SQUAD_NOT_SUBMITTED");
   await c.query("UPDATE match_squads SET revision=revision+1,status=$3,reviewed_by=$4,reviewed_at=CASE WHEN $5 THEN NOW() ELSE NULL END,note=$6,updated_at=NOW() WHERE match_id=$1 AND team_id=$2",[matchId,teamId,approve?"SUBMITTED":"CHANGES_REQUESTED",actorId,approve,note.trim()||null]);
   if(!approve){await c.query("UPDATE lineups SET confirmed_by=NULL,confirmed_at=NULL WHERE match_id=$1 AND team_id=$2",[matchId,teamId]);if(m.status==="LINEUP_CONFIRMED")await c.query("UPDATE matches SET status='SCHEDULED',updated_at=NOW() WHERE id=$1",[matchId]);}
   await squadHistory(c,matchId,teamId,expected+1,approve?"REVIEWED":"CHANGES_REQUESTED",actorId,note,squad);
-  await publishMatchUpdate(c,matchId,"match.lineup.changed");return {revision:expected+1};
+   await publishMatchUpdate(c,matchId,"match.lineup.changed");return {revision:expected+1,tournamentId:m.tournament_id};
  });
+  const notificationFailures=!approve?await notifyMatchCaptains([teamId],matchId,result.tournamentId,"Trọng tài yêu cầu điều chỉnh đội hình",`Trọng tài yêu cầu điều chỉnh đội hình trận ${matchId}: ${note.trim()}. Mở Lịch của đội để sửa và gửi lại trước giờ thi đấu.`,`squad-change:${matchId}:${teamId}:${result.revision}`):[];
+  return {revision:result.revision,notificationFailures};
 }
 export async function preparationIssue(matchId:string,actorId:string,input:{teamId?:string;kind:string;description:string}){
  if(!["TEAM_ABSENT","INSUFFICIENT_PLAYERS","INELIGIBLE_PLAYER","VENUE_UNSAFE","OTHER"].includes(input.kind)||typeof input.description!=="string"||!input.description.trim()||input.description.length>2000)throw new AppError(400,"Cần loại vấn đề và nội dung cụ thể.","SQUAD_ISSUE_INVALID");

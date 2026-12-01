@@ -1,0 +1,56 @@
+{
+  "checks": [
+    "TEAM_CAPTAIN session, navigation and account actions retained",
+    "Captain private team selector and all six areas",
+    "Captain original member forms and unsaved-data guard",
+    "Captain CLB form and member requests use canonical handlers",
+    "Captain team/competition/status filters and six participation tabs",
+    "Captain personal schedule has genuine team and tournament scope",
+    "TEAM_CAPTAIN desktop/tablet/mobile responsiveness",
+    "PLAYER session, navigation and account actions retained",
+    "Player private membership never exposes captain controls"
+  ],
+  "data": [
+    {
+      "role": "TEAM_CAPTAIN",
+      "email": "drawdemo.captain01@football.local",
+      "managedTeams": 1,
+      "registrations": 3
+    },
+    {
+      "role": "PLAYER",
+      "email": "drawdemo.player0001@football.local",
+      "invitations": 3
+    }
+  ],
+  "errors": [],
+  "writes": [],
+  "apiErrors": [
+    {
+      "role": "TEAM_CAPTAIN",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/fixtures/group-standings/public"
+    },
+    {
+      "role": "PLAYER",
+      "status": 409,
+      "path": "/api/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/statistics"
+    }
+  ],
+  "error": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ []\n- [\n-   '—',\n-   '—'\n- ]\n"
+}

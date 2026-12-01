@@ -1,0 +1,80 @@
+{
+  "typecheck": {
+    "command": "pnpm --filter @sfl/web-client typecheck",
+    "exitCode": 0
+  },
+  "tests": {
+    "command": "node --test apps/web-client/scripts/accountNavigation.test.cjs apps/web-client/scripts/actorWorkspaces.test.cjs apps/web-client/scripts/refereePortal.test.cjs",
+    "exitCode": 0,
+    "passed": 52,
+    "failed": 0
+  },
+  "composeConfig": {
+    "command": "docker compose --profile apps config --quiet",
+    "exitCode": 0
+  },
+  "build": {
+    "command": "docker compose --profile apps up --build --no-deps -d web-client",
+    "exitCode": 0,
+    "imageManifest": "sha256:c64478ff11c307ad132d6ef94d0be87dc5590bf97ac4827d2a75ae96d984110e",
+    "imageConfig": "sha256:30e85e5b2d7bec1f3910ce661e51746fa8c223eaa5d7945be1610275671d5769",
+    "warning": "JavaScript chunk exceeds 500 kB"
+  },
+  "httpMatchesContainerSha256": true,
+  "containers": [
+    {
+      "service": "postgres",
+      "state": "running",
+      "health": "healthy",
+      "image": "postgres:16-alpine"
+    },
+    {
+      "service": "redis",
+      "state": "running",
+      "health": "healthy",
+      "image": "redis:7-alpine"
+    },
+    {
+      "service": "api-gateway",
+      "state": "running",
+      "health": "healthy",
+      "image": "student-football-league-api-gateway"
+    },
+    {
+      "service": "auth-service",
+      "state": "running",
+      "health": "healthy",
+      "image": "sha256:15f2d0c9e94c962af39b654959037783bc49c5cfef354ce8d75f70ec06436fb2"
+    },
+    {
+      "service": "match-service",
+      "state": "running",
+      "health": "healthy",
+      "image": "sfl/match-service:local"
+    },
+    {
+      "service": "notification-service",
+      "state": "running",
+      "health": "healthy",
+      "image": "sha256:41742ac384a1b48a1b55176896a9a883969bfc719d0a060b7816d4cc39431e11"
+    },
+    {
+      "service": "organization-service",
+      "state": "running",
+      "health": "healthy",
+      "image": "sha256:8c7d38887a747313ed03f95ae23334bda65c5fca79eb7261636fc1d553eb6f44"
+    },
+    {
+      "service": "tournament-service",
+      "state": "running",
+      "health": "healthy",
+      "image": "sha256:3fb6d144e7bacfec56e0960bda3b24d1e751d42e5422dd928b8ad6f80ecb8b36"
+    },
+    {
+      "service": "web-client",
+      "state": "running",
+      "health": null,
+      "image": "student-football-league-web-client"
+    }
+  ]
+}

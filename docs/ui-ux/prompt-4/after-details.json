@@ -1,0 +1,28 @@
+{
+  "phase": "after",
+  "checks": [
+    "Opening a public team brings its profile into the visible mobile viewport",
+    "Public team icons follow the existing SVG icon set",
+    "Public player profile supports modal focus, Escape and focus restoration",
+    "Public team detail GET failure has retry and reloads the selected team",
+    "VIEWER account profile, email/password and history modals remain accessible without submitting",
+    "VIEWER notification popover supports keyboard close without marking data read",
+    "PLAYER account profile, email/password and history modals remain accessible without submitting",
+    "PLAYER notification popover supports keyboard close without marking data read",
+    "BTC account profile, email/password and history modals remain accessible without submitting",
+    "BTC notification popover supports keyboard close without marking data read",
+    "BTC original create-tournament form opens and closes without changing data"
+  ],
+  "failures": [],
+  "errors": [],
+  "writes": [],
+  "facts": [
+    {
+      "publicTeamTop": 103.78125,
+      "viewport": 844
+    },
+    {
+      "dialogFocused": true
+    }
+  ]
+}

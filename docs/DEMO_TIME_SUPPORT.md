@@ -11,7 +11,7 @@ Triển khai ngày 29/11/2026 trên Docker chính thức tại <http://localhost
 | Mở đăng ký | BTC → Thông tin & điều lệ / Xét duyệt đội | Đưa thời gian nghiệp vụ đến đầu kỳ đăng ký tương lai. Bản nháp vẫn cần nút công bố chính thức; không mở lại kỳ đã hết hạn. |
 | Hết hạn đăng ký | BTC → Xét duyệt đội | Tái sử dụng API `registration-control` / `TEST_CLOSE`, chuyển mốc rồi chạy sweep hết hạn thông thường, giới hạn đúng giải. Không tự duyệt đội hoặc khóa roster. |
 | Đến giờ bốc thăm | Bốc thăm trực tiếp → cạnh Bắt đầu bốc thăm | Đến giờ của phiên đã công bố. Cần roster đã khóa và phiên SCHEDULED; không tự bắt đầu hoặc mở lại phiên đang hoãn. |
-| Đến giờ chuẩn bị | Trọng tài → Trước trận → Chuẩn bị trận đấu | Dùng mốc PREMATCH hiện có, trước kickoff một phút; không xác nhận đội hình hoặc điều kiện sân. Backend hiện không có cổng thời gian riêng cho `canPrepare`; không tạo thêm quy tắc chuẩn bị. |
+| Đến giờ chuẩn bị | Trọng tài → Trước trận → Chuẩn bị trận đấu | Đưa đồng hồ kiểm thử tới 3 phút trước kickoff; không xác nhận đội hình hoặc điều kiện sân. Hai đội trưởng nhận thông báo trong ứng dụng. Đội hình thông thường khóa ở mốc này; đội hình đã gửi chỉ được sửa và gửi lại trước kickoff khi trọng tài yêu cầu điều chỉnh. |
 | Đến giờ thi đấu | Trọng tài → Chi tiết trận / cạnh Bắt đầu trận | Đến kickoff chính thức; trọng tài vẫn phải có phân công, capability, đội hình và điều kiện bắt đầu hợp lệ. |
 | Hết thời gian hiệp đấu | Trọng tài → Điều hành trận → cạnh các nút đồng hồ | Đến thời lượng hiệp hiện tại cộng bù giờ đã công bố; hỗ trợ hiệp chính và hiệp phụ theo bản điều lệ áp dụng. Không tự chuyển hiệp hoặc kết thúc trận. |
 | Hết giờ nghỉ | Trọng tài → Điều hành trận → khi đang HALF_TIME | Đến thời lượng nghỉ đã khai báo. Nút bắt đầu hiệp tiếp theo vẫn là thao tác chính thức. Không tự thêm thời hạn nghỉ hiệp phụ khi nghiệp vụ hiện tại không có. |
@@ -21,6 +21,8 @@ Triển khai ngày 29/11/2026 trên Docker chính thức tại <http://localhost
 **Không thêm nút “Đến ngày kết thúc giải”:** luồng tổng kết hiện tại không kiểm tra ngày kết thúc theo đồng hồ. Nó kiểm tra trận/kết quả/đội vô địch, hồ sơ mở và các cửa sổ khiếu nại/kháng nghị. Thêm điều kiện ngày hoặc nút không có tác dụng sẽ vượt nghiệp vụ hiện có.
 
 Các nút là button nhỏ đặt trong component nghiệp vụ. Panel điều khiển đăng ký Test cũ và panel Demo Mode của trọng tài đã chuyển thành các nút tại vị trí tương ứng; không có menu, trang hoặc workspace Demo mới.
+
+Mốc 3 phút cũng áp dụng khi đồng hồ thực đến thời điểm đó. Hạn gửi/sửa sớm hơn theo điều lệ vẫn được giữ; đội trưởng cần nộp đội hình trước các hạn này. Trong 3 phút chuẩn bị, ngoại lệ sửa chỉ áp dụng cho đội hình đã nộp và bị trọng tài yêu cầu điều chỉnh; đội trưởng phải gửi lại ngay, không lưu nháp. Thông báo yêu cầu điều chỉnh do trọng tài gửi qua luồng thông báo trong ứng dụng, không gửi SMTP. Nếu service thông báo không nhận được, API Demo trả `notificationFailures` để trọng tài biết và báo trực tiếp. Chưa kiểm chứng giao nhận thông báo bằng thao tác thật trên Docker cho một trận cụ thể. Đồng hồ thực đến mốc chuẩn bị tự khóa đội hình trên màn hình; hiện chưa có tác vụ gửi thông báo chủ động khi đội trưởng không mở trang và trọng tài không bấm Demo.
 
 ## Bật/tắt
 

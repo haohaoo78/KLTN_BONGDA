@@ -1,0 +1,9 @@
+{
+  "checks": [
+    "Homepage API failure has retry and recovers real data",
+    "Ranking API failure differs from unpublished state and retry recovers",
+    "Knockout action opens existing detail directly on bracket tab",
+    "Mobile tournament tabs, focus and compact layout"
+  ],
+  "errors": []
+}
