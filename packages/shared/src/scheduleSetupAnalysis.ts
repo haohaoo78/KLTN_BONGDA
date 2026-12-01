@@ -1,4 +1,5 @@
 import type { AutoScheduleConfiguration, DemoFixture, DemoScheduleEntry, DemoScheduleResources, DemoScheduleVenue } from "./schedulingTypes";
+import { DEFAULT_MINIMUM_REST_MINUTES } from "./schedulingTypes";
 import { buildAutomaticSchedulePlan } from "./automaticSchedulePlanner";
 import { getFinalRoundFixturesByGroup, matchPlayMinutes, validateSchedulePlan, validateScheduleResourceConfiguration, venueAvailabilityWindowsForDate } from "./scheduleConstraintValidation";
 
@@ -171,6 +172,20 @@ export function buildScheduleSetupSuggestions(tournament: ScheduleSetupTournamen
     provenance.minimumTeamRestMinutes = existingMeta.minimumTeamRestMinutes?.source === "ORGANIZER_CONFIRMED" ? existingMeta.minimumTeamRestMinutes
       : meta("REGULATION", "Điều lệ hiện hành", "Thời gian nghỉ tối thiểu là ràng buộc bắt buộc.", matches, false);
   } else provenance.minimumTeamRestMinutes ??= meta("SYSTEM_PROPOSED", "Cần BTC xác nhận", "Điều lệ chưa khai báo thời gian nghỉ tối thiểu.", false, true);
+  const stageRest = proposed.minimumTeamRestMinutesByStage ?? {};
+  const suggestedStageRest = Math.max(proposed.minimumTeamRestMinutes, rules?.minimumRestMinutes ?? 0, DEFAULT_MINIMUM_REST_MINUTES);
+  proposed.minimumTeamRestMinutesByStage = {
+    GROUP: stageRest.GROUP ?? suggestedStageRest,
+    KNOCKOUT: stageRest.KNOCKOUT ?? suggestedStageRest,
+  };
+  for (const stage of ["GROUP", "KNOCKOUT"] as const) {
+    const key = `minimumTeamRestMinutesByStage.${stage}`;
+    if (existingMeta[key]?.source === "ORGANIZER_CONFIRMED") continue;
+    const stageMinutes = proposed.minimumTeamRestMinutesByStage[stage] ?? proposed.minimumTeamRestMinutes;
+    provenance[key] = typeof rules?.minimumRestMinutes === "number"
+      ? meta("REGULATION", "Điều lệ hiện hành", `Ngưỡng H3 theo giai đoạn không được thấp hơn ${rules.minimumRestMinutes} phút; BTC có thể đặt mức cao hơn.`, stageMinutes >= rules.minimumRestMinutes, true)
+      : meta("SYSTEM_PROPOSED", "Đề xuất hệ thống · cần xác nhận", "Khuyến nghị nghỉ tối thiểu 48 giờ; có thể cấu hình riêng cho từng giai đoạn.", false, true);
+  }
   if (current.maximumMatchesPerTeamPerDay <= 0 && !btcHasChanged("maximumMatchesPerTeamPerDay")) proposed.maximumMatchesPerTeamPerDay = 1;
   provenance.maximumMatchesPerTeamPerDay ??= meta("SYSTEM_PROPOSED", "Đề xuất an toàn", "Một trận/đội/ngày là giá trị khởi điểm, cần BTC xác nhận theo điều lệ và thời lượng giải.", false, true);
   provenance.travelBufferMinutes ??= meta("SYSTEM_PROPOSED", "Cần dữ liệu địa điểm", "Không có thông tin tuyến đường; khai báo thời gian di chuyển nếu giải dùng nhiều địa điểm.", false, true);
@@ -200,7 +215,12 @@ export function validateScheduleSetupAgainstTournament(tournament: ScheduleSetup
   if (duration && hasGroup && resources.groupTiming.halfMinutes * 2 !== duration) issues.push(`Thời lượng vòng bảng phải giữ ${duration} phút theo điều lệ.`);
   if (duration && hasKnockout && resources.knockoutTiming.halfMinutes * 2 !== duration) issues.push(`Thời lượng knockout phải giữ ${duration} phút theo điều lệ.`);
   const rest = tournament.rules?.minimumRestMinutes;
-  if (typeof rest === "number" && resources.minimumTeamRestMinutes !== rest) issues.push(`Thời gian nghỉ tối thiểu phải giữ ${rest} phút theo điều lệ.`);
+  if (typeof rest === "number") {
+    if (resources.minimumTeamRestMinutesByStage) {
+      if (hasGroup && (resources.minimumTeamRestMinutesByStage.GROUP ?? resources.minimumTeamRestMinutes) < rest) issues.push(`Thời gian nghỉ vòng bảng không được thấp hơn ${rest} phút theo điều lệ.`);
+      if (hasKnockout && (resources.minimumTeamRestMinutesByStage.KNOCKOUT ?? resources.minimumTeamRestMinutes) < rest) issues.push(`Thời gian nghỉ knockout không được thấp hơn ${rest} phút theo điều lệ.`);
+    } else if (resources.minimumTeamRestMinutes !== rest) issues.push(`Thời gian nghỉ tối thiểu phải giữ ${rest} phút theo điều lệ.`);
+  }
   if (hasGroup && (resources.groupTiming.extraTimeReserveMinutes !== 0 || resources.groupTiming.penaltyReserveMinutes !== 0)) issues.push("Vòng bảng không áp dụng dự phòng hiệp phụ hoặc luân lưu.");
   const decision = hasKnockout ? tournament.rules?.knockoutDecisionMethod : undefined;
   if (!decision && (resources.knockoutTiming.extraTimeReserveMinutes !== 0 || resources.knockoutTiming.penaltyReserveMinutes !== 0)) issues.push("Thể thức hoặc điều lệ không áp dụng dự phòng hiệp phụ và luân lưu.");

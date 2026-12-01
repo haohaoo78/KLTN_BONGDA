@@ -609,6 +609,14 @@ export async function runMigrations(): Promise<void> {
           WHERE status='WAITLIST';
         `,
       },
+      {
+        version: 26,
+        name: "default-minimum-team-rest-48-hours",
+        sql: `
+          ALTER TABLE tournament_rules
+            ALTER COLUMN minimum_rest_minutes SET DEFAULT 2880;
+        `,
+      },
     ];
     const client = await pool.connect();
     try {

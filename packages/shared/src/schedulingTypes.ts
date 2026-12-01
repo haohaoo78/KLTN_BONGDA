@@ -1,6 +1,8 @@
 /** Scheduling domain contracts shared by the web client and Match Service.
  * Persistence mode may differ, but validation and planning use these exact shapes.
  */
+export const DEFAULT_MINIMUM_REST_MINUTES = 2_880;
+
 export type DemoFixture = {
   id: string;
   stage: "GROUP" | "KNOCKOUT";
@@ -50,6 +52,7 @@ export type DemoScheduleResources = {
   officialCompetitionStartDate?: string; officialCompetitionEndDate?: string;
   blockedDates: string[]; groupTiming: DemoMatchTimingProfile; knockoutTiming: DemoMatchTimingProfile;
   minimumTeamRestMinutes: number; maximumMatchesPerTeamPerDay: number; travelBufferMinutes: number;
+  minimumTeamRestMinutesByStage?: Partial<Record<"GROUP" | "KNOCKOUT", number>>;
   venues: DemoScheduleVenue[]; locations?: DemoScheduleLocation[]; availabilityProfiles?: DemoScheduleAvailabilityProfile[];
   setupProvenance?: Record<string, ScheduleSettingProvenance>;
   setupRegulationVersion?: number | null;
@@ -62,6 +65,17 @@ export type DemoScheduleResources = {
   maximumRoundsPerDayRequired?: boolean; sameVenueAcrossRoundRequired?: boolean;
   rotateTimeSlotsRequired?: boolean; maximumKnockoutRestDifferenceRequired?: boolean;
 };
+export function minimumTeamRestForStage(resources: Pick<DemoScheduleResources, "minimumTeamRestMinutes" | "minimumTeamRestMinutesByStage">, stage: DemoFixture["stage"]): number {
+  const stageMinutes = resources.minimumTeamRestMinutesByStage?.[stage];
+  return Number.isFinite(stageMinutes) ? Math.max(0, stageMinutes ?? 0) : Math.max(0, resources.minimumTeamRestMinutes);
+}
+export function requiredTeamRestMinutes(
+  resources: Pick<DemoScheduleResources, "minimumTeamRestMinutes" | "minimumTeamRestMinutesByStage">,
+  previousStage: DemoFixture["stage"],
+  currentStage: DemoFixture["stage"],
+): number {
+  return Math.max(minimumTeamRestForStage(resources, previousStage), minimumTeamRestForStage(resources, currentStage));
+}
 export type AutoScheduleObjective = "MINIMIZE_CHANGES" | "COMPLETION" | "REST" | "FAIRNESS" | "TRAVEL" | "VENUE_USE" | "BRANCH_REST" | "CENTRAL_VENUE";
 export type AutoScheduleScope = { phase: "ALL" | "GROUP" | "KNOCKOUT"; groups: string[]; rounds: string[]; onlyUnscheduled: boolean; legs?: number[]; fixtureIds?: string[]; dateRange?: { start: string; end: string } };
 export type AutoScheduleConfiguration = { scope: AutoScheduleScope; objectives: AutoScheduleObjective[]; maxRuntimeMs: number };

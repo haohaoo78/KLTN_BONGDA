@@ -1,4 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_MINIMUM_REST_MINUTES } from "../../../../packages/shared/src/schedulingTypes";
 import { getDrawManagement, type DrawCandidate } from "../api/competition";
 import { useDialog } from "./DialogProvider";
 import { DrawDemoFixtureWorkspace } from "./DrawDemoFixtureWorkspace";
@@ -9,7 +10,7 @@ import {
   type ScheduleSettingProvenance,
   type DemoRefereeAssignment, type DemoRefereeResourceState, type DrawTestState,
 } from "../utils/drawTestStorage";
-import { getFinalRoundClusterOptions, getFinalRoundFixturesByGroup, getScheduleObjectiveWarnings, getScheduleStatistics, matchPlayMinutes, validateSchedulePlan, venueOccupiedMinutes, type ManualScheduleCandidate, type ScheduleConstraintIssue } from "../utils/scheduleConstraintValidation";
+import { getFinalRoundClusterOptions, getFinalRoundFixturesByGroup, getManualScheduleCandidates, getScheduleObjectiveWarnings, getScheduleStatistics, matchPlayMinutes, validateSchedulePlan, venueOccupiedMinutes, type ManualScheduleCandidate, type ScheduleConstraintIssue } from "../utils/scheduleConstraintValidation";
 import { DrawDemoScheduleSettingsPanel } from "./DrawDemoScheduleSettingsPanel";
 import { DrawDemoAutomaticSchedulePanel, defaultAutoScheduleConfiguration } from "./DrawDemoAutomaticSchedulePanel";
 import { MAX_AUTOMATIC_SCHEDULE_RUNTIME_MS, automaticScheduleBaseSignature, type AutomaticSchedulePlan } from "../utils/automaticSchedulePlanner";
@@ -34,6 +35,7 @@ export type OfficialSchedulingBridge = {
   state: DrawTestState;
   diagramVersion: string;
   commit: (step5: DemoStep5State) => Promise<DrawTestState>;
+  updatePublishedEntry: (fixtureId: string, scheduledAt: string, venueCode: string, reason: string) => Promise<DrawTestState>;
   request: <T>(action: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
   publish: () => Promise<DrawTestState>;
 };
@@ -55,6 +57,65 @@ function setSettingValue(resources: DemoScheduleResources, key: string, value: u
   if (!tail.length) return { ...resources, [head]: value } as DemoScheduleResources;
   const current = (resources as unknown as Record<string, unknown>)[head];
   return { ...resources, [head]: { ...(current && typeof current === "object" ? current as Record<string, unknown> : {}), [tail[0]]: value } } as DemoScheduleResources;
+}
+
+function dateAfter(date: string, days: number): string {
+  const value = new Date(`${date}T12:00:00`);
+  value.setDate(value.getDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+function sampleScheduleResources(
+  current: DemoScheduleResources,
+  pitchType: 5 | 7 | 11,
+  tournamentStart: string,
+  tournamentEnd: string,
+): DemoScheduleResources {
+  const fallbackStart = dateAfter(new Date().toISOString().slice(0, 10), 7);
+  const competitionStartDate = current.competitionStartDate || tournamentStart || fallbackStart;
+  const candidateEnd = current.competitionEndDate || tournamentEnd || dateAfter(competitionStartDate, 30);
+  const competitionEndDate = candidateEnd >= competitionStartDate ? candidateEnd : dateAfter(competitionStartDate, 30);
+  const weekdays = current.allowedWeekdays.length ? current.allowedWeekdays : [0, 1, 2, 3, 4, 5, 6];
+  const windows = [
+    { id: "sample-morning", start: "08:00", end: "12:00" },
+    { id: "sample-afternoon", start: "13:00", end: "22:00" },
+  ];
+  const locations = [
+    { id: "sample-location-q7", name: "Cụm sân Quận 7", address: "Đường Nguyễn Văn Linh, Quận 7, TP. Hồ Chí Minh" },
+    { id: "sample-location-tb", name: "Cụm sân Tân Bình", address: "Đường Cộng Hòa, Quận Tân Bình, TP. Hồ Chí Minh" },
+  ];
+  const availabilityProfile = {
+    id: "sample-weekly-availability",
+    name: "Khung giờ mẫu · cả tuần",
+    weekdays,
+    availableFrom: "08:00",
+    availableTo: "22:00",
+    availableSlots: windows,
+    unavailablePeriods: [],
+    availabilityConfirmed: true,
+  };
+  const venues: DemoScheduleResources["venues"] = [
+    { id: "sample-pitch-q7-01", code: "SAMPLE-Q7-01", name: `Sân ${pitchType} người Riverside 01`, location: locations[0].address, pitchType, active: true, weekdays, availableFrom: "08:00", availableTo: "22:00", availableSlots: windows, turnaroundMinutes: 15, unavailablePeriods: [], availabilityStartDate: competitionStartDate, availabilityEndDate: competitionEndDate, locationId: locations[0].id, availabilityProfileId: availabilityProfile.id, availabilityConfirmed: true, central: true, preferredStages: ["GROUP", "KNOCKOUT"], travelZone: "South" },
+    { id: "sample-pitch-q7-02", code: "SAMPLE-Q7-02", name: `Sân ${pitchType} người Riverside 02`, location: locations[0].address, pitchType, active: true, weekdays, availableFrom: "08:00", availableTo: "22:00", availableSlots: windows, turnaroundMinutes: 20, unavailablePeriods: [], availabilityStartDate: competitionStartDate, availabilityEndDate: competitionEndDate, locationId: locations[0].id, availabilityProfileId: availabilityProfile.id, availabilityConfirmed: true, central: true, preferredStages: ["GROUP"], travelZone: "South" },
+    { id: "sample-pitch-tb-01", code: "SAMPLE-TB-01", name: `Sân ${pitchType} người Tân Bình`, location: locations[1].address, pitchType, active: true, weekdays, availableFrom: "08:00", availableTo: "22:00", availableSlots: windows, turnaroundMinutes: 15, unavailablePeriods: [], availabilityStartDate: competitionStartDate, availabilityEndDate: competitionEndDate, locationId: locations[1].id, availabilityProfileId: availabilityProfile.id, availabilityConfirmed: true, central: false, preferredStages: ["KNOCKOUT"], travelZone: "West" },
+  ];
+  const setupProvenance = Object.fromEntries(Object.entries(current.setupProvenance ?? {}).map(([key, setting]) => [
+    key,
+    setting.source === "REGULATION" && !setting.adjustable
+      ? setting
+      : { ...setting, source: "ORGANIZER_CONFIRMED" as const, sourceLabel: "Dữ liệu mẫu kiểm thử", explanation: "Giá trị mẫu chỉ dùng trong snapshot development riêng.", confirmed: true },
+  ]));
+  return {
+    ...current,
+    competitionStartDate,
+    competitionEndDate,
+    allowedWeekdays: weekdays,
+    slots: current.slots.length ? current.slots : [{ id: "sample-day", label: "Khung giờ thi đấu", start: "08:00", end: "22:00" }],
+    venues,
+    locations: [...(current.locations ?? []), ...locations],
+    availabilityProfiles: [...(current.availabilityProfiles ?? []), availabilityProfile],
+    setupProvenance,
+  };
 }
 
 function upgradeSetupProvenance(resources: DemoScheduleResources, defaults: Partial<DemoScheduleResources>): DemoScheduleResources {
@@ -99,7 +160,7 @@ function upgradeSetupProvenance(resources: DemoScheduleResources, defaults: Part
 }
 
 export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, operatorName, onNotice, onGoToTournamentInfo, startDate, endDate, footballFormat = 7, competitionFormat = "ROUND_ROBIN", regulation, official }: Props) {
-  const { confirm } = useDialog();
+  const { confirm, prompt } = useDialog();
   const [state, setState] = useState(() => official?.state ?? legacyReadDrawState(tournamentId));
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -149,6 +210,8 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({ date: "", venue: "", scheduledAt: "", notes: "" });
   const [saveError, setSaveError] = useState("");
+  const [publishedEditReason, setPublishedEditReason] = useState("");
+  const [unlockingPublishedSchedule, setUnlockingPublishedSchedule] = useState(false);
   const [clusterGroup, setClusterGroup] = useState("");
   const [clusterChoiceKey, setClusterChoiceKey] = useState("");
   const [showStats, setShowStats] = useState(false);
@@ -169,7 +232,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
     if (official) { updateOfficialState(official.state); return; }
     return subscribeDrawTestState(tournamentId, () => setState(legacyReadDrawState(tournamentId)));
   }, [tournamentId, official?.state]);
-  useEffect(() => { if (settingsSection) setActiveStage(settingsSection === "venues" ? 1 : 2); }, [settingsSection]);
+  useEffect(() => { if (settingsSection) setActiveStage(settingsSection === "venues" ? 2 : 1); }, [settingsSection]);
   useEffect(() => {
     let active = true;
     setTeamsLoadError("");
@@ -214,17 +277,19 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
     const regulationExtraTime = usesExtraTime
       ? settingSource("REGULATION", "Điều lệ hiện hành", "Dự phòng hiệp phụ theo điều lệ đã công bố.", true, false)
       : settingSource("REGULATION", "Điều lệ hiện hành", "Phương thức phân định không áp dụng hiệp phụ; dự phòng hiệp phụ bằng 0.", true, false);
-    const minimumRest = Math.max(30, regulation?.minimumRestMinutes ?? 30);
-    const timing = { halfMinutes, halftimeBreakMinutes: 10, preparationBeforeMinutes: 15, transitionAfterMinutes: 15, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 0 };
+    const minimumRest = Math.max(30, regulation?.minimumRestMinutes ?? DEFAULT_MINIMUM_REST_MINUTES);
+    const suggestedMinimumRest = Math.max(minimumRest, DEFAULT_MINIMUM_REST_MINUTES);
+    const timing = { halfMinutes, halftimeBreakMinutes: 15, preparationBeforeMinutes: 15, transitionAfterMinutes: 15, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 0 };
     const startSlot = startTime < endTime ? [{ id: "system-proposed-daytime", label: "Khung đề xuất", start: startTime, end: endTime }] : [];
     const officialSlots = Boolean(regulation?.competitionConfig?.schedulingStartTime && regulation.competitionConfig.schedulingEndTime);
     return {
       competitionStartDate: startDate?.slice(0, 10) ?? "", competitionEndDate: endDate?.slice(0, 10) ?? "",
       officialCompetitionStartDate: startDate?.slice(0, 10) ?? "", officialCompetitionEndDate: endDate?.slice(0, 10) ?? "",
       allowedWeekdays: [0, 1, 2, 3, 4, 5, 6], slots: startSlot, minimumTeamRestMinutes: minimumRest,
+      minimumTeamRestMinutesByStage: { GROUP: suggestedMinimumRest, KNOCKOUT: suggestedMinimumRest },
       maximumMatchesPerTeamPerDay: 1, travelBufferMinutes: 30,
       groupTiming: { ...timing },
-      knockoutTiming: { ...timing, extraTimeReserveMinutes: usesExtraTime ? regulation?.extraTimeMinutes ?? 0 : 0, penaltyReserveMinutes: usesPenalties ? 15 : 0 },
+      knockoutTiming: { ...timing, extraTimeReserveMinutes: usesExtraTime ? regulation?.extraTimeMinutes ?? 0 : 0, penaltyReserveMinutes: usesPenalties ? Math.max(0, 30 - (usesExtraTime ? regulation?.extraTimeMinutes ?? 0 : 0)) : 0 },
       venues: [], locations: [], availabilityProfiles: [],
       setupProvenance: {
         competitionStartDate: settingSource("CALCULATED", "Thời gian giải", "Kế thừa từ ngày bắt đầu đã cấu hình cho giải.", true, false),
@@ -233,7 +298,9 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
         slots: officialSlots
           ? settingSource("REGULATION", "Điều lệ hiện hành", `Khung giờ ${startTime}–${endTime} lấy từ điều lệ đã công bố.`, true, false)
           : suggested("Đề xuất hệ thống · cần xác nhận", "Nếu điều lệ chưa quy định, hệ thống đề xuất khung giờ 08:00–22:00."),
-        minimumTeamRestMinutes: regulation?.minimumRestMinutes ? settingSource("REGULATION", "Điều lệ", "Giá trị được lấy từ điều lệ hiện hành.", true, false) : suggested("Đề xuất hệ thống · cần xác nhận", "Khuyến nghị tối thiểu 30 phút; điều lệ hiện hành chưa quy định thời gian nghỉ cụ thể."),
+        minimumTeamRestMinutes: regulation?.minimumRestMinutes ? settingSource("REGULATION", "Điều lệ", "Giá trị được lấy từ điều lệ hiện hành.", true, false) : suggested("Đề xuất hệ thống · cần xác nhận", "Khuyến nghị tối thiểu 48 giờ; điều lệ hiện hành chưa quy định thời gian nghỉ cụ thể."),
+        "minimumTeamRestMinutesByStage.GROUP": regulation?.minimumRestMinutes ? settingSource("REGULATION", "Điều lệ", "Ngưỡng H3 theo điều lệ; BTC chỉ được tăng ngưỡng này.", true, true) : suggested("Đề xuất hệ thống · cần xác nhận", "Khuyến nghị nghỉ tối thiểu 48 giờ trong vòng bảng."),
+        "minimumTeamRestMinutesByStage.KNOCKOUT": regulation?.minimumRestMinutes ? settingSource("REGULATION", "Điều lệ", "Ngưỡng H3 theo điều lệ; BTC chỉ được tăng ngưỡng này.", true, true) : suggested("Đề xuất hệ thống · cần xác nhận", "Khuyến nghị nghỉ tối thiểu 48 giờ ở Knockout."),
         maximumMatchesPerTeamPerDay: suggested("Đề xuất hệ thống · cần xác nhận", "Giới hạn mặc định một trận mỗi đội mỗi ngày."),
         travelBufferMinutes: suggested("Đề xuất hệ thống · cần xác nhận", "Dự phòng 30 phút khi đổi địa điểm; BTC cần xác nhận theo khoảng cách thực tế."),
         "groupTiming.halfMinutes": regulationTiming,
@@ -273,6 +340,10 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
   }, [rawResources, defaults, Boolean(official), mode, fixtures, step5.scheduleByFixture, step5.schedulePublishedAt, step5.publishedAt, tournamentId, tournamentName, startDate, endDate, footballFormat, competitionFormat, regulation]);
   const autoPreview = step5.autoPreview ?? null;
   const isSchedulePublished = Boolean(step5.schedulePublishedAt || step5.publishedAt);
+  const canEditPublished = Boolean(official && isSchedulePublished && publishedEditReason.length >= 10);
+  const hasSavedDemoSchedule = Object.values(step5.scheduleByFixture).some((entry) => Boolean(entry?.scheduledAt && entry.venue));
+  const canLoadSampleData = Boolean(import.meta.env.DEV && mode === "schedule" && !official && !isSchedulePublished
+    && !staleStep5Snapshot && resources.venues.length === 0 && !hasSavedDemoSchedule && !autoPreview);
   useEffect(() => {
     if (mode === "schedule" && isSchedulePublished) setActiveStage(4);
   }, [isSchedulePublished, mode]);
@@ -297,7 +368,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
   const refereePublishedIds = new Set(step5.refereePublishedFixtureIds ?? []);
   const publishedRefereeAssignments = step5.publishedRefereeAssignmentsByFixture ?? {};
   const currentEntry = selectedFixture ? (tab === "referees" && isSchedulePublished ? officialSchedule[selectedFixture.id] : visibleEntries[selectedFixture.id]) ?? emptyEntry() : null;
-  const selectedDraftIsDirty = Boolean(selectedFixture && currentEntry && editing && !currentEntry.locked && (
+  const selectedDraftIsDirty = Boolean(selectedFixture && currentEntry && editing && (!currentEntry.locked || canEditPublished) && (
     draft.date !== (currentEntry.scheduledAt?.slice(0, 10) ?? "")
     || draft.scheduledAt !== (currentEntry.scheduledAt ?? "")
     || draft.venue !== (currentEntry.venue ?? "")
@@ -526,9 +597,9 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
   function selectFixture(fixture: DemoFixture) {
     setSelectedFixture(fixture);
     const existing = visibleEntries[fixture.id] ?? step5.scheduleByFixture[fixture.id];
-    if (mode === "schedule" && activeStage === 3 && !isPublished) {
+    if (mode === "schedule" && activeStage === 3 && (!isPublished || canEditPublished)) {
       setMethod("MANUAL");
-      setEditing(!staleStep5Snapshot && !existing?.locked);
+      setEditing(!staleStep5Snapshot && (!existing?.locked || canEditPublished));
     }
   }
 
@@ -667,8 +738,36 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
     return work();
   }
 
+  async function unlockPublishedScheduleEditing() {
+    if (!official || !isSchedulePublished || unlockingPublishedSchedule) return;
+    const reason = await prompt({
+      title: "Mở khóa chỉnh sửa lịch đã công bố?",
+      description: "Lịch vẫn giữ trạng thái Đã công bố. Mỗi thay đổi ngày, giờ hoặc sân sẽ được lưu vào lịch sử thay đổi cùng lý do và có thể gửi thông báo tới các bên liên quan.",
+      label: "Lý do điều chỉnh (tối thiểu 10 ký tự)",
+      placeholder: "Ví dụ: Sân thi đấu được yêu cầu bảo trì đột xuất",
+      confirmLabel: "Xác nhận mở khóa",
+      danger: true,
+    });
+    if (reason === null) return;
+    if (reason.trim().length < 10) {
+      setSaveError("Lý do chỉnh sửa lịch đã công bố cần ít nhất 10 ký tự.");
+      return;
+    }
+    setUnlockingPublishedSchedule(true);
+    setSaveError("");
+    try {
+      setPublishedEditReason(reason.trim());
+      setTab("schedule");
+      setActiveStage(3);
+      setSelectedFixture(null);
+      onNotice?.("Đã mở quyền chỉnh sửa có kiểm soát. Lịch vẫn được công bố; từng thay đổi sẽ được ghi lịch sử.");
+    } finally {
+      setUnlockingPublishedSchedule(false);
+    }
+  }
+
   async function saveManualEntry(lockAfterSave = false) {
-    if (!selectedFixture || !selectedChoice || isPublished || staleStep5Snapshot) return;
+    if (!selectedFixture || !selectedChoice || isPublished && !canEditPublished || staleStep5Snapshot) return;
     if (!formatMatchesDiagram) { setSaveError(formatMismatchText); return; }
     setSaveError("");
     await withLocalScheduleLock(async () => {
@@ -676,7 +775,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
       const latestKey = demoDiagramSnapshotKey(latest);
       const latestStep5 = latest.step5;
       if (latestKey !== snapshotKey || latestStep5?.diagramSnapshotKey !== snapshotKey) { setSaveError("Sơ đồ hoặc bản nháp đã thay đổi ở tab khác. Hãy tải lại lựa chọn trước khi lưu."); return; }
-       if (latestStep5.schedulePublishedAt || latestStep5.publishedAt) { setSaveError("Lịch đã được công bố ở tab khác và hiện chỉ đọc."); return; }
+       if ((latestStep5.schedulePublishedAt || latestStep5.publishedAt) && !canEditPublished) { setSaveError("Lịch đã được công bố ở tab khác và hiện chỉ đọc."); return; }
       const latestFixture = latest.fixtures.find((fixture) => fixture.id === selectedFixture.id);
       if (!latestFixture) { setSaveError("Trận không còn thuộc phiên bản sơ đồ hiện tại."); return; }
        const currentPreview = latestStep5.autoPreview;
@@ -701,7 +800,13 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
       try { issues = (await validateOnMatchService(latest.fixtures.filter((fixture) => !fixture.bye), validationEntries, latestStep5.resources ?? resources)).issues; }
       catch (error) { setSaveError(error instanceof Error ? error.message : "Match Service không kiểm tra được lịch."); return; }
       if (issues.length) { setSaveError(issues.map((issue) => issue.message).join(" ")); return; }
-      if (editingSimulation && currentPreview) {
+      if (isPublished) {
+        if (!official || !canEditPublished) { setSaveError("Lịch đã công bố cần được mở khóa bằng lý do trước khi chỉnh sửa."); return; }
+        try {
+          const updated = await official.updatePublishedEntry(selectedFixture.id, freshChoice.scheduledAt, freshChoice.venue.code, publishedEditReason);
+          updateOfficialState(updated);
+        } catch (error) { setSaveError(error instanceof Error ? error.message : "Không thể lưu thay đổi lịch đã công bố."); return; }
+      } else if (editingSimulation && currentPreview) {
         try {
           await commitScheduleTestState(tournamentId, { ...latestStep5,
             autoPreview: { ...currentPreview, proposedEntries: { ...currentPreview.proposedEntries, [selectedFixture.id]: nextEntry } },
@@ -713,7 +818,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
         catch (error) { setSaveError(error instanceof Error ? error.message : "Không thể lưu lịch lên Match Service."); return; }
       }
       setEditing(false);
-      onNotice?.(editingSimulation ? `Đã điều chỉnh lịch giả lập ${selectedFixture.id}; đề xuất vẫn được đánh dấu để BTC rà soát.` : lockAfterSave ? `Đã lưu và khóa lịch ${selectedFixture.id} sau khi Match Service xác minh.` : `Đã lưu lịch ${selectedFixture.id} vào bản nháp; sơ đồ đã cập nhật.`);
+      onNotice?.(isPublished ? `Đã cập nhật lịch ${selectedFixture.id}; trạng thái công bố được giữ nguyên và thay đổi đã được ghi lịch sử.` : editingSimulation ? `Đã điều chỉnh lịch giả lập ${selectedFixture.id}; đề xuất vẫn được đánh dấu để BTC rà soát.` : lockAfterSave ? `Đã lưu và khóa lịch ${selectedFixture.id} sau khi Match Service xác minh.` : `Đã lưu lịch ${selectedFixture.id} vào bản nháp; sơ đồ đã cập nhật.`);
     }).catch((error: unknown) => { setSaveError(error instanceof Error ? error.message : "Không thể lưu lịch trên Match Service."); });
   }
 
@@ -987,6 +1092,56 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
         ? "Đã kiểm tra và lưu snapshot địa điểm, sân, khả dụng cùng các ràng buộc."
         : "Đã lưu snapshot địa điểm, sân, khả dụng và thiết lập vào Match Service. Sẽ kiểm tra ảnh hưởng trước khi lập lịch.");
     return true;
+  }
+
+  async function loadSampleScheduleData() {
+    if (!canLoadSampleData) return;
+    if (!await confirm({
+      title: "Nạp dữ liệu mẫu vào snapshot kiểm thử?",
+      description: "Sẽ thêm 3 sân mẫu và tối đa 3 lịch hợp lệ cho fixture kiểm thử hiện có vào snapshot development riêng. Không tạo fixture, không thay đổi lịch chính thức hoặc database danh mục sân. Chỉ khả dụng khi snapshot chưa có sân hay lịch.",
+      confirmLabel: "Nạp dữ liệu mẫu",
+    })) return;
+    const latest = readDrawTestState(tournamentId);
+    const latestStep5 = latest.step5;
+    if (official || latestStep5?.diagramSnapshotKey !== snapshotKey
+      || latestStep5.schedulePublishedAt || latestStep5.publishedAt
+      || latestStep5.resources?.venues.length
+      || Object.values(latestStep5.scheduleByFixture).some((entry) => Boolean(entry?.scheduledAt && entry.venue))
+      || latestStep5.autoPreview) {
+      setSaveError("Snapshot đã thay đổi hoặc không còn trống; dữ liệu mẫu chưa được áp dụng.");
+      return;
+    }
+    setSaveError("");
+    try {
+      const sampleResources = sampleScheduleResources(resources, footballFormat, startDate?.slice(0, 10) ?? "", endDate?.slice(0, 10) ?? "");
+      const sampleEntries: Record<string, DemoScheduleEntry> = {};
+      const sampleFixtures = [
+        ...latest.fixtures.filter((fixture) => !fixture.bye && fixture.stage === "GROUP"),
+        ...latest.fixtures.filter((fixture) => !fixture.bye && fixture.stage === "KNOCKOUT" && !fixture.homeSource && !fixture.awaySource),
+      ].slice(0, 3);
+      for (const fixture of sampleFixtures) {
+        const candidate = getManualScheduleCandidates(fixture, latest.fixtures.filter((item) => !item.bye), sampleEntries, sampleResources, footballFormat)[0];
+        if (!candidate) continue;
+        sampleEntries[fixture.id] = {
+          ...emptyEntry(),
+          scheduledAt: candidate.scheduledAt,
+          durationMinutes: matchPlayMinutes(fixture, sampleResources),
+          venue: candidate.venue.code,
+          slotId: candidate.slotId,
+        };
+      }
+      await commitScheduleTestState(tournamentId, {
+        ...latestStep5,
+        resources: sampleResources,
+        scheduleByFixture: { ...latestStep5.scheduleByFixture, ...sampleEntries },
+        resourceChangeAcknowledgement: undefined,
+      });
+      setActiveStage(2);
+      setSettingsSection("venues");
+      onNotice?.(`Đã nạp 3 sân mẫu và ${Object.keys(sampleEntries).length} lịch hợp lệ vào snapshot development. Fixture và lịch chính thức không bị thay đổi.`);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Không thể nạp dữ liệu mẫu vào snapshot kiểm thử.");
+    }
   }
 
   async function resetStep5() {
@@ -1520,6 +1675,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
         {currentEntry.scheduledAt && currentEntry.venue ? <><strong>{new Date(currentEntry.scheduledAt).toLocaleDateString("vi-VN")}</strong><span>{timeLabel(currentEntry.scheduledAt)}–{timeLabel(new Date(new Date(currentEntry.scheduledAt).getTime() + matchPlayDuration(selectedFixture) * 60000).toISOString())}</span><span>{venueName(selectedFixture.id, currentEntry)}</span><small>{matchPlayDuration(selectedFixture)} phút thi đấu · {occupiedDuration(selectedFixture, currentEntry.venue)} phút sân bị chiếm dụng</small></> : <p>Trận chưa có lịch đã lưu. Quay lại Công đoạn 3 để điều chỉnh.</p>}
         <small>Đang ở chế độ rà soát. Chỉnh sửa thực hiện tại Công đoạn 3.</small>
       </div>;
+      const editingBlocked = staleStep5Snapshot || isPublished && !canEditPublished || currentEntry.locked && !canEditPublished;
       if (currentEntry.scheduledAt && currentEntry.venue && !editing) return <div className="step5-ws-schedule-summary">
         <span className={`step5-ws-status ${currentEntry.locked ? "is-locked" : "is-scheduled"}`}>{currentEntry.locked ? "Đã khóa lịch" : "Lịch trong bản nháp"}</span>
         <strong>{new Date(currentEntry.scheduledAt).toLocaleDateString("vi-VN")}</strong>
@@ -1527,23 +1683,23 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
         <span>{selectedVenue?.name ?? currentEntry.venue} · {selectedVenue?.location ?? ""}</span>
         <small>{matchPlayDuration(selectedFixture)} phút thi đấu · {occupiedDuration(selectedFixture, currentEntry.venue)} phút sân bị chiếm dụng</small>
         {currentEntry.notes ? <small>Ghi chú: {currentEntry.notes}</small> : null}
-        <div className="step5-ws-drawer-actions"><button type="button" className="button button-secondary" disabled={currentEntry.locked || isPublished || staleStep5Snapshot} onClick={() => { setDraft({ date: currentEntry.scheduledAt.slice(0, 10), venue: currentEntry.venue, scheduledAt: currentEntry.scheduledAt, notes: currentEntry.notes }); setEditing(true); }}>Chỉnh sửa</button><button type="button" className="button button-secondary" disabled={isPublished || staleStep5Snapshot} onClick={() => void toggleLock()}>{currentEntry.locked ? "Mở khóa" : "Khóa lịch"}</button><button type="button" className="button button-danger" disabled={currentEntry.locked || isPublished || staleStep5Snapshot} onClick={() => void deleteSchedule()}>Xóa lịch</button></div>
+        <div className="step5-ws-drawer-actions"><button type="button" className="button button-secondary" disabled={editingBlocked} onClick={() => { setDraft({ date: currentEntry.scheduledAt.slice(0, 10), venue: currentEntry.venue, scheduledAt: currentEntry.scheduledAt, notes: currentEntry.notes }); setEditing(true); }}>{isPublished ? "Chỉnh sửa lịch đã công bố" : "Chỉnh sửa"}</button><button type="button" className="button button-secondary" disabled={isPublished || staleStep5Snapshot} onClick={() => void toggleLock()}>{currentEntry.locked ? "Mở khóa" : "Khóa lịch"}</button><button type="button" className="button button-danger" disabled={currentEntry.locked || isPublished || staleStep5Snapshot} onClick={() => void deleteSchedule()}>Xóa lịch</button></div>
       </div>;
       return <div className="step5-ws-schedule-edit-form">
         <div className="step5-duration-breakdown"><strong>Thời lượng dự kiến</strong><span>{matchPlayDuration(selectedFixture)} phút thi đấu · {occupiedDuration(selectedFixture, draft.venue || currentEntry.venue)} phút chiếm dụng</span></div>
-        {recommendedCandidate ? (() => { const parts = occupancyParts(selectedFixture, recommendedCandidate.venue.code); return <section className="step5-ws-recommendation" aria-label="Phương án hệ thống đề xuất"><div><span className="step5-ws-status is-recommended">Phương án ưu tiên · hợp lệ</span><strong>{new Date(`${recommendedCandidate.date}T12:00:00`).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "long" })} · {timeLabel(recommendedCandidate.scheduledAt)}–{recommendedCandidate.endAt}</strong><span>{recommendedCandidate.venue.name} · {recommendedCandidate.venue.location}</span><small>Match Service kiểm tra khả dụng sân, thời lượng chiếm dụng, xung đột đội, nghỉ tối thiểu và quan hệ phụ thuộc. Đây là giờ bắt đầu hợp lệ sớm nhất trong tập ứng viên hiện tại.</small></div><div className="step5-ws-occupancy-timeline" aria-label={`Chuẩn bị ${parts.prep} phút, thi đấu và dự phòng ${parts.play} phút, chuyển tiếp ${parts.transition} phút`}><i className="is-prep" style={{ width: `${parts.prepPercent}%` }}/><i className="is-play" style={{ width: `${parts.playPercent}%` }}/><i className="is-transition" style={{ width: `${parts.transitionPercent}%` }}/></div><small>Chuẩn bị {parts.prep} phút · thi đấu & dự phòng {parts.play} phút · chuyển tiếp {parts.transition} phút · tổng chiếm sân {parts.total} phút</small><button type="button" className="button button-secondary" disabled={isPublished || staleStep5Snapshot || currentEntry.locked} onClick={() => setDraft({ ...draft, date: recommendedCandidate.date, venue: recommendedCandidate.venue.code, scheduledAt: recommendedCandidate.scheduledAt })}>Chọn phương án ưu tiên</button></section>; })() : null}
+        {recommendedCandidate ? (() => { const parts = occupancyParts(selectedFixture, recommendedCandidate.venue.code); return <section className="step5-ws-recommendation" aria-label="Phương án hệ thống đề xuất"><div><span className="step5-ws-status is-recommended">Phương án ưu tiên · hợp lệ</span><strong>{new Date(`${recommendedCandidate.date}T12:00:00`).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "long" })} · {timeLabel(recommendedCandidate.scheduledAt)}–{recommendedCandidate.endAt}</strong><span>{recommendedCandidate.venue.name} · {recommendedCandidate.venue.location}</span><small>Match Service kiểm tra khả dụng sân, thời lượng chiếm dụng, xung đột đội, nghỉ tối thiểu và quan hệ phụ thuộc. Đây là giờ bắt đầu hợp lệ sớm nhất trong tập ứng viên hiện tại.</small></div><div className="step5-ws-occupancy-timeline" aria-label={`Chuẩn bị ${parts.prep} phút, thi đấu và dự phòng ${parts.play} phút, chuyển tiếp ${parts.transition} phút`}><i className="is-prep" style={{ width: `${parts.prepPercent}%` }}/><i className="is-play" style={{ width: `${parts.playPercent}%` }}/><i className="is-transition" style={{ width: `${parts.transitionPercent}%` }}/></div><small>Chuẩn bị {parts.prep} phút · thi đấu & dự phòng {parts.play} phút · chuyển tiếp {parts.transition} phút · tổng chiếm sân {parts.total} phút</small><button type="button" className="button button-secondary" disabled={editingBlocked} onClick={() => setDraft({ ...draft, date: recommendedCandidate.date, venue: recommendedCandidate.venue.code, scheduledAt: recommendedCandidate.scheduledAt })}>Chọn phương án ưu tiên</button></section>; })() : null}
         <details className="step5-ws-custom-time"><summary>Chọn thời gian khác{draft.date && draft.venue && draft.scheduledAt ? " · có thể tùy chỉnh" : ""}</summary>
-          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>1 · Chọn ngày còn khả dụng</b><span>{dateOptions.length} ngày có phương án</span></div><div className="step5-ws-date-grid">{customDates.map((date) => <button type="button" key={date} disabled={isPublished || staleStep5Snapshot || currentEntry.locked} className={draft.date === date ? "is-selected" : ""} onClick={() => { setDraft({ ...draft, date, venue: "", scheduledAt: "" }); setCustomDatePage(0); }}><small>{new Date(`${date}T12:00:00`).toLocaleDateString("vi-VN", { weekday: "short" })}</small><b>{new Date(`${date}T12:00:00`).getDate()}</b><small>{new Date(`${date}T12:00:00`).toLocaleDateString("vi-VN", { month: "short" })}</small></button>)}</div>{dateOptions.length > customDatePageSize ? <div className="step5-ws-date-pager"><button type="button" disabled={!customDatePage} onClick={() => setCustomDatePage((page) => Math.max(0, page - 1))}>Ngày trước</button><span>{customDatePage + 1}/{Math.ceil(dateOptions.length / customDatePageSize)}</span><button type="button" disabled={(customDatePage + 1) * customDatePageSize >= dateOptions.length} onClick={() => setCustomDatePage((page) => page + 1)}>Ngày sau</button></div> : null}</div>
-          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>2 · Chọn sân theo địa điểm</b><span>{venueOptions.length} sân hợp lệ</span></div><div className="step5-ws-venue-options">{venueOptions.map((venue) => <button type="button" key={venue.id} disabled={isPublished || staleStep5Snapshot || currentEntry.locked} className={draft.venue === venue.code || draft.venue === venue.name ? "is-selected" : ""} onClick={() => setDraft({ ...draft, venue: venue.code, scheduledAt: "" })}><b>{venue.name}</b><small>{venue.location}</small></button>)}{draft.date && !venueOptions.length ? <p className="form-help">Không có sân phù hợp vào ngày này. Chọn ngày khác hoặc kiểm tra lịch khả dụng của sân.</p> : null}</div></div>
-          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>3 · Chọn giờ bắt đầu</b><span>{timeOptions.length} khung giờ hợp lệ</span></div><div className="step5-ws-time-options">{timeOptions.map((candidate) => <button type="button" key={`${candidate.slotId}-${candidate.scheduledAt}`} disabled={isPublished || staleStep5Snapshot || currentEntry.locked} className={draft.scheduledAt === candidate.scheduledAt ? "is-selected" : ""} onClick={() => setDraft({ ...draft, scheduledAt: candidate.scheduledAt })}><b>{timeLabel(candidate.scheduledAt)}</b><small>kết thúc {candidate.endAt}</small></button>)}{draft.date && draft.venue && !timeOptions.length ? <p className="form-help">Không còn giờ hợp lệ tại sân này theo các ràng buộc hiện tại.</p> : null}</div></div>
-          {alternativeCandidates.length ? <div className="step5-ws-alternatives"><b>Phương án hợp lệ khác</b>{alternativeCandidates.map((candidate) => <button type="button" key={`${candidate.date}|${candidate.venue.id}|${candidate.scheduledAt}`} disabled={isPublished || staleStep5Snapshot || currentEntry.locked} onClick={() => setDraft({ ...draft, date: candidate.date, venue: candidate.venue.code, scheduledAt: candidate.scheduledAt })}>{new Date(`${candidate.date}T12:00:00`).toLocaleDateString("vi-VN", { day: "2-digit", month: "short" })} · {timeLabel(candidate.scheduledAt)} · {candidate.venue.name}</button>)}</div> : null}
+          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>1 · Chọn ngày còn khả dụng</b><span>{dateOptions.length} ngày có phương án</span></div><div className="step5-ws-date-grid">{customDates.map((date) => <button type="button" key={date} disabled={editingBlocked} className={draft.date === date ? "is-selected" : ""} onClick={() => { setDraft({ ...draft, date, venue: "", scheduledAt: "" }); setCustomDatePage(0); }}><small>{new Date(`${date}T12:00:00`).toLocaleDateString("vi-VN", { weekday: "short" })}</small><b>{new Date(`${date}T12:00:00`).getDate()}</b><small>{new Date(`${date}T12:00:00`).toLocaleDateString("vi-VN", { month: "short" })}</small></button>)}</div>{dateOptions.length > customDatePageSize ? <div className="step5-ws-date-pager"><button type="button" disabled={!customDatePage} onClick={() => setCustomDatePage((page) => Math.max(0, page - 1))}>Ngày trước</button><span>{customDatePage + 1}/{Math.ceil(dateOptions.length / customDatePageSize)}</span><button type="button" disabled={(customDatePage + 1) * customDatePageSize >= dateOptions.length} onClick={() => setCustomDatePage((page) => page + 1)}>Ngày sau</button></div> : null}</div>
+          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>2 · Chọn sân theo địa điểm</b><span>{venueOptions.length} sân hợp lệ</span></div><div className="step5-ws-venue-options">{venueOptions.map((venue) => <button type="button" key={venue.id} disabled={editingBlocked} className={draft.venue === venue.code || draft.venue === venue.name ? "is-selected" : ""} onClick={() => setDraft({ ...draft, venue: venue.code, scheduledAt: "" })}><b>{venue.name}</b><small>{venue.location}</small></button>)}{draft.date && !venueOptions.length ? <p className="form-help">Không có sân phù hợp vào ngày này. Chọn ngày khác hoặc kiểm tra lịch khả dụng của sân.</p> : null}</div></div>
+          <div className="step5-ws-custom-section"><div className="step5-ws-custom-heading"><b>3 · Chọn giờ bắt đầu</b><span>{timeOptions.length} khung giờ hợp lệ</span></div><div className="step5-ws-time-options">{timeOptions.map((candidate) => <button type="button" key={`${candidate.slotId}-${candidate.scheduledAt}`} disabled={editingBlocked} className={draft.scheduledAt === candidate.scheduledAt ? "is-selected" : ""} onClick={() => setDraft({ ...draft, scheduledAt: candidate.scheduledAt })}><b>{timeLabel(candidate.scheduledAt)}</b><small>kết thúc {candidate.endAt}</small></button>)}{draft.date && !timeOptions.length ? <p className="form-help">Không còn giờ hợp lệ tại sân này theo các ràng buộc hiện tại.</p> : null}</div></div>
+          {alternativeCandidates.length ? <div className="step5-ws-alternatives"><b>Phương án hợp lệ khác</b>{alternativeCandidates.map((candidate) => <button type="button" key={`${candidate.date}|${candidate.venue.id}|${candidate.scheduledAt}`} disabled={editingBlocked} onClick={() => setDraft({ ...draft, date: candidate.date, venue: candidate.venue.code, scheduledAt: candidate.scheduledAt })}>{new Date(`${candidate.date}T12:00:00`).toLocaleDateString("vi-VN", { day: "2-digit", month: "short" })} · {timeLabel(candidate.scheduledAt)} · {candidate.venue.name}</button>)}</div> : null}
         </details>
         {selectedChoice ? <div className="step5-estimated-end"><span>Phương án đang chọn · giờ kết thúc dự kiến</span><strong>{selectedChoice.endAt}</strong><small>{selectedChoice.venue.name} · {selectedChoice.venue.location} · chiếm sân {occupiedDuration(selectedFixture, selectedChoice.venue.code)} phút</small></div> : null}
         <div className="step5-ws-duration-explainer">Thời gian chuẩn bị được tính trước giờ khai cuộc; thời gian thi đấu, dự phòng và chuyển tiếp được tính vào tổng chiếm sân.</div>
         <label>Ghi chú<textarea rows={2} value={draft.notes} disabled={isPublished || staleStep5Snapshot || currentEntry.locked} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} /></label>
         {candidateLoadError ? <p className="form-error" role="alert">{candidateLoadError}</p> : null}{saveError ? <p className="form-error" role="alert">{saveError}</p> : null}
         {!dateOptions.length ? <p className="step5-ws-no-candidate">{candidateLoadError ? `Không thể lấy phương án từ Match Service: ${candidateLoadError}` : !resources.competitionStartDate || !resources.competitionEndDate ? "Chưa có khoảng ngày thi đấu để tìm phương án." : !usableVenues.length ? `Chưa có sân ${footballFormat} người đã xác nhận khả dụng trong thời gian giải.` : "Match Service chưa tìm thấy tổ hợp hợp lệ cho trận này trong cấu hình hiện tại. Hãy kiểm tra ngày thi đấu, khung giờ sân, thời gian nghỉ, cụm đồng giờ và các trận phụ thuộc."}</p> : null}
-        <div className="step5-ws-drawer-actions"><button type="button" className="button button-primary" disabled={!selectedChoice || isPublished || staleStep5Snapshot || currentEntry.locked} onClick={() => void saveManualEntry()}>{mode === "schedule" && activeStage === 3 ? "Lưu điều chỉnh" : "Lưu lịch nháp"}</button>{!(mode === "schedule" && activeStage === 3) && !currentEntry.scheduledAt && !step5.autoPreview?.scheduledFixtureIds.includes(selectedFixture.id) ? <button type="button" className="button button-secondary" disabled={!selectedChoice || isPublished || staleStep5Snapshot || currentEntry.locked} onClick={() => void saveManualEntry(true)}>Lưu & khóa lịch</button> : null}{!(mode === "schedule" && activeStage === 3) && currentEntry.scheduledAt && !currentEntry.locked ? <button type="button" className="button button-secondary" onClick={() => setEditing(false)}>Hủy chỉnh sửa</button> : null}</div>
+        <div className="step5-ws-drawer-actions"><button type="button" className="button button-primary" disabled={!selectedChoice || editingBlocked} onClick={() => void saveManualEntry()}>{isPublished ? "Lưu thay đổi có kiểm soát" : mode === "schedule" && activeStage === 3 ? "Lưu điều chỉnh" : "Lưu lịch nháp"}</button>{!(mode === "schedule" && activeStage === 3) && !currentEntry.scheduledAt && !step5.autoPreview?.scheduledFixtureIds.includes(selectedFixture.id) ? <button type="button" className="button button-secondary" disabled={!selectedChoice || editingBlocked} onClick={() => void saveManualEntry(true)}>Lưu & khóa lịch</button> : null}{!(mode === "schedule" && activeStage === 3) && currentEntry.scheduledAt && !currentEntry.locked ? <button type="button" className="button button-secondary" onClick={() => setEditing(false)}>Hủy chỉnh sửa</button> : null}</div>
       </div>;
     };
 
@@ -1558,10 +1714,10 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
       {constraintIssues.filter((issue) => issue.fixtureId === selectedFixture.id).map((issue, index) => <p className="form-error" role="alert" key={`${issue.code}-${index}`}>{issue.message}</p>)}
     </div> : null;
 
-    const settingsWorkspace = <DrawDemoScheduleSettingsPanel officialMode={Boolean(official)} onAnalyzeSetup={official ? analyzeOfficialSetup : undefined} section={activeStage === 1 ? "venues" : activeStage === 2 ? settingsSection ?? "overview" : null} resources={resources} pitchType={footballFormat} competitionFormat={competitionFormat} regulation={regulation ?? null} startDate={startDate} endDate={endDate} tournamentId={tournamentId} tournamentName={tournamentName} diagramVersion={snapshotKey} formatMismatchText={!formatMatchesDiagram ? formatMismatchText : undefined} fixtures={fixtures} scheduleByFixture={setupScheduleEntries} readOnly={isSchedulePublished || staleStep5Snapshot} embedded={activeStage === 1 || activeStage === 2} onClose={() => setSettingsSection(null)} onGoToVenues={() => { setActiveStage(1); setSettingsSection(null); }} onGoToTournamentInfo={onGoToTournamentInfo} onContinue={() => { setSettingsSection(null); setActiveStage(activeStage === 1 ? 2 : 3); }} onApply={saveResources} />;
+    const settingsWorkspace = <DrawDemoScheduleSettingsPanel officialMode={Boolean(official)} onAnalyzeSetup={official ? analyzeOfficialSetup : undefined} section={activeStage === 1 ? settingsSection ?? "overview" : activeStage === 2 ? "venues" : null} resources={resources} pitchType={footballFormat} competitionFormat={competitionFormat} regulation={regulation ?? null} startDate={startDate} endDate={endDate} tournamentId={tournamentId} tournamentName={tournamentName} diagramVersion={snapshotKey} formatMismatchText={!formatMatchesDiagram ? formatMismatchText : undefined} fixtures={fixtures} scheduleByFixture={setupScheduleEntries} readOnly={isSchedulePublished || staleStep5Snapshot} embedded={activeStage === 1 || activeStage === 2} onClose={() => setSettingsSection(null)} onGoToVenues={() => { setActiveStage(2); setSettingsSection(null); }} onGoToTournamentInfo={onGoToTournamentInfo} onContinue={() => { setSettingsSection(null); setActiveStage(activeStage === 1 ? 2 : 3); }} onApply={saveResources} />;
     const stageStates: Record<Step5Stage, "complete" | "current" | "attention" | "upcoming"> = {
-      1: usableVenues.length ? "complete" : activeStage === 1 ? "current" : "attention",
-      2: configurationIssues.length || !formatMatchesDiagram ? activeStage === 2 ? "current" : "attention" : "complete",
+      1: configurationIssues.length || !formatMatchesDiagram ? activeStage === 1 ? "current" : "attention" : "complete",
+      2: usableVenues.length ? "complete" : activeStage === 2 ? "current" : "attention",
       3: scheduleReady ? "complete" : activeStage === 3 ? "current" : scheduledCount || hasPendingSimulation ? "attention" : "upcoming",
       4: isSchedulePublished ? "complete" : !scheduleReady ? "attention" : activeStage === 4 ? "current" : "upcoming",
       5: isSchedulePublished ? "complete" : activeStage === 5 ? "current" : "upcoming",
@@ -1575,7 +1731,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
     const summaryIssues = [...new Map(allValidationIssues.map((issue) => [`${issue.fixtureId}|${issue.code}`, issue])).values()];
 
     return <Step5WorkspaceShell
-      heading={<header className="step5-ws-heading"><div><span className="eyebrow">BƯỚC 5 · LẬP LỊCH THI ĐẤU</span><h2>Lập lịch thi đấu</h2><p>{tournamentName} · {scheduleFormatLabel} · bóng đá {footballFormat} người · {fixtures.length} trận · {resources.competitionStartDate || "Chưa có ngày bắt đầu"} – {resources.competitionEndDate || "Chưa có ngày kết thúc"}</p>{teamsLoadError ? <small className="form-error" role="alert">Không tải được dữ liệu đội từ Tournament Service: {teamsLoadError}</small> : null}{mode === "schedule" && !official ? <small className="step5-ws-test-data-note">Bản thử nghiệm development · lưu vào snapshot riêng, không ghi vào bảng lịch thi đấu chính thức.</small> : null}</div>{isSchedulePublished ? <span className="status-pill status-success">{official ? "Đã công bố" : "Đã công bố (sandbox)"} · v{step5.scheduleVersion ?? 1}</span> : null}</header>}
+      heading={<header className="step5-ws-heading"><div><span className="eyebrow">BƯỚC 5 · LẬP LỊCH THI ĐẤU</span><h2>Lập lịch thi đấu</h2><p>{tournamentName} · {scheduleFormatLabel} · bóng đá {footballFormat} người · {fixtures.length} trận · {resources.competitionStartDate || "Chưa có ngày bắt đầu"} – {resources.competitionEndDate || "Chưa có ngày kết thúc"}</p>{teamsLoadError ? <small className="form-error" role="alert">Không tải được dữ liệu đội từ Tournament Service: {teamsLoadError}</small> : null}{mode === "schedule" && !official ? <small className="step5-ws-test-data-note">Bản thử nghiệm development · lưu vào snapshot riêng, không ghi vào bảng lịch thi đấu chính thức.</small> : null}{canLoadSampleData ? <button className="button button-secondary" type="button" onClick={() => void loadSampleScheduleData()}>Nạp dữ liệu mẫu</button> : null}</div>{isSchedulePublished ? <div className="step5-ws-heading-actions"><span className="status-pill status-success">{official ? canEditPublished ? "Đã công bố · Đang chỉnh sửa có kiểm soát" : "Lịch đã công bố · Chỉ đọc" : "Đã công bố (sandbox) · Chỉ đọc"} · v{step5.scheduleVersion ?? 1}</span>{official ? <button className="button button-secondary" type="button" disabled={unlockingPublishedSchedule} onClick={() => void unlockPublishedScheduleEditing()}>{unlockingPublishedSchedule ? "Đang xác nhận…" : canEditPublished ? "Đổi lý do chỉnh sửa" : "Mở khóa chỉnh sửa"}</button> : null}</div> : null}</header>}
       activeStage={activeStage} stageCount={mode === "schedule" ? 4 : 5} stageStates={stageStates} showStageControls={showStageControls} canContinue={scheduleReady && !isPublished} continueLabel={mode === "schedule" ? "Tiếp tục →" : "Lưu và tiếp tục →"} onSelectStage={(stage) => { if (mode === "schedule" && stage > 4) return; setActiveStage(stage); setSettingsSection(null); }}
       preparation={settingsWorkspace}
       guidance={null}
@@ -1726,7 +1882,6 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
       {Object.entries(groupedReviewIssues).map(([code, issues]) => <details className="step5-validation-summary" key={code}><summary>{code} · {issues.length} vấn đề · {new Set(issues.map((issue) => issue.fixtureId).filter(Boolean)).size} trận</summary>{issues.map((issue, index) => <p key={`${issue.fixtureId}-${issue.code}-${index}`}>{issue.fixtureId ? <b>{issue.fixtureId}: </b> : null}{issue.message}</p>)}</details>)}
       {isSchedulePublished ? <p>Đã công bố lúc {new Date(step5.schedulePublishedAt ?? step5.publishedAt!).toLocaleString("vi-VN")} · {step5.schedulePublishedBy ?? "BTC"} · sơ đồ {snapshotKey} · phiên bản lịch {step5.scheduleVersion ?? 1}. Bước 6 sử dụng nguyên fixture ID, vòng, đội/nguồn và khoảng chiếm dụng của bản này.</p> : null}
       </div><button className="button button-primary" type="button" disabled={!scheduleReady || isPublished} onClick={() => void publishSchedule()}>{isPublished ? "Lịch thi đấu đã công bố" : "Kiểm tra & công bố"}</button></section> : null}
-    <DrawDemoScheduleSettingsPanel section={settingsSection} resources={resources} pitchType={footballFormat} competitionFormat={competitionFormat} regulation={regulation ?? null} startDate={startDate} endDate={endDate} tournamentId={tournamentId} tournamentName={tournamentName} diagramVersion={snapshotKey} fixtures={fixtures} scheduleByFixture={setupScheduleEntries} readOnly={isSchedulePublished} onClose={() => setSettingsSection(null)} onGoToVenues={() => { setActiveStage(1); setSettingsSection(null); }} onGoToTournamentInfo={onGoToTournamentInfo} onApply={saveResources} />
     <DrawDemoRefereeResourcesPanel open={refereeResourcesOpen} state={refereeResources} fixtures={fixtures} matchKinds={[...new Set(fixtures.map((fixture) => `${fixture.stage === "GROUP" ? "Vòng bảng" : "Knockout"}${fixture.groupName ? ` · ${fixture.groupName}` : ""}`))]} protectedRefereeNames={Object.values(publishedRefereeAssignments).flat().map((assignment) => assignment.refereeName)} protectedPositionIds={Object.values(publishedRefereeAssignments).flat().map((assignment) => assignment.positionId)} onClose={() => setRefereeResourcesOpen(false)} onSave={saveRefereeResources} />
   </section>;
 }

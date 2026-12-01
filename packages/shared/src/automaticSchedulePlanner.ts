@@ -6,6 +6,7 @@ import type {
   DemoScheduleEntry,
   DemoScheduleResources,
 } from "./schedulingTypes";
+import { requiredTeamRestMinutes } from "./schedulingTypes";
 import {
   getAutomaticScheduleCandidates,
   getFinalRoundFixturesByGroup,
@@ -91,7 +92,7 @@ function objectiveCost(
   const venueCounts = new Map<string, number>();
   const slotCounts = new Map<string, number>();
   const teamUsage = new Map<string, Map<string, number>>();
-  const teamStarts = new Map<string, Array<{ start: number; end: number }>>();
+  const teamStarts = new Map<string, Array<{ start: number; end: number; stage: DemoFixture["stage"] }>>();
   const teamVenueAreas = new Map<string, string[]>();
   const venueByCode = new Map(resources.venues.flatMap((venue) => [[venue.code, venue], [venue.name, venue]]));
   for (const item of assigned) {
@@ -105,7 +106,7 @@ function objectiveCost(
       if (entry.slotId) usage.set("slot:" + entry.slotId, (usage.get("slot:" + entry.slotId) ?? 0) + 1);
       teamUsage.set(teamId, usage);
       const list = teamStarts.get(teamId) ?? [];
-      list.push({ start: new Date(entry.scheduledAt).getTime(), end: new Date(entry.scheduledAt).getTime() + matchPlayMinutes(item, resources) * minute });
+      list.push({ start: new Date(entry.scheduledAt).getTime(), end: new Date(entry.scheduledAt).getTime() + matchPlayMinutes(item, resources) * minute, stage: item.stage });
       teamStarts.set(teamId, list);
       const area = venueByCode.get(entry.venue);
       const areas = teamVenueAreas.get(teamId) ?? [];
@@ -148,7 +149,7 @@ function objectiveCost(
       for (const teamId of candidateTeams) for (const prior of teamStarts.get(teamId) ?? []) {
         const gap = candidateTime >= prior.start ? candidateTime - prior.end : prior.start - (candidateTime + duration);
         const restMinutes = Math.max(0, gap / minute);
-        const preferredRest = Math.max(resources.minimumTeamRestMinutes, 1) * 1.5;
+        const preferredRest = Math.max(requiredTeamRestMinutes(resources, prior.stage, fixture.stage), 1) * 1.5;
         restCost += Math.abs(restMinutes - preferredRest) / preferredRest;
       }
       return restCost;
@@ -163,8 +164,9 @@ function objectiveCost(
         .filter((warning) => warning.code === "KNOCKOUT_REST_IMBALANCE").length;
     }
     case "CENTRAL_VENUE": {
-      const important = resources.centralVenuePreferredStages?.includes(fixture.round) || candidate.venue.preferredStages?.includes(fixture.round);
-      return important && !candidate.venue.central && !candidate.venue.preferredStages?.includes(fixture.round) ? 1 : 0;
+      const important = resources.centralVenuePreferredStages?.includes(fixture.round) || resources.centralVenuePreferredStages?.includes(fixture.stage)
+        || candidate.venue.preferredStages?.includes(fixture.round) || candidate.venue.preferredStages?.includes(fixture.stage);
+      return important && !candidate.venue.central && !candidate.venue.preferredStages?.includes(fixture.round) && !candidate.venue.preferredStages?.includes(fixture.stage) ? 1 : 0;
     }
   }
 }

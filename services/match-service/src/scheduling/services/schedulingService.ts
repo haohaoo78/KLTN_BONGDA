@@ -382,15 +382,17 @@ export async function saveTournamentSchedulingResources(
     }
   }
   if ([resources.minimumTeamRestMinutes, resources.maximumMatchesPerTeamPerDay, resources.travelBufferMinutes].some((value) => !Number.isInteger(value) || value < 0)) throw new AppError(400, "Điều kiện nghỉ và giới hạn trận phải là số nguyên không âm", "INVALID_SCHEDULE_TIMING");
+  if (resources.minimumTeamRestMinutesByStage && Object.values(resources.minimumTeamRestMinutesByStage).some((minutes) => !Number.isInteger(minutes) || (minutes ?? -1) < 0 || (minutes ?? 10081) > 10080)) {
+    throw new AppError(400, "Thời gian nghỉ theo giai đoạn phải là số phút nguyên từ 0 đến 10080", "INVALID_SCHEDULE_TIMING");
+  }
   let resourceIssues;
   try { resourceIssues = validateScheduleResourceConfiguration(resources); }
   catch { throw new AppError(400, "Cấu hình sân hoặc thời gian khả dụng không hợp lệ", "INVALID_SCHEDULE_RESOURCES"); }
   const invalid = resourceIssues
     .filter((issue) => issue.severity === "HARD" && issue.code !== "SETUP_CONFIRMATION_REQUIRED");
   if (invalid.length) throw new AppError(400, invalid[0].message, "INVALID_SCHEDULE_RESOURCES", { issues: invalid });
-  if (currentContext.schedules.some((schedule) => schedule.status === "PUBLISHED")) {
-    throw new AppError(409, "Lịch đã công bố; không được thay thế cấu hình nguồn lực", "PUBLISHED_SCHEDULE_RESOURCES_LOCKED");
-  }
+  const hasPublishedSchedules = currentContext.schedules.some((schedule) => schedule.status === "PUBLISHED");
+  if (hasPublishedSchedules) assertPublishedRestProfileSafe(currentContext, resources);
   if (currentContext.resources) assertProtectedScheduleTimingUnchanged(currentContext.fixtures, currentContext.entries, currentContext.resources, resources);
   const regulationIssues = validateScheduleSetupAgainstTournament(currentContext.tournamentContext, resources, currentContext.fixtures);
   if (regulationIssues.length) throw new AppError(409, regulationIssues[0], "SCHEDULE_SETUP_REGULATION_CONFLICT", { issues: regulationIssues });
@@ -405,13 +407,52 @@ export async function saveTournamentSchedulingResources(
   }
   const saved = await persistTournamentScheduleResources(tournamentId, resources as unknown as Record<string, unknown>, updatedBy, expectedRevision, async () => {
     const latest = await getOfficialScheduleContext(tournamentId);
-    if (latest.schedules.some((schedule) => schedule.status === "PUBLISHED")) throw new AppError(409, "Lịch đã được công bố ở phiên khác", "PUBLISHED_SCHEDULE_RESOURCES_LOCKED");
+    if (latest.schedules.some((schedule) => schedule.status === "PUBLISHED")) assertPublishedRestProfileSafe(latest, resources);
     if (latest.resources) assertProtectedScheduleTimingUnchanged(latest.fixtures, latest.entries, latest.resources, resources);
     const lockedIssues = validateSchedulePlan(latest.fixtures, latest.entries, resources, latest.pitchType).filter((issue) => issue.fixtureId && latest.entries[issue.fixtureId]?.locked && issue.severity !== "WARNING");
     if (lockedIssues.length) throw new AppError(409, "Thay đổi nguồn lực làm lịch đã khóa không hợp lệ", "SCHEDULE_LOCKED_RESOURCE_CONFLICT", { issues: lockedIssues });
   });
   if (!saved) throw new AppError(409, "Cấu hình nguồn lực đã thay đổi ở phiên khác. Tải lại trước khi lưu.", "SCHEDULE_RESOURCES_REVISION_CONFLICT");
   return saved;
+}
+
+export function assertPublishedRestProfileSafe(
+  context: Awaited<ReturnType<typeof getOfficialScheduleContext>>,
+  candidate: DemoScheduleResources,
+): void {
+  if (!context.resources || context.schedules.some((schedule) => schedule.status !== "PUBLISHED")) {
+    throw new AppError(409, "Published schedules only allow a rest-rule profile amendment after every fixture is published", "PUBLISHED_SCHEDULE_RESOURCES_LOCKED");
+  }
+  const comparable = (value: DemoScheduleResources) => {
+    const { minimumTeamRestMinutes: _rest, setupRegulationVersion: _version, setupProvenance, ...unchanged } = value;
+    const { minimumTeamRestMinutes: _restProvenance, "minimumTeamRestMinutesByStage.GROUP": _groupRestProvenance, "minimumTeamRestMinutesByStage.KNOCKOUT": _knockoutRestProvenance, ...otherProvenance } = setupProvenance ?? {};
+    return JSON.stringify({ ...unchanged, setupProvenance: otherProvenance });
+  };
+  if (comparable(context.resources) !== comparable(candidate)) {
+    throw new AppError(409, "A published schedule only allows changing its minimum-rest profile and regulation version", "PUBLISHED_SCHEDULE_RESOURCES_LOCKED");
+  }
+  if (
+    candidate.minimumTeamRestMinutes !== context.tournamentContext.rules?.minimumRestMinutes ||
+    candidate.setupRegulationVersion !== context.tournamentContext.regulationVersion
+  ) {
+    throw new AppError(409, "The rest profile must match the published tournament-rule amendment", "SCHEDULE_SETUP_REGULATION_CONFLICT");
+  }
+  const ruleMinimumRest = context.tournamentContext.rules?.minimumRestMinutes ?? 0;
+  for (const stage of ["GROUP", "KNOCKOUT"] as const) {
+    const stageFixtures = context.fixtures.filter((fixture) => fixture.stage === stage);
+    if (stageFixtures.length && (candidate.minimumTeamRestMinutesByStage?.[stage] ?? candidate.minimumTeamRestMinutes) < ruleMinimumRest) {
+      throw new AppError(409, `The ${stage} rest threshold must meet the published minimum`, "SCHEDULE_SETUP_REGULATION_CONFLICT");
+    }
+  }
+  const issues = validateSchedulePlan(context.fixtures, context.entries, candidate, context.pitchType)
+    .filter((issue) => issue.severity !== "WARNING");
+  if (issues.length) {
+    throw new AppError(409, issues[0].message, "PUBLISHED_SCHEDULE_REST_CONFLICT", { issues });
+  }
+  const regulationIssues = validateScheduleSetupAgainstTournament(context.tournamentContext, candidate, context.fixtures);
+  if (regulationIssues.length) {
+    throw new AppError(409, regulationIssues[0], "SCHEDULE_SETUP_REGULATION_CONFLICT", { issues: regulationIssues });
+  }
 }
 
 export async function getOfficialScheduleContext(tournamentId: string) {
@@ -1078,6 +1119,7 @@ export async function updateScheduleInfo(id: string, input: ScheduleUpdateInput,
   if (changesPublishedSchedule && (input.reason?.trim().length ?? 0) < 10) {
     throw new AppError(400, "A reason of at least 10 characters is required to change a published schedule", "CHANGE_REASON_REQUIRED");
   }
+  const allowAuditedPublishedEdit = changesPublishedSchedule && input.status !== "CANCELLED";
   if (changesPublishedSchedule && ["IN_PROGRESS", "FINISHED", "VERIFIED"].includes(match.status)) {
     throw new AppError(409, "A match that has started or finished cannot be rescheduled", "MATCH_SCHEDULE_LOCKED");
   }
@@ -1093,6 +1135,29 @@ export async function updateScheduleInfo(id: string, input: ScheduleUpdateInput,
     scheduledDate: input.scheduledDate ?? existing.scheduledDate,
     durationMinutes: input.durationMinutes ?? existing.durationMinutes,
   };
+
+  if (existing.status === "PUBLISHED" && allowAuditedPublishedEdit) {
+    const context = await getOfficialScheduleContext(existing.tournamentId);
+    if (!context.resources) throw new AppError(409, "Không thể điều chỉnh lịch đã công bố khi chưa có cấu hình sân đã lưu", "SCHEDULE_RESOURCES_REQUIRED");
+    const fixture = context.fixtures.find((item) => item.id === existing.matchId);
+    const currentEntry = context.entries[existing.matchId];
+    const venue = context.resources.venues.find((item) => item.id === validationInput.venueId);
+    if (!fixture || !currentEntry || !venue) throw new AppError(409, "Trận hoặc sân không còn thuộc cấu hình lập lịch hiện hành", "OFFICIAL_FIXTURE_REQUIRED");
+    const candidateEntries = {
+      ...context.entries,
+      [existing.matchId]: {
+        ...currentEntry,
+        scheduledAt: scheduleLocalDateTime(validationInput.scheduledDate).slice(0, 19),
+        durationMinutes: validationInput.durationMinutes ?? existing.durationMinutes,
+        venue: venue.code,
+      },
+    };
+    const issues = validateSchedulePlan(context.fixtures, candidateEntries, context.resources, context.pitchType)
+      .filter((issue) => issue.severity !== "WARNING");
+    issues.push(...validateScheduleSetupAgainstTournament(context.tournamentContext, context.resources, context.fixtures)
+      .map((message) => ({ fixtureId: "", code: "REGULATION_SETUP", message, severity: "HARD" as const })));
+    if (issues.length) throw new AppError(409, issues[0].message, "SCHEDULE_VALIDATION_FAILED", { issues });
+  }
 
   if (
     input.venueId ||
@@ -1112,7 +1177,7 @@ export async function updateScheduleInfo(id: string, input: ScheduleUpdateInput,
     id,
     guard.minimumRestMinutes,
   );
-  const updated = await updateSchedule(id, input, guard, validateTeamRest, changedBy);
+  const updated = await updateSchedule(id, input, guard, validateTeamRest, changedBy, allowAuditedPublishedEdit);
   if (!updated) {
     throw new AppError(404, "Schedule not found", "SCHEDULE_NOT_FOUND");
   }

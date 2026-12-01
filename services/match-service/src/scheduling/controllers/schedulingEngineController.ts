@@ -82,6 +82,9 @@ function parseScheduleResources(value: unknown): DemoScheduleResources {
     || (value.officialCompetitionEndDate !== undefined && typeof value.officialCompetitionEndDate !== "string")
     || (value.setupProvenance !== undefined && !object(value.setupProvenance))
     || (value.stageDateRanges !== undefined && !object(value.stageDateRanges))
+    || (value.minimumTeamRestMinutesByStage !== undefined && (!object(value.minimumTeamRestMinutesByStage)
+      || Object.keys(value.minimumTeamRestMinutesByStage).some((stage) => !["GROUP", "KNOCKOUT"].includes(stage))
+      || Object.values(value.minimumTeamRestMinutesByStage).some((minutes) => !Number.isInteger(minutes) || Number(minutes) < 0 || Number(minutes) > 10080)))
     || (value.defaultObjectives !== undefined && (!Array.isArray(value.defaultObjectives) || value.defaultObjectives.some((item) => !["MINIMIZE_CHANGES", "COMPLETION", "REST", "FAIRNESS", "TRAVEL", "VENUE_USE", "BRANCH_REST", "CENTRAL_VENUE"].includes(String(item)))))
     || (value.setupRegulationVersion !== undefined && value.setupRegulationVersion !== null && !Number.isInteger(value.setupRegulationVersion))) {
     throw new AppError(400, "Cấu hình nguồn lực thiếu địa điểm, sân, lịch khả dụng hoặc thời lượng trận.", "INVALID_SCHEDULE_RESOURCES");

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { TournamentCompetitionConfig, TournamentCreateInput } from "../api/competition";
 import type { Institution } from "../api/institutions";
+import { DEFAULT_MINIMUM_REST_MINUTES } from "../../../../packages/shared/src/schedulingTypes";
 
 type Props = {
   institutions: Institution[];
@@ -135,7 +136,7 @@ export function TournamentCreateForm({
   const [yellowCardsForSuspension, setYellowCardsForSuspension] = useState(3);
   const [suspensionMatches, setSuspensionMatches] = useState(1);
   const [complaintWindowHours, setComplaintWindowHours] = useState(24);
-  const [minimumRestMinutes, setMinimumRestMinutes] = useState(30);
+  const [minimumRestMinutes, setMinimumRestMinutes] = useState(DEFAULT_MINIMUM_REST_MINUTES);
   const [matchDurationMinutes, setMatchDurationMinutes] = useState(90);
   const [plannedPitchCount, setPlannedPitchCount] = useState(1);
   const [playableHoursPerDay, setPlayableHoursPerDay] = useState(8);

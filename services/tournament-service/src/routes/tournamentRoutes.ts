@@ -245,6 +245,7 @@ router.post(
 router.get("/tournaments/:id/registration-control", requireTournamentManager, tournamentController.getRegistrationControlAvailability);
 router.post("/tournaments/:id/registration-control", requireTournamentManager, tournamentController.manuallyControlRegistration);
 router.put("/tournaments/:id", requireTournamentManager, tournamentController.updateTournament);
+router.put("/tournaments/:tournamentId/rules/minimum-rest", requireTournamentManager, tournamentController.amendMinimumRestRule);
 router.get("/tournaments/:id/workflow-state", requireTournamentManager, tournamentController.getWorkflowState);
 router.put("/tournaments/:id/workflow-state", requireTournamentManager, tournamentController.updateWorkflowStep);
 router.delete("/tournaments/:id", requireTournamentManager, tournamentController.deleteTournament);

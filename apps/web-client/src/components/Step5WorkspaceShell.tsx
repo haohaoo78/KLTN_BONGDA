@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 export type Step5Stage = 1 | 2 | 3 | 4 | 5;
 
 const stages: Array<{ id: Step5Stage; title: string; hint: string }> = [
-  { id: 1, title: "Sân & thời gian", hint: "Chọn nơi và giờ tổ chức" },
-  { id: 2, title: "Điều kiện thi đấu", hint: "Kiểm tra các giới hạn" },
+  { id: 1, title: "Điều kiện thi đấu", hint: "Thời lượng trận và thời gian nghỉ" },
+  { id: 2, title: "Sân & thời gian", hint: "Chọn nơi và giờ tổ chức" },
   { id: 3, title: "Tạo & điều chỉnh lịch", hint: "Chọn trận để chỉnh sửa hoặc chạy thuật toán" },
   { id: 4, title: "Kiểm tra & in lịch", hint: "Rà soát từng trận" },
   { id: 5, title: "Hoàn tất & công bố", hint: "Rà soát lần cuối" },

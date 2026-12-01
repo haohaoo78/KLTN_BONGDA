@@ -3,6 +3,7 @@ import type {
   TournamentCreateInput,
   RankingCriterion,
   TournamentUpdateInput,
+  MinimumRestAmendmentResult,
   RegistrationPeriod,
   RegistrationPeriodCreateInput,
   Regulation,
@@ -21,6 +22,7 @@ import {
   listTournaments,
   createTournament,
   updateTournament,
+  amendMinimumRestRule as amendMinimumRestRuleRecord,
   lockTournamentRosterSnapshot,
   deleteTournament,
   listRegistrationPeriods,
@@ -63,6 +65,26 @@ export async function getTournament(id: string): Promise<Tournament> {
     throw new AppError(404, "Tournament not found", "TOURNAMENT_NOT_FOUND");
   }
   return tournament;
+}
+
+export async function amendMinimumRestRule(input: {
+  tournamentId: string;
+  minimumRestMinutes: number;
+  reason: string;
+  actorId: string;
+}): Promise<MinimumRestAmendmentResult> {
+  if (!Number.isSafeInteger(input.minimumRestMinutes) || input.minimumRestMinutes < 30) {
+    throw new AppError(400, "Minimum rest must be a whole number of at least 30 minutes", "INVALID_MINIMUM_REST");
+  }
+  if (input.reason.trim().length < 10) {
+    throw new AppError(400, "An amendment reason of at least 10 characters is required", "CHANGE_REASON_REQUIRED");
+  }
+  return amendMinimumRestRuleRecord(
+    input.tournamentId,
+    input.minimumRestMinutes,
+    input.reason.trim(),
+    input.actorId,
+  );
 }
 
 export async function assertRegistrationOpen(

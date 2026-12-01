@@ -90,6 +90,36 @@ test("decision timing normalization is stable across context/save round trips an
   assert.ok(validateScheduleSetupAgainstTournament(missingExtra, normalizeScheduleDecisionTiming(missingExtra, stale), [{ ...fixtures[0], stage: "KNOCKOUT" }]).some((message) => /chưa có thời lượng hợp lệ/.test(message)));
 });
 
+test("team rest uses the stricter threshold of both stages", () => {
+  const stageResources = {
+    ...resources,
+    competitionEndDate: "2026-12-10",
+    allowedWeekdays: [0, 1, 2, 3, 4, 5, 6],
+    slots: [{ id: "day", label: "Cả ngày", start: "07:00", end: "22:00" }],
+    minimumTeamRestMinutesByStage: { GROUP: 2_880, KNOCKOUT: 4_320 },
+    venues: [resources.venues[0], { ...resources.venues[0], id: "venue-2", code: "V2", name: "Sân 2" }]
+      .map((venue) => ({ ...venue, weekdays: [0, 1, 2, 3, 4, 5, 6], availableFrom: "07:00", availableTo: "22:00" })),
+  };
+  const groupFirst = { id: "group-first", stage: "GROUP", round: "Vòng 1", homeTeamId: "team-a", awayTeamId: "team-b" };
+  const groupNext = { id: "group-next", stage: "GROUP", round: "Vòng 2", homeTeamId: "team-a", awayTeamId: "team-c" };
+  const entries = {
+    "group-first": { scheduledAt: "2026-12-01T08:00:00", durationMinutes: 50, venue: "V1", refereeNames: [], notes: "" },
+    "group-next": { scheduledAt: "2026-12-03T08:49:00", durationMinutes: 50, venue: "V2", refereeNames: [], notes: "" },
+  };
+  assert.ok(validateSchedulePlan([groupFirst, groupNext], entries, stageResources, 7).some((issue) => issue.code === "TEAM_MINIMUM_REST"));
+
+  const knockout = { id: "knockout", stage: "KNOCKOUT", round: "Final", homeTeamId: "team-a", awayTeamId: "team-d" };
+  const crossStageEntries = {
+    "group-first": entries["group-first"],
+    knockout: { scheduledAt: "2026-12-04T08:49:00", durationMinutes: 50, venue: "V2", refereeNames: [], notes: "" },
+  };
+  assert.ok(validateSchedulePlan([groupFirst, knockout], crossStageEntries, stageResources, 7).some((issue) => issue.code === "TEAM_MINIMUM_REST"));
+  assert.ok(!validateSchedulePlan([groupFirst, knockout], {
+    ...crossStageEntries,
+    knockout: { ...crossStageEntries.knockout, scheduledAt: "2026-12-04T08:50:00" },
+  }, stageResources, 7).some((issue) => issue.code === "TEAM_MINIMUM_REST"));
+});
+
 test("simultaneous group finals include only the final round of the last leg", () => {
   const twoLegFixtures = [1, 2].flatMap((leg) => [1, 2, 3].flatMap((round) => [1, 2].map((match) => ({
     id: `A-L${leg}-R${round}-M${match}`, stage: "GROUP", groupName: "A", leg,

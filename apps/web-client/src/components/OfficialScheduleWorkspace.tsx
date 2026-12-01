@@ -1,10 +1,12 @@
 ﻿import { useCallback, useEffect, useRef, useState } from "react";
 import type { DemoScheduleResources } from "@sfl/shared";
+import { DEFAULT_MINIMUM_REST_MINUTES } from "../../../../packages/shared/src/schedulingTypes";
 import { buildScheduleSetupSuggestions, normalizeScheduleDecisionTiming } from "../../../../packages/shared/src/scheduleSetupAnalysis";
 import {
   createTournamentVenue, getTournamentVenues, getDrawManagement,
   getOfficialSchedulingContext, requestOfficialScheduling, saveOfficialScheduleDraft,
   publishOfficialTournamentSchedules, saveTournamentScheduleResources, updateTournamentVenue,
+  updateTournamentSchedule,
   type OfficialSchedulingContext, type Tournament, type TournamentRules, type Venue,
 } from "../api/competition";
 import { DrawDemoScheduleWorkspace, type OfficialSchedulingBridge } from "./DrawDemoScheduleWorkspace";
@@ -20,6 +22,9 @@ const defaultWeekdays = [0, 1, 2, 3, 4, 5, 6];
 function defaultResources(startDate: string, endDate: string, rules: TournamentRules | null): DemoScheduleResources {
   const totalMinutes = rules?.matchDurationMinutes ?? 90;
   const halfMinutes = Math.max(1, Math.floor(totalMinutes / 2));
+  const minimumRestMinutes = rules?.minimumRestMinutes ?? DEFAULT_MINIMUM_REST_MINUTES;
+  const usesKnockoutDecision = rules?.knockoutDecisionMethod === "EXTRA_TIME_THEN_PENALTIES" || rules?.knockoutDecisionMethod === "PENALTIES_ONLY";
+  const extraTimeReserveMinutes = rules?.knockoutDecisionMethod === "EXTRA_TIME_THEN_PENALTIES" ? rules.extraTimeMinutes ?? 0 : 0;
   const source: ScheduleSettingProvenance = {
     source: rules?.matchDurationMinutes ? "REGULATION" : "SYSTEM_PROPOSED",
     sourceLabel: rules?.matchDurationMinutes ? "Điều lệ hiện hành" : "Đề xuất hệ thống · cần BTC xác nhận",
@@ -27,17 +32,32 @@ function defaultResources(startDate: string, endDate: string, rules: TournamentR
     confirmed: Boolean(rules?.matchDurationMinutes),
     adjustable: !rules?.matchDurationMinutes,
   };
+  const restSource: ScheduleSettingProvenance = {
+    source: rules?.minimumRestMinutes ? "REGULATION" : "SYSTEM_PROPOSED",
+    sourceLabel: rules?.minimumRestMinutes ? "Điều lệ hiện hành" : "Đề xuất hệ thống · cần BTC xác nhận",
+    explanation: rules?.minimumRestMinutes ? "Ngưỡng H3 theo điều lệ là mức sàn; BTC có thể đặt thời gian nghỉ cao hơn." : "Khuyến nghị thời gian nghỉ tối thiểu 48 giờ cho mỗi đội.",
+    confirmed: Boolean(rules?.minimumRestMinutes),
+    adjustable: true,
+  };
   return {
     competitionStartDate: startDate.slice(0, 10), competitionEndDate: endDate.slice(0, 10),
     officialCompetitionStartDate: startDate.slice(0, 10), officialCompetitionEndDate: endDate.slice(0, 10),
     allowedWeekdays: defaultWeekdays, slots: [{ id: "REGULATION_WINDOW", label: "Khung giờ thi đấu", start: rules?.competitionConfig?.schedulingStartTime ?? "08:00", end: rules?.competitionConfig?.schedulingEndTime ?? "22:00" }],
     blockedDates: [],
-    groupTiming: { halfMinutes, halftimeBreakMinutes: 15, preparationBeforeMinutes: 10, transitionAfterMinutes: 10, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 0 },
-    knockoutTiming: { halfMinutes, halftimeBreakMinutes: 15, preparationBeforeMinutes: 10, transitionAfterMinutes: 10, extraTimeReserveMinutes: rules?.knockoutDecisionMethod === "EXTRA_TIME_THEN_PENALTIES" ? rules.extraTimeMinutes ?? 0 : 0, penaltyReserveMinutes: rules?.knockoutDecisionMethod === "EXTRA_TIME_THEN_PENALTIES" || rules?.knockoutDecisionMethod === "PENALTIES_ONLY" ? 15 : 0 },
-    minimumTeamRestMinutes: rules?.minimumRestMinutes ?? 120, maximumMatchesPerTeamPerDay: 1, travelBufferMinutes: 0,
+    groupTiming: { halfMinutes, halftimeBreakMinutes: 15, preparationBeforeMinutes: 15, transitionAfterMinutes: 15, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 0 },
+    knockoutTiming: { halfMinutes, halftimeBreakMinutes: 15, preparationBeforeMinutes: 15, transitionAfterMinutes: 15, extraTimeReserveMinutes, penaltyReserveMinutes: usesKnockoutDecision ? Math.max(0, 30 - extraTimeReserveMinutes) : 0 },
+    minimumTeamRestMinutes: minimumRestMinutes, minimumTeamRestMinutesByStage: {
+      GROUP: Math.max(minimumRestMinutes, DEFAULT_MINIMUM_REST_MINUTES),
+      KNOCKOUT: Math.max(minimumRestMinutes, DEFAULT_MINIMUM_REST_MINUTES),
+    }, maximumMatchesPerTeamPerDay: 1, travelBufferMinutes: 0,
     venues: [],
     locations: [], availabilityProfiles: [],
-    setupProvenance: { "groupTiming.halfMinutes": source, "knockoutTiming.halfMinutes": source },
+    setupProvenance: {
+      "groupTiming.halfMinutes": source, "knockoutTiming.halfMinutes": source,
+      minimumTeamRestMinutes: restSource,
+      "minimumTeamRestMinutesByStage.GROUP": restSource,
+      "minimumTeamRestMinutesByStage.KNOCKOUT": restSource,
+    },
     setupRegulationVersion: rules?.publishedVersion ?? null,
     stageDateRanges: {},
     defaultObjectives: ["MINIMIZE_CHANGES", "REST", "FAIRNESS", "TRAVEL", "VENUE_USE", "COMPLETION"],
@@ -163,6 +183,25 @@ export function OfficialScheduleWorkspace(props: Props) {
     } finally { committing.current = false; }
   }, [tournamentId, projectContext]);
 
+  const updatePublishedEntry = useCallback<OfficialSchedulingBridge["updatePublishedEntry"]>(async (fixtureId, scheduledAt, venueCode, reason) => {
+    const current = authority.current;
+    if (!current?.schedulePublishedAt) throw new Error("Chỉ được dùng thao tác này với lịch đã công bố.");
+    if (reason.trim().length < 10) throw new Error("Lý do chỉnh sửa lịch đã công bố cần ít nhất 10 ký tự.");
+    const schedule = current.schedules.find((item) => item.matchId === fixtureId && item.status === "PUBLISHED");
+    const venue = current.resources?.venues.find((item) => item.code === venueCode || item.name === venueCode);
+    if (!schedule || !venue) throw new Error("Không tìm thấy trận hoặc sân trong lịch đã công bố.");
+    const scheduledDate = /(?:Z|[+-]\d{2}:\d{2})$/i.test(scheduledAt) ? scheduledAt : `${scheduledAt}+07:00`;
+    await updateTournamentSchedule(schedule.id, {
+      venueId: venue.id,
+      scheduledDate,
+      durationMinutes: current.entries[fixtureId]?.durationMinutes ?? schedule.durationMinutes,
+      reason: reason.trim(),
+    });
+    const refreshed = await getOfficialSchedulingContext(tournamentId);
+    if (!refreshed.schedulePublishedAt) throw new Error("Máy chủ không còn xác nhận trạng thái đã công bố sau khi cập nhật.");
+    return projectContext(refreshed);
+  }, [tournamentId, projectContext]);
+
   const publish = useCallback<OfficialSchedulingBridge["publish"]>(async () => {
     await publishOfficialTournamentSchedules(tournamentId);
     const published = projectContext(await getOfficialSchedulingContext(tournamentId));
@@ -175,5 +214,5 @@ export function OfficialScheduleWorkspace(props: Props) {
   return <DrawDemoScheduleWorkspace mode="schedule" tournamentId={tournamentId} tournamentName={tournamentName}
     startDate={startDate} endDate={endDate} footballFormat={footballFormat} competitionFormat={competitionFormat}
     regulation={authority.current.rules ?? regulation} onNotice={onNotice}
-    official={{ state, diagramVersion: authority.current.diagramVersion, request, commit, publish }} />;
+    official={{ state, diagramVersion: authority.current.diagramVersion, request, commit, updatePublishedEntry, publish }} />;
 }

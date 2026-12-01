@@ -71,6 +71,7 @@ export type UserProfilePublic = {
 };
 
 export * from "./schedulingTypes";
+export { DEFAULT_MINIMUM_REST_MINUTES } from "./schedulingTypes";
 export * from "./scheduleConstraintValidation";
 export * from "./scheduleResourceAnalysis";
 export * from "./scheduleSetupAnalysis";

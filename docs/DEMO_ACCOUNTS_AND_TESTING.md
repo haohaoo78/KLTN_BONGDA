@@ -235,6 +235,17 @@ Initial fixture state:
 
 The 10 Seed 1 manual accounts (P01–P08, captain31, BTC01) were assigned `Demo@123456` and login-tested after seeding. The eligible-player API is `GET /api/teams/:teamId/tournaments/:tournamentId/eligible-players`; invitation creation repeats the date-conflict check in the backend. Tournament dates come from Tournament Service; A/B overlap and C is separate.
 
+## 13. Seed SFL HCMC 8-Team Cup demo squads
+
+The development-only command `pnpm run seed:demo:sfl-hcm-8-team` creates the demo squads for the open SFL HCMC 8-Team Cup:
+
+- Reuses one existing active, verified TEAM_CAPTAIN per school (IUH, HUTECH, UEF, UEH), found through the captain's existing 16-Team demo club.
+- Creates two new teams per school and seven linked demo PLAYER accounts per team (eight teams, 56 players total).
+- Uses synthetic `@football.local` accounts and `.invalid` evidence URLs. It creates no tournament registration or roster submission.
+- Is idempotent and refuses unrelated account, team, or player ID collisions. It only runs when `NODE_ENV` is `development` or `test`.
+
+Start the local app stack with `docker compose --profile apps up -d`. Set `DEMO_ACCOUNT_PASSWORD` in the local `.env` before running the seed command; do not pass it on the command line or use this seed for production accounts. The Auth seed writes only to the Auth database, and the Organization seed writes only to the Organization database. The live captain workflow remains responsible for submitting each team to the tournament.
+
 ### PowerShell seed instructions
 
 Run from the project root after Docker is installed and the project is configured:

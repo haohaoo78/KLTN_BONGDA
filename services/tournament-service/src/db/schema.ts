@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS tournament_rules (
   yellow_cards_for_suspension INTEGER NOT NULL DEFAULT 3,
   suspension_matches INTEGER NOT NULL DEFAULT 1,
   complaint_window_hours INTEGER NOT NULL DEFAULT 24,
-  minimum_rest_minutes INTEGER NOT NULL DEFAULT 30,
+  minimum_rest_minutes INTEGER NOT NULL DEFAULT 2880,
   match_duration_minutes INTEGER NOT NULL DEFAULT 90,
   forfeit_policy VARCHAR(40) NOT NULL DEFAULT 'ORGANIZER_DECISION',
   forfeit_winner_score INTEGER NOT NULL DEFAULT 3,

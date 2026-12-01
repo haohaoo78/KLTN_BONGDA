@@ -207,6 +207,7 @@ export type DemoScheduleResources = {
   groupTiming: DemoMatchTimingProfile;
   knockoutTiming: DemoMatchTimingProfile;
   minimumTeamRestMinutes: number;
+  minimumTeamRestMinutesByStage?: Partial<Record<"GROUP" | "KNOCKOUT", number>>;
   maximumMatchesPerTeamPerDay: number;
   travelBufferMinutes: number;
   venues: DemoScheduleVenue[];

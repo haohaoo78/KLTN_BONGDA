@@ -3,6 +3,7 @@ import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { AppError } from "../lib/errors";
 import {
   getTournament,
+  amendMinimumRestRule,
   assertRegistrationOpen,
   assertInstitutionEligibleForTournament,
   assertWorkflowStepAvailable,
@@ -824,6 +825,21 @@ export const tournamentController = {
 
       const tournament = await updateTournamentInfo(id, input, (req as AuthenticatedRequest).userId);
       res.json({ tournament });
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async amendMinimumRestRule(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      if (!req.userId) throw new AppError(401, "Missing user authentication", "UNAUTHENTICATED");
+      const result = await amendMinimumRestRule({
+        tournamentId: req.params.tournamentId,
+        minimumRestMinutes: req.body?.minimumRestMinutes,
+        reason: typeof req.body?.reason === "string" ? req.body.reason : "",
+        actorId: req.userId,
+      });
+      res.json({ amendment: result });
     } catch (err) {
       next(err);
     }

@@ -4,7 +4,7 @@
 
 Frontend `apps/web-client` gọi API Gateway `/api`; Gateway chuyển lịch tới Match Service. Match Service sở hữu lịch và snapshot test, kiểm tra vai trò BTC/quyền quản lý giải và gọi Tournament Service nội bộ để xác minh sơ đồ Bước 4, phiên bản và điều lệ. Các validator/planner dùng chung nằm trong `packages/shared`. Match Service không đọc trực tiếp database Tournament.
 
-Snapshot test Bước 5 ở bảng `match_schedule_test_snapshots` thuộc `sfl_scheduling`, migration version 1005. Bản vẽ Bước 3–4 test thuộc Tournament Service/bảng `tournament_draw_test_snapshots`, migration 24. Hai dữ liệu tách khỏi bảng lịch và dữ liệu đội chính thức. Ghi snapshot dùng revision/CAS; test API bị tắt ở production và yêu cầu `SCHEDULING_TEST_API_ENABLED` ở môi trường phù hợp. `localStorage` là cache/hydration tương thích, không phải nguồn authoritative khi snapshot server có sẵn.
+Snapshot test Bước 5 ở bảng `match_schedule_test_snapshots` thuộc `sfl_scheduling`, migration version 1005. Bản vẽ Bước 3–4 test thuộc Tournament Service/bảng `tournament_draw_test_snapshots`, migration 24. Hai dữ liệu tách khỏi bảng lịch và dữ liệu đội chính thức. Ở development, nút “Nạp dữ liệu mẫu” chỉ xuất hiện khi snapshot chưa có sân/lịch; thao tác thêm ba sân mẫu vào snapshot Step 5, không tạo fixture hay ghi danh mục sân thật. Ghi snapshot dùng revision/CAS; test API bị tắt ở production và yêu cầu `SCHEDULING_TEST_API_ENABLED` ở môi trường phù hợp. `localStorage` là cache/hydration tương thích, không phải nguồn authoritative khi snapshot server có sẵn.
 
 Các tuyên bố kiến trúc trên được đối chiếu source và tài liệu; lượt kiểm tra này chỉ xác thực trực tiếp một lần đọc/validate qua Gateway, không truy vấn DB trực tiếp để chứng minh toàn bộ transaction/ownership.
 
@@ -26,6 +26,14 @@ Các tuyên bố kiến trúc trên được đối chiếu source và tài li�
 | `GET /api/schedules/test-workflow/:tournamentId/public` | Projection lịch công khai test | NOT TESTED trong lượt này |
 
 Không có OpenAPI schema được generate trong repo; route/controller là nguồn thực thi. Tài liệu routing là mô tả, không thay thế kiểm thử contract schema.
+
+### Điều chỉnh H3 sau khi lịch đã công bố
+
+- Mặc định thời gian nghỉ giữa hai trận của cùng đội là 2.880 phút (48 giờ); giải vẫn có thể cấu hình mức cao hơn hoặc mức riêng theo điều lệ.
+- BTC quản lý giải ở trạng thái `PREPARING` tạo phiên bản điều lệ mới qua `PUT /api/tournaments/:tournamentId/rules/minimum-rest`, body gồm `minimumRestMinutes` và `reason` (ít nhất 10 ký tự). Service lưu amendment trong `regulation_versions` và cập nhật phiên bản điều lệ trong cùng transaction.
+- BTC chọn “Mở khóa chỉnh sửa” và nhập lý do (ít nhất 10 ký tự); quyền này chỉ mở chỉnh sửa thủ công ngày/giờ/sân tại Công đoạn 3. Mỗi lần lưu gọi `PUT /api/schedules/:id` kèm lý do, Match Service kiểm tra lại toàn bộ lịch theo cấu hình hiện hành và ghi lịch sử thay đổi. Lịch vẫn ở trạng thái `PUBLISHED`; cờ khóa hiện hành được giữ nguyên và Match Service thử gửi thông báo tới các bên liên quan.
+- Sau khi toàn bộ lịch đạt H1–H4 theo điều lệ mới, `PUT /api/tournaments/:tournamentId/scheduling-resources` chỉ cho phép đồng bộ trường thời gian nghỉ và phiên bản điều lệ; service từ chối nếu có thay đổi cấu hình khác hoặc lịch còn vi phạm.
+- Đây là luồng nghiệp vụ có xác thực BTC, không phải migration dữ liệu và không cho phép cập nhật trực tiếp database. `notificationFailures` phải được kiểm tra sau mỗi lần đổi lịch.
 
 ## Đối chiếu Prompt 9A – route và storage hiện hành
 

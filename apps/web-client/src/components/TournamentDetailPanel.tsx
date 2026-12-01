@@ -4,7 +4,6 @@ import {
   createTournamentRegulation,
   deleteTournamentRegulation,
   getTournament,
-  getPublicTeams,
   getPublishedTournamentDraw,
   getPublicTournamentFixtures,
   getPublishedTournamentTeams,
@@ -96,7 +95,6 @@ export function TournamentDetailPanel({
   const [fixturesLoading, setFixturesLoading] = useState(true);
   const [fixturesError, setFixturesError] = useState<string | null>(null);
   const [liveConnection, setLiveConnection] = useState<"connected" | "reconnecting">("connected");
-  const [drawTeamNames, setDrawTeamNames] = useState<Map<string, string>>(new Map());
   const [participatingTeams, setParticipatingTeams] = useState<PublicTournamentTeam[]>([]);
   const [publicResults, setPublicResults] = useState<Map<string, MatchResult>>(new Map());
   // A viewer must never render manager-only browser cache while the public,
@@ -105,6 +103,7 @@ export function TournamentDetailPanel({
   const [publicStandings, setPublicStandings] = useState<Standing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [publicDetailTab, setPublicDetailTab] = useState<"OVERVIEW" | "TEAMS">("OVERVIEW");
 
   useEffect(() => {
     let active = true;
@@ -183,17 +182,11 @@ export function TournamentDetailPanel({
         setRegulations(regulationResult.regulations);
         setVersions(versionResult.versions);
         setPublicStandings(standingsResult.standings);
-        const [registeredResult, publicTeamResult] = await Promise.all([
-          detail.tournament.status === "DRAFT"
-            ? Promise.resolve({ teams: [] as PublicTournamentTeam[] })
-            : getPublishedTournamentTeams(tournamentId),
-          getPublicTeams({ limit: 100, offset: 0 }),
-        ]);
+        const registeredResult = detail.tournament.status === "DRAFT"
+          ? { teams: [] as PublicTournamentTeam[] }
+          : await getPublishedTournamentTeams(tournamentId);
         if (!active) return;
         setParticipatingTeams(registeredResult.teams);
-        const teamMap = new Map(publicTeamResult.items.map((team) => [team.id, team.name]));
-        for (const team of registeredResult.teams) teamMap.set(team.id, team.name);
-        setDrawTeamNames(teamMap);
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Không tải được thông tin giải đấu.");
@@ -403,6 +396,11 @@ export function TournamentDetailPanel({
           <button className="text-button" onClick={onClose} type="button">Đóng</button>
         </div>
       </div>
+      {!canManage ? <div className="tournament-public-tabs" role="tablist" aria-label="Nội dung giải đấu">
+        <button type="button" role="tab" aria-selected={publicDetailTab === "OVERVIEW"} className={publicDetailTab === "OVERVIEW" ? "is-active" : ""} onClick={() => setPublicDetailTab("OVERVIEW")}>Tổng quan</button>
+        <button type="button" role="tab" aria-selected={publicDetailTab === "TEAMS"} className={publicDetailTab === "TEAMS" ? "is-active" : ""} onClick={() => setPublicDetailTab("TEAMS")}>Đội bóng tham gia</button>
+      </div> : null}
+      <div className="tournament-public-overview" hidden={!canManage && publicDetailTab !== "OVERVIEW"}>
       {tournament.description ? <p>{tournament.description}</p> : null}
       {canManage && tournament.status !== "DRAFT" ? (
       <p className="btc-tournament-hint">Thông tin cấu trúc và điều lệ đã khóa sau khi giải rời bản nháp để tránh ảnh hưởng đăng ký, chia bảng và lịch thi đấu.</p>
@@ -442,8 +440,8 @@ export function TournamentDetailPanel({
       </div>
       ) : null}
       <div className="tournament-detail-grid">
-        <article><span>Trạng thái</span><strong>{tournament.status.replaceAll("_", " ")}</strong></article>
-        <article><span>Phạm vi</span><strong>{formatLabels[tournament.scope ?? ""] ?? "Chưa cập nhật"}</strong></article>
+        {canManage ? <article><span>Trạng thái</span><strong>{tournament.status.replaceAll("_", " ")}</strong></article> : null}
+        {canManage ? <article><span>Phạm vi</span><strong>{formatLabels[tournament.scope ?? ""] ?? "Chưa cập nhật"}</strong></article> : null}
         <article><span>Thể thức bóng đá</span><strong>{tournament.footballFormat ? `${tournament.footballFormat} người` : "Chưa cập nhật"}</strong></article>
         <article><span>Thể thức thi đấu</span><strong>{formatLabels[tournament.competitionFormat ?? ""] ?? "Chưa cập nhật"}</strong></article>
         <article><span>Thời gian</span><strong>{dateLabel(tournament.startDate)} – {dateLabel(tournament.endDate)}</strong></article>
@@ -500,7 +498,7 @@ export function TournamentDetailPanel({
         {rules ? (
           <>
             <p className="tournament-eligibility-summary">{rules.eligibilityDescription || "Chưa công bố điều kiện tư cách."}</p>
-            <div className="tournament-detail-grid">
+            {canManage ? <div className="tournament-detail-grid">
               <article><span>Điểm thắng / hòa / thua</span><strong>{rules.pointsForWin} / {rules.pointsForDraw} / {rules.pointsForLoss}</strong></article>
               <article><span>Tiêu chí xếp hạng</span><strong>{(tournament.rankingCriteria ?? []).map((item) => item.replaceAll("_", " ")).join(" → ") || "Chưa công bố"}</strong></article>
               <article><span>Thời lượng trận</span><strong>{rules.matchDurationMinutes} phút</strong></article>
@@ -509,7 +507,20 @@ export function TournamentDetailPanel({
               <article><span>Thời hạn khiếu nại</span><strong>{rules.complaintWindowHours} giờ</strong></article>
               <article><span>Đội đi tiếp mỗi bảng</span><strong>{rules.advancingTeamsPerGroup}</strong></article>
               <article><span>Xử lý bỏ cuộc</span><strong>{formatLabels[rules.forfeitPolicy] ?? rules.forfeitPolicy} ({rules.forfeitWinnerScore}–{rules.forfeitLoserScore})</strong></article>
-            </div>
+            </div> : <>
+              <div className="tournament-detail-grid">
+                <article><span>Điểm thắng / hòa / thua</span><strong>{rules.pointsForWin} / {rules.pointsForDraw} / {rules.pointsForLoss}</strong></article>
+                <article><span>Thời lượng trận</span><strong>{rules.matchDurationMinutes} phút</strong></article>
+                {tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? <article><span>Đội đi tiếp mỗi bảng</span><strong>{rules.advancingTeamsPerGroup}</strong></article> : null}
+              </div>
+              <details className="tournament-public-rule-details"><summary>Xem quy định thi đấu chi tiết</summary><div className="tournament-detail-grid">
+                <article><span>Tiêu chí xếp hạng</span><strong>{(tournament.rankingCriteria ?? []).map((item) => item.replaceAll("_", " ")).join(" → ") || "Chưa công bố"}</strong></article>
+                <article><span>Thời gian nghỉ tối thiểu</span><strong>{rules.minimumRestMinutes} phút</strong></article>
+                <article><span>Thẻ vàng treo giò</span><strong>{rules.yellowCardsForSuspension} thẻ · nghỉ {rules.suspensionMatches} trận</strong></article>
+                <article><span>Thời hạn khiếu nại</span><strong>{rules.complaintWindowHours} giờ</strong></article>
+                <article><span>Xử lý bỏ cuộc</span><strong>{formatLabels[rules.forfeitPolicy] ?? rules.forfeitPolicy} ({rules.forfeitWinnerScore}–{rules.forfeitLoserScore})</strong></article>
+              </div></details>
+            </>}
           </>
         ) : <p>Ban tổ chức chưa công bố bộ quy tắc chi tiết.</p>}
       </div>
@@ -526,11 +537,14 @@ export function TournamentDetailPanel({
         fixturesError={fixturesError}
         teams={participatingTeams}
         results={publicResults}
+        standings={publicStandings}
+        showCompetitionTabs={!canManage}
         drawTestState={drawTestState.publication || (drawTestState.directSession && typeof drawTestState.directSession.status === "string" && drawTestState.directSession.status !== "WAITING") ? { ...drawTestState, step5: publishedTestSchedule ?? drawTestState.step5 } : null}
       /> : null}
       {drawTestError || testScheduleError ? <p className="form-error" role="alert">Không tải đủ dữ liệu kiểm thử công khai: {[drawTestError, testScheduleError].filter(Boolean).join(" · ")}</p> : null}
+      </div>
 
-      <div className="tournament-detail-section">
+      {canManage || publicDetailTab === "TEAMS" ? <div className="tournament-detail-section">
         <h3>Đội tham gia đã được duyệt</h3>
         {participatingTeams.length ? <div className="tournament-public-team-grid">
           {participatingTeams.map((team) => <article className="tournament-public-team" key={team.id}>
@@ -538,18 +552,9 @@ export function TournamentDetailPanel({
             <div><strong>{team.name}</strong><span>{team.institutionName ?? "Chưa xác định trường"}</span>{team.unitName ? <small>{team.unitName}</small> : null}</div>
           </article>)}
         </div> : <p>Chưa có đội nào được duyệt tham gia giải.</p>}
-      </div>
-
-      {tournament.competitionFormat !== "KNOCKOUT" && tournament.competitionFormat !== "GROUP_AND_KNOCKOUT" ? <div className="tournament-detail-section">
-        <h3>Bảng xếp hạng chính thức</h3>
-        {publicStandings.length ? <div className="tournament-public-standings">
-          <div className="tournament-public-standing tournament-public-standing-head"><span>Hạng</span><span>Đội</span><span>Đ</span><span>HS</span><span>Điểm</span></div>
-          {[...publicStandings].sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor).map((standing, index) => <div className="tournament-public-standing" key={standing.id}>
-            <strong>{index + 1}</strong><strong>{drawTeamNames.get(standing.teamId) ?? `Đội ${standing.teamId.slice(0, 6)}`}</strong><span>{standing.played}</span><span>{standing.goalDifference > 0 ? "+" : ""}{standing.goalDifference}</span><strong>{standing.points}</strong>
-          </div>)}
-        </div> : <p>Bảng xếp hạng sẽ hiển thị khi có kết quả được BTC công nhận.</p>}
       </div> : null}
 
+      <div className="tournament-public-overview" hidden={!canManage && publicDetailTab !== "OVERVIEW"}>
       <div className="tournament-detail-section">
         <h3>Thời gian đăng ký</h3>
         {tournament.registrationPeriods?.length ? (
@@ -608,6 +613,7 @@ export function TournamentDetailPanel({
             ) : null}
           </article>
         )) : <p>Ban tổ chức chưa đăng tải nội dung điều lệ.</p>}
+      </div>
       </div>
 
       <Modal open={historyOpen} title="Lịch sử chỉnh sửa điều lệ" description="Chọn một phiên bản để xem nội dung điều lệ tại thời điểm đó." onClose={() => setHistoryOpen(false)} className="regulation-history-modal">

@@ -13,6 +13,7 @@ import type {
   CompetitionFormat,
   RankingCriterion,
   TournamentRules,
+  MinimumRestAmendmentResult,
   InstitutionLevel,
   InstitutionTeamLimit,
 } from "../models/tournament";
@@ -1312,6 +1313,81 @@ export async function updateTournament(
   }
 
   return findTournamentById(id);
+}
+
+export async function amendMinimumRestRule(
+  tournamentId: string,
+  minimumRestMinutes: number,
+  reason: string,
+  actorId: string,
+): Promise<MinimumRestAmendmentResult> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query<{
+      status: TournamentStatus;
+      minimum_rest_minutes: number;
+      published_version: number;
+    }>(
+      `SELECT tournaments.status, tournament_rules.minimum_rest_minutes,
+              tournament_rules.published_version
+       FROM tournaments
+       JOIN tournament_rules ON tournament_rules.tournament_id = tournaments.id
+       WHERE tournaments.id = $1
+       FOR UPDATE OF tournaments, tournament_rules`,
+      [tournamentId],
+    );
+    if (!current.rowCount) throw new AppError(404, "Tournament rules not found", "TOURNAMENT_RULES_NOT_FOUND");
+    const row = current.rows[0];
+    if (row.status !== "PREPARING") {
+      throw new AppError(409, "Minimum rest can only be amended before the tournament starts", "TOURNAMENT_RULES_LOCKED");
+    }
+    if (row.published_version < 1) {
+      throw new AppError(409, "Publish the tournament rules before creating an amendment", "RULES_NOT_PUBLISHED");
+    }
+    if (minimumRestMinutes === row.minimum_rest_minutes) {
+      throw new AppError(409, "The minimum rest requirement is already set to this value", "NO_RULE_CHANGE");
+    }
+
+    const latestVersion = await client.query<{ latest_version: number }>(
+      "SELECT COALESCE(MAX(version), 0) AS latest_version FROM regulation_versions WHERE tournament_id = $1",
+      [tournamentId],
+    );
+    const version = Math.max(row.published_version, latestVersion.rows[0].latest_version) + 1;
+    const title = "Điều chỉnh thời gian nghỉ tối thiểu";
+    const content = [
+      `Phiên bản điều lệ ${version}.`,
+      `Thời gian nghỉ tối thiểu được điều chỉnh từ ${row.minimum_rest_minutes} lên ${minimumRestMinutes} phút.`,
+      `Lý do: ${reason}`,
+    ].join("\n");
+    await client.query(
+      `INSERT INTO regulation_versions (tournament_id, version, title, content, effective_date, created_by)
+       VALUES ($1, $2, $3, $4, NOW(), $5)`,
+      [tournamentId, version, title, content, actorId],
+    );
+    const updated = await client.query<{ minimum_rest_minutes: number; published_version: number; published_at: Date }>(
+      `UPDATE tournament_rules
+       SET minimum_rest_minutes = $2, published_version = $3,
+           published_at = NOW(), published_by = $4, updated_at = NOW()
+       WHERE tournament_id = $1
+       RETURNING minimum_rest_minutes, published_version, published_at`,
+      [tournamentId, minimumRestMinutes, version, actorId],
+    );
+    await client.query("UPDATE tournaments SET updated_at = NOW() WHERE id = $1", [tournamentId]);
+    await client.query("COMMIT");
+    return {
+      tournamentId,
+      previousMinimumRestMinutes: row.minimum_rest_minutes,
+      minimumRestMinutes: updated.rows[0].minimum_rest_minutes,
+      publishedVersion: updated.rows[0].published_version,
+      publishedAt: updated.rows[0].published_at.toISOString(),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function lockTournamentRosterSnapshot(

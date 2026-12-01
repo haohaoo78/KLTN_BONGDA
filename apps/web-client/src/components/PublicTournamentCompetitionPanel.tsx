@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { getPublicTeamDetail, type DrawVersion, type LiveDrawSession, type Match, type MatchResult, type PublicFixtureBundle, type PublicTeamDetail, type PublicTournamentTeam, type Tournament } from "../api/competition";
+import { getPublicTeamDetail, type DrawVersion, type LiveDrawSession, type Match, type MatchResult, type PublicFixtureBundle, type PublicTeamDetail, type PublicTournamentTeam, type Standing, type Tournament } from "../api/competition";
 import { Modal } from "./Modal";
 import { demoDiagramSnapshotKey, isDrawTestOriginAllowed, type DemoScheduleEntry, type DrawTestState } from "../utils/drawTestStorage";
-import { DrawDemoFixtureWorkspace } from "./DrawDemoFixtureWorkspace";
 
 type Props = {
   tournament: Tournament;
@@ -16,6 +15,8 @@ type Props = {
   fixturesError: string | null;
   teams: PublicTournamentTeam[];
   results: Map<string, MatchResult>;
+  standings: Standing[];
+  showCompetitionTabs?: boolean;
   drawTestState?: DrawTestState | null;
 };
 
@@ -38,10 +39,9 @@ function formatDate(value: string, timeZone?: string) {
   }).format(date);
 }
 
-export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading, drawError, liveDraw, liveConnection, fixtures, fixturesLoading, fixturesError, teams, results, drawTestState }: Props) {
+export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading, drawError, liveDraw, liveConnection, fixtures, fixturesLoading, fixturesError, teams, results, standings, showCompetitionTabs = true, drawTestState }: Props) {
   const [viewerOpen, setViewerOpen] = useState(false);
-  const [groupFilter, setGroupFilter] = useState("all");
-  const [roundFilter, setRoundFilter] = useState("all");
+  const [competitionTab, setCompetitionTab] = useState<"FIXTURES" | "STANDINGS">("FIXTURES");
   const [teamDetail, setTeamDetail] = useState<PublicTeamDetail | null>(null);
   const [teamDetailLoading, setTeamDetailLoading] = useState(false);
   const [teamDetailError, setTeamDetailError] = useState<string | null>(null);
@@ -61,12 +61,16 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
   const groupStages = publishedStages.filter((stage) => stage.stage === "GROUP");
   const knockoutStages = publishedStages.filter((stage) => stage.stage === "KNOCKOUT");
   const groupMatches = groupStages.flatMap((stage) => stage.matches);
-  const rounds = [...new Set(groupMatches.map((match) => match.round ?? "Vòng đấu"))];
-  const visibleGroupMatches = groupMatches.filter((match) => {
-    const groupName = publishedGroups.find((group) => group.assignments.some((assignment) => assignment.teamId === match.homeTeamId || assignment.teamId === match.awayTeamId))?.name;
-    return (groupFilter === "all" || groupFilter === groupName) && (roundFilter === "all" || roundFilter === match.round);
-  });
-  const visibleRounds = [...new Set(visibleGroupMatches.map((match) => match.round ?? "Vòng đấu"))];
+  const knockoutMatches = knockoutStages.flatMap((stage) => stage.matches);
+  const getGroupName = (match: Match) => publishedGroups.find((group) => group.id === match.groupId)?.name
+    ?? publishedGroups.find((group) => group.assignments.some((assignment) => assignment.teamId === match.homeTeamId || assignment.teamId === match.awayTeamId))?.name
+    ?? "Bảng đấu";
+  const getRoundNumber = (match: Match) => match.roundNumber
+    ?? Number(match.round?.match(/\d+/)?.[0] ?? 1);
+  const groupRoundNumbers = [...new Set(groupMatches.map(getRoundNumber))].sort((a, b) => a - b);
+  const bracketSlots = fixtures?.bracket ?? [];
+  const standardBracketRounds = bracketSlots.filter((slot) => slot.slotType === "STANDARD").map((slot) => slot.roundNumber);
+  const finalRound = Math.max(1, ...standardBracketRounds, ...knockoutMatches.map(getRoundNumber));
   // Public snapshots intentionally omit manager-only configuration and drafts.
   // A published allocation or ceremony is sufficient to render the public test
   // view; requiring configuration here made published Step 3/4 results appear
@@ -79,20 +83,6 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
   const testTeamSlots = testPublication?.slots ?? (Array.isArray(testLive?.slots) ? testLive.slots.filter((id): id is string | null => id === null || typeof id === "string") : []);
   const directGroupSizes = Array.isArray(testLive?.teamsPerGroup) ? testLive.teamsPerGroup.filter((size): size is number => typeof size === "number") : [];
   const testGroupSizes = testPublication?.teamsPerGroup ?? (directGroupSizes.length ? directGroupSizes : drawTestState?.configuration?.teamsPerGroup ?? []);
-  const testTeams = useMemo(() => teams.map((team) => ({
-    teamId: team.id,
-    name: team.name,
-    shortName: team.shortName,
-    logoUrl: team.logoUrl,
-    institutionId: team.institutionId,
-    institutionName: team.institutionName,
-    isActive: true,
-    registrationStatus: "APPROVED",
-    verifiedRosterCount: 0,
-    totalRosterCount: 0,
-    eligible: true,
-    ineligibilityReason: null,
-  })), [teams]);
   const testGroups = testGroupSizes.map((capacity, groupIndex) => {
     const start = testGroupSizes.slice(0, groupIndex).reduce((sum, size) => sum + size, 0);
     return { name: testFormat === "KNOCKOUT" ? "Nhánh loại trực tiếp" : `Bảng ${String.fromCharCode(65 + groupIndex)}`, assignments: testTeamSlots.slice(start, start + capacity).map((teamId, index) => ({ teamId, position: index + 1 })) };
@@ -165,12 +155,117 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
 
   function matchCard(match: Match) {
     const result = results.get(match.id);
+    const approved = result?.status === "APPROVED";
+    const homeWon = result && (result.homeScore !== result.awayScore
+      ? result.homeScore > result.awayScore
+      : result.homeExtraTimeScore != null && result.awayExtraTimeScore != null && result.homeExtraTimeScore !== result.awayExtraTimeScore
+        ? result.homeExtraTimeScore > result.awayExtraTimeScore
+        : result.homePenaltyScore != null && result.awayPenaltyScore != null && result.homePenaltyScore !== result.awayPenaltyScore
+          ? result.homePenaltyScore > result.awayPenaltyScore : null);
+    const outcome = approved && homeWon != null ? homeWon ? "home" : "away" : null;
+    const matchDate = match.matchDate ? new Date(match.matchDate) : null;
+    const timeLabel = matchDate && !Number.isNaN(matchDate.getTime()) ? new Intl.DateTimeFormat("vi-VN", {
+      hour: "2-digit", minute: "2-digit", weekday: "short", day: "2-digit", month: "2-digit",
+    }).format(matchDate) : "Chưa xếp lịch";
     return <article className="public-fixture-match" key={match.id}>
-      <header><strong>{match.id.slice(0, 8).toLocaleUpperCase("vi")}</strong><span>{match.round ?? "Vòng đấu"}</span><em>{match.status === "FINISHED" ? "Chờ công nhận" : match.status.replaceAll("_", " ")}</em></header>
-      <div className="public-fixture-sides">{teamIdentity(match.homeTeamId)}<b>VS</b>{teamIdentity(match.awayTeamId)}</div>
-      <strong className="public-fixture-score">{result ? `${result.homeScore} – ${result.awayScore} · Đã công nhận` : match.status === "FINISHED" ? "Chờ BTC công nhận kết quả" : "Chưa thi đấu"}</strong>
-      <small>{match.matchDate ? formatDate(match.matchDate) : "Chưa xếp lịch"}{match.venue ? ` · ${match.venue}` : ""}</small>
+      <div className="public-fixture-match-meta"><time>{timeLabel}</time><span>{match.venue || "Chưa xếp sân"}</span></div>
+      <div className="public-fixture-sides">
+        <div className={`public-fixture-team${outcome === "home" ? " is-winner" : outcome === "away" ? " is-loser" : ""}`}>{teamIdentity(match.homeTeamId)}</div>
+        <strong className="public-fixture-score">{approved && result ? `${result.homeScore}–${result.awayScore}` : "VS"}</strong>
+        <div className={`public-fixture-team${outcome === "away" ? " is-winner" : outcome === "home" ? " is-loser" : ""}`}>{teamIdentity(match.awayTeamId)}</div>
+      </div>
+      {!approved && match.status === "FINISHED" ? <small className="public-fixture-pending-result">Chờ BTC công nhận kết quả</small> : null}
     </article>;
+  }
+
+  function groupRoundMatches(round: number) {
+    const matches = groupMatches.filter((match) => getRoundNumber(match) === round);
+    const names = [...new Set(matches.map(getGroupName))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+    return names.map((name) => ({ name, matches: matches.filter((match) => getGroupName(match) === name) }));
+  }
+
+  function knockoutSectionTitle(match: Match) {
+    const slot = bracketSlots.find((item) => item.matchId === match.id);
+    if (slot?.slotType === "THIRD_PLACE") return "Tranh hạng 3";
+    const round = slot?.roundNumber ?? getRoundNumber(match);
+    if (round === finalRound) return "Chung kết";
+    if (round === finalRound - 1 && finalRound > 1) return "Bán kết";
+    return `Vòng ${round}`;
+  }
+
+  function standingsSection(testOnly = false) {
+    if (testOnly) return <section className="public-ranking-panel"><h3>Bảng xếp hạng</h3><p>Bảng xếp hạng sẽ hiển thị khi có kết quả được BTC công nhận.</p></section>;
+    if (format === "GROUP_AND_KNOCKOUT") return <div className="public-ranking-content">
+      <section className="public-group-standings"><header><div><span className="eyebrow">KẾT QUẢ VÒNG BẢNG</span><h4>Bảng xếp hạng</h4></div><span className="status-pill">Chính thức</span></header><div className="public-group-standings-grid">{publishedGroups.map((group) => <article key={group.id}><h5>{group.name}</h5><div className="public-standing-wrap"><table><thead><tr><th>Hạng</th><th>Đội</th><th>Tr</th><th>T</th><th>H</th><th>B</th><th>BT</th><th>BB</th><th>HS</th><th>Điểm</th></tr></thead><tbody>{standingsFor(group.id).map((row, index) => <tr key={row.teamId}><td>{index + 1}</td><td>{teamIdentity(row.teamId)}</td><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td>{row.goalsFor - row.goalsAgainst}</td><td><strong>{row.points}</strong></td></tr>)}</tbody></table></div></article>)}</div><small>Kết quả chỉ tính từ tỷ số đã được BTC công nhận.</small></section>
+      {fixtures?.bracket.length ? <section className="public-qualification-list"><span className="eyebrow">CÁC SUẤT VÀO VÒNG LOẠI TRỰC TIẾP</span><div>{[...new Map(fixtures.bracket.flatMap((slot) => [slot.homeQualification, slot.awayQualification]).filter((item): item is { groupId: string; groupRank: number } => item !== null).map((source) => [`${source.groupId}:${source.groupRank}`, source])).values()].map((source) => { const sourceGroupMatches = groupMatches.filter((match) => publishedGroups.find((group) => group.id === source.groupId)?.assignments.some((assignment) => assignment.teamId === match.homeTeamId || assignment.teamId === match.awayTeamId)); const determined = sourceGroupMatches.length > 0 && sourceGroupMatches.every((match) => results.has(match.id)); const teamId = standingsFor(source.groupId)[source.groupRank - 1]?.teamId; return <span key={`${source.groupId}:${source.groupRank}`}>{source.groupRank === 1 ? "Nhất" : source.groupRank === 2 ? "Nhì" : `Hạng ${source.groupRank}`} {publishedGroups.find((group) => group.id === source.groupId)?.name ?? "bảng"} · {determined && teamId ? teamById.get(teamId)?.name ?? "Đang xác định" : "Chờ xác định"}</span>; })}</div><small>Suất được xác định theo thứ hạng chính thức, không theo mã vị trí phân bổ.</small></section> : null}
+    </div>;
+    const sorted = standings.slice().sort((a, b) => b.points - a.points || b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor);
+    return <section className="public-ranking-panel"><header><div><span className="eyebrow">KẾT QUẢ CHÍNH THỨC</span><h3>Bảng xếp hạng</h3></div><span className="status-pill">Chỉ đọc</span></header>{sorted.length ? <div className="public-standing-wrap"><table><thead><tr><th>Hạng</th><th>Đội</th><th>Tr</th><th>T</th><th>H</th><th>B</th><th>BT</th><th>BB</th><th>HS</th><th>Điểm</th></tr></thead><tbody>{sorted.map((row, index) => <tr key={row.id}><td>{index + 1}</td><td>{teamIdentity(row.teamId)}</td><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td>{row.goalDifference > 0 ? "+" : ""}{row.goalDifference}</td><td><strong>{row.points}</strong></td></tr>)}</tbody></table></div> : <p>Bảng xếp hạng sẽ hiển thị khi có kết quả được BTC công nhận.</p>}</section>;
+  }
+
+  function publicTestFixtures() {
+    const testFixtures = drawTestState?.fixtures ?? [];
+    const testGroupFixtures = testFixtures.filter((fixture) => fixture.stage === "GROUP");
+    const testKnockoutFixtures = testFixtures.filter((fixture) => fixture.stage === "KNOCKOUT");
+    const testRoundNumber = (fixture: typeof testFixtures[number]) => fixture.roundNumber
+      ?? Number(fixture.id.match(/-R(\d+)-/)?.[1] ?? fixture.round.match(/Vòng (\d+)/)?.[1] ?? 1);
+    const testMatchCard = (fixture: typeof testFixtures[number]) => {
+      const schedule = publicTestSchedule?.[fixture.id];
+      const display = publicTestScheduleDisplay?.[fixture.id];
+      return matchCard({
+        id: fixture.id,
+        tournamentId: tournament.id,
+        homeTeamId: fixture.homeTeamId,
+        awayTeamId: fixture.awayTeamId,
+        matchDate: schedule?.scheduledAt ?? null,
+        venue: display?.venueName ?? schedule?.venue ?? null,
+        round: fixture.round,
+        roundNumber: testRoundNumber(fixture),
+        status: "SCHEDULED",
+        stage: fixture.stage,
+        drawVersionId: null,
+        groupId: null,
+        leg: fixture.leg ?? null,
+        fixtureKey: fixture.id,
+      });
+    };
+    const testRounds = [...new Set(testGroupFixtures.map(testRoundNumber))].sort((a, b) => a - b);
+    const labels = (fixture: typeof testFixtures[number]) => fixture.round.toLocaleLowerCase("vi");
+    const finalRoundNumber = Math.max(1, ...testKnockoutFixtures.filter((fixture) => !labels(fixture).includes("hạng ba") && !labels(fixture).includes("hạng 3")).map(testRoundNumber));
+    const knockoutTitle = (fixture: typeof testFixtures[number]) => {
+      const roundLabel = labels(fixture);
+      if (roundLabel.includes("hạng ba") || roundLabel.includes("hạng 3")) return "Tranh hạng 3";
+      if (roundLabel.includes("chung kết")) return "Chung kết";
+      if (roundLabel.includes("bán kết")) return "Bán kết";
+      const round = testRoundNumber(fixture);
+      if (round === finalRoundNumber) return "Chung kết";
+      if (round === finalRoundNumber - 1 && finalRoundNumber > 1) return "Bán kết";
+      return `Vòng ${round}`;
+    };
+    const earlyKnockoutRounds = [...new Set(testKnockoutFixtures.map(testRoundNumber))]
+      .filter((round) => round < finalRoundNumber - 1).sort((a, b) => a - b);
+
+    return <div className="public-fixture-rounds public-test-fixture-rounds">
+      {testRounds.map((round) => {
+        const roundFixtures = testGroupFixtures.filter((fixture) => testRoundNumber(fixture) === round);
+        const tableNames = [...new Set(roundFixtures.map((fixture) => fixture.groupName ?? "Bảng đấu"))]
+          .sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+        return <section key={`test-group-round-${round}`}><header><strong>VÒNG {round}</strong><span>{roundFixtures.length} trận</span></header>
+          {tableNames.map((tableName) => {
+            const tableFixtures = roundFixtures.filter((fixture) => (fixture.groupName ?? "Bảng đấu") === tableName);
+            return <div className="public-fixture-table-round" key={tableName}><h4><strong>{tableName}</strong><span>{tableFixtures.length} trận</span></h4><div className="public-fixture-list">{tableFixtures.map(testMatchCard)}</div></div>;
+          })}
+        </section>;
+      })}
+      {earlyKnockoutRounds.map((round) => {
+        const matches = testKnockoutFixtures.filter((fixture) => testRoundNumber(fixture) === round && knockoutTitle(fixture) === `Vòng ${round}`);
+        return matches.length ? <section key={`test-knockout-round-${round}`}><header><strong>VÒNG {round}</strong><span>{matches.length} trận</span></header><div className="public-fixture-list">{matches.map(testMatchCard)}</div></section> : null;
+      })}
+      {(["Bán kết", "Tranh hạng 3", "Chung kết"] as const).map((title) => {
+        const matches = testKnockoutFixtures.filter((fixture) => knockoutTitle(fixture) === title);
+        return matches.length ? <section key={`test-knockout-${title}`}><header><strong>{title.toLocaleUpperCase("vi")}</strong><span>{matches.length} trận</span></header><div className="public-fixture-list">{matches.map(testMatchCard)}</div></section> : null;
+      })}
+    </div>;
   }
 
   function allocationDiagram() {
@@ -231,14 +326,18 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
         {direct && Array.isArray(direct.history) && direct.history.length ? <details className="draw-live-history"><summary>Lịch sử bốc thăm thử nghiệm ({direct.history.length})</summary>{direct.history.map((event, index) => { const item = event as { at?: string; detail?: string; type?: string }; return <p key={`${item.at ?? index}-${index}`}>{item.at ? formatDate(item.at) : ""} · {item.detail ?? item.type ?? "Thao tác"}</p>; })}</details> : null}
       </section>
       {drawTestState?.fixturesPublishedAt
-        ? <DrawDemoFixtureWorkspace tournamentId={tournament.id} tournamentName={tournament.name} readOnly publishedState={drawTestState} teams={testTeams} scheduleByFixture={publicTestSchedule} scheduleDisplayByFixture={publicTestScheduleDisplay} />
+        ? <section className="tournament-detail-section public-fixtures-section"><div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">LỊCH THI ĐẤU CÔNG KHAI</span><h3>Sơ đồ thi đấu</h3></div><span className="status-pill status-success">Đã công bố</span></div>{publicTestFixtures()}</section>
         : <section className="tournament-detail-section public-fixtures-section public-test-fixtures"><div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">SƠ ĐỒ THI ĐẤU KIỂM THỬ</span><h3>Sơ đồ thi đấu</h3></div></div><p className="public-draw-empty-text">Sơ đồ thử nghiệm sẽ hiển thị sau khi BTC công bố tại Bước 4. Bản nháp không hiển thị cho người xem.</p></section>}
       <Modal open={testViewerOpen} onClose={() => setTestViewerOpen(false)} eyebrow="THEO DÕI CÔNG KHAI · DEV" title={String(direct?.eventName ?? "Bốc thăm trực tiếp")} description="Chỉ hiển thị lịch đã công bố và các lượt bốc đã được ghi nhận; bản nháp phân bổ vẫn được giữ riêng."><div className="public-live-viewer"><div className="public-live-viewer-head"><span className={`status-pill ${statusStyle}`}>{directStatusLabel[directStatus] ?? directStatus}</span><span>{time && !Number.isNaN(time.getTime()) ? formatDate(time.toISOString(), String(direct?.timeZone ?? "Asia/Ho_Chi_Minh")) : "Chưa công bố thời gian"}{direct?.location ? ` · ${String(direct.location)}` : ""}</span></div>{direct?.announcement ? <p>{String(direct.announcement)}</p> : null}<progress max={Math.max(1, total)} value={revealed} /><p>{revealed}/{total} đội đã được bốc</p><div className="public-draw-groups">{testGroups.map((group, groupIndex) => { const groupStart = testGroupSizes.slice(0, groupIndex).reduce((sum, size) => sum + size, 0); return <article className="public-draw-group" key={group.name}><header><strong>{group.name}</strong></header>{group.assignments.map((assignment) => { const slotIndex = groupStart + assignment.position - 1; const id = typeof directSlots[slotIndex] === "string" ? directSlots[slotIndex] as string : null; return <div className="public-draw-assignment" key={`${group.name}-${assignment.position}`}><b>{testFormat === "KNOCKOUT" ? `P${assignment.position}` : `${group.name.replace("Bảng ", "")}${assignment.position}`}</b>{id ? teamIdentity(id) : <span className="public-draw-team-source">{["SCHEDULED", "POSTPONED"].includes(directStatus) ? "Chưa mở lá thăm" : "Chờ lượt bốc"}</span>}</div>; })}</article>; })}</div>{Array.isArray(direct?.history) && direct.history.length ? <details className="draw-live-history"><summary>Lịch sử buổi lễ ({direct.history.length})</summary>{direct.history.map((event, index) => { const item = event as { at?: string; detail?: string; type?: string }; return <p key={`${item.at ?? index}-${index}`}>{item.at ? formatDate(item.at) : ""} · {item.detail ?? item.type ?? "Thao tác"}</p>; })}</details> : null}</div></Modal>
     </>;
   }
 
   return <>
-    {testMode ? testDrawSection() : <>
+    {showCompetitionTabs ? <div className="public-competition-tabs" role="tablist" aria-label="Lịch thi đấu và bảng xếp hạng">
+      <button type="button" role="tab" aria-selected={competitionTab === "FIXTURES"} className={competitionTab === "FIXTURES" ? "is-active" : ""} onClick={() => setCompetitionTab("FIXTURES")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg><span>Lịch &amp; Kết quả</span></button>
+      <button type="button" role="tab" aria-selected={competitionTab === "STANDINGS"} className={competitionTab === "STANDINGS" ? "is-active" : ""} onClick={() => setCompetitionTab("STANDINGS")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 1v4m-4 3h8m-7-3h6"/></svg><span>Bảng xếp hạng</span></button>
+    </div> : null}
+    {showCompetitionTabs && competitionTab === "STANDINGS" ? standingsSection(testMode) : testMode ? testDrawSection() : <>
     <section className="tournament-detail-section public-competition-section">
       <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">KẾT QUẢ CHÍNH THỨC</span><h3>{format === "KNOCKOUT" ? "Kết quả phân nhánh" : format === "GROUP_AND_KNOCKOUT" ? "Kết quả chia bảng & suất đi tiếp" : "Kết quả chia bảng"}</h3></div>{draw ? <span className="status-pill status-success">Đã công bố</span> : null}</div>
       {drawLoading ? <p className="muted" role="status">Đang tải kết quả công bố…</p> : drawError ? <div className="public-data-error" role="alert"><strong>Không thể tải kết quả bốc thăm</strong><p>{drawError}</p></div> : null}
@@ -261,21 +360,22 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
       {!fixturesLoading && !fixturesError && draw && !publishedStages.length ? <p className="public-draw-empty-text">Ban tổ chức đang chuẩn bị sơ đồ và các vòng đấu dựa trên kết quả phân bổ chính thức.</p> : null}
       {!fixturesLoading && !fixturesError && publishedStages.length ? <>
         {groupStages.length ? <>
-          <div className="public-fixture-toolbar"><label><span>Bảng</span><select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}><option value="all">Tất cả bảng</option>{publishedGroups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}</select></label><label><span>Vòng đấu</span><select value={roundFilter} onChange={(event) => setRoundFilter(event.target.value)}><option value="all">Tất cả vòng</option>{rounds.map((round) => <option key={round} value={round}>{round}</option>)}</select></label></div>
-          {visibleGroupMatches.length ? <div className="public-fixture-rounds">{visibleRounds.map((round) => {
-            const roundMatches = visibleGroupMatches.filter((match) => (match.round ?? "Vòng đấu") === round);
-            const group = publishedGroups.find((item) => round.startsWith(item.name))
-              ?? publishedGroups.find((item) => item.assignments.some((assignment) => roundMatches.some((match) => assignment.teamId === match.homeTeamId || assignment.teamId === match.awayTeamId)));
-            const playing = new Set(roundMatches.flatMap((match) => [match.homeTeamId, match.awayTeamId]).filter((id): id is string => Boolean(id)));
-            const resting = group?.assignments.filter((assignment) => !playing.has(assignment.teamId)) ?? [];
-            return <section key={round}><header><strong>{round}</strong><span>{roundMatches.length} trận</span></header><div className="public-fixture-grid">{roundMatches.map(matchCard)}</div>{resting.length ? <div className="public-resting-teams"><strong>Nghỉ vòng này</strong>{resting.map((assignment) => <span key={assignment.teamId}>{teamIdentity(assignment.teamId)}</span>)}</div> : null}</section>;
-          })}</div> : <p className="muted">Chưa có trận vòng bảng khớp bộ lọc.</p>}
-          {format === "GROUP_AND_KNOCKOUT" ? <>
-            <section className="public-group-standings"><header><div><span className="eyebrow">BẢNG XẾP HẠNG</span><h4>Kết quả vòng bảng</h4></div><span className="status-pill">Chỉ đọc</span></header><div className="public-group-standings-grid">{publishedGroups.map((group) => <article key={group.id}><h5>{group.name}</h5><div className="public-standing-wrap"><table><thead><tr><th>Hạng</th><th>Đội</th><th>Tr</th><th>T</th><th>H</th><th>B</th><th>BT</th><th>BB</th><th>HS</th><th>Điểm</th></tr></thead><tbody>{standingsFor(group.id).map((row, index) => <tr key={row.teamId}><td>{index + 1}</td><td>{teamIdentity(row.teamId)}</td><td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td>{row.goalsFor - row.goalsAgainst}</td><td><strong>{row.points}</strong></td></tr>)}</tbody></table></div></article>)}</div><small>Kết quả chỉ tính từ tỷ số đã được BTC công nhận.</small></section>
-            {fixtures?.bracket.length ? <section className="public-qualification-list"><span className="eyebrow">CÁC SUẤT VÀO VÒNG LOẠI TRỰC TIẾP</span><div>{[...new Map(fixtures.bracket.flatMap((slot) => [slot.homeQualification, slot.awayQualification]).filter((item): item is { groupId: string; groupRank: number } => item !== null).map((source) => [`${source.groupId}:${source.groupRank}`, source])).values()].map((source) => { const sourceGroupMatches = groupMatches.filter((match) => publishedGroups.find((group) => group.id === source.groupId)?.assignments.some((assignment) => assignment.teamId === match.homeTeamId || assignment.teamId === match.awayTeamId)); const determined = sourceGroupMatches.length > 0 && sourceGroupMatches.every((match) => results.has(match.id)); const teamId = standingsFor(source.groupId)[source.groupRank - 1]?.teamId; return <span key={`${source.groupId}:${source.groupRank}`}>{source.groupRank === 1 ? "Nhất" : source.groupRank === 2 ? "Nhì" : `Hạng ${source.groupRank}`} {publishedGroups.find((group) => group.id === source.groupId)?.name ?? "bảng"} · {determined && teamId ? teamById.get(teamId)?.name ?? "Đang xác định" : "Chờ xác định"}</span>; })}</div><small>Suất được xác định theo thứ hạng chính thức, không theo mã vị trí phân bổ.</small></section> : null}
-          </> : null}
+          {groupMatches.length ? <div className="public-fixture-rounds">{groupRoundNumbers.map((round) => {
+            const tables = groupRoundMatches(round);
+            return <section key={round}><header><strong>VÒNG {round}</strong><span>{tables.reduce((total, table) => total + table.matches.length, 0)} trận</span></header>{tables.map((table) => <div className="public-fixture-table-round" key={table.name}><h4><strong>{table.name}</strong><span>{table.matches.length} trận</span></h4><div className="public-fixture-list">{table.matches.slice().sort((a, b) => (a.matchDate ?? "").localeCompare(b.matchDate ?? "")).map(matchCard)}</div></div>)}</section>;
+          })}</div> : <p className="muted">Chưa có trận vòng bảng.</p>}
         </> : null}
-        {knockoutStages.length && fixtures && fixtures.bracket.length ? <div className="public-knockout-bracket"><header><span className="eyebrow">CÂY THI ĐẤU</span><strong>{fixtures.bracket.filter((slot) => slot.status === "BYE").length} suất BYE</strong></header><div className="public-knockout-rounds">{[...new Set(fixtures.bracket.map((slot) => slot.roundNumber))].sort((a, b) => a - b).map((round) => <section key={round}><h4>{round === Math.max(...fixtures.bracket.map((slot) => slot.roundNumber)) ? "Chung kết" : `Vòng ${round}`}</h4>{fixtures.bracket.filter((slot) => slot.roundNumber === round).map((slot) => <article className={`public-knockout-card ${slot.status === "BYE" ? "is-bye" : ""}`} key={slot.id}><header><strong>{slot.slotType === "THIRD_PLACE" ? "Tranh hạng ba" : slot.status === "BYE" ? "Suất BYE" : `Trận ${slot.position}`}</strong><span>{slot.matchId ? slot.matchId.slice(0, 8).toLocaleUpperCase("vi") : ""}</span></header>{slot.status === "BYE" ? <>{teamIdentity(slot.homeTeamId ?? slot.awayTeamId)}<small>Được miễn thi đấu vòng này</small></> : <><div>{teamIdentity(slot.homeTeamId, slot.homeQualification)}</div><b>VS</b><div>{teamIdentity(slot.awayTeamId, slot.awayQualification)}</div>{slot.matchId ? <small>{fixtures.stages.flatMap((stage) => stage.matches).find((match) => match.id === slot.matchId)?.status ?? "Chờ thi đấu"}</small> : null}</>}</article>)}</section>)}</div></div> : null}
+        {knockoutStages.length && knockoutMatches.length ? <div className="public-fixture-rounds public-knockout-fixtures">
+          {(() => {
+            const categories = [
+              ...[...new Set(knockoutMatches.map((match) => getRoundNumber(match)).filter((round) => round < finalRound - 1))].sort((a, b) => a - b).map((round) => ({ title: `VÒNG ${round}`, matches: knockoutMatches.filter((match) => getRoundNumber(match) === round && knockoutSectionTitle(match) === `Vòng ${round}`) })),
+              { title: "BÁN KẾT", matches: knockoutMatches.filter((match) => knockoutSectionTitle(match) === "Bán kết") },
+              { title: "TRANH HẠNG 3", matches: knockoutMatches.filter((match) => knockoutSectionTitle(match) === "Tranh hạng 3") },
+              { title: "CHUNG KẾT", matches: knockoutMatches.filter((match) => knockoutSectionTitle(match) === "Chung kết") },
+            ].filter((category) => category.matches.length > 0);
+            return categories.map((category) => <section key={category.title}><header><strong>{category.title}</strong><span>{category.matches.length} trận</span></header><div className="public-fixture-list">{category.matches.slice().sort((a, b) => (a.matchDate ?? "").localeCompare(b.matchDate ?? "")).map(matchCard)}</div></section>);
+          })()}
+        </div> : null}
       </> : null}
     </section>
 
@@ -283,6 +383,7 @@ export function PublicTournamentCompetitionPanel({ tournament, draw, drawLoading
       {liveViewer()}
     </Modal>
     </>}
+    {!showCompetitionTabs ? standingsSection(testMode) : null}
     <Modal open={teamDetailLoading || Boolean(teamDetailError) || Boolean(teamDetail)} onClose={() => { setTeamDetail(null); setTeamDetailError(null); }} eyebrow="HỒ SƠ ĐỘI BÓNG" title={teamDetail?.team.name ?? "Thông tin đội"} description="Thông tin công khai của đội đã được công bố trong giải." className="public-team-draw-modal">
       {teamDetailLoading ? <p role="status">Đang tải hồ sơ đội…</p> : teamDetailError ? <p className="form-error" role="alert">{teamDetailError}</p> : teamDetail ? <div className="public-team-draw-detail"><div className="public-team-draw-heading">{teamDetail.team.logoUrl ? <img src={teamDetail.team.logoUrl} alt="" /> : <span>{teamDetail.team.name.slice(0, 2).toLocaleUpperCase("vi")}</span>}<div><strong>{teamDetail.team.name}</strong><small>{teamDetail.team.institutionName ?? "Chưa liên kết trường"}{teamDetail.team.unitName ? ` · ${teamDetail.team.unitName}` : ""}</small></div></div><div className="public-team-draw-facts"><span>Đại diện CLB <strong>{teamDetail.team.representativeName ?? "Chưa công khai"}</strong></span><span>Quân số công khai <strong>{teamDetail.players.length} cầu thủ</strong></span></div>{teamDetail.players.length ? <ul>{teamDetail.players.map((player) => <li key={player.id}><span>{player.fullName ?? "Cầu thủ"}</span><small>{player.teamRole === "CAPTAIN" ? "Đội trưởng" : "Thành viên"} · {player.jerseyNumber ? `#${player.jerseyNumber}` : "Chưa có số áo"} · {player.position ?? "Chưa cập nhật vị trí"}</small></li>)}</ul> : <p>Danh sách cầu thủ chưa được công khai.</p>}</div> : null}
     </Modal>

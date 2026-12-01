@@ -96,6 +96,7 @@ function editableSetupKeys(resources: DemoScheduleResources): string[] {
     ...Object.keys(resources.setupProvenance ?? {}),
     "competitionStartDate", "competitionEndDate", "allowedWeekdays", "slots", "scheduleMode",
     "minimumTeamRestMinutes", "maximumMatchesPerTeamPerDay", "travelBufferMinutes", "maximumRoundsPerDay",
+    "minimumTeamRestMinutesByStage.GROUP", "minimumTeamRestMinutesByStage.KNOCKOUT",
     "maximumRoundsPerDayRequired", "requireSimultaneousGroupFinalRound", "stageDateRanges.GROUP", "stageDateRanges.KNOCKOUT",
     ...timingKeys.map((key) => `groupTiming.${key}`), ...timingKeys.map((key) => `knockoutTiming.${key}`),
   ])];
@@ -117,8 +118,6 @@ function TimingFields({ title, groupKey, value, onChange, provenance, readOnly, 
   const fields: Array<[keyof DemoMatchTimingProfile, string]> = [
     ["halfMinutes", "Mỗi hiệp"], ["halftimeBreakMinutes", "Nghỉ giữa hiệp"],
     ["preparationBeforeMinutes", "Chuẩn bị sân"], ["transitionAfterMinutes", "Chuyển tiếp/dọn sân"],
-    ...(usesExtraTime ? [["extraTimeReserveMinutes", "Dự phòng hiệp phụ"]] as Array<[keyof DemoMatchTimingProfile, string]> : []),
-    ...(usesPenalties ? [["penaltyReserveMinutes", "Dự phòng penalty"]] as Array<[keyof DemoMatchTimingProfile, string]> : []),
   ];
   const extraTime = usesExtraTime || protectedTiming ? value.extraTimeReserveMinutes : 0;
   const penalties = usesPenalties || protectedTiming ? value.penaltyReserveMinutes : 0;
@@ -137,8 +136,20 @@ function TimingFields({ title, groupKey, value, onChange, provenance, readOnly, 
     { key: "play", label: "Thi đấu & dự phòng", value: onField, color: "play" },
     { key: "handoff", label: "Chuyển tiếp", value: value.transitionAfterMinutes, color: "transition" },
   ].filter((item) => item.value > 0);
+  const reserveTotal = value.extraTimeReserveMinutes + value.penaltyReserveMinutes;
+  const updateReserve = (total: number) => {
+    const adjustedTotal = Math.min(240, Math.max(usesExtraTime ? value.extraTimeReserveMinutes : 0, total));
+    if (usesExtraTime && usesPenalties) {
+      onChange("penaltyReserveMinutes", Math.max(0, adjustedTotal - value.extraTimeReserveMinutes));
+    } else if (usesExtraTime) {
+      onChange("penaltyReserveMinutes", 0);
+    } else if (usesPenalties) {
+      onChange("extraTimeReserveMinutes", 0);
+      onChange("penaltyReserveMinutes", adjustedTotal);
+    }
+  };
   return <section className="step5-setup-duration-card">
-    <header><div><h3>{title}</h3><p><b>2 hiệp</b> theo luật thi đấu bóng đá. Điều chỉnh chỉ mở cho thông số không bị điều lệ khóa; giá trị đề xuất cần BTC xác nhận.</p></div><span className="step5-setup-pill">{minuteLabel(occupied)} chiếm sân</span></header>
+    <header><div><h3>{title}</h3><p><b>2 hiệp</b> theo luật thi đấu bóng đá. Điều chỉnh chỉ mở cho thông số không bị điều lệ khóa; giá trị đề xuất cần BTC xác nhận.</p></div><span className="step5-setup-pill">Tổng: {minuteLabel(occupied)} chiếm sân</span></header>
     <div className="step5-setup-fields">{fields.map(([key, label]) => {
       const settingKey = fieldKey(groupKey, key);
       const meta = fieldProvenance(settingKey, provenance[settingKey], actions);
@@ -152,14 +163,56 @@ function TimingFields({ title, groupKey, value, onChange, provenance, readOnly, 
         </label>
         <FieldStateActions settingKey={settingKey} provenance={meta} valueExists={Number.isFinite(value[key])} />
       </div>;
-    })}</div>
-    <small>{decisionExplanation}</small>
+    })}
+      {groupKey === "knockoutTiming" ? <div className="step5-field-control">
+        <label className="step5-setup-field">
+          <span>Dự phòng hiệp phụ & penalty<small>{decisionExplanation}</small></span>
+          <div><input type="number" min={usesExtraTime ? value.extraTimeReserveMinutes : 0} max={240} value={reserveTotal} data-setting-input="knockoutTiming.penaltyReserveMinutes" disabled={readOnly || (!usesExtraTime && !usesPenalties)} onChange={(event) => updateReserve(Number(event.target.value))} /><em>phút</em></div>
+        </label>
+        <FieldStateActions settingKey="knockoutTiming.extraTimeReserveMinutes" provenance={fieldProvenance("knockoutTiming.extraTimeReserveMinutes", provenance["knockoutTiming.extraTimeReserveMinutes"], actions)} valueExists={Number.isFinite(value.extraTimeReserveMinutes)} />
+        <FieldStateActions settingKey="knockoutTiming.penaltyReserveMinutes" provenance={fieldProvenance("knockoutTiming.penaltyReserveMinutes", provenance["knockoutTiming.penaltyReserveMinutes"], actions)} valueExists={Number.isFinite(value.penaltyReserveMinutes)} />
+      </div> : null}
+    </div>
+    {groupKey === "groupTiming" ? <small>Vòng bảng không áp dụng hiệp phụ và penalty.</small> : null}
     {protectedLegacyReserve ? <small className="form-error">Cấu hình đã lưu còn thời gian dự phòng khác điều lệ và đang được lịch đã khóa/công bố sử dụng. Hệ thống giữ nguyên thời lượng đã lưu; chỉ cập nhật qua quy trình thay đổi nguồn lực hợp lệ.</small> : null}
     <div className="step5-setup-timing-summary">
       <div className="step5-setup-timeline" aria-label={`Timeline ${title}`}>{timelineSegments.map((segment) => <span key={segment.key} className={segment.color} style={{ flexGrow: segment.value }} title={`${segment.label}: ${segment.value} phút`} />)}</div>
       <div className="step5-setup-duration-metrics"><span>Thời gian thi đấu <b>{minuteLabel(play)}</b></span><span>Kết thúc dự kiến sau kickoff <b>{minuteLabel(onField)}</b></span><span>Sân dùng lại sau <b>{minuteLabel(occupied)}</b></span></div>
-      <small>Thời gian thi đấu không gồm chuẩn bị sân và chuyển tiếp. Khoảng chiếm dụng gồm chuẩn bị + thi đấu/giải quyết hòa + chuyển tiếp, cộng thêm chuyển tiếp riêng của từng sân.</small>
+      <small>Thời gian thi đấu không gồm chuẩn bị sân và chuyển tiếp. Khoảng chiếm dụng gồm chuẩn bị + thi đấu/dự phòng + chuyển tiếp, cộng thêm chuyển tiếp riêng của từng sân.</small>
     </div>
+  </section>;
+}
+
+function MinimumRestControls({ resources, readOnly, onChange }: {
+  resources: DemoScheduleResources;
+  readOnly: boolean;
+  onChange: (stage: "GROUP" | "KNOCKOUT", minutes: number) => void;
+}) {
+  const [units, setUnits] = useState<Record<"GROUP" | "KNOCKOUT", "hours" | "days">>({ GROUP: "hours", KNOCKOUT: "hours" });
+  const stages = [
+    { id: "GROUP" as const, label: "Vòng bảng" },
+    { id: "KNOCKOUT" as const, label: "Knockout" },
+  ];
+  const values = resources.minimumTeamRestMinutesByStage ?? {
+    GROUP: resources.minimumTeamRestMinutes,
+    KNOCKOUT: resources.minimumTeamRestMinutes,
+  };
+  const actions = useContext(Step5FieldActionContext);
+
+  return <section className="step5-rest-stage-card">
+    <header><div><h4>Quy tắc giãn cách thi đấu</h4><p>Chọn phạm vi H3 và ngưỡng nghỉ tối thiểu riêng cho từng giai đoạn.</p></div></header>
+    <div className="step5-rest-stage-grid">{stages.map(({ id, label }) => {
+      const minutes = Math.max(0, values[id] ?? resources.minimumTeamRestMinutes);
+      const enabled = minutes > 0;
+      const settingKey = `minimumTeamRestMinutesByStage.${id}`;
+      const divisor = units[id] === "hours" ? 60 : 1_440;
+      return <div className="step5-rest-stage-row" key={id}>
+        <label className="step5-rest-stage-check"><input type="checkbox" checked={enabled} disabled={readOnly} onChange={(event) => onChange(id, event.target.checked ? (minutes || resources.minimumTeamRestMinutes || 2_880) : 0)} /><span>Áp dụng cho {label}</span></label>
+        <label className="step5-rest-stage-value"><span>Thời gian nghỉ tối thiểu</span><div><input type="number" min={0} max={units[id] === "hours" ? 168 : 7} step={units[id] === "hours" ? 0.5 : 0.25} value={minutes / divisor} disabled={readOnly || !enabled} onChange={(event) => onChange(id, Math.max(0, Number(event.target.value) * divisor))} /><select aria-label={`Đơn vị thời gian nghỉ ${label}`} value={units[id]} disabled={readOnly || !enabled} onChange={(event) => setUnits((current) => ({ ...current, [id]: event.target.value as "hours" | "days" }))}><option value="hours">Giờ</option><option value="days">Ngày</option></select></div></label>
+        {actions ? <FieldStateActions settingKey={settingKey} provenance={fieldProvenance(settingKey, undefined, actions)} valueExists={Number.isFinite(minutes)} /> : null}
+      </div>;
+    })}</div>
+    <p className="step5-rest-stage-helper"><span aria-hidden="true">ℹ</span> Quy tắc chuyển vòng: khi chuyển từ vòng bảng sang Knockout, hệ thống áp dụng mức nghỉ lớn hơn giữa hai vòng. Ngưỡng được tính từ lúc trận trước kết thúc đến lúc trận sau bắt đầu.</p>
   </section>;
 }
 
@@ -347,6 +400,21 @@ export function DrawDemoScheduleSettingsPanel({
   function setResources(next: DemoScheduleResources) { setDraft(next); }
   function update<K extends keyof DemoScheduleResources>(key: K, value: DemoScheduleResources[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
+  }
+  function updateStageRest(stage: "GROUP" | "KNOCKOUT", minutes: number) {
+    const settingKey = `minimumTeamRestMinutesByStage.${stage}`;
+    setDraft((current) => {
+      const currentByStage = current.minimumTeamRestMinutesByStage ?? {
+        GROUP: current.minimumTeamRestMinutes,
+        KNOCKOUT: current.minimumTeamRestMinutes,
+      };
+      const minimumTeamRestMinutesByStage = { ...currentByStage, [stage]: minutes };
+      return {
+        ...current,
+        minimumTeamRestMinutesByStage,
+      };
+    });
+    markProposed(settingKey, "Ngưỡng H3 riêng cho giai đoạn; khi chuyển vòng sẽ áp dụng mức lớn hơn giữa hai giai đoạn.");
   }
   function markProposed(key: string, explanation: string) {
     setPendingConfirmKeys((current) => current.filter((item) => item !== key));
@@ -552,7 +620,7 @@ export function DrawDemoScheduleSettingsPanel({
             <div className="step5-setup-two-column">
               <div className="step5-setup-basic-column">
                 <section className="step5-setup-subsection"><header><div><h4>Thời lượng trận</h4><p>{officialStart}. Thông số bắt buộc từ điều lệ không thể sửa tại Bước 5.</p></div></header>{timingGroups.map((group) => <TimingFields key={group.id} title={group.title} groupKey={group.id} value={draft[group.id]} onChange={(key, value) => updateTiming(group.id, key, value)} provenance={provenance} readOnly={readOnly} decisionMethod={regulation?.knockoutDecisionMethod} protectedTiming={protectedTimingStages.has(group.id === "groupTiming" ? "GROUP" : "KNOCKOUT")} />)}</section>
-                <section className="step5-setup-subsection"><header><div><h4>Nghỉ và số trận mỗi ngày</h4><p>Giá trị đề xuất cần BTC xác nhận trước khi hệ thống dùng để xếp lịch.</p></div></header><div className="schedule-setup-fields-grid"><SettingNumber settingKey="minimumTeamRestMinutes" label="Nghỉ tối thiểu giữa hai trận của đội" unit="phút" value={draft.minimumTeamRestMinutes} provenance={provenance.minimumTeamRestMinutes} readOnly={readOnly} onChange={(value) => { update("minimumTeamRestMinutes", value); markProposed("minimumTeamRestMinutes", "Giá trị chỉnh sửa phải được xác nhận và vẫn tuân thủ điều lệ."); }} /><SettingNumber settingKey="maximumMatchesPerTeamPerDay" valueExists={draft.maximumMatchesPerTeamPerDay > 0} label="Số trận tối đa của một đội trong ngày" unit="trận" value={draft.maximumMatchesPerTeamPerDay} provenance={provenance.maximumMatchesPerTeamPerDay} readOnly={readOnly} onChange={(value) => { update("maximumMatchesPerTeamPerDay", value); markProposed("maximumMatchesPerTeamPerDay", "Giới hạn điều hành đề xuất; BTC xác nhận theo thể thức và thời gian giải."); }} /></div></section>
+                <section className="step5-setup-subsection"><header><div><h4>Nghỉ và số trận mỗi ngày</h4><p>Giá trị đề xuất cần BTC xác nhận trước khi hệ thống dùng để xếp lịch.</p></div></header><MinimumRestControls resources={draft} readOnly={readOnly} onChange={updateStageRest} /><div className="schedule-setup-fields-grid"><SettingNumber settingKey="maximumMatchesPerTeamPerDay" valueExists={draft.maximumMatchesPerTeamPerDay > 0} label="Số trận tối đa của một đội trong ngày" unit="trận" value={draft.maximumMatchesPerTeamPerDay} provenance={provenance.maximumMatchesPerTeamPerDay} readOnly={readOnly} onChange={(value) => { update("maximumMatchesPerTeamPerDay", value); markProposed("maximumMatchesPerTeamPerDay", "Giới hạn điều hành đề xuất; BTC xác nhận theo thể thức và thời gian giải."); }} /></div></section>
               </div>
               <aside className="step5-setup-capacity-column"><header><div><span className="eyebrow">PHÂN TÍCH NGUỒN LỰC</span><h4>{analysisLoading ? "Đang tính khả năng tổ chức…" : validAnalysis ? searchStatusLabel(analysis.search.status) : "Đang chuẩn bị phân tích"}</h4><p>{validAnalysis ? `Ước tính ${analysis.requirement.estimatedOccupiedHours} giờ sân cho ${analysis.counts.fixtures} trận thực tế. Đây là công suất sơ bộ, không bảo đảm xếp được toàn bộ trận.` : "Đối chiếu lịch giải, sân đã xác nhận, thời lượng trận và ràng buộc hiện hành."}</p></div><button type="button" className="button button-secondary" disabled={analysisLoading} onClick={() => void runAnalysis()}>{analysisLoading ? "Đang tính…" : "Tính lại"}</button></header>
                 <div className="schedule-setup-overview-grid"><article><span>Trận cần tổ chức</span><strong>{validAnalysis ? analysis.counts.fixtures : fixtures.filter((fixture) => !fixture.bye).length}</strong><small>BYE không chiếm sân</small></article><article><span>Sân phù hợp đã xác nhận</span><strong>{validAnalysis ? analysis.capacity.confirmedMatchingVenues : draft.venues.filter((venue) => venue.pitchType === pitchType && venue.active && venue.availabilityConfirmed).length}</strong><small>{validAnalysis ? `${analysis.capacity.locations} địa điểm` : `${draft.locations?.length ?? 0} địa điểm`}</small></article><article><span>Khung trận ước tính</span><strong>{validAnalysis ? analysis.search.scheduled : "—"}</strong><small>{validAnalysis ? `Trong ${analysis.search.elapsedMs ?? 0} ms tìm kiếm` : "Chờ dữ liệu nguồn lực"}</small></article><article><span>Khung giờ dự phòng</span><strong>{validAnalysis ? Math.max(0, analysis.capacity.theoreticalAvailableHours - analysis.requirement.estimatedOccupiedHours).toFixed(1) : "—"}</strong><small>Giờ sân dư theo công suất lý thuyết</small></article></div>
@@ -592,8 +660,8 @@ export function DrawDemoScheduleSettingsPanel({
 
           {activeSection === "conditions" ? <section className="schedule-setup-page">
             <PageHeading title="Điều kiện thi đấu" description="Điều lệ là giới hạn bắt buộc. Đề xuất chưa được xác nhận sẽ chặn lập lịch cho đến khi BTC xác nhận hoặc điều chỉnh." />
+            <MinimumRestControls resources={draft} readOnly={readOnly} onChange={updateStageRest} />
             <div className="schedule-setup-fields-grid">
-              <SettingNumber settingKey="minimumTeamRestMinutes" label="Nghỉ tối thiểu giữa hai trận của đội" unit="phút" value={draft.minimumTeamRestMinutes} provenance={provenance.minimumTeamRestMinutes} readOnly={readOnly} onChange={(value) => { update("minimumTeamRestMinutes", value); markProposed("minimumTeamRestMinutes", "Giá trị chỉnh sửa phải được xác nhận và vẫn tuân thủ điều lệ."); }} />
               <SettingNumber settingKey="maximumMatchesPerTeamPerDay" valueExists={draft.maximumMatchesPerTeamPerDay > 0} label="Số trận tối đa của một đội trong ngày" unit="trận" value={draft.maximumMatchesPerTeamPerDay} provenance={provenance.maximumMatchesPerTeamPerDay} readOnly={readOnly} onChange={(value) => { update("maximumMatchesPerTeamPerDay", value); markProposed("maximumMatchesPerTeamPerDay", "Giới hạn điều hành đề xuất; BTC xác nhận theo thể thức và thời gian giải."); }} />
               <SettingNumber settingKey="travelBufferMinutes" label="Thời gian di chuyển giữa địa điểm" unit="phút" value={draft.travelBufferMinutes} provenance={provenance.travelBufferMinutes} readOnly={readOnly} onChange={(value) => { update("travelBufferMinutes", value); markProposed("travelBufferMinutes", "Không tự ước lượng tuyến đường. Nhập thời gian chuyển địa điểm nếu giải dùng nhiều nơi."); }} />
               <SettingNumber settingKey="maximumRoundsPerDay" label="Số vòng tối đa trong ngày (0 = không giới hạn)" unit="vòng" value={draft.maximumRoundsPerDay ?? 0} provenance={provenance.maximumRoundsPerDay} readOnly={readOnly} onChange={(value) => { update("maximumRoundsPerDay", value || undefined); markProposed("maximumRoundsPerDay", "Chỉ đặt giới hạn nếu điều lệ hoặc kế hoạch tổ chức yêu cầu."); }} />
@@ -724,6 +792,10 @@ function getDraftValidationIssues(resources: DemoScheduleResources): Array<{ key
     if (!Number.isFinite(value) || value < 0) issues.push({ key, message: "Giá trị phải là số không âm." });
     else if (key === "maximumMatchesPerTeamPerDay" && value === 0) issues.push({ key, message: "Số trận tối đa mỗi đội trong ngày phải lớn hơn 0." });
   }
+  for (const [stage, value] of Object.entries(resources.minimumTeamRestMinutesByStage ?? {})) {
+    const key = `minimumTeamRestMinutesByStage.${stage}`;
+    if (!Number.isInteger(value) || value < 0 || value > 10_080) issues.push({ key, message: "Thời gian nghỉ theo giai đoạn phải là số phút nguyên từ 0 đến 10.080." });
+  }
   for (const [stage, range] of Object.entries(resources.stageDateRanges ?? {})) {
     if (range.startDate && range.endDate && range.startDate > range.endDate) issues.push({ key: `stageDateRanges.${stage}`, message: `Ngày bắt đầu của giai đoạn ${stage} phải bằng hoặc trước ngày kết thúc.` });
   }
@@ -732,7 +804,7 @@ function getDraftValidationIssues(resources: DemoScheduleResources): Array<{ key
 function sectionForSettingKey(key: string): Exclude<Section, "venues"> {
   if (key.startsWith("groupTiming.") || key.startsWith("knockoutTiming.")) return "duration";
   if (["competitionStartDate", "competitionEndDate", "allowedWeekdays", "slots", "blockedDates"].includes(key) || key.startsWith("stageDateRanges.")) return "time";
-  if (["minimumTeamRestMinutes", "maximumMatchesPerTeamPerDay", "travelBufferMinutes", "maximumRoundsPerDay", "maximumRoundsPerDayRequired", "requireSimultaneousGroupFinalRound"].includes(key)) return "conditions";
+  if (["minimumTeamRestMinutes", "maximumMatchesPerTeamPerDay", "travelBufferMinutes", "maximumRoundsPerDay", "maximumRoundsPerDayRequired", "requireSimultaneousGroupFinalRound"].includes(key) || key.startsWith("minimumTeamRestMinutesByStage.")) return "conditions";
   if (key === "defaultObjectives") return "objectives";
   if (key === "scheduleMode" || key.includes("Venue") || key.includes("venue")) return "format";
   return "overview";
@@ -744,6 +816,7 @@ function settingValueExists(resources: DemoScheduleResources, key: string): bool
   if (key === "allowedWeekdays") return (resources.allowedWeekdays?.length ?? 0) > 0;
   if (key === "slots") return (resources.slots?.length ?? 0) > 0;
   if (key === "minimumTeamRestMinutes") return Number.isFinite(resources.minimumTeamRestMinutes);
+  if (key.startsWith("minimumTeamRestMinutesByStage.")) return Number.isFinite(readSettingValue(resources, key));
   if (key === "maximumMatchesPerTeamPerDay") return Number.isFinite(resources.maximumMatchesPerTeamPerDay) && resources.maximumMatchesPerTeamPerDay > 0;
   if (key === "travelBufferMinutes") return Number.isFinite(resources.travelBufferMinutes);
   if (key === "scheduleMode") return Boolean(resources.scheduleMode);
@@ -761,6 +834,7 @@ function settingLabel(key: string) {
   const labels: Record<string, string> = {
     competitionStartDate: "Ngày bắt đầu xếp trận", competitionEndDate: "Ngày kết thúc xếp trận", allowedWeekdays: "Ngày trong tuần",
     slots: "Khung giờ chung", minimumTeamRestMinutes: "Nghỉ tối thiểu", maximumMatchesPerTeamPerDay: "Số trận/đội/ngày",
+    "minimumTeamRestMinutesByStage.GROUP": "Nghỉ tối thiểu vòng bảng", "minimumTeamRestMinutesByStage.KNOCKOUT": "Nghỉ tối thiểu Knockout",
     travelBufferMinutes: "Di chuyển giữa địa điểm", maximumRoundsPerDay: "Số vòng tối đa trong ngày", scheduleMode: "Hình thức tổ chức",
     "stageDateRanges.GROUP": "Khoảng ngày vòng bảng", "stageDateRanges.KNOCKOUT": "Khoảng ngày knockout",
     maximumKnockoutRestDifferenceMinutes: "Chênh lệch thời gian nghỉ giữa nhánh", "groupTiming.halfMinutes": "Thời lượng hiệp vòng bảng",

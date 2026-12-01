@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 process.env.SCHEDULING_DATABASE_URL ??= "postgresql://unit:unit@127.0.0.1:1/unit";
-const { scheduleLocalDateTime, parseOfficialScheduleEntries, assertOfficialEntriesUnchanged, officialFixtureRoundLabel, projectOfficialScheduleEntry, assertOfficialScheduleCanRegenerate, assertPublishedScheduleStages, assertProtectedScheduleTimingUnchanged } = require("../dist/scheduling/services/schedulingService");
+const { scheduleLocalDateTime, parseOfficialScheduleEntries, assertOfficialEntriesUnchanged, officialFixtureRoundLabel, projectOfficialScheduleEntry, assertOfficialScheduleCanRegenerate, assertPublishedScheduleStages, assertProtectedScheduleTimingUnchanged, assertPublishedRestProfileSafe } = require("../dist/scheduling/services/schedulingService");
 const { parseAutoScheduleConfiguration } = require("../dist/scheduling/controllers/schedulingEngineController");
 
 test("official automatic configuration accepts the shared two-minute budget and rejects larger values", () => {
@@ -108,4 +108,57 @@ test("correcting a timing reserve cannot reinterpret locked or published schedul
     assert.doesNotThrow(() => assertProtectedScheduleTimingUnchanged([fixture], { [fixture.id]: protectedEntry }, stale, stale));
   }
   assert.doesNotThrow(() => assertProtectedScheduleTimingUnchanged([fixture], { [fixture.id]: { ...entry, locked: false, officialStatus: "DRAFT" } }, stale, corrected));
+});
+
+test("published schedules accept only a rest-profile update matching the current rule version", () => {
+  const currentResources = {
+    competitionStartDate: "2026-12-02",
+    competitionEndDate: "2027-01-01",
+    allowedWeekdays: [0, 1, 2, 3, 4, 5, 6],
+    slots: [{ id: "day", label: "Day", start: "08:00", end: "22:00" }],
+    blockedDates: [],
+    groupTiming: { halfMinutes: 45, halftimeBreakMinutes: 15, preparationBeforeMinutes: 10, transitionAfterMinutes: 10, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 0 },
+    knockoutTiming: { halfMinutes: 45, halftimeBreakMinutes: 15, preparationBeforeMinutes: 10, transitionAfterMinutes: 10, extraTimeReserveMinutes: 0, penaltyReserveMinutes: 15 },
+    minimumTeamRestMinutes: 30,
+    maximumMatchesPerTeamPerDay: 1,
+    travelBufferMinutes: 0,
+    venues: [],
+    setupProvenance: {},
+    setupRegulationVersion: 1,
+  };
+  const context = {
+    resources: currentResources,
+    schedules: [{ status: "PUBLISHED" }],
+    fixtures: [],
+    entries: {},
+    pitchType: 7,
+    tournamentContext: {
+      tournamentId: "tournament",
+      name: "Cup",
+      status: "PREPARING",
+      startDate: "2026-12-02",
+      endDate: "2027-01-01",
+      location: null,
+      footballFormat: 7,
+      competitionFormat: "GROUP_AND_KNOCKOUT",
+      teamCount: 16,
+      regulationVersion: 2,
+      rules: {
+        minimumRestMinutes: 2880,
+        matchDurationMinutes: 90,
+        competitionConfig: { schedulingStartTime: "08:00", schedulingEndTime: "22:00" },
+        knockoutDecisionMethod: "PENALTIES_ONLY",
+      },
+    },
+  };
+  const candidate = {
+    ...currentResources,
+    minimumTeamRestMinutes: 2880,
+    setupRegulationVersion: 2,
+    setupProvenance: { minimumTeamRestMinutes: { source: "REGULATION", confirmed: true } },
+  };
+
+  assert.doesNotThrow(() => assertPublishedRestProfileSafe(context, candidate));
+  assert.throws(() => assertPublishedRestProfileSafe(context, { ...candidate, slots: [] }), { code: "PUBLISHED_SCHEDULE_RESOURCES_LOCKED" });
+  assert.throws(() => assertPublishedRestProfileSafe(context, { ...candidate, minimumTeamRestMinutes: 1440 }), { code: "SCHEDULE_SETUP_REGULATION_CONFLICT" });
 });

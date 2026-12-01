@@ -165,6 +165,14 @@ export interface TournamentUpdateInput {
   extraTimeMinutes?: number;
 }
 
+export interface MinimumRestAmendmentResult {
+  tournamentId: string;
+  previousMinimumRestMinutes: number;
+  minimumRestMinutes: number;
+  publishedVersion: number;
+  publishedAt: string;
+}
+
 export interface RegistrationPeriod {
   id: string;
   tournamentId: string;

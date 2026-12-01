@@ -767,6 +767,7 @@ export async function updateSchedule(
   guard: ScheduleConflictGuard,
   validateTeamRest: () => Promise<void>,
   changedBy: string,
+  allowAuditedPublishedEdit = false,
 ): Promise<Schedule | null> {
   const pool = getPool();
   const client = await pool.connect();
@@ -791,7 +792,9 @@ export async function updateSchedule(
       return null;
     }
     const row = current.rows[0];
-    if (row.is_locked && (input.venueId !== undefined || input.scheduledDate !== undefined || input.durationMinutes !== undefined)) {
+    if (row.is_locked
+      && (input.venueId !== undefined || input.scheduledDate !== undefined || input.durationMinutes !== undefined)
+      && !(allowAuditedPublishedEdit && row.status === "PUBLISHED")) {
       throw new AppError(409, "Lịch trận đã khóa; mở khóa trước khi đổi ngày, giờ hoặc sân", "SCHEDULE_LOCKED");
     }
     const beforeState = {

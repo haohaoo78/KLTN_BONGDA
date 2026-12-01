@@ -1,4 +1,5 @@
 import type { DemoFixture, DemoScheduleEntry, DemoScheduleResources, DemoScheduleVenue } from "./schedulingTypes";
+import { requiredTeamRestMinutes } from "./schedulingTypes";
 
 export type ScheduleConstraintIssue = { fixtureId: string; message: string; code: string; severity?: "HARD" | "WARNING" };
 export type ManualScheduleCandidate = { date: string; venue: DemoScheduleVenue; scheduledAt: string; endAt: string; slotId: string; slotLabel: string };
@@ -111,8 +112,14 @@ export function validateScheduleResourceConfiguration(resources: DemoScheduleRes
   const settingIsUsed = (key: string) => {
     if (key.startsWith("groupTiming.") || key.startsWith("stageDateRanges.GROUP")) return stageIsUsed("GROUP");
     if (key.startsWith("knockoutTiming.") || key.startsWith("stageDateRanges.KNOCKOUT")) return stageIsUsed("KNOCKOUT");
+    if (key === "minimumTeamRestMinutesByStage.GROUP") return stageIsUsed("GROUP");
+    if (key === "minimumTeamRestMinutesByStage.KNOCKOUT") return stageIsUsed("KNOCKOUT");
     return true;
   };
+  if (resources.minimumTeamRestMinutesByStage && Object.entries(resources.minimumTeamRestMinutesByStage)
+    .some(([stage, minutes]) => !["GROUP", "KNOCKOUT"].includes(stage) || !Number.isInteger(minutes) || (minutes ?? -1) < 0 || (minutes ?? 10081) > 10080)) {
+    add("TEAM_REST_STAGE_INVALID", "Thời gian nghỉ theo giai đoạn phải là số phút nguyên từ 0 đến 10080.");
+  }
   if (!resources.competitionStartDate || !resources.competitionEndDate) add("COMPETITION_DATES_REQUIRED", "Cần cấu hình ngày bắt đầu và kết thúc thi đấu.", "WARNING");
   else if (resources.competitionStartDate > resources.competitionEndDate) add("COMPETITION_DATES_INVALID", "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.");
   if ((resources.officialCompetitionStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(resources.officialCompetitionStartDate))
@@ -317,8 +324,9 @@ export function validateSchedulePlan(
       const earlierTravelKey = earlierVenue?.travelZone || earlierVenue?.location;
       const laterTravelKey = laterVenue?.travelZone || laterVenue?.location;
       const travel = earlierVenue && laterVenue && earlierTravelKey !== laterTravelKey ? resources.travelBufferMinutes : 0;
-      const requiredRest = (resources.minimumTeamRestMinutes + travel) * MINUTE;
-      if (laterStart - earlierEnd < requiredRest) add(conflictTarget, `Khoảng nghỉ của đội có thể trùng chưa đủ ${resources.minimumTeamRestMinutes + travel} phút sau khi kết thúc trận ${earlier.id}.`, "TEAM_MINIMUM_REST");
+      const requiredRestMinutes = requiredTeamRestMinutes(resources, earlier.stage, later.stage) + travel;
+      const requiredRest = requiredRestMinutes * MINUTE;
+      if (laterStart - earlierEnd < requiredRest) add(conflictTarget, `Khoảng nghỉ của đội có thể trùng chưa đủ ${requiredRestMinutes} phút sau khi kết thúc trận ${earlier.id}.`, "TEAM_MINIMUM_REST");
   }
 
   const dependencyChecks = focusFixtureId
@@ -332,7 +340,8 @@ export function validateSchedulePlan(
     for (const source of [...new Map(requiredSources.map((item) => [item.id, item])).values()]) {
       const sourceEntry = entries[source.id];
       if (!sourceEntry?.scheduledAt) { add(fixture, `Chưa xếp lịch trận nguồn ${source.id}; cần xác định đội/vị trí trước trận này.`, "SOURCE_FIXTURE_UNSCHEDULED"); continue; }
-      const earliestChild = timestamp(sourceEntry.scheduledAt) + (matchPlayMinutes(source, resources) + resources.minimumTeamRestMinutes) * MINUTE;
+      const requiredRest = requiredTeamRestMinutes(resources, source.stage, fixture.stage);
+      const earliestChild = timestamp(sourceEntry.scheduledAt) + (matchPlayMinutes(source, resources) + requiredRest) * MINUTE;
       if (childStart < earliestChild) add(fixture, `Trận này phải diễn ra sau trận nguồn ${source.id} và đủ thời gian nghỉ tối thiểu.`, "SOURCE_DEPENDENCY");
     }
   }
@@ -353,7 +362,7 @@ export function getScheduleObjectiveWarnings(
     const slot = resources.slots.find((candidate) => candidate.id === entry.slotId);
     if (slot?.priority === "RESTRICTED") warnings.push({ fixtureId: fixture.id, code: "RESTRICTED_TIME_SLOT", severity: "WARNING", message: "Trận được xếp vào khung giờ hạn chế " + slot.label + "." });
     if (resources.centralVenuePreferredStages?.includes(fixture.round) && venue && !venue.central) warnings.push({ fixtureId: fixture.id, code: "CENTRAL_VENUE_PREFERENCE", severity: "WARNING", message: "Ưu tiên sân trung tâm cho " + fixture.round + "; trận hiện ở " + venue.name + "." });
-    const stageVenue = resources.venues.find((candidate) => candidate.preferredStages?.includes(fixture.round));
+    const stageVenue = resources.venues.find((candidate) => candidate.preferredStages?.includes(fixture.round) || candidate.preferredStages?.includes(fixture.stage));
     if (stageVenue && venue && stageVenue.id !== venue.id) warnings.push({ fixtureId: fixture.id, code: "VENUE_STAGE_PREFERENCE", severity: "WARNING", message: "Sân " + stageVenue.name + " được ưu tiên cho " + fixture.round + "." });
     if (resources.rotateVenues && venue && fixtures.some((other) => other.id !== fixture.id && other.groupName === fixture.groupName && entries[other.id]?.scheduledAt && venueByName.get(entries[other.id].venue)?.id === venue.id)) warnings.push({ fixtureId: fixture.id, code: "VENUE_ROTATION", severity: "WARNING", message: "Mục tiêu xoay tua sân chưa đạt hoàn toàn trong " + (fixture.groupName ?? "giải") + "." });
     if (resources.rotateTimeSlots && entry.slotId && fixtures.some((other) => other.id !== fixture.id && other.groupName === fixture.groupName && entries[other.id]?.slotId === entry.slotId)) warnings.push({ fixtureId: fixture.id, code: "SLOT_ROTATION", severity: "WARNING", message: "Mục tiêu xoay tua khung giờ chưa đạt hoàn toàn trong " + (fixture.groupName ?? "giải") + "." });
@@ -470,7 +479,7 @@ export function getAutomaticScheduleCandidates(
       options.onRejected?.("SOURCE_FIXTURE_UNSCHEDULED", `Chưa xếp lịch trận nguồn ${parent.id}; cần xác định đội/vị trí trước trận này.`);
       return [];
     }
-    minimumKickoff = Math.max(minimumKickoff, timestamp(entry.scheduledAt) + (matchPlayMinutes(parent, resources) + resources.minimumTeamRestMinutes) * MINUTE);
+    minimumKickoff = Math.max(minimumKickoff, timestamp(entry.scheduledAt) + (matchPlayMinutes(parent, resources) + requiredTeamRestMinutes(resources, parent.stage, fixture.stage)) * MINUTE);
   }
   if (fixture.stage === "GROUP") for (const earlier of fixtures) {
     if (earlier.stage !== "GROUP" || !sameGroupName(earlier.groupName, fixture.groupName) || !entries[earlier.id]?.scheduledAt) continue;
