@@ -9,6 +9,9 @@ import { applyRefereePublicationMigration } from "./refereePublicationMigration"
 import { applyRefereePublicationVoidAuditMigration } from "./refereePublicationVoidAuditMigration";
 import { applyMatchOperationRulesMigration } from "./matchOperationRulesMigration";
 import { applyMatchSquadMigration } from "./matchSquadMigration";
+import { applyMatchFieldCheckMigration } from "./matchFieldCheckMigration";
+import { applyMatchSquadResponseMigration } from "./matchSquadResponseMigration";
+import { applyMatchQd11EvidenceMigration } from "./matchQd11EvidenceMigration";
 import { applyMatchClockTimingMigration } from "./matchClockTimingMigration";
 import {applyMatchEventWorkflowMigration} from './matchEventWorkflowMigration';
 import {applyMatchShootoutMigration} from './matchShootoutMigration';
@@ -100,6 +103,9 @@ export async function runMigrations(): Promise<void> {
   await applyCompetitionProjectionMigration(matchDatabaseUrl);
   await applyMatchAdministrationMigration(matchDatabaseUrl);
   await applyMatchRealtimeOutboxMigration(matchDatabaseUrl);
+  await applyMatchFieldCheckMigration(matchDatabaseUrl);
+  await applyMatchSquadResponseMigration(matchDatabaseUrl);
+  await applyMatchQd11EvidenceMigration(matchDatabaseUrl);
   await applyBaselineMigration(schedulingDatabaseUrl, schedulingSchemaSql, "scheduling");
   await applySchedulingRefereeCrewMigration(schedulingDatabaseUrl);
   await applyScheduleChangeHistoryMigration(schedulingDatabaseUrl);

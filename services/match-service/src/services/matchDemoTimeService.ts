@@ -4,7 +4,7 @@ import { AppError } from "../lib/errors";
 import { demoTimeAllowed,matchOperationNow } from "./matchOperationTime";
 import { getEffectiveMatchRules } from "./matchOperationRulesService";
 import { assertOperationActor } from "./matchOperationReadinessService";
-import { withOperationScheduleLock } from "../scheduling/repositories/matchOperationReadinessRepository";
+import { readOperationSchedule,withOperationScheduleLock } from "../scheduling/repositories/matchOperationReadinessRepository";
 import { getTournamentScheduleSettings } from "../scheduling/services/schedulingService";
 import { clockAccrued,type ClockRow } from "../repositories/matchClockRepository";
 import { publishMatchUpdate } from "../realtime/matchRealtime";
@@ -12,8 +12,20 @@ import { complaintDeadline } from "./complaintDeadlineService";
 import { getPool as getDisciplinePool } from "../discipline/lib/db";
 import { notifyMatchCaptains } from "./matchPreparationNotification";
 
-const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
+const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",WAIT_END:"Hết thời gian chờ QĐ11",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
 export type DemoTimeAction = "ENABLE"|"DISABLE"|keyof typeof labels;
+
+async function qd11WaitingTeams(matchId:string,minimumPlayers:number){
+ const result=await getPool().query(`SELECT ms.team_id,ms.response_choice,
+  COUNT(l.player_id) FILTER(WHERE l.is_starting)::int AS starters,
+  COUNT(l.player_id) FILTER(WHERE l.is_starting AND f.status='PRESENT_VALID')::int AS present,
+  COUNT(l.player_id) FILTER(WHERE l.is_starting AND f.player_id IS NOT NULL)::int AS checked
+  FROM match_squads ms JOIN lineups l ON l.match_id=ms.match_id AND l.team_id=ms.team_id
+  LEFT JOIN match_player_field_checks f ON f.match_id=l.match_id AND f.team_id=l.team_id AND f.player_id=l.player_id
+  WHERE ms.match_id=$1 GROUP BY ms.team_id,ms.response_choice`,[matchId]);
+ return result.rows.filter(row=>row.response_choice==="KEEP_WAIT"&&row.starters>0&&row.checked===row.starters&&row.present<minimumPlayers)
+  .map(row=>({teamId:row.team_id as string,present:Number(row.present),minimum:minimumPlayers}));
+}
 
 export async function demoDeadlineTarget(matchId: string, action: "COMPLAINT_END" | "APPEAL_END", complaintId?: string) {
  let publishedAt: string | undefined;
@@ -37,11 +49,22 @@ export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
   try{const target=await demoDeadlineTarget(matchId,action,complaintId);deadlines[action]={allowed:target>(await matchOperationNow(matchId)).getTime()};}
   catch(error){deadlines[action]={allowed:false,reason:error instanceof Error?error.message:"Chưa đủ mốc thời gian."};}
  }
+ const effectiveNow=await matchOperationNow(matchId),operationSchedule=await readOperationSchedule(matchId);
+ const operationRules=await getEffectiveMatchRules(matchId);
+ const preparationMinutes=operationRules.rules.values.lineupEditMinutes??operationRules.rules.values.lineupSubmissionMinutes;
+ const scheduledDate=operationSchedule?.schedule.scheduledDate??null,kickoff=Date.parse(scheduledDate??"");
+ const waitingTeams=effectiveNow.getTime()>=kickoff
+  &&typeof operationRules.rules.values.minimumPlayers==="number"
+  ?await qd11WaitingTeams(matchId,operationRules.rules.values.minimumPlayers):[];
+ for(const team of waitingTeams)deadlines.WAIT_END={allowed:effectiveNow.getTime()<kickoff+15*60000};
  return {available:true as const,enabled:row.enabled===true,revision:row.revision??0,used:row.revision!=null,
-  effectiveNow:(await matchOperationNow(matchId)).toISOString(),realNow:new Date().toISOString(),actions:labels,deadlines};
+  effectiveNow:effectiveNow.toISOString(),realNow:new Date().toISOString(),scheduledDate,
+  preparationMinutes:typeof preparationMinutes==="number"?preparationMinutes:null,minimumPlayers:operationRules.rules.values.minimumPlayers??null,
+  phase:(await getPool().query("SELECT phase FROM match_clock_states WHERE match_id=$1",[matchId])).rows[0]?.phase??"NOT_STARTED",
+  waitingTeams,actions:labels,deadlines};
 }
 
-export async function changeDemoTime(matchId:string,actorId:string,input:{action:DemoTimeAction;expectedRevision:number;expectedClockVersion:number;complaintId?:string},organizerDeadline=false) {
+export async function changeDemoTime(matchId:string,actorId:string,input:{action:DemoTimeAction;expectedRevision:number;expectedClockVersion:number;complaintId?:string;teamId?:string},organizerDeadline=false) {
  if(!input||!["ENABLE","DISABLE",...Object.keys(labels)].includes(input.action)||!Number.isInteger(input.expectedRevision)||input.expectedRevision<0||!Number.isInteger(input.expectedClockVersion)||input.expectedClockVersion<0)throw new AppError(400,"Cần thao tác và phiên bản hiện hành của phiên kiểm thử/đồng hồ.","DEMO_TIME_INVALID");
  return withOperationScheduleLock(matchId,async context=>{
   const deadlineAction=input.action==="COMPLAINT_END"||input.action==="APPEAL_END";
@@ -54,7 +77,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
    const match=(await client.query("SELECT * FROM matches WHERE id=$1 FOR UPDATE",[matchId])).rows[0];
    if(!match||!demoTimeAllowed(match.tournament_id))throw new AppError(403,"Demo Mode chỉ dành cho giải được cho phép trong Development/Test.","DEMO_TIME_DISABLED");
    const tournament=await getTournamentScheduleSettings(match.tournament_id);
-   if(!["PREPARING","IN_PROGRESS"].includes(tournament.status)||!(deadlineAction?["FINISHED","VERIFIED","LOCKED"]:["SCHEDULED","LINEUP_CONFIRMED","IN_PROGRESS","FINISHED"]).includes(match.status))throw new AppError(409,"Trạng thái giải hoặc trận không cho phép kiểm thử thời gian.","DEMO_TIME_MATCH_LOCKED");
+   if(!["PREPARING","IN_PROGRESS"].includes(tournament.status)||!(deadlineAction?["FINISHED","VERIFIED","LOCKED"]:["SCHEDULED","LINEUP_CONFIRMED","IN_PROGRESS"]).includes(match.status))throw new AppError(409,"Trạng thái giải hoặc trận không cho phép kiểm thử thời gian.","DEMO_TIME_MATCH_LOCKED");
    const before=(await client.query("SELECT * FROM match_demo_times WHERE match_id=$1 FOR UPDATE",[matchId])).rows[0];
    const clock=(await client.query<ClockRow>("SELECT * FROM match_clock_states WHERE match_id=$1 FOR UPDATE",[matchId])).rows[0];
    if((before?.revision??0)!==input.expectedRevision||(clock?.version??0)!==input.expectedClockVersion)throw new AppError(409,"Thời gian hoặc đồng hồ đã đổi. Tải lại trước khi thao tác.","DEMO_TIME_VERSION_CONFLICT");
@@ -69,6 +92,9 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
     if(!enabled)throw new AppError(409,"Demo Mode đã tắt.","DEMO_TIME_NOT_ENABLED");
     // Only pre-match navigation is reversible; live events and expired deadlines stay audited.
     if(phase!=="NOT_STARTED"||!["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status))throw new AppError(409,"Chỉ được tắt mốc Demo trước khi trận bắt đầu. Không quay lùi hiệp đấu, giờ nghỉ hoặc thời hạn sau trận.","DEMO_TIME_MATCH_STARTED");
+    const rules=await getEffectiveMatchRules(matchId,client),deadlines=[rules.rules.values.lineupSubmissionMinutes,rules.rules.values.lineupEditMinutes].filter((value):value is number=>typeof value==="number");
+    const lineupOpens=Date.parse(context.schedule.scheduledDate)-Math.max(...deadlines)*60000;
+    if(!deadlines.length||now.getTime()>=lineupOpens)throw new AppError(409,"Không thể tắt Demo sau khi đã đến mốc nghiệp vụ đầu tiên; không tua lùi thời gian hoặc mở lại quyền đã khóa.","DEMO_TIME_CANNOT_REWIND");
     enabled=false;offset=0;
    } else {
     // A milestone enables this match clock atomically; no separate Demo panel or enable click.
@@ -80,9 +106,21 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
      if(target<=now.getTime())throw new AppError(409,"Đã hết thời hạn này.","DEMO_TIME_ALREADY_REACHED");
     } else if(["LINEUP","PREMATCH","KICKOFF"].includes(input.action)){
      if(phase!=="NOT_STARTED")throw new AppError(409,"Trận đã bắt đầu; chỉ tiến trong hiệp hiện tại.","DEMO_TIME_PHASE_INVALID");
-     const deadlines=[v.lineupSubmissionMinutes,v.lineupEditMinutes].filter((n):n is number=>typeof n==="number");
-     // One minute before the actual configured deadline is a test navigation point, never a new deadline.
-     target=input.action==="LINEUP"?kickoff-(Math.max(3,...deadlines)+1)*60000:input.action==="PREMATCH"?kickoff-3*60000:kickoff;
+     const submissionMinutes=v.lineupSubmissionMinutes,preparationMinutes=v.lineupEditMinutes??submissionMinutes;
+     if(input.action==="LINEUP"){
+      if(typeof submissionMinutes!=="number")throw new AppError(409,"Điều lệ chưa xác định mốc mở đội hình.","DEMO_TIME_RULE_MISSING");
+      target=kickoff-submissionMinutes*60000;
+     } else if(input.action==="PREMATCH"){
+      if(typeof preparationMinutes!=="number")throw new AppError(409,"Điều lệ chưa xác định mốc chuẩn bị trận.","DEMO_TIME_RULE_MISSING");
+      target=kickoff-preparationMinutes*60000;
+     } else target=kickoff;
+    } else if(input.action==="WAIT_END"){
+     if(phase!=="NOT_STARTED"||!["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status)||!input.teamId||![match.home_team_id,match.away_team_id].includes(input.teamId))
+      throw new AppError(409,"Chỉ có thể tiến hạn QĐ11 cho đội thuộc trận đang chờ trước giờ bắt đầu.","DEMO_TIME_WAIT_NOT_ACTIVE");
+     if(typeof v.minimumPlayers!=="number")throw new AppError(409,"Điều lệ chưa xác định số cầu thủ tối thiểu.","DEMO_TIME_RULE_MISSING");
+     const teams=await qd11WaitingTeams(matchId,v.minimumPlayers),team=teams.find(item=>item.teamId===input.teamId);
+     if(now.getTime()<kickoff||!team)throw new AppError(409,"Đội không ở trạng thái đã cam kết chờ cầu thủ hoặc hiện đã đủ số lượng tối thiểu.","DEMO_TIME_WAIT_NOT_ACTIVE");
+     target=kickoff+15*60000;
     } else if(input.action==="HALF_TIME_END"){
      if(phase!=="HALF_TIME"||!clock?.phase_started_at||v.halfTimeMinutes==null)throw new AppError(409,"Chưa ở giờ nghỉ hoặc thiếu thời lượng nghỉ trong quy tắc.","DEMO_TIME_PHASE_INVALID");
      target=new Date(clock.phase_started_at).getTime()+Number(v.halfTimeMinutes)*60000;
@@ -104,7 +142,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
    await publishMatchUpdate(client,matchId,"match.demo-time.changed");
    await client.query("COMMIT");
   } catch(error){await client.query("ROLLBACK");throw error;} finally {client.release();}
-   const notificationFailures=preparationNotice?await notifyMatchCaptains(preparationNotice.teamIds,matchId,preparationNotice.tournamentId,"Đã đến giờ chuẩn bị trận",`Trận ${matchId} còn 3 phút trước giờ thi đấu. Trọng tài đang kiểm tra đội hình; chỉ điều chỉnh và gửi lại khi trọng tài yêu cầu.`, `demo-preparation:${matchId}:${preparationNotice.revision}`):[];
+   const notificationFailures=preparationNotice?await notifyMatchCaptains(preparationNotice.teamIds,matchId,preparationNotice.tournamentId,"Đã đến giờ chuẩn bị trận",`Trận ${matchId} đã đến mốc chuẩn bị theo điều lệ. Trọng tài đang kiểm tra đội hình; chỉ điều chỉnh và gửi lại khi trọng tài yêu cầu.`, `demo-preparation:${matchId}:${preparationNotice.revision}`):[];
    return {...await demoTimeWorkspace(matchId,input.complaintId),notificationFailures};
  });
 }

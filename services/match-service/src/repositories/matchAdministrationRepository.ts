@@ -15,6 +15,17 @@ export const incidentKinds=['LATE_ARRIVAL','TEAM_ABSENT','INSUFFICIENT_PLAYERS',
 export type AdministrationAction='POSTPONE'|'SUSPEND'|'CANCEL'|'CONTINUE'|'REPLAY'|'RECOGNIZE'|'FORFEIT'|'DISMISS';
 type Row=Record<string,any>;
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+function qd11Evidence(value:unknown):{preparationIssueId:string;teamId:string}|null{
+ if(typeof value!=='string'||!value.includes('"rule":"QD11"'))return null;
+ let parsed:unknown;
+ try{parsed=JSON.parse(value);}catch{return null;}
+ if(!parsed||typeof parsed!=='object')return null;
+ const evidence=parsed as Row;
+ const snapshot=evidence.snapshot;
+ if(!snapshot||typeof snapshot!=='object')return null;
+ const teamId=(snapshot as Row).teamId;
+ return evidence.rule==='QD11'&&(snapshot as Row).rule==='QD11'&&uuid(evidence.preparationIssueId)&&uuid(teamId)?{preparationIssueId:evidence.preparationIssueId,teamId}:null;
+}
 export function actionPolicyReady(action:AdministrationAction,rules:Awaited<ReturnType<typeof getEffectiveMatchRules>>){
  const values=rules.rules.values,declared=(key:string)=>typeof values[key]==='string'&&String(values[key]).trim().length>0;
  if(['POSTPONE','SUSPEND','CONTINUE','REPLAY'].includes(action))return declared('matchInterruptionPolicy');
@@ -68,6 +79,9 @@ export async function decideAdministrativeCase(matchId:string,caseId:string,acto
   if(prior){if(prior.after_snapshot.requestSignature!==signature)throw new AppError(409,'Mã thao tác đã được dùng cho quyết định khác.','ADMINISTRATIVE_REQUEST_REUSED');if(!providedClient)await c.query('COMMIT');return {decision:prior,alreadyApplied:true};}
   const item=(await c.query('SELECT * FROM match_administrative_cases WHERE id=$1 AND match_id=$2 FOR UPDATE',[caseId,matchId])).rows[0];
   if(!item)throw new AppError(404,'Không tìm thấy hồ sơ sự cố của trận.','INCIDENT_NOT_FOUND');
+  const qd11=qd11Evidence(item.evidence);
+  if(qd11&&![m.home_team_id,m.away_team_id].includes(qd11.teamId))throw new AppError(409,'Hồ sơ QĐ11 không khớp đội của trận.','QD11_TEAM_MISMATCH');
+  if(input.action==='FORFEIT'&&qd11&&input.forfeitingTeamId!==qd11.teamId)throw new AppError(409,'Đội bị xử lý phải là đội được ghi nhận trong bằng chứng QĐ11.','QD11_TEAM_MISMATCH');
   const clock=(await c.query('SELECT * FROM match_clock_states WHERE match_id=$1 FOR UPDATE',[matchId])).rows[0];
   if(item.resolved_at||item.version!==input.expectedVersion||m.administration_revision!==input.expectedMatchRevision||(clock?.version??0)!==input.expectedClockVersion)throw new AppError(409,'Hồ sơ, trận hoặc đồng hồ vừa thay đổi. Tải lại trước khi quyết định.','ADMINISTRATIVE_VERSION_CONFLICT');
   const official=Boolean((await c.query("SELECT 1 FROM match_results WHERE match_id=$1 AND status='APPROVED'",[matchId])).rowCount);
@@ -85,6 +99,9 @@ export async function decideAdministrativeCase(matchId:string,caseId:string,acto
    status=clock&&clock.phase!=='NOT_STARTED'?'IN_PROGRESS':'SCHEDULED';operationStatus='ACTIVE';
    if(clock)await c.query("UPDATE match_clock_states SET is_running=FALSE,started_at=NULL,interruption_kind=$2,interruption_reason=$3,version=version+1,updated_by=$4,updated_at=$5 WHERE match_id=$1",[matchId,status==='IN_PROGRESS'?'PLAY_SUSPENDED':null,input.reason,actorId,now]);
   }else if(input.action==='FORFEIT'){
+   const scheduledAt=Date.parse(String(m.match_date??''));
+   if(!Number.isFinite(scheduledAt))throw new AppError(409,'Không thể xử thua khi trận chưa có giờ thi đấu hợp lệ','MATCH_SCHEDULE_REQUIRED');
+   if(now.getTime()<scheduledAt+15*60*1000)throw new AppError(409,'Chỉ được xử thua do không đủ cầu thủ sau 15 phút kể từ giờ thi đấu','FORFEIT_WAITING_PERIOD');
    const b=rules.base.rules;
    if(!b||!['ORGANIZER_DECISION','WALKOVER'].includes(String(b.forfeitPolicy))||!Number.isInteger(b.forfeitWinnerScore)||!Number.isInteger(b.forfeitLoserScore)||Number(b.forfeitWinnerScore)<=Number(b.forfeitLoserScore))throw new AppError(409,'Điều lệ chưa có chính sách và tỷ số xử thua hợp lệ. Không tự đặt tỷ số.','FORFEIT_POLICY_UNDEFINED');
    await recordForfeitResult({matchId,forfeitingTeamId:input.forfeitingTeamId,reason:input.reason,winnerScore:Number(b.forfeitWinnerScore),loserScore:Number(b.forfeitLoserScore),policy:String(b.forfeitPolicy)},actorId,c);
@@ -116,6 +133,7 @@ export async function decideAdministrativeCase(matchId:string,caseId:string,acto
   const decision=(await c.query(`INSERT INTO match_administrative_decisions(id,request_id,case_id,match_id,revision,action,basis,reason,actor_id,before_snapshot,after_snapshot,rule_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb) RETURNING *`,[id,input.requestId,caseId,matchId,revision,input.action,input.basis.trim(),input.reason.trim(),actorId,JSON.stringify(before),JSON.stringify(after),JSON.stringify(rules)])).rows[0];
   if(input.action==='REPLAY')await c.query('INSERT INTO match_replay_attempts(match_id,decision_id,snapshot) VALUES($1,$2,$3::jsonb)',[matchId,id,JSON.stringify(before)]);
   await c.query('UPDATE match_administrative_cases SET resolved_at=NOW(),version=version+1 WHERE id=$1',[caseId]);
+  if(qd11)await c.query('UPDATE match_preparation_issues SET resolved_by=$3,resolved_at=NOW(),resolution=$4 WHERE id=$1 AND match_id=$2 AND resolved_at IS NULL',[qd11.preparationIssueId,matchId,actorId,input.reason.trim()]);
   const payload={matchId,tournamentId:m.tournament_id,revision,operationStatus,actorId,reason:input.reason,action:input.action,homeTeamId:m.home_team_id,awayTeamId:m.away_team_id};
   for(const target of operationStatus?['SCHEDULING','NOTIFICATION']:['NOTIFICATION'])await c.query('INSERT INTO match_administrative_outbox(decision_id,target,payload) VALUES($1,$2,$3::jsonb)',[id,target,JSON.stringify(payload)]);
   await publishMatchUpdate(c,matchId,'match.administrative-decision');if(!providedClient)await c.query('COMMIT');return {decision,alreadyApplied:false};

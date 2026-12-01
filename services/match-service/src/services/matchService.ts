@@ -31,6 +31,7 @@ import { getTournamentDisciplinePolicy } from "./tournamentDisciplinePolicy";
 import { assertResultRulePolicy, getEffectiveMatchRules } from "./matchOperationRulesService";
 import { validateMatchScore } from "./matchResultValidation";
 import { config } from "../config";
+import { matchOperationNow } from "./matchOperationTime";
 
 // Workflow state transitions
 const validTransitions: Record<MatchStatus, MatchStatus[]> = {
@@ -167,6 +168,14 @@ export async function decideMatchForfeit(
   }
   if (![match.homeTeamId, match.awayTeamId].includes(forfeitingTeamId)) {
     throw new AppError(400, "The forfeiting team must be part of this match", "MATCH_TEAM_MISMATCH");
+  }
+  const scheduledAt = match.matchDate ? Date.parse(match.matchDate) : NaN;
+  if (!Number.isFinite(scheduledAt)) {
+    throw new AppError(409, "Không thể xử thua khi trận chưa có giờ thi đấu hợp lệ", "MATCH_SCHEDULE_REQUIRED");
+  }
+  const operationNow = await matchOperationNow(match.id);
+  if (operationNow.getTime() < scheduledAt + 15 * 60 * 1000) {
+    throw new AppError(409, "Chỉ được xử thua do không đủ cầu thủ sau 15 phút kể từ giờ thi đấu", "FORFEIT_WAITING_PERIOD");
   }
   const normalizedReason = reason.trim();
   if (normalizedReason.length < 10 || normalizedReason.length > 2000) {

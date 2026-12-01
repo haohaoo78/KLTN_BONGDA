@@ -1,5 +1,15 @@
 # Nút hỗ trợ Demo thời gian
 
+## Prompt 3B — hành vi source hiện tại
+
+Phần này mô tả thay đổi source chưa được triển khai lên Docker/runtime. Không xem các kết quả runtime lịch sử ở dưới là bằng chứng kiểm thử cho hành vi này.
+
+- Khu vực Demo trước trận có một nút tuần tự: mở mốc đội hình theo `lineupSubmissionMinutes`, đến mốc chuẩn bị theo `lineupEditMinutes` (fallback về `lineupSubmissionMinutes`), rồi đến kickoff. UI hiển thị giờ giả lập, lịch kickoff, phase và mốc kế tiếp; sau khi trận bắt đầu không hiển thị lại mốc trước trận.
+- Mốc QĐ11 +15 phút chỉ hiện cho đội đã cam kết `KEEP_WAIT`, đã được kiểm tra đủ cầu thủ xuất phát và vẫn dưới số tối thiểu. Mốc Demo chỉ chuyển đồng hồ; trọng tài vẫn phải lập hồ sơ QĐ11 và BTC vẫn phải ra quyết định riêng.
+- Nút Demo không tự gửi/xác nhận đội hình, xác nhận chuẩn bị, bắt đầu trận, ghi nhận sự cố hoặc ra quyết định. Không thể dùng `DISABLE` sau khi đã tới mốc nghiệp vụ đầu tiên để tua lùi/mở lại quyền.
+- Khi bắt đầu trận, chỉ các cầu thủ xuất phát có trạng thái kiểm tra `PRESENT_VALID` được tính vào active lineup; chuỗi sự kiện và điều kiện cầu thủ vào sân cũng dùng trạng thái này.
+- Đã chạy Match Service build, Web Client typecheck và 20 test liên quan đến milestone/field availability. Chưa chạy migration, Docker redeploy hoặc E2E trên UI cho thay đổi này.
+
 **Cập nhật 29/11/2026:** wildcard `*` đã được build/recreate cho Tournament và Match trên Docker chính thức. GET Demo trả `available=true` cho BTC06/D_E2E mới `c52e31d8-9641-41af-92f1-5e8e895c40e1`, BTC04/C_RR, BTC09/A_OPEN và trận được giao của referee01. Đây là kiểm tra API chỉ đọc; chưa kích hoạt mốc thời gian trên các giải/trận đó. Bảng kiểm thử bên dưới ghi nhận lần triển khai trước khi mở wildcard và trước khi dựng lại D_E2E, nên các ID/số lượng 4 đội ở đó là lịch sử.
 
 Triển khai ngày 29/11/2026 trên Docker chính thức tại <http://localhost:5173>. Cờ chung đang bật cho **mọi giải/trận có quyền thao tác trong DEV/TEST**. Production luôn từ chối Demo. Giữ nguyên năm backend service và tám database hiện có.
@@ -11,7 +21,7 @@ Triển khai ngày 29/11/2026 trên Docker chính thức tại <http://localhost
 | Mở đăng ký | BTC → Thông tin & điều lệ / Xét duyệt đội | Đưa thời gian nghiệp vụ đến đầu kỳ đăng ký tương lai. Bản nháp vẫn cần nút công bố chính thức; không mở lại kỳ đã hết hạn. |
 | Hết hạn đăng ký | BTC → Xét duyệt đội | Tái sử dụng API `registration-control` / `TEST_CLOSE`, chuyển mốc rồi chạy sweep hết hạn thông thường, giới hạn đúng giải. Không tự duyệt đội hoặc khóa roster. |
 | Đến giờ bốc thăm | Bốc thăm trực tiếp → cạnh Bắt đầu bốc thăm | Đến giờ của phiên đã công bố. Cần roster đã khóa và phiên SCHEDULED; không tự bắt đầu hoặc mở lại phiên đang hoãn. |
-| Đến giờ chuẩn bị | Trọng tài → Trước trận → Chuẩn bị trận đấu | Đưa đồng hồ kiểm thử tới 3 phút trước kickoff; không xác nhận đội hình hoặc điều kiện sân. Hai đội trưởng nhận thông báo trong ứng dụng. Đội hình thông thường khóa ở mốc này; đội hình đã gửi chỉ được sửa và gửi lại trước kickoff khi trọng tài yêu cầu điều chỉnh. |
+| Đến giờ chuẩn bị | Trọng tài → Trước trận → Chuẩn bị trận đấu | Đưa đồng hồ kiểm thử tới mốc `lineupEditMinutes` theo điều lệ (fallback `lineupSubmissionMinutes`) trước kickoff; không xác nhận đội hình hoặc điều kiện sân. Hai đội trưởng nhận thông báo trong ứng dụng. Đội hình thông thường khóa ở mốc này; đội hình đã gửi chỉ được sửa và gửi lại trước kickoff khi trọng tài yêu cầu điều chỉnh. |
 | Đến giờ thi đấu | Trọng tài → Chi tiết trận / cạnh Bắt đầu trận | Đến kickoff chính thức; trọng tài vẫn phải có phân công, capability, đội hình và điều kiện bắt đầu hợp lệ. |
 | Hết thời gian hiệp đấu | Trọng tài → Điều hành trận → cạnh các nút đồng hồ | Đến thời lượng hiệp hiện tại cộng bù giờ đã công bố; hỗ trợ hiệp chính và hiệp phụ theo bản điều lệ áp dụng. Không tự chuyển hiệp hoặc kết thúc trận. |
 | Hết giờ nghỉ | Trọng tài → Điều hành trận → khi đang HALF_TIME | Đến thời lượng nghỉ đã khai báo. Nút bắt đầu hiệp tiếp theo vẫn là thao tác chính thức. Không tự thêm thời hạn nghỉ hiệp phụ khi nghiệp vụ hiện tại không có. |
@@ -22,7 +32,7 @@ Triển khai ngày 29/11/2026 trên Docker chính thức tại <http://localhost
 
 Các nút là button nhỏ đặt trong component nghiệp vụ. Panel điều khiển đăng ký Test cũ và panel Demo Mode của trọng tài đã chuyển thành các nút tại vị trí tương ứng; không có menu, trang hoặc workspace Demo mới.
 
-Mốc 3 phút cũng áp dụng khi đồng hồ thực đến thời điểm đó. Hạn gửi/sửa sớm hơn theo điều lệ vẫn được giữ; đội trưởng cần nộp đội hình trước các hạn này. Trong 3 phút chuẩn bị, ngoại lệ sửa chỉ áp dụng cho đội hình đã nộp và bị trọng tài yêu cầu điều chỉnh; đội trưởng phải gửi lại ngay, không lưu nháp. Thông báo yêu cầu điều chỉnh do trọng tài gửi qua luồng thông báo trong ứng dụng, không gửi SMTP. Nếu service thông báo không nhận được, API Demo trả `notificationFailures` để trọng tài biết và báo trực tiếp. Chưa kiểm chứng giao nhận thông báo bằng thao tác thật trên Docker cho một trận cụ thể. Đồng hồ thực đến mốc chuẩn bị tự khóa đội hình trên màn hình; hiện chưa có tác vụ gửi thông báo chủ động khi đội trưởng không mở trang và trọng tài không bấm Demo.
+Hạn gửi/sửa theo điều lệ vẫn được giữ; đội trưởng cần nộp đội hình trước hạn tương ứng. Trong thời gian chuẩn bị, ngoại lệ sửa chỉ áp dụng cho đội hình đã nộp và bị trọng tài yêu cầu điều chỉnh; đội trưởng phải gửi lại ngay, không lưu nháp. Thông báo yêu cầu điều chỉnh do trọng tài gửi qua luồng thông báo trong ứng dụng, không gửi SMTP. Nếu service thông báo không nhận được, API Demo trả `notificationFailures` để trọng tài biết và báo trực tiếp. Chưa kiểm chứng giao nhận thông báo bằng thao tác thật trên Docker cho một trận cụ thể. Đồng hồ thực đến mốc chuẩn bị tự khóa đội hình trên màn hình; hiện chưa có tác vụ gửi thông báo chủ động khi đội trưởng không mở trang và trọng tài không bấm Demo.
 
 ## Bật/tắt
 
@@ -95,7 +105,7 @@ Các chỉnh sửa UI trước đó được giữ lại. Danh sách dưới ch�
 
 Không sửa source Auth, Organization, Notification, Gateway hoặc shared state machine/thuật toán. Không reset, seed, tạo tài khoản/đội/giải/trận, thay đổi SMTP, khởi động đồng hồ trận hoặc công nhận kết quả trong nhiệm vụ này.
 
-## Bật/tắt có chọn lọc — 29/11/2026
+## Lịch sử — bật/tắt có chọn lọc — 29/11/2026 (đã được Prompt 3B supersede trong source)
 
 - Mốc lập đội hình, chuẩn bị và giờ thi đấu có thể tắt khi đồng hồ còn NOT_STARTED và trận còn SCHEDULED/LINEUP_CONFIRMED. Người thao tác vẫn là trọng tài được phân công, có thẩm quyền FINALIZE.
 - Khi mốc đã đạt bằng Demo, nút hiển thị Tắt. Tắt dùng API DISABLE hiện có, trả đồng hồ của riêng trận về thời gian thực, ghi lịch sử và phát sự kiện realtime. Ba mốc dùng chung một offset; đây không phải ba công tắc thời gian độc lập. Không sửa lịch, đội hình hoặc trạng thái trận.

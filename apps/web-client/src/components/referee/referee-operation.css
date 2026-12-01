@@ -10,6 +10,12 @@
 .rf-official-controls .rf-button{min-height:44px;font-size:14px}
 .rf-demo-controls{margin-top:12px;padding-top:10px;border-top:1px dashed #d7d7dc;font-size:12px}
 .rf-demo-controls summary{cursor:pointer;color:#757575;margin-bottom:8px}
+.rf-demo-time-card{margin-bottom:12px}
+.rf-demo-time-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0 20px 14px}
+.rf-demo-time-facts>div{min-width:0}
+.rf-demo-time-facts dt{color:#757575;font-size:12px}
+.rf-demo-time-facts dd{margin:3px 0 0;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:640px){.rf-demo-time-facts{grid-template-columns:1fr;margin:0 16px 12px}}
 .rf-operation-team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0;align-items:start}
 .rf-team-panel{--team-tone:#245b97;--team-wash:#eff5fc;min-width:0;border-top:4px solid var(--team-tone);overflow:visible}
 .rf-team-away{--team-tone:#a23745;--team-wash:#fbf0f2}
@@ -48,3 +54,8 @@
 .rf-operation-modal .rf-card-actions{position:sticky;bottom:-20px;z-index:5;display:flex;justify-content:flex-end;gap:10px;margin:0 -20px -20px;padding:14px 20px;background:#fff;border-top:1px solid #dedfe3}.rf-operation-modal .rf-card-actions button{min-height:44px;font-size:14px}.rf-operation-modal .rf-field input,.rf-operation-modal .rf-field textarea,.rf-operation-modal .rf-field select{font-size:14px}
 @media(max-width:960px){.rf-operation-team-grid{gap:12px}.rf-team-event-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.rf-team-panel-header{padding:14px}.rf-team-panel-header h2{font-size:16px}}
 @media(max-width:700px){.rf-operation-team-grid{grid-template-columns:minmax(0,1fr)}.rf-team-player-groups{max-height:430px}.rf-scoreboard.rf-operation-scoreboard{padding:14px 8px;gap:7px}.rf-operation-scoreboard h2{font-size:13px}.rf-operation-scoreboard .rf-score-center>strong{font-size:32px}.rf-operation-scoreboard .rf-score-center time{font-size:26px}.rf-event-player-columns{grid-template-columns:minmax(0,1fr)}.rf-picker-options{grid-template-columns:1fr}.rf-timeline-filters{grid-template-columns:1fr;padding:12px}.rf-event-timeline .rf-timeline li{grid-template-columns:38px 20px minmax(0,1fr);gap:7px;padding:12px 8px}.rf-operation-modal .modal-content{padding:0 12px 12px}.rf-operation-modal .rf-card-actions{bottom:-12px;margin:0 -12px -12px;padding:12px}.rf-official-controls .rf-button{flex:1 1 auto}.rf-team-event-tools{grid-template-columns:repeat(4,minmax(0,1fr))}.rf-team-event{font-size:12px}}
+/* Clock boundary states: official time continues while the referee confirms the next phase. */
+.rf-operation-scoreboard.is-added-time{border-color:#ff9d42}.rf-operation-scoreboard.is-added-time .rf-score-center>time{color:#ffb15c}
+.rf-operation-scoreboard.is-overrun{border-color:#ef6262}.rf-operation-scoreboard.is-overrun .rf-score-center>time{color:#ff7777}
+.rf-clock-phase-alert,.rf-clock-overrun{display:block;font-size:12px;font-weight:700}.rf-clock-phase-alert{color:#ffb15c}.rf-clock-overrun{color:#ff7777}
+.rf-clock-notice.is-overrun{border-color:#ef6262;color:#9d1c1c}

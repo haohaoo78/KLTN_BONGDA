@@ -6,6 +6,7 @@ import {AppError} from '../lib/errors';
 import {getEffectiveMatchRules,assertClockRuleAction} from '../services/matchOperationRulesService';
 import {publishMatchUpdate} from '../realtime/matchRealtime';
 import {stageOutcome} from './matchOutcomeRepository';
+import {matchFieldAvailability} from '../services/matchFieldAvailability';
 type Query=Pick<PoolClient,'query'>;
 const uuid=(x:unknown)=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const denied=(message:string,code='SHOOTOUT_INVALID'):never=>{throw new AppError(409,message,code);};
@@ -13,8 +14,9 @@ async function candidates(matchId:string,c:Query){
  const rules=await getEffectiveMatchRules(matchId,c);
  if(!['IFAB_2026_27','VFF_7_433_2023','FIFA_FUTSAL_2026_27'].includes(rules.rules.lawCode??''))denied('Bộ luật đã khai báo chưa xác định đủ quy trình và điều kiện luân lưu. Không tự áp dụng luật khác.','SHOOTOUT_POLICY_UNDEFINED');
  const players=(await c.query('SELECT player_id AS "playerId",team_id AS "teamId",is_starting AS "isStarting",position,jersey_number AS "jerseyNumber" FROM lineups WHERE match_id=$1',[matchId])).rows;
+ const fieldAvailability=await matchFieldAvailability(c,matchId,players);
  const events=(await c.query('SELECT team_id AS "teamId",player_id AS "playerId",event_type AS "eventType",phase,substitution_id AS "substitutionId",related_player_id AS "relatedPlayerId",opportunity_id AS "opportunityId",period_elapsed_seconds AS "periodElapsedSeconds",COALESCE(logical_sequence,event_sequence)::text AS "eventSequence" FROM match_events WHERE match_id=$1 AND voided_at IS NULL ORDER BY event_sequence',[matchId])).rows;
- let active:ReturnType<typeof projectMatchPlayers>;try{active=projectMatchPlayers(players,events,{...rules.rules.values,extraTimeMinutes:rules.extraTimeMinutes});}catch(e){throw new AppError(409,e instanceof Error?e.message:'Chuỗi sự kiện cần được kiểm tra.','EVENT_CHAIN_INVALID');}
+ let active:ReturnType<typeof projectMatchPlayers>;try{active=projectMatchPlayers(fieldAvailability.players,events,{...rules.rules.values,extraTimeMinutes:rules.extraTimeMinutes});}catch(e){throw new AppError(409,e instanceof Error?e.message:'Chuỗi sự kiện cần được kiểm tra.','EVENT_CHAIN_INVALID');}
  const futsal=rules.rules.lawCode==='FIFA_FUTSAL_2026_27';
  const eligible=players.filter(p=>!active.dismissed.has(p.playerId)&&(futsal?!(active.temporarilyOff.has(p.playerId)&&events.some(e=>e.playerId===p.playerId&&e.eventType==='INJURY')):active.onField.has(p.playerId)||active.temporarilyOff.has(p.playerId)));
  return {rules,players,events,active,eligible,futsal};

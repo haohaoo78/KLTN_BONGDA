@@ -126,8 +126,11 @@ router.put(
 // Lineups
 router.get("/matches/:matchId/squads/:teamId",requireRole("TEAM_CAPTAIN","BTC","REFEREE"),matchSquadController.workspace);
 router.put("/matches/:matchId/squads/:teamId",requireRole("TEAM_CAPTAIN"),matchSquadController.save);
+router.post("/matches/:matchId/squads/:teamId/field-response",requireRole("TEAM_CAPTAIN"),matchSquadController.respond);
 router.get("/matches/:matchId/preparation",requireRole("BTC","REFEREE"),matchSquadController.preparation);
 router.post("/matches/:matchId/squads/:teamId/review",requireRole("REFEREE"),matchSquadController.review);
+router.put("/matches/:matchId/squads/:teamId/players/:playerId/field-check",requireRole("REFEREE"),matchSquadController.fieldCheck);
+router.post("/matches/:matchId/preparation/qd11/:teamId",requireRole("REFEREE"),matchSquadController.qd11);
 router.post("/matches/:matchId/preparation/issues",requireRole("REFEREE"),matchSquadController.reportIssue);
 router.post("/matches/:matchId/preparation/organizer",requireRole("BTC"),matchSquadController.organizer);
 router.post("/lineups",requireRole("TEAM_CAPTAIN"),matchSquadController.legacyAdd);

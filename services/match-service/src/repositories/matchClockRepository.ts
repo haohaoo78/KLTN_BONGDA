@@ -12,6 +12,7 @@ import {assertKickoffReached} from "../services/matchKickoff";
 import {stageOutcome,saveFinishedOutcome} from './matchOutcomeRepository';
 import {getShootoutWorkspace} from './matchShootoutRepository';
 import { matchOperationNow } from "../services/matchOperationTime";
+import { matchFieldAvailability } from "../services/matchFieldAvailability";
 
 export type ClockRow={match_id:string;phase:MatchClockPhase;elapsed_seconds:number;total_elapsed_seconds:number;is_running:boolean;started_at:Date|null;updated_by:string|null;updated_at:Date;version:number;
  phase_started_at?:Date|null;actual_started_at?:Date|null;actual_ended_at?:Date|null;elapsed_milliseconds?:string|number|null;total_elapsed_milliseconds?:string|number|null;added_time_seconds?:number;interruption_kind?:ClockInterruption|null;interruption_reason?:string|null;timing_model_version?:number};
@@ -76,9 +77,10 @@ async function applyLockedClockAction(matchId:string,action:MatchClockAction,exp
    assertKickoffReached(context.schedule.scheduledDate,(await matchOperationNow(matchId,c)).getTime());
    if(!readiness.canStart)throw new AppError(409,"Trận chưa đủ điều kiện bắt đầu.","MATCH_OPERATION_NOT_READY",{issues:readiness.issues});
    const squad=(await c.query('SELECT player_id AS "playerId",team_id AS "teamId",is_starting AS "isStarting",position FROM lineups WHERE match_id=$1',[matchId])).rows;
+   const available=await matchFieldAvailability(c,matchId,squad);
    const priorEvents=(await c.query('SELECT *,team_id AS "teamId",player_id AS "playerId",event_type AS "eventType",substitution_id AS "substitutionId",related_player_id AS "relatedPlayerId",opportunity_id AS "opportunityId",COALESCE(logical_sequence,event_sequence)::text AS "eventSequence",period_elapsed_seconds AS "periodElapsedSeconds",created_at::text AS "createdAt" FROM match_events WHERE match_id=$1 AND voided_at IS NULL ORDER BY event_sequence',[matchId])).rows;
-   let active;try{active=projectMatchPlayers(squad,priorEvents,rules.rules.values);}catch(e){throw new AppError(409,'Chuỗi sự kiện trước trận không còn hợp lệ.','EVENT_CHAIN_INVALID');}
-   for(const team of [match.home_team_id,match.away_team_id]){const field=squad.filter(p=>p.teamId===team&&active.onField.has(p.playerId));if(field.length<Number(rules.rules.values.minimumPlayers)||field.filter(p=>['GK','GOALKEEPER'].includes(p.position)).length!==Number(rules.rules.values.goalkeepers))throw new AppError(409,'Đội hình sau các sự kiện trước trận chưa đủ cầu thủ hoặc thủ môn.','MATCH_LINEUPS_NOT_READY');}
+   let active;try{active=projectMatchPlayers(available.players,priorEvents,rules.rules.values);}catch(e){throw new AppError(409,'Chuỗi sự kiện trước trận không còn hợp lệ.','EVENT_CHAIN_INVALID');}
+   for(const team of [match.home_team_id,match.away_team_id]){const field=available.players.filter(p=>p.teamId===team&&active.onField.has(p.playerId));if(field.length<Number(rules.rules.values.minimumPlayers)||field.filter(p=>['GK','GOALKEEPER'].includes(p.position)).length!==Number(rules.rules.values.goalkeepers))throw new AppError(409,'Cầu thủ có mặt hợp lệ sau kiểm tra tại sân chưa đủ số lượng tối thiểu hoặc thủ môn.','MATCH_LINEUPS_NOT_READY');}
   }
   const now=await matchOperationNow(matchId,c),time=clockAccrued(row,now);
   const scores=await c.query<{home:number;away:number}>(`SELECT COALESCE(SUM(CASE WHEN (team_id=$2 AND event_type<>'OWN_GOAL') OR (team_id=$3 AND event_type='OWN_GOAL') THEN 1 ELSE 0 END),0)::int AS home,

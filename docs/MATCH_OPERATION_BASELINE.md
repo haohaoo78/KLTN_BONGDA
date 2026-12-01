@@ -14,6 +14,10 @@
 
 **Bổ sung Prompt 8 — 28/11/2026:** F07/F08 có transaction công nhận nguyên tử, retry/version, người chuẩn bị và final authority, snapshot lịch sử và in/PDF. Xem mục 21 và [báo cáo Prompt 8](./MATCH_OPERATION_PROMPT_08_REPORT.md). Các phát hiện ban đầu dưới đây là lịch sử; không đọc chúng thay cho kết quả/giới hạn cập nhật.
 
+**Bổ sung Prompt 1–3A — 01/12/2026:** đã nối điểm danh tại sân, phản hồi/khóa đội hình của đội trưởng và hồ sơ QĐ11 vào workflow trọng tài–BTC hiện có. Xem [báo cáo Prompt 1–3A](./MATCH_OPERATION_PROMPT_01_03A_REPORT.md). Build/typecheck và test mục tiêu đạt; chưa chạy migration hoặc nghiệm thu Docker/E2E.
+
+**Bổ sung Prompt 3B — source chưa triển khai:** Demo trước trận dùng các mốc trong điều lệ, có mốc chờ QĐ11 +15 phút chỉ khi đủ bằng chứng đội chờ, và điểm danh hợp lệ được áp dụng khi dựng active lineup. Xem [báo cáo Prompt 3B](./MATCH_OPERATION_PROMPT_3B_REPORT.md). Match build, Web Client typecheck/build và 51 test mục tiêu đạt; chưa chạy migration, Docker redeploy hoặc E2E vì trình duyệt chưa có phiên DEV/TEST được xác thực.
+
 ## 1. Phạm vi, checkpoint và cách đọc bằng chứng
 
 ### 1.1. Ranh giới của Prompt 0

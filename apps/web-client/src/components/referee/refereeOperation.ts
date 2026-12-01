@@ -21,9 +21,17 @@ export function clockActions(context: RefereeMatchContext, now = Date.now()): Ma
   if(context.match.status!=="IN_PROGRESS")return [];
   const timing=periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes);
   const canEnd=timing!==null&&context.clock.elapsedSeconds>=timing.nominalSeconds+(context.clock.addedTimeSeconds??0);
-  if (isRunning&&PLAYING_CLOCK_PHASES.includes(phase)) return [...(rules.rules.values.clockMode==="STOPPED"?["PAUSE" as const]:[]),"SUSPEND_PLAY",...(rules.rules.values.addedTime==="REFEREE_ALLOWANCE"?["DECLARE_ADDED_TIME" as const]:[]),...(canEnd?["END_PERIOD" as const]:[])];
+  const suggestedAddedTime=timing?Math.max(0,Math.ceil(Math.max(0,context.clock.elapsedSeconds-timing.nominalSeconds)/60)*60):0;
+  if (isRunning&&PLAYING_CLOCK_PHASES.includes(phase)) {
+    if (canEnd && rules.rules.values.addedTime === "REFEREE_ALLOWANCE" && (context.clock.addedTimeSeconds ?? 0) === 0) return suggestedAddedTime>0?["DECLARE_ADDED_TIME"]:["END_PERIOD"];
+    if (canEnd) return ["END_PERIOD"];
+    return ["SUSPEND_PLAY"];
+  }
   if (phase === "HALF_TIME" || phase === "EXTRA_TIME_HALF_TIME") return ["START_NEXT_PERIOD"];
-  if (PLAYING_CLOCK_PHASES.includes(phase)) return context.clock.interruption?["RESUME",...(canEnd&&context.clock.interruption==="CLOCK_STOP"?["END_PERIOD" as const]:[])]:[];
+  if (PLAYING_CLOCK_PHASES.includes(phase)) {
+    if (canEnd && context.clock.interruption === "CLOCK_STOP") return ["END_PERIOD"];
+    return context.clock.interruption ? ["RESUME"] : [];
+  }
   if (["REGULATION_COMPLETE", "EXTRA_TIME_COMPLETE"].includes(phase)) {
     const score=scoreFromEvents(context.events,context.home.id,context.away.id),tied=score.home===score.away;
     const actions: MatchClockAction[] = !tied||rules.decisionMethod==="ALLOW_DRAW"?["END_MATCH"]:[];
@@ -34,7 +42,12 @@ export function clockActions(context: RefereeMatchContext, now = Date.now()): Ma
   if(phase==="PENALTIES"&&context.shootout?.current?.winnerTeamId&&!context.shootout.issues.length)return ["END_PERIOD"];
   return [];
 }
-export const clockActionLabels: Record<MatchClockAction, string> = { START_MATCH: "Bắt đầu trận", PAUSE: "Dừng tính giờ", SUSPEND_PLAY:"Tạm dừng thi đấu",DECLARE_ADDED_TIME:"Công bố bù giờ",RESUME: "Tiếp tục trận", END_PERIOD: "Kết thúc hiệp", START_NEXT_PERIOD: "Bắt đầu hiệp tiếp theo", START_EXTRA_TIME: "Bắt đầu hiệp phụ", START_PENALTIES: "Bắt đầu luân lưu", END_MATCH: "Kết thúc trận" };
+export const clockActionLabels: Record<MatchClockAction, string> = { START_MATCH: "Bắt đầu hiệp 1", PAUSE: "Dừng tính giờ", SUSPEND_PLAY:"Dừng trận",DECLARE_ADDED_TIME:"Công bố bù giờ",RESUME: "Tiếp tục thi đấu", END_PERIOD: "Kết thúc hiệp", START_NEXT_PERIOD: "Bắt đầu hiệp 2", START_EXTRA_TIME: "Bắt đầu hiệp phụ", START_PENALTIES: "Bắt đầu luân lưu", END_MATCH: "Kết thúc trận" };
+export function clockActionLabel(value: MatchClockAction, phase: MatchClockPhase) {
+  if (value === "START_NEXT_PERIOD" && phase === "EXTRA_TIME_HALF_TIME") return "Bắt đầu hiệp phụ 2";
+  if (value === "END_PERIOD" && phase === "EXTRA_TIME_SECOND_HALF") return "Kết thúc hiệp phụ";
+  return clockActionLabels[value];
+}
 export const defaultOperationStage = (status: string) => ["FINISHED", "VERIFIED", "LOCKED"].includes(status) ? "post" : status === "IN_PROGRESS" ? "live" : "pre";
 export const canRecordAdministrativeEvent=(context:RefereeMatchContext)=>context.assignment.capabilities.includes("RECORD_EVENT")&&["LINEUP_CONFIRMED","IN_PROGRESS","FINISHED"].includes(context.match.status)&&!context.clock.reviewRequired&&(!context.report||context.report.status==="REVISION_REQUIRED")&&(!context.readiness||context.readiness.crewPublished&&["PREPARING","IN_PROGRESS"].includes(context.readiness.tournamentStatus));
 export const canRecordEvents = (context: RefereeMatchContext) => context.assignment.capabilities.includes("RECORD_EVENT") && context.match.status === "IN_PROGRESS"&&!context.clock.reviewRequired&&PLAYING_CLOCK_PHASES.includes(context.clock.phase)&&(context.clock.isRunning||context.operationRules?.rules.values.clockMode==="STOPPED"&&context.clock.interruption==="CLOCK_STOP")&&(!context.readiness||context.readiness.crewPublished&&context.readiness.tournamentStatus==="IN_PROGRESS");

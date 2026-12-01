@@ -21,6 +21,7 @@ export const matchDemoTimeController={
   const deadlineAction=["COMPLAINT_END","APPEAL_END"].includes(req.body?.action);
   const organizerDeadline=deadlineAction&&Boolean(req.userRoles?.includes("BTC"));
   if(req.body?.complaintId)validId(req.body.complaintId);
+  if(req.body?.teamId)validId(req.body.teamId);
   if(organizerDeadline)await assertCanManageTournament(req,(await getMatch(req.params.matchId)).tournamentId);
   else await assertCanManageMatch(req,req.params.matchId,"FINALIZE");
   res.json(await changeDemoTime(req.params.matchId,req.userId!,req.body,organizerDeadline));

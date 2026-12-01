@@ -14,7 +14,7 @@ test('unknown lineup rules block submission, without invented fallback limits',(
 test('shirt range follows the configured rule',()=>{const d=data(5);d.entries[1].jerseyNumber=105;assert(validateSquad(d.entries,d.roster,d.rules).some(i=>i.code==='SQUAD_SHIRT_INVALID'));d.rules.rules.values.shirtNumbers='UNIQUE';assert.deepEqual(validateSquad(d.entries,d.roster,d.rules),[]);});
 test('malformed payload is rejected before any database write',()=>{assert.throws(()=>parseSquadEntries([{playerId:'bad',isStarting:true}]),{code:'SQUAD_INVALID'});assert.throws(()=>parseSquadEntries({}),{code:'SQUAD_INVALID'});});
 test('three-minute preparation locks routine lineup edits and first submissions',()=>{
- const kickoff=Date.now()+60*60000,values={lineupEditMinutes:0,lineupSubmissionMinutes:0};
+ const kickoff=Date.now()+60*60000,values={lineupEditMinutes:3,lineupSubmissionMinutes:0};
  assert.doesNotThrow(()=>assertSquadTimeWindow(kickoff-3*60000-1,kickoff,{status:'SUBMITTED',submittedAt:new Date().toISOString()},values,true,false));
  for(const status of ['DRAFT','SUBMITTED'])assert.throws(()=>assertSquadTimeWindow(kickoff-3*60000,kickoff,{status,submittedAt:status==='SUBMITTED'?new Date().toISOString():null},values,true,false),{code:'SQUAD_PREPARATION_LOCKED'});
 });

@@ -8,20 +8,22 @@ const readiness=require('../dist/services/matchOperationReadinessService'),setti
 const ruleService=require('../dist/services/matchOperationRulesService'),realtime=require('../dist/realtime/matchRealtime');
 const deadlines=require('../dist/services/complaintDeadlineService'),discipline=require('../dist/discipline/lib/db');
 const id='20ae113e-fa47-4fdd-993c-e32941294131';
-let match,clock,time,queries,rules,deadline,complaint;
+let match,clock,time,queries,rules,deadline,complaint,waitingTeams;
 function setup(status='SCHEDULED',phase='NOT_STARTED'){
  config.nodeEnv='test';config.matchDemoModeEnabled=true;config.matchDemoTournamentIds=[id];
- match={id:'match',tournament_id:id,status};time=null;queries=[];
+ match={id:'match',tournament_id:id,status,home_team_id:'home',away_team_id:'away'};time=null;queries=[];waitingTeams=[];
  clock={phase,version:0,is_running:status==='IN_PROGRESS',phase_started_at:new Date(),started_at:new Date(),elapsed_milliseconds:0,total_elapsed_milliseconds:0,elapsed_seconds:0,total_elapsed_seconds:0,added_time_seconds:120};
- rules={rules:{values:{periodMinutes:35,halfTimeMinutes:10,lineupSubmissionMinutes:60,lineupEditMinutes:30}},extraTimeMinutes:20};
+ rules={rules:{values:{periodMinutes:35,halfTimeMinutes:10,lineupSubmissionMinutes:60,lineupEditMinutes:30,minimumPlayers:5}},extraTimeMinutes:20};
  deadline=Date.now()+48*3600000;complaint={status:'APPROVED',reviewed_at:new Date()};
 }
 const context={schedule:{scheduledDate:new Date(Date.now()+7*86400000).toISOString()}};
 scheduleRepo.withOperationScheduleLock=async(id,run)=>run(context);
+scheduleRepo.readOperationSchedule=async()=>({schedule:{scheduledDate:context.schedule.scheduledDate}});
 readiness.assertOperationActor=async(c,actor,cap)=>{assert.equal(cap,'FINALIZE');if(actor!=='final')throw Object.assign(Error('not assigned'),{code:'FINAL_AUTHORITY_REQUIRED'});};
 settings.getTournamentScheduleSettings=async()=>({name:'Cúp Hành trình Sân Cỏ',status:'IN_PROGRESS'});
 ruleService.getEffectiveMatchRules=async()=>rules;
 realtime.publishMatchUpdate=async()=>{};
+require('../dist/services/matchPreparationNotification').notifyMatchCaptains=async()=>[];
 deadlines.complaintDeadline=async()=>{if(!deadline)throw Object.assign(Error('missing policy'),{code:'COMPLAINT_POLICY_UNDEFINED'});return{deadline:new Date(deadline).toISOString()};};
 discipline.getPool=()=>({query:async()=>({rows:complaint?[complaint]:[]})});
 const query=async(sql,p=[])=>{
@@ -29,6 +31,8 @@ const query=async(sql,p=[])=>{
  if(sql==='BEGIN'||sql==='COMMIT'||sql==='ROLLBACK')return{rows:[]};
  if(sql.includes('SELECT * FROM matches'))return{rows:[match]};
  if(sql.includes('SELECT * FROM match_demo_times'))return{rows:time?[time]:[]};
+ if(sql.includes('FROM match_squads ms JOIN lineups'))return{rows:waitingTeams};
+ if(sql.includes('SELECT phase FROM match_clock_states'))return{rows:[{phase:clock.phase}]};
  if(sql.includes('SELECT * FROM match_clock_states'))return{rows:[clock]};
  if(sql.includes('SELECT m.tournament_id'))return{rows:[{tournament_id:match.tournament_id,match_status:match.status,...time}]};
  if(sql.startsWith('INSERT INTO match_demo_times')){time={enabled:p[1],offset_milliseconds:p[2],revision:(time?.revision??0)+1};return{rows:[time]};}
@@ -43,31 +47,42 @@ test('kickoff milestone works without renaming the tournament; it never starts t
  assert.deepEqual(match,before);assert.equal(clock.phase,'NOT_STARTED');assert.equal(clock.is_running,false);assert(time.enabled);assert(time.offset_milliseconds>6*86400000);
  assert(queries.some(s=>s.startsWith('INSERT INTO match_demo_time_history')));
 });
-test('preparation milestone uses the existing kickoff-relative point and preserves the schedule',async()=>{
+test('preparation milestone follows the regulation and preserves the schedule',async()=>{
  setup();const original=context.schedule.scheduledDate;await changeDemoTime('match','final',{action:'PREMATCH',expectedRevision:0,expectedClockVersion:0});
- assert.equal(context.schedule.scheduledDate,original);assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(original)-3*60000))<1000);assert.equal(match.status,'SCHEDULED');
+ assert.equal(context.schedule.scheduledDate,original);assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(original)-30*60000))<1000);assert.equal(match.status,'SCHEDULED');
 });
-test('lineup milestone stays before the three-minute preparation point even with zero-minute rule deadlines',async()=>{
- setup();rules.rules.values.lineupSubmissionMinutes=0;rules.rules.values.lineupEditMinutes=0;
+test('lineup and preparation milestones use their distinct regulation deadlines',async()=>{
+ setup();
  await changeDemoTime('match','final',{action:'LINEUP',expectedRevision:0,expectedClockVersion:0});
  const lineupOffset=time.offset_milliseconds;
- assert(Math.abs(Date.now()+lineupOffset-(Date.parse(context.schedule.scheduledDate)-4*60000))<1000);
+ assert(Math.abs(Date.now()+lineupOffset-(Date.parse(context.schedule.scheduledDate)-60*60000))<1000);
  await changeDemoTime('match','final',{action:'PREMATCH',expectedRevision:1,expectedClockVersion:0});
  assert(time.offset_milliseconds>lineupOffset);
- assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(context.schedule.scheduledDate)-3*60000))<1000);
+ assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(context.schedule.scheduledDate)-30*60000))<1000);
 });
 
-test('pre-match milestones can be switched off and enabled again without changing schedule or lineups',async()=>{
+test('pre-match milestones cannot be disabled to rewind or reopen the preceding window',async()=>{
  for(const action of ['LINEUP','PREMATCH','KICKOFF']){
   setup();const original=structuredClone(match),scheduled=context.schedule.scheduledDate;
   await changeDemoTime('match','final',{action,expectedRevision:0,expectedClockVersion:0});
   assert.equal(time.enabled,true);
-  await changeDemoTime('match','final',{action:'DISABLE',expectedRevision:1,expectedClockVersion:0});
-  assert.equal(time.enabled,false);assert.equal(time.offset_milliseconds,0);assert.equal(time.revision,2);
-  await changeDemoTime('match','final',{action,expectedRevision:2,expectedClockVersion:0});
-  assert.equal(time.enabled,true);assert.deepEqual(match,original);assert.equal(context.schedule.scheduledDate,scheduled);
+  await assert.rejects(changeDemoTime('match','final',{action:'DISABLE',expectedRevision:1,expectedClockVersion:0}),{code:'DEMO_TIME_CANNOT_REWIND'});
+  assert.equal(time.enabled,true);assert.notEqual(time.offset_milliseconds,0);assert.equal(time.revision,1);
+  assert.deepEqual(match,original);assert.equal(context.schedule.scheduledDate,scheduled);
   assert(!queries.some(s=>/UPDATE (matches|lineups|match_squads)/.test(s)));
  }
+});
+
+test('QĐ11 wait milestone is available only for a checked-in, committed waiting team',async()=>{
+ setup();
+ waitingTeams=[{team_id:'home',response_choice:'KEEP_WAIT',starters:5,present:3,checked:5}];
+ await changeDemoTime('match','final',{action:'KICKOFF',expectedRevision:0,expectedClockVersion:0});
+ const kickoffOffset=time.offset_milliseconds;
+ await changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:1,expectedClockVersion:0});
+ assert.equal(time.enabled,true);assert.equal(time.revision,2);assert(time.offset_milliseconds>kickoffOffset);
+ assert(Math.abs(Date.now()+time.offset_milliseconds-(Date.parse(context.schedule.scheduledDate)+15*60000))<1000);
+ setup();
+ await assert.rejects(changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:0,expectedClockVersion:0}),{code:'DEMO_TIME_WAIT_NOT_ACTIVE'});
 });
 
 test('live periods, breaks and post-match deadlines cannot be switched off to rewind time',async()=>{
