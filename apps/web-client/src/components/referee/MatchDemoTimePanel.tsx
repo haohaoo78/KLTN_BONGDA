@@ -71,7 +71,7 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
     KICKOFF: scheduledAt,
     WAIT_END: scheduledAt + 15 * 60000,
   };
-  const inBreak=phase==="HALF_TIME"||phase==="EXTRA_TIME_HALF_TIME";
+  const inBreak=phase==="HALF_TIME"||phase==="EXTRA_TIME_HALF_TIME"||phase==="REGULATION_COMPLETE"&&context?.operationRules?.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"&&Boolean(context.clock.breakDurationSeconds);
   const requested = actions ?? (beforeMatch ? ["LINEUP", "PREMATCH", "KICKOFF", "WAIT_END"] : inBreak ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
   const orderedPreMatch = requested.filter(action => ["LINEUP", "PREMATCH", "KICKOFF"].includes(action))
     .sort((left, right) => (targets[left] ?? Number.POSITIVE_INFINITY) - (targets[right] ?? Number.POSITIVE_INFINITY));

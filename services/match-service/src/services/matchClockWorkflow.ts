@@ -7,12 +7,13 @@ export function transitionMatchClock(
   isRunning: boolean,
   action: MatchClockAction,
   continuousClock=true,
+  allowStoppedDeclaration=false,
 ): { phase: MatchClockPhase; isRunning: boolean; matchStatus?: MatchStatus } {
   if (action === "START_MATCH" && phase === "NOT_STARTED" && !isRunning) {
     return { phase: "FIRST_HALF", isRunning: true, matchStatus: "IN_PROGRESS" };
   }
   if ((action === "PAUSE"||action==="SUSPEND_PLAY") && isRunning && PLAYING_CLOCK_PHASES.includes(phase)) return { phase, isRunning: action==="SUSPEND_PLAY"&&continuousClock };
-  if (action === "DECLARE_ADDED_TIME" && isRunning && PLAYING_CLOCK_PHASES.includes(phase)) return {phase,isRunning};
+  if (action === "DECLARE_ADDED_TIME" && (isRunning||allowStoppedDeclaration) && PLAYING_CLOCK_PHASES.includes(phase)) return {phase,isRunning};
   if (action === "RESUME" && PLAYING_CLOCK_PHASES.includes(phase)) {
     return { phase, isRunning: true };
   }
@@ -55,8 +56,10 @@ export function assertClockTimingAction(input:{status:string;phase:MatchClockPha
   if(!reason&&(typeof options.reason!=="string"||!options.reason.trim()||options.reason.length>2000))throw new AppError(400,"Cần chọn hoặc nêu lý do tạm dừng.","CLOCK_REASON_REQUIRED");
   if(options.reasonCode!=null&&!reason)throw new AppError(400,"Lý do tạm dừng không hợp lệ.","CLOCK_REASON_REQUIRED");
   if(options.note!=null&&(typeof options.note!=="string"||options.note.length>2000))throw new AppError(400,"Ghi chú tối đa 2000 ký tự.","CLOCK_NOTE_INVALID");
+  if(options.reasonCode==="OTHER"&&!options.note?.trim())throw new AppError(400,"Cần ghi rõ nội dung của lý do khác.","CLOCK_NOTE_REQUIRED");
   if(options.countsTowardsAddedTime!=null&&typeof options.countsTowardsAddedTime!=="boolean")throw new AppError(400,"Cần xác định có tính bù giờ hay không.","CLOCK_ALLOWANCE_REQUIRED");
   if(reason&&reason.defaultCounts===null&&typeof options.countsTowardsAddedTime!=="boolean")throw new AppError(400,"Trọng tài cần xác định có tính gián đoạn này vào bù giờ.","CLOCK_ALLOWANCE_REQUIRED");
+  if(options.countsTowardsAddedTime===true&&rules.rules.values.addedTime!=="REFEREE_ALLOWANCE")throw new AppError(409,"Điều lệ này không áp dụng bù giờ.","ADDED_TIME_NOT_ALLOWED");
  }
  if(action==="RESUME"&&!input.interruption)throw new AppError(409,"Không có lần dừng hợp lệ để tiếp tục.","INVALID_CLOCK_TRANSITION");
  const period=periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes);
@@ -65,6 +68,7 @@ export function assertClockTimingAction(input:{status:string;phase:MatchClockPha
   if(rules.rules.values.addedTime!=="REFEREE_ALLOWANCE")throw new AppError(409,"Bộ luật không áp dụng bù giờ thông thường.","ADDED_TIME_NOT_ALLOWED");
   if(!Number.isInteger(options.addedTimeSeconds)||Number(options.addedTimeSeconds)<0||Number(options.addedTimeSeconds)>2147483647)throw new AppError(400,"Thời gian bù giờ phải là số giây không âm.","ADDED_TIME_INVALID");
   if(Number(options.addedTimeSeconds)<input.addedTimeSeconds)throw new AppError(409,"Không được giảm mức bù giờ tối thiểu đã công bố trong hiệp này.","ADDED_TIME_CANNOT_DECREASE");
+  if(period&&input.elapsedSeconds<period.nominalSeconds)throw new AppError(409,"Chỉ công bố bù giờ sau khi hết thời gian chính thức của hiệp.","ADDED_TIME_EARLY");
  }
  if(["START_NEXT_PERIOD","START_EXTRA_TIME"].includes(action)){
   const seconds=clockBreakSeconds(phase,rules.rules.values,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES");

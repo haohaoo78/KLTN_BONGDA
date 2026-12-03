@@ -40,7 +40,7 @@ export async function demoDeadlineTarget(matchId: string, action: "COMPLAINT_END
 }
 
 export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
- const row=(await getPool().query("SELECT m.tournament_id,m.status AS match_status,d.* FROM matches m LEFT JOIN match_demo_times d ON d.match_id=m.id WHERE m.id=$1",[matchId])).rows[0];
+ const row=(await getPool().query("SELECT m.tournament_id,m.status AS match_status,d.*,c.phase AS clock_phase,c.phase_started_at AS clock_phase_started_at FROM matches m LEFT JOIN match_demo_times d ON d.match_id=m.id LEFT JOIN match_clock_states c ON c.match_id=m.id WHERE m.id=$1",[matchId])).rows[0];
  if(!row)throw new AppError(404,"Không tìm thấy trận.","MATCH_NOT_FOUND");
  if(!demoTimeAllowed(row.tournament_id))return {available:false as const};
  const lastAction=row.enabled===true?(await getPool().query("SELECT action FROM match_demo_time_history WHERE match_id=$1 ORDER BY revision DESC LIMIT 1",[matchId])).rows[0]?.action:null;
@@ -59,14 +59,13 @@ export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
   &&typeof operationRules.rules.values.minimumPlayers==="number"
   ?await qd11WaitingTeams(matchId,operationRules.rules.values.minimumPlayers):[];
  for(const team of waitingTeams)deadlines.WAIT_END={allowed:effectiveNow.getTime()<kickoff+15*60000};
- const clockRow=(await getPool().query("SELECT phase,phase_started_at FROM match_clock_states WHERE match_id=$1",[matchId])).rows[0];
- const breakSeconds=clockRow?.phase?clockBreakSeconds(clockRow.phase,operationRules.rules.values,operationRules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"):0;
- const breakEndsAt=breakSeconds&&clockRow?.phase_started_at?new Date(new Date(clockRow.phase_started_at).getTime()+breakSeconds*1000).toISOString():null;
- if(["HALF_TIME","EXTRA_TIME_HALF_TIME"].includes(clockRow?.phase)&&breakEndsAt)deadlines.HALF_TIME_END={allowed:effectiveNow.getTime()<Date.parse(breakEndsAt)};
+ const breakSeconds=row.clock_phase?clockBreakSeconds(row.clock_phase,operationRules.rules.values,operationRules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"):0;
+ const breakEndsAt=breakSeconds&&row.clock_phase_started_at?new Date(new Date(row.clock_phase_started_at).getTime()+breakSeconds*1000).toISOString():null;
+ if(["HALF_TIME","EXTRA_TIME_HALF_TIME","REGULATION_COMPLETE"].includes(row.clock_phase)&&breakEndsAt)deadlines.HALF_TIME_END={allowed:effectiveNow.getTime()<Date.parse(breakEndsAt)};
  return {available:true as const,enabled:row.enabled===true,activeAction,revision:row.revision??0,used:row.revision!=null,
   effectiveNow:effectiveNow.toISOString(),realNow:new Date().toISOString(),scheduledDate,
   preparationMinutes:typeof preparationMinutes==="number"?preparationMinutes:null,minimumPlayers:operationRules.rules.values.minimumPlayers??null,
-  phase:clockRow?.phase??"NOT_STARTED",breakEndsAt,breakDurationSeconds:breakSeconds,
+  phase:row.clock_phase??"NOT_STARTED",breakEndsAt,breakDurationSeconds:breakSeconds,
   waitingTeams,actions:labels,deadlines};
 }
 
@@ -130,7 +129,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
      if(now.getTime()<kickoff||!team)throw new AppError(409,"Đội không ở trạng thái đã cam kết chờ cầu thủ hoặc hiện đã đủ số lượng tối thiểu.","DEMO_TIME_WAIT_NOT_ACTIVE");
      target=kickoff+15*60000;
     } else if(input.action==="HALF_TIME_END"){
-     if(!["HALF_TIME","EXTRA_TIME_HALF_TIME"].includes(phase)||!clock?.phase_started_at)throw new AppError(409,"Chưa ở thời gian nghỉ theo quy tắc.","DEMO_TIME_PHASE_INVALID");
+     if(!["HALF_TIME","EXTRA_TIME_HALF_TIME","REGULATION_COMPLETE"].includes(phase)||!clock?.phase_started_at||phase==="REGULATION_COMPLETE"&&rules.decisionMethod!=="EXTRA_TIME_THEN_PENALTIES")throw new AppError(409,"Chưa ở thời gian nghỉ theo quy tắc.","DEMO_TIME_PHASE_INVALID");
      const seconds=clockBreakSeconds(phase,v,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES");if(!seconds)throw new AppError(409,"Điều lệ chưa xác định thời lượng nghỉ.","DEMO_TIME_RULE_MISSING");
      target=new Date(clock.phase_started_at).getTime()+seconds*1000;
     } else {

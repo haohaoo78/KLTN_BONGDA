@@ -15,7 +15,7 @@ export const matchClockInterruptionSql=`
  CREATE UNIQUE INDEX match_clock_one_open_interruption ON match_clock_interruptions(match_id) WHERE ended_at IS NULL;
  CREATE INDEX ON match_clock_interruptions(match_id,phase,real_started_at);
  CREATE TABLE match_clock_periods(
-  match_id UUID NOT NULL REFERENCES matches(id),phase VARCHAR(40) NOT NULL,
+  match_id UUID NOT NULL REFERENCES matches(id),phase VARCHAR(40) NOT NULL CHECK(phase IN ('FIRST_HALF','SECOND_HALF','EXTRA_TIME_FIRST_HALF','EXTRA_TIME_SECOND_HALF')),
   started_at TIMESTAMPTZ NOT NULL,ended_at TIMESTAMPTZ,real_started_at TIMESTAMPTZ,real_ended_at TIMESTAMPTZ,
   elapsed_milliseconds BIGINT NOT NULL DEFAULT 0 CHECK(elapsed_milliseconds>=0),added_time_seconds INTEGER,
   PRIMARY KEY(match_id,phase)

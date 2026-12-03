@@ -310,6 +310,7 @@ export type LiveMatchSummary = Match & {
   elapsedSeconds: number;
   clockStartedAt: string | null;
   isClockRunning: boolean;
+    clockDisplaySeconds?:number;clockBreakEndsAt?:string|null;clockBreakRemainingSeconds?:number;addedTimeSeconds?:number;addedTimeDeclared?:boolean;interruptionReason?:string|null;interruptionMilliseconds?:number;clockOfficialEndSeconds?:number|null;clockAnnouncedEndSeconds?:number|null;
 };
 
 export type PublicMatchLiveState = {
@@ -323,7 +324,7 @@ export type PublicMatchLiveState = {
   result: PublicMatchResult | null;
   provisionalResult: { waitingForRecognition: boolean } | null;
   resultNeedsCorrection?: boolean;
-  clock: Pick<MatchClock,"phase"|"elapsedSeconds"|"elapsedMilliseconds"|"totalElapsedSeconds"|"totalElapsedMilliseconds"|"isRunning"|"startedAt"|"serverNow"|"phaseStartedAt"|"actualStartedAt"|"actualEndedAt"|"addedTimeSeconds"|"interruption"|"reviewRequired"> | null;
+  clock: (Pick<MatchClock,"phase"|"elapsedSeconds"|"elapsedMilliseconds"|"totalElapsedSeconds"|"totalElapsedMilliseconds"|"isRunning"|"startedAt"|"serverNow"|"phaseStartedAt"|"actualStartedAt"|"actualEndedAt"|"addedTimeSeconds"|"interruption"|"reviewRequired"> & Partial<Pick<MatchClock,"periodBaseSeconds"|"nominalPeriodSeconds"|"displayElapsedSeconds"|"addedTimeDeclaredAt"|"breakEndsAt"|"breakDurationSeconds"|"serverRealNow"|"interruptionReason"|"interruptionDurationMilliseconds"|"interruptionStartedAtReal">>) | null;
 };
 
 export type PublicMatchEvent=Pick<MatchEvent,"id"|"matchId"|"teamId"|"playerId"|"relatedPlayerId"|"eventType"|"minute"|"description"|"createdAt"|"phase"|"periodElapsedSeconds"|"addedTimeSeconds"|"eventSequence">;

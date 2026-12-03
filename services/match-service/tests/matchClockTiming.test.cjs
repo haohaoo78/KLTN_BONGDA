@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 process.env.DATABASE_URL='postgresql://unused@127.0.0.1:1/clock_unit';
 process.env.SCHEDULING_DATABASE_URL=process.env.DATABASE_URL;
-const {selectMatchLaw,resolveMatchOperationRules,periodTiming,eventTimeLabel,compareMatchEventTiming,clockElapsedMilliseconds}=require('@sfl/shared');
+const {selectMatchLaw,resolveMatchOperationRules,periodTiming,eventTimeLabel,compareMatchEventTiming,clockElapsedMilliseconds,matchClockSeconds,clockBreakSeconds,summarizeClockInterruptions}=require('@sfl/shared');
 const {assertClockTimingAction,transitionMatchClock}=require('../dist/services/matchClockWorkflow');
 const {clockAccrued,mapClock}=require('../dist/repositories/matchClockRepository');
 const {deriveMatchEventTiming}=require('../dist/services/matchEventTiming');
@@ -24,17 +24,64 @@ test('continuous and stopped clock policies expose different pause semantics',()
 });
 test('VFF seven-a-side uses its configured half and continuous clock rather than eleven-player durations',()=>{
  const r=rules('VFF_7_433_2023');assert.deepEqual(r.missing.CLOCK,[]);
- assert.throws(()=>assertClockTimingAction(input({rules:r,elapsedSeconds:1499})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
- assert.doesNotThrow(()=>assertClockTimingAction(input({rules:r,elapsedSeconds:1500})));
+ assert.throws(()=>assertClockTimingAction(input({rules:r,elapsedSeconds:1499,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({rules:r,elapsedSeconds:1500,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})));
  assert.throws(()=>assertClockTimingAction(input({rules:r,action:'PAUSE'})),{code:'CLOCK_STOP_NOT_ALLOWED'});
 });
 test('added time stays with its period, may increase and cannot be reduced',()=>{
  assert.doesNotThrow(()=>assertClockTimingAction(input({action:'DECLARE_ADDED_TIME',addedTimeSeconds:180,options:{addedTimeSeconds:240}})));
  assert.throws(()=>assertClockTimingAction(input({action:'DECLARE_ADDED_TIME',addedTimeSeconds:180,options:{addedTimeSeconds:120}})),{code:'ADDED_TIME_CANNOT_DECREASE'});
  assert.throws(()=>assertClockTimingAction(input({action:'DECLARE_ADDED_TIME',rules:rules('FIFA_FUTSAL_2026_27'),options:{addedTimeSeconds:60}})),{code:'ADDED_TIME_NOT_ALLOWED'});
- assert.throws(()=>assertClockTimingAction(input({elapsedSeconds:2699})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
- assert.throws(()=>assertClockTimingAction(input({elapsedSeconds:2819,addedTimeSeconds:120})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
- assert.doesNotThrow(()=>assertClockTimingAction(input({elapsedSeconds:2820,addedTimeSeconds:120})));
+ assert.throws(()=>assertClockTimingAction(input({elapsedSeconds:2699,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
+ assert.throws(()=>assertClockTimingAction(input({elapsedSeconds:2819,addedTimeSeconds:120,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})),{code:'CLOCK_PERIOD_NOT_COMPLETE'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({elapsedSeconds:2820,addedTimeSeconds:120,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})));
+});
+test('every continuous-clock period has one cumulative display base; previous stoppage and break never shift the next half',()=>{
+ const c={phase:'FIRST_HALF',elapsedSeconds:28*60,elapsedMilliseconds:28*60*1000,isRunning:true,periodBaseSeconds:0,displayElapsedSeconds:0};
+ assert.equal(matchClockSeconds(c),28*60);
+ assert.equal(matchClockSeconds({...c,phase:'SECOND_HALF',elapsedSeconds:15,elapsedMilliseconds:15000,periodBaseSeconds:25*60}),25*60+15);
+ assert.equal(matchClockSeconds({...c,phase:'EXTRA_TIME_FIRST_HALF',elapsedSeconds:0,elapsedMilliseconds:0,periodBaseSeconds:50*60}),50*60);
+ assert.equal(matchClockSeconds({...c,phase:'HALF_TIME',elapsedSeconds:0,elapsedMilliseconds:0,displayElapsedSeconds:25*60}),25*60);
+});
+test('interruption totals and rounded recommendation are isolated by period and include only chosen stops',()=>{
+ const row=(id,phase,ms,counts=true)=>({id,phase,reasonCode:'INJURY',reason:'Chấn thương',note:null,countsTowardsAddedTime:counts,startedAt:'a',endedAt:'b',realStartedAt:'a',realEndedAt:'b',durationMilliseconds:ms});
+ const rows=[row('i1','FIRST_HALF',90000),row('i2','FIRST_HALF',30000),row('i3','FIRST_HALF',60000,false),row('i4','SECOND_HALF',45000)];
+ assert.deepEqual(summarizeClockInterruptions(rows,'FIRST_HALF'),{count:3,totalMilliseconds:180000,addedMilliseconds:120000,suggestedMinutes:2});
+ assert.deepEqual(summarizeClockInterruptions(rows,'SECOND_HALF'),{count:1,totalMilliseconds:45000,addedMilliseconds:45000,suggestedMinutes:1});
+});
+test('break time comes from the pinned rules and both regulation and configured extra-time breaks lock start',()=>{
+ const r=rules('IFAB_2026_27','EXTRA_TIME_THEN_PENALTIES');
+ assert.equal(clockBreakSeconds('HALF_TIME',r.rules.values,true),600);
+ assert.equal(clockBreakSeconds('EXTRA_TIME_HALF_TIME',r.rules.values,true),0);
+ assert.equal(clockBreakSeconds('EXTRA_TIME_HALF_TIME',{...r.rules.values,extraTimeHalfTimeMinutes:5},true),300);
+ assert.throws(()=>assertClockTimingAction(input({phase:'HALF_TIME',isRunning:false,action:'START_NEXT_PERIOD',phaseStartedAt:'2026-01-01T00:00:00Z',now:Date.parse('2026-01-01T00:09:59Z')})),{code:'CLOCK_BREAK_NOT_COMPLETE'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({phase:'HALF_TIME',isRunning:false,action:'START_NEXT_PERIOD',phaseStartedAt:'2026-01-01T00:00:00Z',now:Date.parse('2026-01-01T00:10:00Z')})));
+ const extraRules=resolveMatchOperationRules({regulationVersion:1,footballFormat:11,competitionFormat:'KNOCKOUT',rankingCriteria:[],rules:{matchDurationMinutes:90,extraTimeMinutes:30,knockoutDecisionMethod:'EXTRA_TIME_THEN_PENALTIES'}},{id:'v1',rules:selectMatchLaw('IFAB_2026_27')},'KNOCKOUT');
+ assert.doesNotThrow(()=>assertClockTimingAction(input({phase:'EXTRA_TIME_HALF_TIME',isRunning:false,action:'START_NEXT_PERIOD',rules:extraRules,phaseStartedAt:'2026-01-01T00:00:00Z',now:Date.parse('2026-01-01T00:00:00Z')})));
+ const customExtra={...extraRules,rules:{...extraRules.rules,values:{...extraRules.rules.values,extraTimeHalfTimeMinutes:5}}};
+ assert.throws(()=>assertClockTimingAction(input({phase:'EXTRA_TIME_HALF_TIME',isRunning:false,action:'START_NEXT_PERIOD',rules:customExtra,phaseStartedAt:'2026-01-01T00:00:00Z',now:Date.parse('2026-01-01T00:04:59Z')})),{code:'CLOCK_BREAK_NOT_COMPLETE'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({phase:'EXTRA_TIME_HALF_TIME',isRunning:false,action:'START_NEXT_PERIOD',rules:customExtra,phaseStartedAt:'2026-01-01T00:00:00Z',now:Date.parse('2026-01-01T00:05:00Z')})));
+});
+test('bù giờ must be explicitly announced, including zero, before ending a period',()=>{
+ assert.throws(()=>assertClockTimingAction(input({elapsedSeconds:2700})),{code:'ADDED_TIME_NOT_DECLARED'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({elapsedSeconds:2700,addedTimeSeconds:0,addedTimeDeclaredAt:'2026-01-01T00:00:00Z'})));
+ assert.throws(()=>assertClockTimingAction(input({action:'DECLARE_ADDED_TIME',addedTimeDeclaredAt:'2026-01-01T00:00:00Z',options:{addedTimeSeconds:0}})),{code:'ADDED_TIME_ALREADY_DECLARED'});
+});
+test('continuous interruptions leave the main clock running; stopped-clock laws pause it without changing phase',()=>{
+ assert.deepEqual(transitionMatchClock('SECOND_HALF',true,'SUSPEND_PLAY',true),{phase:'SECOND_HALF',isRunning:true});
+ assert.deepEqual(transitionMatchClock('SECOND_HALF',true,'SUSPEND_PLAY',false),{phase:'SECOND_HALF',isRunning:false});
+ assert.deepEqual(transitionMatchClock('SECOND_HALF',true,'RESUME',true),{phase:'SECOND_HALF',isRunning:true});
+});
+test('reason-specific stoppages require a decision for variable reasons and keep NO_ADDED_TIME policy',()=>{
+ for(const code of ['WEATHER','DRINKS'])assert.throws(()=>assertClockTimingAction(input({action:'SUSPEND_PLAY',options:{reasonCode:code}})),{code:'CLOCK_ALLOWANCE_REQUIRED'});
+ assert.throws(()=>assertClockTimingAction(input({action:'SUSPEND_PLAY',options:{reasonCode:'OTHER'}})),{code:'CLOCK_NOTE_REQUIRED'});
+ assert.throws(()=>assertClockTimingAction(input({action:'SUSPEND_PLAY',options:{reasonCode:'OTHER',note:'Mất điện'}})),{code:'CLOCK_ALLOWANCE_REQUIRED'});
+ assert.doesNotThrow(()=>assertClockTimingAction(input({action:'SUSPEND_PLAY',options:{reasonCode:'WEATHER',countsTowardsAddedTime:false}})));
+ assert.throws(()=>assertClockTimingAction(input({action:'SUSPEND_PLAY',rules:rules('FIFA_FUTSAL_2026_27'),options:{reasonCode:'INJURY',countsTowardsAddedTime:true}})),{code:'ADDED_TIME_NOT_ALLOWED'});
+});
+test('clock-time migration is additive, versioned and protects one open interval per match',()=>{
+ const fs=require('node:fs'),source=fs.readFileSync(require('node:path').join(__dirname,'../src/db/matchClockInterruptionMigration.ts'),'utf8');
+ assert.match(source,/version=2009/);assert.match(source,/BEGIN/);assert.match(source,/match_clock_interruptions/);assert.match(source,/match_clock_periods/);assert.match(source,/CREATE UNIQUE INDEX match_clock_one_open_interruption/);assert.match(source,/added_time_declared_at/);assert.doesNotMatch(source,/DROP\s+(TABLE|COLUMN)/i);
 });
 test('temporary suspension and administrative interruption cannot be treated as ordinary pause',()=>{
  assert.throws(()=>assertClockTimingAction(input({interruption:'PLAY_SUSPENDED'})),{code:'MATCH_PLAY_SUSPENDED'});

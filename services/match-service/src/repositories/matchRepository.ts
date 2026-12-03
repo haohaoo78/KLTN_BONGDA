@@ -1,4 +1,5 @@
 import {getEffectiveMatchRules,assertResultRulePolicy} from '../services/matchOperationRulesService';
+import {periodTiming,clockBreakSeconds} from '@sfl/shared';
 import {assertRecordedOutcome} from './matchOutcomeRepository';
 import {snapshotProfessionalCorrection,applyProfessionalCorrection} from './matchProfessionalCorrection';
 import {enqueueCorrectionWorkflow} from '../services/matchCaseWorkflow';
@@ -421,6 +422,8 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
   homeScore: number; awayScore: number; clockPhase: string | null;
   elapsedSeconds: number; clockStartedAt: string | null; isClockRunning: boolean;
   clockSnapshotAt?: string;
+  clockDisplaySeconds:number;clockBreakEndsAt:string|null;clockBreakRemainingSeconds:number;addedTimeSeconds:number;addedTimeDeclared:boolean;interruptionReason:string|null;interruptionMilliseconds:number;
+  clockOfficialEndSeconds:number|null;clockAnnouncedEndSeconds:number|null;
 }>> {
   const result = await getPool().query(`
     SELECT m.id, m.tournament_id, m.home_team_id, m.away_team_id, m.match_date, m.venue, m.round,
@@ -433,30 +436,41 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
              WHEN e.event_type = 'OWN_GOAL' AND e.team_id = m.home_team_id THEN 1 ELSE 0 END), 0)::INTEGER AS away_score,
            clock.phase AS clock_phase,
            clock.started_at AS clock_started_at,
+           clock.phase_started_at,clock.added_time_seconds,clock.added_time_declared_at,clock.interruption_kind,clock.interruption_reason,
            NOW() AS clock_snapshot_at,
+           NOW()+CASE WHEN $1::boolean AND demo.enabled AND ('*'=ANY($2::text[]) OR m.tournament_id::text=ANY($2::text[])) THEN demo.offset_milliseconds*INTERVAL '1 millisecond' ELSE INTERVAL '0' END AS effective_snapshot_at,
            COALESCE(clock.elapsed_seconds + CASE WHEN clock.is_running AND clock.started_at IS NOT NULL
              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() + CASE WHEN $1::boolean AND demo.enabled
                AND ('*'=ANY($2::text[]) OR m.tournament_id::text=ANY($2::text[]))
                THEN demo.offset_milliseconds * INTERVAL '1 millisecond' ELSE INTERVAL '0' END - clock.started_at)))::INTEGER) ELSE 0 END, 0)::INTEGER AS elapsed_seconds,
-           COALESCE(clock.is_running, FALSE) AS is_clock_running
+           COALESCE(clock.is_running, FALSE) AS is_clock_running,
+           active_interruption.id AS active_interruption_id,
+           GREATEST(0,FLOOR(EXTRACT(EPOCH FROM (NOW()-active_interruption.real_started_at))*1000))::bigint AS active_interruption_milliseconds
     FROM matches m
     LEFT JOIN match_events e ON e.match_id = m.id AND e.voided_at IS NULL AND e.visibility='PUBLIC'
     LEFT JOIN match_clock_states clock ON clock.match_id = m.id
     LEFT JOIN match_demo_times demo ON demo.match_id = m.id
+    LEFT JOIN match_clock_interruptions active_interruption ON active_interruption.match_id=m.id AND active_interruption.ended_at IS NULL
     WHERE m.status = 'IN_PROGRESS'
       AND NOT EXISTS (SELECT 1 FROM match_fixture_generations generation
         WHERE generation.draw_version_id=m.draw_version_id AND generation.publication_status='DRAFT'
           AND ((generation.stage='GROUP' AND m.group_id IS NOT NULL) OR (generation.stage='KNOCKOUT'
             AND EXISTS (SELECT 1 FROM match_bracket_slots slot WHERE slot.match_id=m.id))))
-    GROUP BY m.id, clock.match_id, demo.match_id
+    GROUP BY m.id, clock.match_id, demo.match_id,active_interruption.id
     ORDER BY m.match_date ASC NULLS LAST, m.id
   `, [["development", "test"].includes(config.nodeEnv) && config.matchDemoModeEnabled, config.matchDemoTournamentIds]);
-  return result.rows.map((row) => ({
-    ...mapMatch(row), homeScore: row.home_score, awayScore: row.away_score,
-    clockPhase: row.clock_phase, elapsedSeconds: row.elapsed_seconds,
-    clockStartedAt: row.clock_started_at?.toISOString() ?? null,
-    ...(row.clock_snapshot_at ? { clockSnapshotAt: row.clock_snapshot_at.toISOString() } : {}),
-    isClockRunning: row.is_clock_running,
+  return Promise.all(result.rows.map(async row=>{
+    let rules:Awaited<ReturnType<typeof getEffectiveMatchRules>>|null=null;try{rules=await getEffectiveMatchRules(row.id);}catch{/* Keep the live match visible if an old fixture needs rules review. */}
+    const phase=row.clock_phase as import('@sfl/shared').MatchClockPhase|null,period=phase&&rules?periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes):null;
+    const elapsedSeconds=Number(row.elapsed_seconds??0),clockDisplaySeconds=period?period.baseMinute*60+elapsedSeconds:Number(row.total_elapsed_seconds??elapsedSeconds);
+    const effectiveNow=new Date(row.effective_snapshot_at??row.clock_snapshot_at).getTime(),breakSeconds=phase&&rules?clockBreakSeconds(phase,rules.rules.values,rules.decisionMethod==='EXTRA_TIME_THEN_PENALTIES'):0;
+    const clockBreakEndsAt=breakSeconds&&row.phase_started_at?new Date(new Date(row.phase_started_at).getTime()+breakSeconds*1000).toISOString():null;
+    return {...mapMatch(row),homeScore:row.home_score,awayScore:row.away_score,clockPhase:row.clock_phase,elapsedSeconds,clockDisplaySeconds,clockBreakEndsAt,
+      clockBreakRemainingSeconds:clockBreakEndsAt?Math.max(0,Math.ceil((Date.parse(clockBreakEndsAt)-effectiveNow)/1000)):0,
+      clockStartedAt:row.clock_started_at?.toISOString()??null,...(row.clock_snapshot_at?{clockSnapshotAt:row.clock_snapshot_at.toISOString()}:{}),isClockRunning:row.is_clock_running,
+      addedTimeSeconds:Number(row.added_time_seconds??0),addedTimeDeclared:Boolean(row.added_time_declared_at),interruptionReason:row.interruption_reason??null,
+      clockOfficialEndSeconds:period?period.baseMinute*60+period.nominalSeconds:null,clockAnnouncedEndSeconds:period&&row.added_time_declared_at?period.baseMinute*60+period.nominalSeconds+Number(row.added_time_seconds??0):null,
+      interruptionMilliseconds:Number(row.active_interruption_milliseconds??0)};
   }));
 }
 

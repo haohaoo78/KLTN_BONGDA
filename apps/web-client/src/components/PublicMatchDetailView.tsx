@@ -1,5 +1,5 @@
 import { useEffect,useMemo,useRef,useState } from "react";
-import { compareMatchEventTiming,eventTimeLabel } from "../../../../packages/shared/src/matchTiming";
+import { compareMatchEventTiming,eventTimeLabel,matchClockSeconds } from "../../../../packages/shared/src/matchTiming";
 import type { FixtureGroupStandings,KnockoutBracketSlot,Match,PublicMatchLiveState,PublicTeamPlayer } from "../api/competition";
 import type { Tournament } from "../api/competition";
 import { GuestBall } from "./GuestPublicLayout";
@@ -30,7 +30,13 @@ export function PublicMatchDetailView(p:Props){
  const events=p.state?.events??[],clock=p.state?.clock??null;
  useEffect(()=>{clockReceivedAt.current=performance.now();},[clock?.phase,clock?.elapsedMilliseconds,clock?.elapsedSeconds,clock?.isRunning,clock?.serverNow]);
  useEffect(()=>{const timer=window.setInterval(()=>setNow(performance.now()),1000);return()=>window.clearInterval(timer);},[]);
- const elapsed=clock?(clock.elapsedMilliseconds??clock.elapsedSeconds*1000)+(clock.isRunning?Math.max(0,now-clockReceivedAt.current):0):0;
+ const clockDelta=Math.max(0,now-clockReceivedAt.current),elapsed=clock?matchClockSeconds(clock,clockDelta):0;
+ const displayedServerNow=clock?.serverNow?Date.parse(clock.serverNow)+clockDelta:Date.now();
+ const breakRemaining=clock?.breakEndsAt?Math.max(0,Math.ceil((Date.parse(clock.breakEndsAt)-displayedServerNow)/1000)):0;
+ const officialEnd=clock?.periodBaseSeconds!=null&&clock.nominalPeriodSeconds!=null?clock.periodBaseSeconds+clock.nominalPeriodSeconds:null;
+ const announcedEnd=officialEnd!=null&&clock?.addedTimeDeclaredAt!=null?officialEnd+(clock.addedTimeSeconds??0):null;
+ const interruptionElapsed=clock?.interruptionStartedAtReal?Math.max(clock.interruptionDurationMilliseconds??0,Date.parse(clock.serverRealNow??new Date().toISOString())-Date.parse(clock.interruptionStartedAtReal)+clockDelta):clock?.interruptionDurationMilliseconds??0;
+ const liveClockLabel=clock?.phase==="HALF_TIME"||clock?.phase==="EXTRA_TIME_HALF_TIME"?breakRemaining?`Nghỉ giữa hiệp · ${Math.floor(breakRemaining/60)}:${String(breakRemaining%60).padStart(2,"0")}`:"Hết giờ nghỉ · chờ trọng tài bắt đầu hiệp":clock?.phase==="REGULATION_COMPLETE"&&clock.breakEndsAt?breakRemaining?`Nghỉ trước hiệp phụ · ${Math.floor(breakRemaining/60)}:${String(breakRemaining%60).padStart(2,"0")}`:"Chờ trọng tài bắt đầu hiệp phụ":clock?.interruption==="PLAY_SUSPENDED"?`Đang tạm dừng · ${clock.interruptionReason??"Gián đoạn"} · ${Math.floor(interruptionElapsed/60000)}:${String(Math.floor(interruptionElapsed/1000)%60).padStart(2,"0")}`:officialEnd!=null&&elapsed>=officialEnd&&announcedEnd==null?"Chờ công bố bù giờ":announcedEnd!=null&&elapsed>=announcedEnd?"Chờ trọng tài kết thúc hiệp":announcedEnd!=null&&officialEnd!=null&&elapsed>=officialEnd?`Bù giờ +${Math.floor((clock?.addedTimeSeconds??0)/60)} · còn ${Math.floor(Math.max(0,announcedEnd-elapsed)/60)}′`:clock?.phase&&["FIRST_HALF","SECOND_HALF","EXTRA_TIME_FIRST_HALF","EXTRA_TIME_SECOND_HALF"].includes(clock.phase)?`${phaseLabel[clock.phase]} · ${Math.floor(elapsed/60)}′`:statusLabel[p.match.status]??"Đang cập nhật";
  const hasPublicMatchData=events.length>0||p.match.status==="IN_PROGRESS";
  const stageScores=(hasPublicMatchData||p.state?.result||p.state?.provisionalResult)?p.state?.stageScores:null;
  const score=p.state?.result?[p.state.result.homeScore+(p.state.result.homeExtraTimeScore??0),p.state.result.awayScore+(p.state.result.awayExtraTimeScore??0)] as const
@@ -59,7 +65,7 @@ export function PublicMatchDetailView(p:Props){
   {p.error?<div className="message-banner message-error" role="alert">{p.error}<button className="button button-secondary" type="button" onClick={p.onRetry}>Tải lại</button></div>:null}
   <header className={`live-detail-scoreboard ${p.match.status==="IN_PROGRESS"?"is-live":""}`}>
    <span className="eyebrow">{p.tournament?.name??"Giải đấu đã công bố"} · {p.match.round??"Trận đấu"}{p.match.leg&&!p.match.round?.split(" · ").some(part=>part.trim()===`Lượt ${p.match.leg}`)?` · Lượt ${p.match.leg}`:""}</span>
-   <div className="live-detail-teams"><div><strong>{identity(p.match.homeTeamId,p.teamNames,p.teamLogos)}</strong></div><div className="live-detail-result">{score?`${score[0]} – ${score[1]}`:p.match.status==="SCHEDULED"||p.match.status==="LINEUP_CONFIRMED"?"VS":"—"}<small>{p.match.status==="IN_PROGRESS"?`${displayStatus} · ${Math.floor(elapsed/60000)}′`:displayStatus}</small>{p.match.status==="IN_PROGRESS"?<b className="public-live-badge">● LIVE</b>:null}</div><div><strong>{identity(p.match.awayTeamId,p.teamNames,p.teamLogos)}</strong></div></div>
+   <div className="live-detail-teams"><div><strong>{identity(p.match.homeTeamId,p.teamNames,p.teamLogos)}</strong></div><div className="live-detail-result">{score?`${score[0]} – ${score[1]}`:p.match.status==="SCHEDULED"||p.match.status==="LINEUP_CONFIRMED"?"VS":"—"}<small>{p.match.status==="IN_PROGRESS"?liveClockLabel:displayStatus}</small>{p.match.status==="IN_PROGRESS"?<b className="public-live-badge">● LIVE</b>:null}</div><div><strong>{identity(p.match.awayTeamId,p.teamNames,p.teamLogos)}</strong></div></div>
    <p>{kickoff(p.match.matchDate)} · {p.match.venue??"Chưa cập nhật sân"}</p>
    {goal?<p className="live-last-goal"><GuestBall size={18}/> {playerName(goal.playerId,p.players)||(eventLabel[goal.eventType]??"Bàn thắng")} · {eventMinute(goal)}′</p>:null}
    {clock?.actualStartedAt?<small>Giờ bắt đầu thực tế: {kickoff(clock.actualStartedAt)}</small>:null}

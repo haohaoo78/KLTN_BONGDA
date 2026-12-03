@@ -22,8 +22,8 @@ export function clockActions(context: RefereeMatchContext, now = Date.now()): Ma
   const timing=periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes);
   const canEnd=timing!==null&&context.clock.elapsedSeconds>=timing.nominalSeconds+(context.clock.addedTimeSeconds??0);
   if(context.clock.interruption==="PLAY_SUSPENDED")return ["RESUME"];
+  if(timing&&context.clock.elapsedSeconds>=timing.nominalSeconds&&rules.rules.values.addedTime==="REFEREE_ALLOWANCE"&&!context.clock.addedTimeDeclaredAt)return ["DECLARE_ADDED_TIME"];
   if (isRunning&&PLAYING_CLOCK_PHASES.includes(phase)) {
-    if(timing&&context.clock.elapsedSeconds>=timing.nominalSeconds&&rules.rules.values.addedTime==="REFEREE_ALLOWANCE"&&!context.clock.addedTimeDeclaredAt)return ["DECLARE_ADDED_TIME"];
     if (canEnd) return ["END_PERIOD"];
     return ["SUSPEND_PLAY"];
   }
@@ -40,7 +40,8 @@ export function clockActions(context: RefereeMatchContext, now = Date.now()): Ma
     const actions: MatchClockAction[] = !tied||rules.decisionMethod==="ALLOW_DRAW"?["END_MATCH"]:[];
     if(tied&&rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"&&phase==="REGULATION_COMPLETE")actions.push("START_EXTRA_TIME");
     if(tied&&(phase==="EXTRA_TIME_COMPLETE"&&rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"||rules.decisionMethod==="PENALTIES_ONLY"))actions.push("START_PENALTIES");
-    return actions;
+    const breakSeconds=clockBreakSeconds(phase,rules.rules.values,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"),breakEnd=context.clock.phaseStartedAt?Date.parse(context.clock.phaseStartedAt)+breakSeconds*1000:0;
+    return actions.filter(item=>item!=="START_EXTRA_TIME"||!breakSeconds||now>=breakEnd);
   }
   if(phase==="PENALTIES"&&context.shootout?.current?.winnerTeamId&&!context.shootout.issues.length)return ["END_PERIOD"];
   return [];

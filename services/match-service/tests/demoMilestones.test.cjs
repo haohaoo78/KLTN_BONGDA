@@ -35,7 +35,7 @@ const query=async(sql,p=[])=>{
  if(sql.includes('FROM match_squads ms JOIN lineups'))return{rows:waitingTeams};
  if(sql.includes('SELECT phase FROM match_clock_states'))return{rows:[{phase:clock.phase}]};
  if(sql.includes('SELECT * FROM match_clock_states'))return{rows:[clock]};
- if(sql.includes('SELECT m.tournament_id'))return{rows:[{tournament_id:match.tournament_id,match_status:match.status,...time}]};
+ if(sql.includes('SELECT m.tournament_id'))return{rows:[{tournament_id:match.tournament_id,match_status:match.status,clock_phase:clock.phase,clock_phase_started_at:clock.phase_started_at,...time}]};
  if(sql.startsWith('INSERT INTO match_demo_times')){time={enabled:p[1],offset_milliseconds:p[2],revision:(time?.revision??0)+1};return{rows:[time]};}
  if(sql.startsWith('UPDATE match_clock_states')){clock.version++;return{rows:[]};}
  if(sql.startsWith('INSERT INTO match_demo_time_history')){history.push({revision:p[1],action:p[2]});return{rows:[]};}
@@ -113,6 +113,12 @@ test('half-time end reaches the declared break without starting another period',
  setup('IN_PROGRESS','HALF_TIME');clock.is_running=false;
  await changeDemoTime('match','final',{action:'HALF_TIME_END',expectedRevision:0,expectedClockVersion:0});
  assert.equal(clock.phase,'HALF_TIME');assert.equal(clock.is_running,false);assert(Math.abs(time.offset_milliseconds-600000)<1000);
+});
+test('Demo can end a regulation-defined extra-time break without starting extra-time half two',async()=>{
+ setup('IN_PROGRESS','EXTRA_TIME_HALF_TIME');clock.is_running=false;rules.rules.values.extraTimeHalfTimeMinutes=5;
+ const before=clock.version;await changeDemoTime('match','final',{action:'HALF_TIME_END',expectedRevision:0,expectedClockVersion:before});
+ assert.equal(clock.phase,'EXTRA_TIME_HALF_TIME');assert.equal(clock.is_running,false);assert.equal(clock.version,before+1);assert(Math.abs(time.offset_milliseconds-300000)<1000);
+ assert(!queries.some(sql=>sql.includes('UPDATE matches')));
 });
 test('a paused clock cannot be advanced to period end',async()=>{
  setup('IN_PROGRESS','FIRST_HALF');clock.is_running=false;

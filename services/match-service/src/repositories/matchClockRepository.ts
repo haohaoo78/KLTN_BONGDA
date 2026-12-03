@@ -112,7 +112,7 @@ async function applyLockedClockAction(matchId:string,action:MatchClockAction,exp
    await c.query("INSERT INTO match_clock_periods(match_id,phase,started_at) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[matchId,row.phase,row.phase_started_at??row.started_at??now]);
    await c.query("UPDATE match_clock_periods SET elapsed_milliseconds=$3,ended_at=CASE WHEN $4 THEN $5 ELSE ended_at END,real_ended_at=CASE WHEN $4 THEN $6 ELSE real_ended_at END,added_time_seconds=CASE WHEN $7 THEN $8 ELSE added_time_seconds END WHERE match_id=$1 AND phase=$2",[matchId,row.phase,time.elapsedMilliseconds,action==="END_PERIOD",now,realNow,action==="DECLARE_ADDED_TIME",options.addedTimeSeconds??null]);
   }
-  const next=transitionMatchClock(row.phase,row.is_running,action,rules.rules.values.clockMode!=="STOPPED"),phaseChanged=next.phase!==row.phase;
+  const next=transitionMatchClock(row.phase,row.is_running,action,rules.rules.values.clockMode!=="STOPPED",rules.rules.values.clockMode==="STOPPED"&&row.interruption_kind==="CLOCK_STOP"),phaseChanged=next.phase!==row.phase;
   if(phaseChanged&&PLAYING_CLOCK_PHASES.includes(next.phase))await c.query("INSERT INTO match_clock_periods(match_id,phase,started_at,real_started_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[matchId,next.phase,now,realNow]);
   const interruption=action==="PAUSE"?"CLOCK_STOP":action==="SUSPEND_PLAY"?"PLAY_SUSPENDED":null;
   const added=phaseChanged?0:action==="DECLARE_ADDED_TIME"?options.addedTimeSeconds!:row.added_time_seconds??0;
