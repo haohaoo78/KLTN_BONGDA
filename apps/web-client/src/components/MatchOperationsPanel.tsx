@@ -5,7 +5,7 @@ import { ComplaintHistory } from "./ComplaintHistory";
 import { ComplaintDecisionEffectForm } from "./ComplaintDecisionEffectForm";
 import { AppealDecisionSummary } from "./AppealDecisionSummary";
 import { ProfessionalCorrectionSummary } from './ProfessionalCorrectionSummary';
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useDialog } from "./DialogProvider";
 import { NOTIFICATION_REALTIME_EVENT } from "../api/client";
@@ -14,7 +14,7 @@ import {
   getMatchById,
   getManagedMatchReport,
   getManagedMatchResult,
-  getMatches,
+  getAllMatches,
   getMatchEvents,
   getMatchLineups,
   getMatchClock,
@@ -120,11 +120,17 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
   const [decidedComplaints, setDecidedComplaints] = useState<ComplaintWork[]>([]);
   const [complaintDrafts, setComplaintDrafts] = useState<Record<string, { decision: string; reason: string }>>({});
   const [reportFilter, setReportFilter] = useState("ALL");
+  const loadSequence = useRef(0);
+  const scopeKey = JSON.stringify([mode, mode === "btc" ? tournaments.map(item => item.id) : schedules.map(item => item.matchId)]);
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+  const [loadedScope, setLoadedScope] = useState("");
   const [realtimeRevision, setRealtimeRevision] = useState(0);
   const refreshRealtime = useCallback(() => setRealtimeRevision((revision) => revision + 1), []);
   useMatchFeedInvalidation(refreshRealtime);
 
-  const selected = items.find((item) => item.match.id === selectedId) ?? null;
+  const scopedItems = loadedScope === scopeKey ? items.filter(item => mode !== "btc" || tournaments.some(tournament => tournament.id === item.match.tournamentId)) : [];
+  const selected = scopedItems.find((item) => item.match.id === selectedId) ?? null;
   const selectedRefereeAssignment = schedules.find((schedule) => schedule.matchId === selectedId)?.myAssignment;
   const refereeCanFinalize = selectedRefereeAssignment?.isFinalAuthority === true;
   const optionalResultScoresValid = [homeExtraTime, awayExtraTime, homePenalties, awayPenalties]
@@ -135,6 +141,9 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
   [mode, schedules, tournaments]);
 
   async function refresh() {
+    if (currentScope.current !== scopeKey) return;
+    const sequence = ++loadSequence.current;
+    const isCurrent = () => sequence === loadSequence.current && currentScope.current === scopeKey;
     setLoading(true);
     setError(null);
     try {
@@ -146,10 +155,12 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
         }))).filter((item): item is { match: Match; tournamentName: string } => item !== null);
       } else {
         matchesWithTournament = (await Promise.all(tournaments.map(async (tournament) => {
-          const result = await getMatches(tournament.id);
-          return result.items.map((match) => ({ match, tournamentName: tournament.name }));
+          const result = await getAllMatches(tournament.id);
+          return result.items.filter(match => match.tournamentId === tournament.id)
+            .map((match) => ({ match, tournamentName: tournament.name }));
         }))).flat();
       }
+      if (!isCurrent()) return;
       const work = await Promise.all(matchesWithTournament.map(async ({ match, tournamentName }) => {
         const [result, report] = await Promise.all([
           getManagedMatchResult(match.id).then((value) => value.result).catch((err: unknown) => missing(err) ? null : Promise.reject(err)),
@@ -157,6 +168,7 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
         ]);
         return { match, result, report, tournamentName };
       }));
+      if (!isCurrent()) return;
       if (mode === "btc") {
         setForfeitCandidates(matchesWithTournament
           .filter(({ match }) => Boolean(match.homeTeamId && match.awayTeamId) && (match.status === "SCHEDULED" || match.status === "LINEUP_CONFIRMED"))
@@ -169,22 +181,26 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
             tournamentName: tournament.name,
           }));
         }));
+        if (!isCurrent()) return;
         setCorrectionRequests(correctionResults.flat());
         const forfeitResults = await Promise.all(tournaments.map(async (tournament) => {
           const { decisions } = await getForfeitDecisions(tournament.id);
           return decisions.map((decision) => ({ decision, tournamentName: tournament.name }));
         }));
+        if (!isCurrent()) return;
         setForfeitHistory(forfeitResults.flat());
         const appealResults = await Promise.all(tournaments.map(async (tournament) => {
           const { appeals: tournamentAppeals } = await getComplaintAppeals(tournament.id);
           return tournamentAppeals.map((appeal) => ({ appeal, tournamentName: tournament.name }));
         }));
+        if (!isCurrent()) return;
         setAppeals(appealResults.flat());
         const complaintResults = await Promise.all(tournaments.map(async (tournament) => {
           const { complaints: tournamentComplaints } = await getTournamentComplaints(tournament.id);
           return tournamentComplaints
             .map((complaint) => ({ complaint, tournamentName: tournament.name }));
         }));
+        if (!isCurrent()) return;
         setComplaints(complaintResults.flat().filter(item=>["PENDING","UNDER_REVIEW","NEEDS_SUPPLEMENT"].includes(item.complaint.status)));
         setDecidedComplaints(complaintResults.flat().filter(item=>["APPROVED","REJECTED","CLOSED"].includes(item.complaint.status)));
       } else {
@@ -198,13 +214,20 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
         ? work.sort((a, b) => (a.match.matchDate ?? "").localeCompare(b.match.matchDate ?? ""))
         : work.sort((a, b) => (a.match.matchDate ?? "").localeCompare(b.match.matchDate ?? ""));
       setItems(visible);
+      setLoadedScope(scopeKey);
       setSelectedId((current) => visible.some((item) => item.match.id === current) ? current : visible[0]?.match.id ?? "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được công việc trận đấu.");
-    } finally { setLoading(false); }
+      if (isCurrent()) {
+        setError(err instanceof Error ? err.message : "Không tải được công việc trận đấu.");
+        setItems([]); setSelectedId(""); setCorrectionRequests([]); setForfeitCandidates([]);
+        setForfeitHistory([]); setAppeals([]); setComplaints([]); setDecidedComplaints([]);
+        setLoadedScope(scopeKey);
+      }
+    } finally { if (isCurrent()) setLoading(false); }
   }
 
   useEffect(() => { void refresh(); // refresh when the assigned work changes
+    return () => { loadSequence.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, activePanel, schedules.map((item) => item.matchId).join(","), tournaments.map((item) => item.id).join(","), realtimeRevision]);
 
@@ -445,10 +468,10 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
   if (mode === "btc" && activePanel) {
     return <BtcStep7OperationsTab
       activePanel={activePanel}
-      loading={loading}
+      loading={loading || loadedScope !== scopeKey}
       busy={busy}
       error={error}
-      items={items}
+      items={scopedItems}
       selected={selected}
       selectedId={selectedId}
       reportFilter={reportFilter}
@@ -559,7 +582,10 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
   const [appealId, setAppealId] = useState("");
   const [correctionId, setCorrectionId] = useState("");
   const [reviewTouched,setReviewTouched]=useState<Record<string,boolean>>({});
-  const reportItems = props.items.filter(({ match, report }) => {
+  const reportItems = props.items.filter(({ match, report, result }) => {
+    // The match browser already contains the full schedule. Keep this tab for
+    // actual dossiers and completed matches still awaiting their report.
+    if (!report && !result && !["FINISHED", "VERIFIED", "LOCKED"].includes(match.status)) return false;
     if (props.reportFilter === "NOT_COMPLETED") return match.status === "FINISHED" && report?.status !== "APPROVED";
     if (props.reportFilter === "SUBMITTED") return report?.status === "PENDING";
     if (props.reportFilter === "NEEDS_REVIEW") return report?.status === "PENDING" && report.requiresOrganizerReview !== false;
@@ -610,7 +636,7 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
           <td>{match.status}</td>
           <td><button className="sc-button sc-button-secondary" type="button" onClick={() => props.setSelectedId(match.id)}>Xem</button></td>
         </tr>)}</tbody>
-      </table></div> : <div className="empty-state step7-empty"><p>Không có biên bản thuộc bộ lọc.</p></div>}
+      </table></div> : <div className="empty-state step7-empty"><p>Không có biên bản hoặc kết quả của giải đang quản lý thuộc bộ lọc này.</p><small>Các trận chưa có hồ sơ được theo dõi tại tab Trận đấu.</small></div>}
       {props.selected && reportItems.some((item) => item.match.id === props.selected!.match.id) ? <article className="match-operation-detail">
         <h3>{matchSideLabel(props.selected.match.homeTeamId, "home", props.teamNames)} – {matchSideLabel(props.selected.match.awayTeamId, "away", props.teamNames)}</h3>
         {props.selected.report ? <>

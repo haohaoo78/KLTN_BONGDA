@@ -135,7 +135,9 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
     } else {
      const period=periodTiming(phase,Number(v.periodMinutes),rules.extraTimeMinutes);
      if(!clock?.is_running||!period)throw new AppError(409,"Chỉ tiến thời gian trong hiệp đang chạy với quy tắc đầy đủ.","DEMO_TIME_PHASE_INVALID");
-     target=input.action==="ADVANCE_MINUTE"?now.getTime()+60000:now.getTime()+Math.max(0,(period.nominalSeconds+(clock.added_time_seconds??0))*1000-clockAccrued(clock,now).elapsedMilliseconds);
+     const remaining=(period.nominalSeconds+(clock.added_time_seconds??0))*1000-clockAccrued(clock,now).elapsedMilliseconds;
+     if(input.action==="PERIOD_END"&&remaining<=0)throw new AppError(409,"Thời điểm kết thúc đã qua; Demo không lùi đồng hồ hoặc đổi hiệp.","DEMO_TIME_ALREADY_REACHED");
+     target=input.action==="ADVANCE_MINUTE"?now.getTime()+60000:now.getTime()+Math.max(0,remaining);
     }
     if(!Number.isFinite(target))throw new AppError(409,"Chưa có mốc thời gian hợp lệ.","DEMO_TIME_INVALID_TARGET");
     if(!["LINEUP","PREMATCH","KICKOFF"].includes(input.action)){

@@ -20,8 +20,8 @@ const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Không thể tải hoặc lưu phân công trọng tài.";
 
 
-type Props = { tournamentId: string; tournamentName: string; onBusyChange: (value: boolean) => void; onConfigure: () => void; onGoToSchedule?: () => void; onSaved: () => void; reviewMode?: boolean; onAdjust?: () => void };
-export function RefereeAssignmentPanel({ tournamentId, tournamentName, onBusyChange, onConfigure, onGoToSchedule, onSaved, reviewMode = false, onAdjust }: Props) {
+type Props = { tournamentId: string; tournamentName: string; onBusyChange: (value: boolean) => void; onConfigure: () => void; onGoToSchedule?: () => void; onSaved: () => void; onPublished?: () => Promise<void>; reviewMode?: boolean; onAdjust?: () => void };
+export function RefereeAssignmentPanel({ tournamentId, tournamentName, onBusyChange, onConfigure, onGoToSchedule, onSaved, onPublished, reviewMode = false, onAdjust }: Props) {
   const [data, setData] = useState<RefereeAssignmentWorkspace | null>(null), [drawData, setDrawData] = useState<Awaited<ReturnType<typeof getDrawManagement>> | null>(null);
   const [loading, setLoading] = useState(true), [loadingDetail, setLoadingDetail] = useState(false), [saving, setSaving] = useState(false);
   const [selectedId, setSelectedId] = useState(""), [detail, setDetail] = useState<RefereeAssignmentDetail | null>(null);
@@ -140,9 +140,12 @@ export function RefereeAssignmentPanel({ tournamentId, tournamentName, onBusyCha
     try {
       const result = await publishRefereeAssignments(tournamentId, publicationRequest.current.id, publishScope);
       if (!active.current) return;
-      setSelectedForPublication([]); publicationRequest.current = null; await load(); onSaved();
+      setSelectedForPublication([]); publicationRequest.current = null;
+      setNotice(`Đã công bố ${result.publishedMatchIds.length} trận. Thông báo/email đã được ghi nhận để gửi.`);
+      await onPublished?.();
+      if (!active.current) return;
+      await load(); onSaved();
       if (selectedId) { const next = await getRefereeAssignmentDetail(tournamentId, selectedId); setDetail(next); setPositions(copy(next.positions)); setSlots(copy(next.slots)); }
-      setNotice(`Đã công bố ${result.publishedMatchIds.length} trận. Thông báo/email đã được ghi nhận để gửi; tải lại để xem kết quả SMTP thực tế.`);
     } catch (failure) { if (active.current) setError(refereePublicationError(failure)); }
     finally { if (active.current) { setSaving(false); busyCallback.current(false); } }
   }

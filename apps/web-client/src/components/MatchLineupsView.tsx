@@ -1,4 +1,5 @@
 import { useId } from "react";
+import {ProfileLink} from './ProfileLink';
 import type { PublicMatchEvent, PublicMatchLineup, PublicTeamPlayer } from "../api/competition";
 import { lineupEventDescription, lineupEventLabels, lineupPositionLabel, matchLineupEvents, sortedMatchLineup } from "../utils/matchLineupPresentation";
 import "./match-lineups-view.css";
@@ -37,7 +38,7 @@ export function MatchLineupsView(p: Props) {
     .filter(type => !legend.some(([key]) => key === type));
   return <div className="match-lineups-view" aria-label="Đội hình thi đấu hai đội">
     <div className="match-lineup-team-headings">{sides.map((side, index) => <header key={index} className={`match-lineup-team is-${index ? "away" : "home"}`} id={`${id}-team-${index}`}>
-      <div>{side.logo ? <img src={side.logo} alt=""/> : <span className="match-lineup-team-initial" aria-hidden="true">{side.name.slice(0, 1)}</span>}<h3>{side.name}</h3></div>
+      <div><ProfileLink kind="teams" id={side.id}>{side.logo ? <img src={side.logo} alt=""/> : <span className="match-lineup-team-initial" aria-hidden="true">{side.name.slice(0, 1)}</span>}</ProfileLink><h3><ProfileLink kind="teams" id={side.id}>{side.name}</ProfileLink></h3></div>
       <small>{index ? "Đội khách" : "Đội nhà"}</small>
       {!side.starters.length && !side.bench.length ? <p role="status">{p.loading ? "Đang tải đội hình…" : p.error ? "Chưa tải được đội hình." : "Đội hình chưa được công bố."}</p> : null}
     </header>)}</div>
@@ -53,7 +54,7 @@ export function MatchLineupsView(p: Props) {
             const events = matchLineupEvents(p.events, entry);
             return <div className="match-lineup-player" role="listitem" aria-describedby={`${id}-team-${side}`} key={entry.id} style={{ gridColumn: side + 1 }} data-player-id={entry.playerId} data-team-id={entry.teamId} data-starting={entry.isStarting}>
               <span className="match-lineup-shirt" aria-label={`Số áo ${entry.jerseyNumber ?? "chưa cập nhật"}`}>{entry.jerseyNumber ?? "—"}</span>
-              <div className="match-lineup-player-name"><strong>{name}</strong><small>{lineupPositionLabel(entry.position)}</small></div>
+              <div className="match-lineup-player-name"><strong><ProfileLink kind="players" id={entry.playerId}>{name}</ProfileLink></strong><small>{lineupPositionLabel(entry.position)}</small></div>
               <span className="match-lineup-player-events" aria-label={`Sự kiện của ${name}`}>
                 {player?.teamRole === "CAPTAIN" ? <span className="match-lineup-mark" role="img" tabIndex={0} aria-label="Đội trưởng theo thông tin đội đã công bố" data-tooltip="Đội trưởng theo thông tin đội đã công bố"><MatchLineupIcon type="CAPTAIN"/></span> : null}
                 {events.map(event => { const label = lineupEventDescription(event, p.players); return <span key={event.id} className="match-lineup-mark" role="img" tabIndex={0} aria-label={label} data-tooltip={label} data-event-id={event.id} data-event-type={event.eventType}><MatchLineupIcon type={event.eventType}/></span>; })}

@@ -1,4 +1,5 @@
 import type { DrawCandidate, FixtureStanding } from "../api/competition";
+import {ProfileLink} from './ProfileLink';
 
 type StandingsTeam = Pick<DrawCandidate, "teamId" | "name" | "logoUrl" | "institutionName">;
 
@@ -18,11 +19,11 @@ export function TournamentStandingsTable({
     const qualified = qualifiedTeamIds.has(row.teamId);
     return <tr key={row.teamId} className={`${row.groupRank === 1 ? "is-top-ranked" : ""}${qualified ? " is-qualified" : ""}`}>
       <td><span className="standings-rank">{row.groupRank > 0 ? row.groupRank : "—"}</span></td>
-      <th scope="row" className="standings-team-cell"><span className="standings-team-identity">
+      <th scope="row" className="standings-team-cell"><ProfileLink kind="teams" id={row.teamId} className="standings-team-identity">
         <span className="standings-team-logo" aria-hidden="true">{team?.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" /> : team?.name?.slice(0, 1) ?? "?"}</span>
         <span className="standings-team-copy"><strong title={team?.name}>{team?.name ?? row.teamId.slice(0, 8)}</strong>{team?.institutionName ? <small title={team.institutionName}>{team.institutionName}</small> : null}</span>
         {qualified ? <span className="standings-qualification">Đi tiếp</span> : null}
-      </span></th>
+      </ProfileLink></th>
       <td>{row.played}</td><td>{row.won}</td><td>{row.drawn}</td><td>{row.lost}</td><td>{row.goalsFor}</td><td>{row.goalsAgainst}</td><td>{row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}</td><td className="standings-points">{row.points}</td>
     </tr>;
   })}</tbody></table></div>;

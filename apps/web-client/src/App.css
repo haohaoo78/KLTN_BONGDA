@@ -7398,3 +7398,5 @@ textarea:focus-visible { outline: 3px solid rgb(34 120 74 / 26%); outline-offset
  body.step7-printing .step7-queue tr { break-inside:avoid; }
  body.step7-printing .step7-queue th,body.step7-printing .step7-queue td { white-space:normal!important;overflow-wrap:anywhere; }
 }
+.public-live-clock{display:block;margin-top:3px;color:#fff;font-size:21px;line-height:1.2;font-variant-numeric:tabular-nums}
+@media(max-width:620px){.public-live-clock{font-size:17px}}

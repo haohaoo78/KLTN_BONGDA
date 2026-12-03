@@ -1,0 +1,34 @@
+{
+  "deployed": true,
+  "verifiedAt": "2026-12-03T10:08:36.394Z",
+  "recoveredDrawIds": [
+    "c5c4c2cc-b491-4490-976c-43018507707e"
+  ],
+  "rollbackAndIdempotencyVerified": true,
+  "onlyTournamentServiceRecreated": true,
+  "environmentsUnchanged": true,
+  "allGroupsAssignmentsMatchesUnchanged": true,
+  "groups": [
+    {
+      "name": "Bảng A",
+      "teams": 4,
+      "complete": false
+    },
+    {
+      "name": "Bảng B",
+      "teams": 4,
+      "complete": false
+    },
+    {
+      "name": "Bảng C",
+      "teams": 3,
+      "complete": false
+    },
+    {
+      "name": "Bảng D",
+      "teams": 3,
+      "complete": false
+    }
+  ],
+  "regulationVersion": 1
+}

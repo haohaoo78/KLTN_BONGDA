@@ -1,6 +1,6 @@
 {
   "deployed": true,
-  "verifiedAt": "2026-12-03T08:04:49.867Z",
+  "verifiedAt": "2026-12-03T08:25:00.161Z",
   "recreated": [
     "match-service",
     "web-client"
@@ -276,9 +276,9 @@
   "publicClockStatus": "IN_PROGRESS",
   "publicClockFields": {
     "phase": "SECOND_HALF",
-    "elapsedSeconds": 6543,
-    "totalElapsedSeconds": 8113,
-    "displayElapsedSeconds": 8043,
+    "elapsedSeconds": 7753,
+    "totalElapsedSeconds": 9323,
+    "displayElapsedSeconds": 9253,
     "periodBaseSeconds": 1500,
     "nominalPeriodSeconds": 1500,
     "addedTimeDeclaredAt": "2026-12-04T08:56:06.038Z",
@@ -295,8 +295,8 @@
     "id": "3bb5f291-f5f8-498a-902d-748a49ea01da",
     "status": "IN_PROGRESS",
     "clockPhase": "SECOND_HALF",
-    "elapsedSeconds": 6543,
-    "clockDisplaySeconds": 8043,
+    "elapsedSeconds": 7753,
+    "clockDisplaySeconds": 9253,
     "clockBreakRemainingSeconds": 0,
     "addedTimeSeconds": 180,
     "addedTimeDeclared": true,

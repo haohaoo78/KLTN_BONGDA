@@ -11,6 +11,8 @@ import { buildOfficialFixturePresentation, type OfficialFixtureMatch } from "../
 import { DrawDemoFixtureWorkspace, type OfficialFixtureData } from "./DrawDemoFixtureWorkspace";
 import { TournamentStandingsTable } from "./TournamentStandingsTable";
 import { officialThirdPlaceTeamId } from "../utils/tournamentPodium";
+import {ProfileLink} from "./ProfileLink";
+import {TournamentStatisticsPanel} from "./TournamentStatisticsPanel";
 
 type Props = {
   tournament: Tournament;
@@ -201,7 +203,7 @@ export function PublicTournamentRecap({
         <span className="public-recap-cup" aria-hidden="true">🏆</span>
         <div>
           <span className="eyebrow">{championTeam ? "ĐỘI VÔ ĐỊCH" : "CHƯA CÔNG BỐ ĐỘI VÔ ĐỊCH"}</span>
-          <h4>{championTeam?.name ?? "Kết quả chung cuộc đang chờ xác lập"}</h4>
+          <h4><ProfileLink kind="teams" id={championId}>{championTeam?.name ?? "Kết quả chung cuộc đang chờ xác lập"}</ProfileLink></h4>
           <p>{championTeam?.institutionName ?? (championIsOfficial ? "Đã xác lập theo dữ liệu chính thức" : "Chỉ công bố sau khi kết quả quyết định chức vô địch hợp lệ")}</p>
           <strong>{tournament.name}</strong>
         </div>
@@ -225,11 +227,12 @@ export function PublicTournamentRecap({
         ].map((award) => {
           const team = award.teamId ? teamById.get(award.teamId) : undefined;
           if (award.label === "Hạng ba" && tournament.competitionFormat !== "ROUND_ROBIN" && !thirdPlaceSlot) return null;
-          return <article key={award.label}><span>{award.label}</span><strong>{team?.name ?? award.fallback}</strong><small>{team?.institutionName ?? ""}</small></article>;
+          return <article key={award.label}><span>{award.label}</span><strong><ProfileLink kind="teams" id={award.teamId}>{team?.name ?? award.fallback}</ProfileLink></strong><small>{team?.institutionName ?? ""}</small></article>;
         })}
       </div>
     </section>
 
+    <TournamentStatisticsPanel tournamentId={tournament.id} awardsOnly/>
     <div className="public-recap-metrics" aria-label="Thống kê giải đấu">
       <article><strong>{teams.length}</strong><span>Đội tham gia</span></article>
       <article><strong>{publishedMatches.length}</strong><span>Trận hợp lệ</span></article>

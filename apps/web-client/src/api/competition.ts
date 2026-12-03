@@ -1054,7 +1054,9 @@ export function getMyTournamentSuspension(playerId: string, tournamentId: string
 }
 
 export type OfficialTournamentStatistics={source:'APPROVED_RESULTS';officialMatchCount:number;fieldGoals:number;administrativeScoreGoals:number;
-  players:Array<{playerId:string;teamId:string;fullName:string|null;goals:number;yellowCards:number;secondYellowCards:number;directRedCards:number;appearances:number;assists:null}>;
+  players:Array<{playerId:string;teamId:string;fullName:string|null;goals:number;yellowCards:number;secondYellowCards:number;directRedCards:number;appearances:number;starts?:number;substituteAppearances?:number;minutesPlayed?:number|null;assists:null}>;
+  teams?:Array<{teamId:string;name:string|null;played:number;won:number;drawn:number;lost:number;goalsFor:number;goalsAgainst:number;goalDifference:number;winRate:number}>;
+  awards?:Array<{name:string}>;awardsStatus?:string;
   goalReconciliationMatchIds:string[];appearanceUnknownMatchIds:string[]};
 export function getOfficialTournamentStatistics(tournamentId:string){
   return apiFetch<{statistics:OfficialTournamentStatistics}>(`/tournaments/${encodeURIComponent(tournamentId)}/statistics`);

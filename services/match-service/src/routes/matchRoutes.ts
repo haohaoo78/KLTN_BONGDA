@@ -1,4 +1,5 @@
 import { Router, type Router as ExpressRouter } from "express";
+import {careerStatistics} from '../controllers/careerStatisticsController';
 import { matchController } from "../controllers/matchController";
 import { lineupController } from "../controllers/lineupController";
 import { requireGatewayUser } from "../middleware/gatewayUser";
@@ -32,6 +33,7 @@ router.post("/matches/:matchId/administrative-cases/:caseId/supplements",require
 router.post("/matches/:matchId/administrative-cases/:caseId/decisions",requireGatewayUser,requireRole("BTC"),matchController.decideAdministrativeIncident);
 
 // Public routes
+router.get('/public/:kind(players|teams)/:id/achievements',careerStatistics);
 router.get("/tournaments/:tournamentId/matches", matchController.listMatches);
 router.get("/tournaments/:tournamentId/bracket", matchController.getTournamentBracket);
 router.get("/tournaments/:tournamentId/fixtures/public", matchController.getPublicTournamentFixtures);

@@ -5,6 +5,7 @@ import { getMatchClock } from "../../api/competition";
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import { useDialog } from "../DialogProvider";
 import "../demo-time.css";
+import { periodTiming } from "../../../../../packages/shared/src/matchTiming";
 
 type Props = {
   context?: RefereeMatchContext; matchId?: string; complaintId?: string; organizer?: boolean;
@@ -63,6 +64,10 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
   const beforeMatch = phase === "NOT_STARTED" && ["SCHEDULED", "LINEUP_CONFIRMED"].includes(context?.match.status ?? "");
   const scheduledAt = Date.parse(context?.schedule.scheduledDate ?? workspace.scheduledDate ?? "");
   const values = context?.operationRules?.rules.values;
+  const livePeriod=context&&values?periodTiming(context.clock.phase,Number(values.periodMinutes),context.operationRules?.extraTimeMinutes??null):null;
+  const liveElapsedMilliseconds=context?Number(context.clock.elapsedMilliseconds??context.clock.elapsedSeconds*1000)+(context.clock.isRunning?Math.max(0,displayedNow-Date.parse(context.clock.serverNow??new Date().toISOString())):0):0;
+  const periodEndTarget=livePeriod?(livePeriod.nominalSeconds+(context?.clock.addedTimeSeconds??0))*1000:null;
+  const periodEndDemoAllowed=Boolean(context?.match.status==="IN_PROGRESS"&&context.clock.isRunning&&periodEndTarget!==null&&liveElapsedMilliseconds<periodEndTarget);
   const submissionMinutes = values?.lineupSubmissionMinutes;
   const preparationMinutes = values?.lineupEditMinutes ?? values?.lineupSubmissionMinutes ?? workspace.preparationMinutes;
   const targets: Partial<Record<DemoTimeAction, number>> = {
@@ -83,7 +88,7 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
     : requested.find(action => action === "COMPLAINT_END" || action === "APPEAL_END"
       ? workspace.deadlines?.[action]?.allowed
       : action === "HALF_TIME_END" ? inBreak&&Boolean(workspace.deadlines?.HALF_TIME_END?.allowed)
-      : action === "PERIOD_END" && context?.match.status === "IN_PROGRESS" && context.clock.isRunning);
+      : action === "PERIOD_END" && periodEndDemoAllowed);
   const nextLabel = nextAction
     ? nextAction === "WAIT_END"
       ? `${workspace.actions?.WAIT_END ?? "Hết thời gian chờ QĐ11"} · ${context?.home.id === teamId ? context.home.name : context?.away.id === teamId ? context.away.name : teamId} · ${waitingTeams.find(team => team.teamId === teamId)?.present ?? 0}/${waitingTeams.find(team => team.teamId === teamId)?.minimum ?? workspace.minimumPlayers ?? "?"}`
@@ -95,6 +100,8 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
       : beforeMatch && displayedNow >= scheduledAt
         ? "Đến giờ thi đấu · tiếp tục bằng thao tác chính thức"
       : inBreak&&workspace.breakEndsAt&&displayedNow>=Date.parse(workspace.breakEndsAt)?"Đã hết giờ nghỉ · trọng tài bắt đầu hiệp tiếp theo"
+      : requested.includes("PERIOD_END")&&livePeriod&&liveElapsedMilliseconds>=livePeriod.nominalSeconds*1000&&!context?.clock.addedTimeDeclaredAt?"Đã tới giờ chính thức · công bố bù giờ hoặc kết thúc hiệp"
+      : requested.includes("PERIOD_END")&&periodEndTarget!==null&&liveElapsedMilliseconds>=periodEndTarget?"Đã hết thời gian bù · trọng tài kết thúc hiệp"
       : phase !== "NOT_STARTED" ? "Trận đã bắt đầu · không còn mốc Demo trước trận" : "Không có mốc Demo khả dụng";
   const selectedTeamId = waitingTeams.some(team => team.teamId === teamId) ? teamId : waitingTeams[0]?.teamId ?? "";
 

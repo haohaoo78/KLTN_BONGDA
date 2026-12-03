@@ -824,7 +824,7 @@ export function Step7MatchAdministrationWorkspace({
 
       {workspaceTab === "reports" || workspaceTab === "complaints" || workspaceTab === "appeals" || workspaceTab === "corrections"
         ? <MatchOperationsPanel
-          key={workspaceTab}
+          key={`${tournamentId}:${workspaceTab}`}
           mode="btc"
           activePanel={workspaceTab as BtcOperationsPanel}
           tournaments={[{ id: tournamentId, name: tournamentName }]}

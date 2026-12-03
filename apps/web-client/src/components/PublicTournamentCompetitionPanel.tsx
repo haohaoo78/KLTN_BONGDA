@@ -1,3 +1,4 @@
+import {ProfileLink} from "./ProfileLink";
 import { useEffect, useMemo, useState } from "react";
 import { getPublicTeamDetail, type DrawVersion, type FixtureGroupStandings, type LiveDrawSession, type Match, type PublicMatchResult, type PublicFixtureBundle, type PublicTeamDetail, type PublicTournamentTeam, type Tournament } from "../api/competition";
 import { Modal } from "./Modal";
@@ -265,12 +266,9 @@ export function PublicTournamentCompetitionPanel({ view = "all", tournament, dra
       return <span className="public-draw-team-source">{source ? `${source.groupRank === 1 ? "Nhất" : source.groupRank === 2 ? "Nhì" : `Hạng ${source.groupRank}`} ${sourceGroup ?? "bảng"}` : "Chờ đội được xác định"}</span>;
     }
     const team = teamById.get(teamId);
-    return <button type="button" className="public-team-link" onClick={() => {
-      setTeamDetail(null); setTeamDetailError(null); setTeamDetailLoading(true);
-      void getPublicTeamDetail(teamId).then(setTeamDetail).catch((cause: unknown) => setTeamDetailError(cause instanceof Error ? cause.message : "Không tải được hồ sơ đội.")).finally(() => setTeamDetailLoading(false));
-    }} aria-label={`Xem hồ sơ công khai ${team?.name ?? "đội bóng"}`}>
+    return <ProfileLink kind="teams" id={teamId} className="public-team-link">
       <span className="public-draw-team-identity">{team?.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" /> : <i>{(team?.shortName ?? team?.name ?? "Đội").slice(0, 2).toLocaleUpperCase("vi")}</i>}<span><strong>{team?.name ?? "Đội bóng"}</strong><small>{team?.institutionName ?? ""}</small></span></span>
-    </button>;
+    </ProfileLink>;
   }
 
   function matchCard(match: Match) {
@@ -438,7 +436,7 @@ export function PublicTournamentCompetitionPanel({ view = "all", tournament, dra
     </Modal>
     </>}
     <Modal open={teamDetailLoading || Boolean(teamDetailError) || Boolean(teamDetail)} onClose={() => { setTeamDetail(null); setTeamDetailError(null); }} eyebrow="HỒ SƠ ĐỘI BÓNG" title={teamDetail?.team.name ?? "Thông tin đội"} description="Thông tin công khai của đội đã được công bố trong giải." className="public-team-draw-modal">
-      {teamDetailLoading ? <p role="status">Đang tải hồ sơ đội…</p> : teamDetailError ? <p className="form-error" role="alert">{teamDetailError}</p> : teamDetail ? <div className="public-team-draw-detail"><div className="public-team-draw-heading">{teamDetail.team.logoUrl ? <img src={teamDetail.team.logoUrl} alt="" /> : <span>{teamDetail.team.name.slice(0, 2).toLocaleUpperCase("vi")}</span>}<div><strong>{teamDetail.team.name}</strong><small>{teamDetail.team.institutionName ?? "Chưa liên kết trường"}{teamDetail.team.unitName ? ` · ${teamDetail.team.unitName}` : ""}</small></div></div><div className="public-team-draw-facts"><span>Đại diện CLB <strong>{teamDetail.team.representativeName ?? "Chưa công khai"}</strong></span><span>Quân số công khai <strong>{teamDetail.players.length} cầu thủ</strong></span></div>{teamDetail.players.length ? <ul>{teamDetail.players.map((player) => <li key={player.id}><span>{player.fullName ?? "Cầu thủ"}</span><small>{player.teamRole === "CAPTAIN" ? "Đội trưởng" : "Thành viên"} · {player.jerseyNumber ? `#${player.jerseyNumber}` : "Chưa có số áo"} · {player.position ?? "Chưa cập nhật vị trí"}</small></li>)}</ul> : <p>Danh sách cầu thủ chưa được công khai.</p>}</div> : null}
+      {teamDetailLoading ? <p role="status">Đang tải hồ sơ đội…</p> : teamDetailError ? <p className="form-error" role="alert">{teamDetailError}</p> : teamDetail ? <div className="public-team-draw-detail"><div className="public-team-draw-heading">{teamDetail.team.logoUrl ? <img src={teamDetail.team.logoUrl} alt="" /> : <span>{teamDetail.team.name.slice(0, 2).toLocaleUpperCase("vi")}</span>}<div><strong><ProfileLink kind="teams" id={teamDetail.team.id}>{teamDetail.team.name}</ProfileLink></strong><small>{teamDetail.team.institutionName ?? "Chưa liên kết trường"}{teamDetail.team.unitName ? ` · ${teamDetail.team.unitName}` : ""}</small></div></div><div className="public-team-draw-facts"><span>Đại diện CLB <strong>{teamDetail.team.representativeName ?? "Chưa công khai"}</strong></span><span>Quân số công khai <strong>{teamDetail.players.length} cầu thủ</strong></span></div>{teamDetail.players.length ? <ul>{teamDetail.players.map((player) => <li key={player.id}><ProfileLink kind="players" id={player.id}>{player.fullName ?? "Cầu thủ"}</ProfileLink><small>{player.teamRole === "CAPTAIN" ? "Đội trưởng" : "Thành viên"} · {player.jerseyNumber ? `#${player.jerseyNumber}` : "Chưa có số áo"} · {player.position ?? "Chưa cập nhật vị trí"}</small></li>)}</ul> : <p>Danh sách cầu thủ chưa được công khai.</p>}</div> : null}
     </Modal>
   </>;
 }

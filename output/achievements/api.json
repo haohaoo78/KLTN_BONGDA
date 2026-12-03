@@ -1,0 +1,137 @@
+{
+  "at": "2026-12-03T12:15:05.490Z",
+  "accounts": [
+    {
+      "key": "t01.player08",
+      "email": "sancodemo.t01.player08@gmail.com"
+    },
+    {
+      "key": "t01.captain",
+      "email": "sancodemo.t01.captain@gmail.com"
+    },
+    {
+      "key": "btc",
+      "email": "sancodemo.btc@gmail.com"
+    },
+    {
+      "key": "referee04",
+      "email": "sancodemo.referee04@gmail.com"
+    }
+  ],
+  "checks": [
+    "Official tournament statistics: 7 approved matches; no inferred personal awards",
+    "Player card counters match active public card events of approved matches",
+    "TEST 03: no official results -> no fabricated player statistics",
+    "Public API works for guest and 4 real actors; totals match",
+    "Own-profile requires authentication; internal identity source blocked; malformed IDs rejected"
+  ],
+  "tournaments": [
+    {
+      "id": "b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+      "name": "TEST 01 – Liên trường IUH: Loại trực tiếp, BYE và luân lưu",
+      "status": "OPEN_REGISTRATION",
+      "competition_format": "KNOCKOUT"
+    },
+    {
+      "id": "01fe5c87-272f-4c33-9681-846d42caf31e",
+      "name": "TEST 02 – Nội bộ IUH: Vòng tròn hai lượt, xếp hạng và treo giò",
+      "status": "OPEN_REGISTRATION",
+      "competition_format": "ROUND_ROBIN"
+    },
+    {
+      "id": "4c7ce669-959b-469e-884f-7cc395cf2f90",
+      "name": "TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp",
+      "status": "IN_PROGRESS",
+      "competition_format": "GROUP_AND_KNOCKOUT"
+    },
+    {
+      "id": "b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+      "name": "TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết",
+      "status": "IN_PROGRESS",
+      "competition_format": "KNOCKOUT"
+    }
+  ],
+  "scenariosAvailable": {
+    "starter": true,
+    "usedSubstitute": true,
+    "unusedSubstitute": true
+  },
+  "profiles": [
+    {
+      "id": "03e61abe-9c08-45f3-a29a-138a6c8e9cdf",
+      "name": "Đinh Minh An",
+      "teamId": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "totals": {
+        "appearances": 2,
+        "starts": 2,
+        "substituteAppearances": 0,
+        "goals": 3,
+        "yellowCards": 0,
+        "secondYellowCards": 0,
+        "directRedCards": 0,
+        "minutesPlayed": 100,
+        "assists": null,
+        "redCards": 0,
+        "tournaments": 1
+      }
+    },
+    {
+      "id": "cbfbca2c-8a51-46e8-8235-726763ddbf0e",
+      "name": "Hoàng Minh An",
+      "teamId": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "totals": {
+        "appearances": 2,
+        "starts": 0,
+        "substituteAppearances": 2,
+        "goals": 0,
+        "yellowCards": 0,
+        "secondYellowCards": 0,
+        "directRedCards": 0,
+        "minutesPlayed": 40,
+        "assists": null,
+        "redCards": 0,
+        "tournaments": 1
+      }
+    },
+    {
+      "id": "0e2c7d4f-5904-46e1-b6b4-c8159f268320",
+      "name": "Lý Minh An",
+      "teamId": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "totals": {
+        "appearances": 0,
+        "starts": 0,
+        "substituteAppearances": 0,
+        "goals": 0,
+        "yellowCards": 0,
+        "secondYellowCards": 0,
+        "directRedCards": 0,
+        "minutesPlayed": 0,
+        "assists": null,
+        "redCards": 0,
+        "tournaments": 1
+      }
+    }
+  ],
+  "team": {
+    "id": "067d33bc-d54a-462c-979d-286f36a901ef",
+    "name": "IUH Cơ khí",
+    "totals": {
+      "played": 2,
+      "won": 2,
+      "drawn": 0,
+      "lost": 0,
+      "goalsFor": 5,
+      "goalsAgainst": 2,
+      "goalDifference": 3,
+      "winRate": 100,
+      "tournaments": 1
+    },
+    "medals": {
+      "champion": 0,
+      "runnerUp": 0,
+      "thirdPlace": 0
+    }
+  },
+  "cardRowsVerified": 7,
+  "self": "e331fdbf-fd64-4d36-b0ee-98037485b081"
+}

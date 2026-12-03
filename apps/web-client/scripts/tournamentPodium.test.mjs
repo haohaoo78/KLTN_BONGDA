@@ -47,6 +47,8 @@ const { PublicTournamentRecap } = compile('../src/components/PublicTournamentRec
   if (name === '../utils/officialFixtureViewState') return { buildOfficialFixturePresentation: () => null };
   if (name === './DrawDemoFixtureWorkspace') return { DrawDemoFixtureWorkspace: () => null };
   if (name === './TournamentStandingsTable') return { TournamentStandingsTable: () => null };
+  if (name === './ProfileLink') return compile('../src/components/ProfileLink.tsx');
+  if (name === './TournamentStatisticsPanel') return {TournamentStatisticsPanel:()=>null};
   return require(name);
 });
 const React = require('react'), { renderToStaticMarkup } = require('react-dom/server');
@@ -58,7 +60,7 @@ const props = () => ({
   results: new Map([['bronze', approved()]]), loading: false, error: null,
 });
 const render = p => renderToStaticMarkup(React.createElement(PublicTournamentRecap, p));
-const thirdPlaceText = html => html.match(/<article><span>Hạng ba<\/span><strong>(.*?)<\/strong>/)?.[1];
+const thirdPlaceText = html => html.match(/<article><span>Hạng ba<\/span><strong>(.*?)<\/strong>/)?.[1]?.replace(/<[^>]+>/g,'');
 for (const competitionFormat of ['KNOCKOUT', 'GROUP_AND_KNOCKOUT']) test(`recap renders bronze before the final in ${competitionFormat}`, () => {
   const p = props(); p.tournament.competitionFormat = competitionFormat;
   const html = render(p);

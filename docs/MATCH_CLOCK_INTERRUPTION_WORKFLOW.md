@@ -5,7 +5,7 @@ Phạm vi cập nhật: 04/12/2026. Giao diện điều hành trọng tài dùng
 ## Trạng thái được lưu
 
 - `match_clock_states` tiếp tục là nguồn trạng thái đồng hồ hiện tại. Mỗi lần đổi trạng thái dùng `expectedVersion`, cùng transaction với bản ghi lịch sử và phát `match.clock.changed` qua outbox/realtime hiện có.
-- [Migration 2009](../services/match-service/src/db/matchClockInterruptionMigration.ts) thêm thời điểm công bố bù giờ, bảng `match_clock_interruptions` cho thời điểm hiệu lực và thời điểm thực, lý do/ghi chú, hiệp, cờ tính bù và thời lượng; `match_clock_periods` lưu thời gian thực của từng hiệp. Chỉ có một gián đoạn chưa đóng trên mỗi trận. Migration không sửa/xóa lịch sử hoặc dữ liệu trận; không thêm service hay database.
+- [Migration 2009](../services/match-service/src/db/matchClockInterruptionMigration.ts) thêm thời điểm công bố bù giờ, bảng `match_clock_interruptions` cho thời điểm hiệu lực và thời điểm thực, lý do/ghi chú, hiệp, cờ tính bù và thời lượng; `match_clock_periods` lưu thời gian thực của từng hiệp. Chỉ có một gián đoạn chưa đóng trên mỗi trận. [Migration 2010](../services/match-service/src/db/matchClockHistoryBackfillMigration.ts) backfill các hiệp đã kết thúc từ clock action history append-only; không ghi đè snapshot hiệp đã có, không sửa kết quả/sự kiện/trạng thái và không tạo một đồng hồ thứ hai.
 - Đồng hồ giao diện hiển thị `base minute của hiệp theo điều lệ + elapsed của hiệp hiện tại`; thời gian nghỉ và bù giờ của hiệp trước không dịch điểm bắt đầu hiệp sau. Backend tổng hợp riêng từng hiệp, làm tròn đề xuất lên phút tiếp theo.
 - Với `CONTINUOUS`, ghi nhận gián đoạn giữ đồng hồ chính chạy và đồng hồ con ghi thời gian thực bị mất. Với `STOPPED`, đồng hồ chính dừng theo điều lệ, song khoảng thời gian riêng vẫn được ghi nhận. Không tạo gián đoạn trùng lặp. `RESUME` hoặc kết thúc hợp lệ đóng khoảng đang mở một lần.
 - `NO_ADDED_TIME` giữ nguyên chính sách đó; UI không cho chọn tính bù. Với thời tiết, nghỉ uống nước và lý do khác, trọng tài phải chọn Có/Không. “Lý do khác” cần ghi nội dung. Thời gian gián đoạn thực lấy theo hai dấu thời gian thực, không tăng bởi offset Demo.
@@ -15,13 +15,18 @@ Phạm vi cập nhật: 04/12/2026. Giao diện điều hành trọng tài dùng
 
 ## Demo
 
-`HALF_TIME_END` vẫn chỉ tua `match_demo_times.offset_milliseconds`; hỗ trợ halftime và khoảng nghỉ hiệp phụ khi điều lệ có số phút. Đồng hồ/nghiệp vụ không tự đổi phase, bắt đầu hiệp hoặc kết thúc trận. Demo endpoint vẫn yêu cầu môi trường/giải allowlist và quyền final authority. `PERIOD_END` chỉ tua thời gian hiệu lực tới mốc chính thức + bù đã công bố; không tự công bố hay kết thúc. Khi Demo global bị tắt, `demoTimeWorkspace` không trả các nút và mutation API từ chối.
+`HALF_TIME_END` vẫn chỉ tua `match_demo_times.offset_milliseconds`; hỗ trợ halftime, nghỉ trước hiệp phụ và giữa hai hiệp phụ nếu điều lệ ghi rõ số phút. Đồng hồ/nghiệp vụ không tự đổi phase, bắt đầu hiệp hoặc kết thúc trận. Demo endpoint vẫn yêu cầu môi trường/giải allowlist và quyền final authority. `PERIOD_END` chỉ tua thời gian hiệu lực tới mốc chính thức + bù đã công bố và từ chối nếu mốc đã qua; không tự công bố hay kết thúc. Khi Demo global bị tắt, `demoTimeWorkspace` không trả các nút và mutation API từ chối.
 
 ## Kiểm chứng
 
-- Web Client TypeScript và Match Service build/typecheck phải hoàn tất trước triển khai.
-- Tập clock/Demo unit tests bao phủ 42 trường hợp: hai kiểu đồng hồ, phút lũy kế, bù 0 và >0, chặn end trước công bố, phân loại/đếm thời gian, nghỉ regulation và nghỉ extra time có cấu hình, Demo half-time/extra-time break, quyền Demo và migration additive.
-- Trên Docker, migrate match database, recreate riêng `match-service` và `web-client`, sau đó đọc clock/referee/public live-state qua API và chụp giao diện. Không thao tác event, không kết thúc/đổi pha, không reset/seed.
+- Web Client, Shared và Match Service TypeScript: đạt. Docker build hai ảnh đạt; migration 2009 đã ghi nhận. Recreate `match-service`/`web-client` đầu tiên không đổi các container khác/cấu hình runtime; cập nhật bố cục mobile cuối cùng recreate riêng `web-client`.
+- 44 kiểm thử clock, trạng thái hiệp và Demo: đạt. Bao gồm aggregation riêng mỗi hiệp, làm tròn, bù 0, nghỉ theo luật, reason-specific, `NO_ADDED_TIME`, chống lặp khoảng dừng, không tua Demo qua mốc đã qua, nghỉ hiệp phụ có cấu hình, migration additive và backfill từ history.
+- Toàn bộ Match Service: 349 đạt, 34 skip có chủ ý, 2 lỗi tại `schedulingEngine.test.cjs` (format chuỗi thời gian và budget runtime), ngoài phạm vi đồng hồ.
+- Docker trực tiếp: migrations 2009/2010 thành công; match-service và web-client được cập nhật, sau đó chỉ web-client được recreate thêm lần nữa cho chỉnh sửa nhãn cuối. Các container/config khác giữ nguyên. TEST04 period history được backfill từ các mốc clock đã lưu. API live-state và live-list trả `SECOND_HALF`, base hiệp 1.500 giây; hiển thị toàn trận nhất quán trong một giây phân giải.
+- Đọc API live-state bằng 17 tài khoản fixture: Viewer, đội trưởng, cầu thủ, BTC, Admin và trọng tài. `referee04` là final authority được phân công và đã mở trang điều hành thật. Desktop/mobile 390px không tràn ngang.
+- Sau kiểm tra browser/API, trạng thái TEST04 vẫn `IN_PROGRESS/SECOND_HALF`; event count, lineups, clock version và interruption count giữ nguyên. Không gửi clock action, event, Demo jump, reset hay seed.
+
+Ảnh thực tế: [Trọng tài desktop](../output/match-clock/referee-live-clock.png), [Trọng tài mobile](../output/match-clock/referee-mobile-clock.png), [Khách xem live](../output/match-clock/guest-live-clock.png). Bằng chứng: [API/browser](../output/match-clock/ui.json), [deploy + migration](../output/match-clock/deploy.json), [web deploy cuối](../output/match-clock/web-deploy.json), [đối chiếu phân công](../output/match-clock/referee-assignment-check.json).
 
 ## Giới hạn kiểm thử hiện trường
 

@@ -109,6 +109,10 @@ for(const phase of ['FIRST_HALF','SECOND_HALF','EXTRA_TIME_FIRST_HALF','EXTRA_TI
  assert.equal(clock.phase,phase);assert.equal(match.status,'IN_PROGRESS');assert.equal(clock.is_running,true);assert.equal(clock.version,1);
  assert(Math.abs(time.offset_milliseconds-(nominal+120000))<1000);assert(result.enabled);
 });
+test('Demo cannot create a period-end time jump after official plus announced time has already elapsed',async()=>{
+ setup('IN_PROGRESS','SECOND_HALF');clock.started_at=new Date(Date.now()-38*60000);clock.elapsed_milliseconds=0;clock.elapsed_seconds=0;clock.added_time_seconds=120;
+ await assert.rejects(changeDemoTime('match','final',{action:'PERIOD_END',expectedRevision:0,expectedClockVersion:0}),{code:'DEMO_TIME_ALREADY_REACHED'});assert.equal(time,null);assert.equal(clock.phase,'SECOND_HALF');
+});
 test('half-time end reaches the declared break without starting another period',async()=>{
  setup('IN_PROGRESS','HALF_TIME');clock.is_running=false;
  await changeDemoTime('match','final',{action:'HALF_TIME_END',expectedRevision:0,expectedClockVersion:0});

@@ -1,0 +1,234 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+NM
+Nguyễn Minh Thành
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+8
+NM
+Nguyễn Minh Thành
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp
+
+Khu vực tổ chức IUH, TP. Hồ Chí Minh
+·
+14/1/2027 — 28/1/2027
+
+5 / 8
+giai đoạn hoàn thành
+63% hoàn tất
+16
+Đội đăng ký
+16
+Tối đa đội
+12
+Tối thiểu đội
+Vòng bảng · loại trực tiếp
+Thể thức thi đấu
+3/11/2026 – 14/1/2027
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+6
+Phân công trọng tài
+Đã công bố 1/26
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+25 chưa phân công · 0 bản nháp · 1 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 0 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+26
+Tổng số trận
+26
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+0
+Kết quả chính thức
+0
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+Kỷ luật và thống kê hồ sơ · 0 cầu thủ có án đang hiệu lực
+BƯỚC 7 · HỒ SƠ GIẢI ĐẤU
+Biên bản và kết quả
+
+Dữ liệu và thao tác chỉ thuộc giải đang chọn.
+
+Tải lại
+Trạng thái biên bản
+Tất cả
+Chưa hoàn thành
+Đã gửi
+Cần BTC xử lý
+Kết quả chính thức
+TRẬN ĐẤU	NGÀY GIỜ	KẾT QUẢ	BIÊN BẢN	TRẠNG THÁI TRẬN	
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · IUH Kinh tế – UEF Kinh tế
+Bảng A · Lượt 1 · Vòng 1 · b7d58fce
+	07:08:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUIT Công nghệ thông tin – HUTECH Kỹ thuật
+Bảng A · Lượt 1 · Vòng 1 · f7377e1b
+	08:20:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Công nghệ thông tin – IUH Cơ khí
+Bảng B · Lượt 1 · Vòng 1 · 84c9efa9
+	09:32:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · IUH Công nghệ thông tin – UEF Công nghệ thông tin
+Bảng B · Lượt 1 · Vòng 1 · c9ada6df
+	10:44:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Kinh tế – IUH Điện – Điện tử
+Bảng C · Lượt 1 · Vòng 1 · 9c67bea1
+	11:56:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Ngoại ngữ – UEF Quản trị kinh doanh
+Bảng D · Lượt 1 · Vòng 1 · 8fe6a3b9
+	13:08:00 14/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUIT Công nghệ thông tin – UEF Kinh tế
+Bảng A · Lượt 1 · Vòng 2 · 1a634a01
+	09:16:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Kỹ thuật – IUH Kinh tế
+Bảng A · Lượt 1 · Vòng 2 · 7eff4665
+	10:28:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · IUH Cơ khí – IUH Công nghệ thông tin
+Bảng B · Lượt 1 · Vòng 2 · 866d1b81
+	11:40:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Công nghệ thông tin – UEF Công nghệ thông tin
+Bảng B · Lượt 1 · Vòng 2 · e1bd111b
+	12:52:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUIT Kinh tế – HUTECH Kinh tế
+Bảng C · Lượt 1 · Vòng 2 · 53be5607
+	14:04:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · UEF Ngoại ngữ – HUTECH Ngoại ngữ
+Bảng D · Lượt 1 · Vòng 2 · 1135a860
+	15:16:00 15/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUIT Công nghệ thông tin – IUH Kinh tế
+Bảng A · Lượt 1 · Vòng 3 · 81a58027
+	11:24:00 16/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · UEF Kinh tế – HUTECH Kỹ thuật
+Bảng A · Lượt 1 · Vòng 3 · ad530864
+	12:36:00 16/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · UEF Công nghệ thông tin – IUH Cơ khí
+Bảng B · Lượt 1 · Vòng 3 · 4e607399
+	13:48:00 16/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · HUTECH Công nghệ thông tin – IUH Công nghệ thông tin
+Bảng B · Lượt 1 · Vòng 3 · c1f299a8
+	15:00:00 16/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · IUH Điện – Điện tử – HUIT Kinh tế
+Bảng C · Lượt 1 · Vòng 3 · 48206b7e
+	16:12:00 16/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · UEF Quản trị kinh doanh – UEF Ngoại ngữ
+Bảng D · Lượt 1 · Vòng 3 · 3e004f53
+	07:08:00 17/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 1 · Trận 1 · 6efe0a62
+	15:56:00 17/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 1 · Trận 4 · 2c49f968
+	08:04:00 18/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 1 · Trận 2 · a30bef84
+	07:08:00 19/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 1 · Trận 3 · 49f9fafa
+	09:08:00 19/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 2 · Trận 1 · 2e07cb8c
+	08:12:00 20/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 2 · Trận 2 · 5a714f5a
+	10:12:00 20/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Tranh hạng ba · 6a6ee8d8
+	11:16:00 21/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+
+TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp · Đang chờ đội vào nhánh – Đang chờ đối thủ ở nhánh
+Vòng 3 · Trận 1 · c5faa158
+	12:20:00 22/1/2027	Chưa có	Chưa hoàn thành	SCHEDULED	Xem
+IUH Kinh tế – UEF Kinh tế
+
+Chưa có biên bản. BTC không tạo biên bản thay trọng tài.
+
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

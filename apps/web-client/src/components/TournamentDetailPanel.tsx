@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import {TournamentStatisticsPanel} from './TournamentStatisticsPanel';
+import {ProfileLink} from './ProfileLink';
 import { useDialog } from "./DialogProvider";
 import {
   createTournamentRegulation,
@@ -37,7 +39,7 @@ import { PublicTournamentCompetitionPanel } from "./PublicTournamentCompetitionP
 import { PublicTournamentRecap } from "./PublicTournamentRecap";
 import { NavigationIcon } from "./AccountLayout";
 
-export type PublicTournamentTab = "overview" | "regulations" | "draw" | "groups" | "schedule" | "standings";
+export type PublicTournamentTab = "overview" | "regulations" | "draw" | "groups" | "schedule" | "standings" | "statistics";
 
 type Props = {
   tournamentId: string;
@@ -403,7 +405,7 @@ export function TournamentDetailPanel({
         </div>
       </div>
       {publicView && !hidePublicNavigation ? <div className="public-tournament-tabs" role="tablist" aria-label="Nội dung giải đấu">{([
-        ["overview", "Tổng quan"], ["regulations", "Điều lệ"], ["draw", "Bốc thăm"], ["groups", "Bảng đấu"], ["schedule", "Sơ đồ & Lịch thi đấu"], ["standings", "BXH & Tổng kết"],
+        ["overview", "Tổng quan"], ["regulations", "Điều lệ"], ["draw", "Bốc thăm"], ["groups", "Bảng đấu"], ["schedule", "Sơ đồ & Lịch thi đấu"], ["standings", "BXH & Tổng kết"], ["statistics", "Thống kê"],
       ] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={publicTab === id} tabIndex={publicTab === id ? 0 : -1} aria-controls={`tournament-tab-${id}`} key={id} onClick={() => setPublicTab(id)} onKeyDown={event => { const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? []); const index = buttons.indexOf(event.currentTarget); const target = event.key === "ArrowRight" ? buttons[(index + 1) % buttons.length] : event.key === "ArrowLeft" ? buttons[(index + buttons.length - 1) % buttons.length] : event.key === "Home" ? buttons[0] : event.key === "End" ? buttons[buttons.length - 1] : null; if (target) { event.preventDefault(); target.focus(); target.click(); } }}>{label}</button>)}</div> : null}
       {tournament.description ? <p hidden={publicView && publicTab !== "overview"}>{tournament.description}</p> : null}
       {canManage && tournament.status !== "DRAFT" ? (
@@ -537,6 +539,7 @@ export function TournamentDetailPanel({
         onOpenMatch={onOpenMatch}
       /> : null}
       </div>
+      {publicView && publicTab === "statistics" ? <div id="tournament-tab-statistics"><TournamentStatisticsPanel tournamentId={tournamentId}/></div> : null}
       {publicView && publicTab === "standings" ? <div id="tournament-tab-standings"><PublicTournamentRecap
         tournament={tournament}
         draw={publishedDraw}
@@ -554,7 +557,7 @@ export function TournamentDetailPanel({
         {participatingTeams.length ? <div className="tournament-public-team-grid">
           {participatingTeams.map((team) => <article className="tournament-public-team" key={team.id}>
             {team.logoUrl ? <img src={team.logoUrl} alt="" /> : <span className="tournament-public-team-mark"><NavigationIcon name="teams" /></span>}
-            <div><strong>{team.name}</strong><span>{team.institutionName ?? "Chưa xác định trường"}</span>{team.unitName ? <small>{team.unitName}</small> : null}</div>
+            <div><strong><ProfileLink kind="teams" id={team.id}>{team.name}</ProfileLink></strong><span>{team.institutionName ?? "Chưa xác định trường"}</span>{team.unitName ? <small>{team.unitName}</small> : null}</div>
           </article>)}
         </div> : <p>Chưa có đội nào được duyệt tham gia giải.</p>}
       </div>

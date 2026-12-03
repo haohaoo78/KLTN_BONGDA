@@ -5,6 +5,7 @@ import type { DrawVersion, LiveDrawPick, LiveDrawState, LiveDrawStatus } from ".
 import { sameUniqueTeamSet } from "../services/rosterWithdrawal";
 import { getLatestDrawVersion } from "./drawWorkflowRepository";
 import { tournamentNow } from "../services/tournamentTime";
+import { readDrawRegulationSnapshot } from './drawRegulationSnapshotRepository';
 
 export type LiveDrawScheduleInput = {
   eventName: string;
@@ -270,11 +271,12 @@ async function publishCompletedDraw(client: PoolClient, session: SessionRow, act
     await client.query("UPDATE tournament_draw_versions SET status='ARCHIVED' WHERE id=$1", [latest.rows[0].id]);
   }
   const nextVersion = (latest.rows[0]?.version ?? 0) + 1;
+  const fixtureRegulationSnapshot = await readDrawRegulationSnapshot(client, session.tournament_id);
   const version = await client.query<{ id: string }>(
     `INSERT INTO tournament_draw_versions
        (tournament_id, version, status, method, config, change_reason, created_by, confirmed_by, confirmed_at, published_by, published_at)
      VALUES ($1,$2,'PUBLISHED',$3,$4,$5,$6,$7,NOW(),$7,NOW()) RETURNING id`,
-    [session.tournament_id, nextVersion, session.method, JSON.stringify(session.hidden_plan), null, session.created_by, actorId],
+    [session.tournament_id, nextVersion, session.method, JSON.stringify({ ...session.hidden_plan, fixtureRegulationSnapshot }), null, session.created_by, actorId],
   );
   for (const group of session.hidden_plan.groups) {
     const insertedGroup = await client.query<{ id: string }>(

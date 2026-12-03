@@ -51,7 +51,8 @@
 .squad-needs-adjustment{background:#fff7ef}
 .squad-field-request{display:block;margin-top:4px;color:#ac471c;font-size:11px;white-space:normal;line-height:1.4}
 .rf-operation-scoreboard .rf-score-center{min-height:132px;align-content:center}
-.rf-clock-state{display:block;width:min(310px,100%);min-height:34px;margin:4px 0;color:#f4f4f4;font-size:12px;font-weight:650;line-height:1.45}
+.rf-operation-scoreboard .rf-score-center>.rf-clock-state{display:block;width:100%;min-height:34px;margin:4px 0;color:#f4f4f4;font-size:12px;font-weight:650;letter-spacing:0;line-height:1.45;overflow-wrap:anywhere}
+.rf-clock-state{display:block;min-height:34px}
 .rf-clock-state.is-overrun{color:#ff7777}
 .rf-operation-scoreboard.is-overrun{border-color:#e84d4d}.rf-operation-scoreboard.is-overrun .rf-score-center>time{color:#ff7777}
 .rf-added-time-card{padding:16px 18px}

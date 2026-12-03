@@ -1,0 +1,186 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+NM
+Nguyễn Minh Thành
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+8
+NM
+Nguyễn Minh Thành
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết
+
+Khu vực tổ chức IUH, TP. Hồ Chí Minh
+·
+25/11/2026 — 5/12/2026
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+8
+Đội đăng ký
+8
+Tối đa đội
+5
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+3/11/2026 – 25/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+0 chuẩn bị · 1 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 8 đã công bố · 0 cần kiểm tra · 0 đủ điều kiện chuẩn bị · 1 đang thi đấu · 7 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+8
+Tổng số trận
+0
+Chưa diễn ra
+1
+Đang thi đấu
+0
+Kết thúc trên sân
+7
+Kết quả chính thức
+0
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+Kỷ luật và thống kê hồ sơ · 2 cầu thủ có án đang hiệu lực
+BƯỚC 7 · HỒ SƠ GIẢI ĐẤU
+Biên bản và kết quả
+
+Dữ liệu và thao tác chỉ thuộc giải đang chọn.
+
+Tải lại
+Trạng thái biên bản
+Tất cả
+Chưa hoàn thành
+Đã gửi
+Cần BTC xử lý
+Kết quả chính thức
+TRẬN ĐẤU	NGÀY GIỜ	KẾT QUẢ	BIÊN BẢN	TRẠNG THÁI TRẬN	
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Cơ khí – IUH Công nghệ thông tin
+Vòng 1 · Trận 1 · c18bed25
+	09:00:00 27/11/2026	3–1	APPROVED
+11:38:58 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Điện – Điện tử – IUH Kinh tế
+Vòng 1 · Trận 2 · 57c4e65f
+	11:00:00 27/11/2026	2–0	APPROVED
+11:39:10 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Ngoại ngữ – IUH Xây dựng
+Vòng 1 · Trận 3 · a8219162
+	13:00:00 27/11/2026	1–1	APPROVED
+11:39:28 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Công nghệ hóa học – IUH Tình nguyện
+Vòng 1 · Trận 4 · 9f417564
+	15:00:00 27/11/2026	2–1	APPROVED
+11:39:37 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Cơ khí – IUH Điện – Điện tử
+Vòng 2 · Trận 1 · d101731e
+	09:00:00 29/11/2026	2–1	APPROVED
+11:39:48 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Ngoại ngữ – IUH Công nghệ hóa học
+Vòng 2 · Trận 2 · 13b6f4aa
+	11:00:00 29/11/2026	3–0	APPROVED
+11:39:57 3/12/2026
+	VERIFIED	Xem
+
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết · IUH Điện – Điện tử – IUH Công nghệ hóa học
+Tranh hạng ba · 18108eea
+	09:00:00 1/12/2026	2–0	APPROVED
+11:40:07 3/12/2026
+	VERIFIED	Xem
+IUH Cơ khí – IUH Công nghệ thông tin
+Trạng thái
+APPROVED
+Thời điểm gửi
+11:38:58 3/12/2026
+Tỷ số
+3–1
+Hiệp một
+3–1
+Khán giả / thời tiết
+120 · Trời quang
+Ghi chú
+Biên bản kiểm thử được tổng hợp từ sự kiện và đội hình chính thức. Trọng tài chuyển BTC IUH đối chiếu, duyệt theo luồng biên bản cần BTC xử lý.
+Lịch sử biên bản
+Ghi chú xét duyệt
+Duyệt kết quả chính thức
+Yêu cầu chỉnh sửa
+Từ chối biên bản
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

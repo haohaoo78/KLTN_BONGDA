@@ -1,6 +1,10 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { UserProfilePublic } from "@sfl/shared";
 import { Modal } from "./Modal";
+import { NOTIFICATION_REALTIME_EVENT } from '../api/client';
+import { useDialog } from './DialogProvider';
+import { matchesRequestSearch, requestDate, requestProfileValue, RequestStatus, RequestTimeline } from './playerRequestPresentation';
+import './player-requests.css';
 import {
   getMyPlayerLeaveRequests,
   getMyPlayerTeamRequests,
@@ -115,7 +119,9 @@ export function PlayerTeamRequestsPanel({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joinHistoryOpen, setJoinHistoryOpen] = useState(false);
+  const { confirm } = useDialog();
+  const [playerKind, setPlayerKind] = useState<'ALL'|'JOIN'|'LEAVE'>('ALL');
+  const [selectedLeaveId, setSelectedLeaveId] = useState('');
   const [selectedJoinRequest, setSelectedJoinRequest] = useState<PlayerTeamRequest | null>(null);
   const [editingJoinRequest, setEditingJoinRequest] = useState<PlayerTeamRequest | null>(null);
   const [playerActionOpen, setPlayerActionOpen] = useState<"join" | "leave" | null>(null);
@@ -176,6 +182,13 @@ export function PlayerTeamRequestsPanel({
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if(mode!=='player')return;
+    const refresh=()=>void load();
+    window.addEventListener(NOTIFICATION_REALTIME_EVENT,refresh);
+    return()=>window.removeEventListener(NOTIFICATION_REALTIME_EVENT,refresh);
+  },[load,mode]);
+  useEffect(()=>{setSelectedJoinRequest(current=>current?requests.find(r=>r.id===current.id)??null:null);},[requests]);
 
   async function handleJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -191,6 +204,7 @@ export function PlayerTeamRequestsPanel({
         message: joinMessage.trim() || undefined,
       });
       setJoinMessage("");
+      setPlayerActionOpen(null);
       onNotice("Đã gửi yêu cầu tham gia đội bóng.");
       await load();
     } catch (err) {
@@ -232,6 +246,7 @@ export function PlayerTeamRequestsPanel({
     try {
       await submitPlayerLeaveRequest(leaveReason.trim());
       setLeaveReason("");
+      setPlayerActionOpen(null);
       onNotice("Đã gửi yêu cầu rời đội. Bạn vẫn là thành viên cho đến khi yêu cầu được duyệt.");
       await load();
     } catch (err) {
@@ -286,6 +301,7 @@ export function PlayerTeamRequestsPanel({
   }
 
   async function handleWithdraw(id: string, leave = false) {
+    if (!await confirm({title:'Thu hồi yêu cầu đang chờ?',description:leave?'Yêu cầu rời đội này sẽ được rút lại. Bạn tiếp tục là thành viên của đội.':'Đội trưởng sẽ không tiếp tục xét yêu cầu gia nhập này.',confirmLabel:'Thu hồi yêu cầu'})) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -293,6 +309,7 @@ export function PlayerTeamRequestsPanel({
       else await withdrawPlayerTeamRequest(id);
       onNotice("Đã rút yêu cầu đang chờ.");
       await load();
+      setSelectedJoinRequest(null);setSelectedLeaveId('');
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không rút được yêu cầu.");
     } finally {
@@ -305,20 +322,19 @@ export function PlayerTeamRequestsPanel({
   const pendingLeave = leaveRequests.find((request) => request.status === "PENDING");
   const hasPendingJoin = requests.some((request) => request.status === "PENDING");
   const invalidDateRange = Boolean(requestedFrom && requestedTo && requestedFrom > requestedTo);
-  const searchTerm = requestSearch.trim().toLocaleLowerCase("vi");
   const filteredJoinRequests = requests.filter((request) => {
     if (invalidDateRange || mode === "captain" && teamScope && request.teamId !== teamScope) return false;
     const matchesStatus = requestStatus === "ALL" || request.status === requestStatus;
     const created = request.createdAt.slice(0, 10);
     const matchesDate = (!requestedFrom || created >= requestedFrom) &&
       (!requestedTo || created <= requestedTo);
-    const matchesSearch = !searchTerm || [
+    const matchesSearch = matchesRequestSearch(requestSearch,
       request.fullName,
       request.studentId,
       request.contactEmail,
       request.message,
-      teamById.get(request.teamId),
-    ].some((value) => value?.toLocaleLowerCase("vi").includes(searchTerm));
+      teamById.get(request.teamId) ?? request.teamName,
+    );
     return matchesStatus && matchesDate && matchesSearch;
   });
   const filteredLeaveRequests = leaveRequests.filter((request) => {
@@ -327,13 +343,28 @@ export function PlayerTeamRequestsPanel({
     const created = request.requestedAt.slice(0, 10);
     const matchesDate = (!requestedFrom || created >= requestedFrom) &&
       (!requestedTo || created <= requestedTo);
-    const matchesSearch = !searchTerm || [
+    const matchesSearch = matchesRequestSearch(requestSearch,
       request.playerName,
       request.teamName,
       request.reason,
-    ].some((value) => value.toLocaleLowerCase("vi").includes(searchTerm));
+    );
     return matchesStatus && matchesDate && matchesSearch;
   });
+  const selectedLeaveRequest=leaveRequests.find(r=>r.id===selectedLeaveId);
+  const personalRows=[
+    ...(playerKind==='LEAVE'?[]:filteredJoinRequests.map(request=>({kind:'JOIN' as const,id:request.id,team:teamById.get(request.teamId)??request.teamName??'Đội bóng',status:request.status,date:request.createdAt,message:request.message,request}))),
+    ...(playerKind==='JOIN'?[]:filteredLeaveRequests.map(request=>({kind:'LEAVE' as const,id:request.id,team:request.teamName,status:request.status,date:request.requestedAt,message:request.reason,request}))),
+  ].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
+  const personalPageCount=Math.max(1,Math.ceil(personalRows.length/8)),personalPage=Math.min(requestPage,personalPageCount-1);
+  const allPersonal=[...requests,...leaveRequests];
+  const playerContent=<div className="pr-history">
+    <div className="pr-summary" aria-label="Thống kê yêu cầu thành viên">{[{label:'Chờ xử lý',status:'PENDING',count:allPersonal.filter(r=>r.status==='PENDING').length},{label:'Đã chấp thuận',status:'APPROVED',count:allPersonal.filter(r=>r.status==='APPROVED').length},{label:'Đã từ chối',status:'REJECTED',count:allPersonal.filter(r=>r.status==='REJECTED').length}].map(s=><button key={s.status} type="button" aria-pressed={requestStatus===s.status} className={requestStatus===s.status?'is-active':''} onClick={()=>{setRequestStatus(requestStatus===s.status?'ALL':s.status as PlayerTeamRequest['status']);setRequestPage(0);}}><span>{s.label}</span><strong>{s.count}</strong></button>)}</div>
+    <div className="pr-history-heading"><h3>Yêu cầu đã gửi</h3><span className="pr-form-note">Gia nhập và rời câu lạc bộ</span></div>
+    <div className="pr-toolbar"><label className="field">Tìm đội hoặc nội dung<input value={requestSearch} onChange={e=>{setRequestSearch(e.target.value);setRequestPage(0);}} maxLength={150} placeholder="Tên đội, lời nhắn, lý do…"/></label><label className="field">Loại yêu cầu<select value={playerKind} onChange={e=>{setPlayerKind(e.target.value as typeof playerKind);setRequestPage(0);}}><option value="ALL">Tất cả loại yêu cầu</option><option value="JOIN">Gia nhập đội</option><option value="LEAVE">Rời đội</option></select></label><label className="field">Trạng thái<select value={requestStatus} onChange={e=>{setRequestStatus(e.target.value as typeof requestStatus);setRequestPage(0);}}><option value="ALL">Tất cả trạng thái</option><option value="PENDING">Chờ xử lý</option><option value="APPROVED">Đã chấp thuận</option><option value="REJECTED">Đã từ chối</option><option value="WITHDRAWN">Đã thu hồi</option></select></label><button type="button" className="text-button" onClick={()=>{setRequestSearch('');setRequestStatus('ALL');setPlayerKind('ALL');setRequestPage(0);}}>Đặt lại</button></div>
+    <div className="pr-count"><span>{personalRows.length} yêu cầu phù hợp</span>{personalPageCount>1?<span>Trang {personalPage+1}/{personalPageCount}</span>:null}</div>
+    {personalRows.length?<div className="pr-list">{personalRows.slice(personalPage*8,(personalPage+1)*8).map(row=><article className="pr-row" key={row.kind+row.id}><div><span className="pr-kind">{row.kind==='JOIN'?'GIA NHẬP ĐỘI':'RỜI ĐỘI'}</span><h3>{row.team}</h3>{row.message?<p>{row.message}</p>:<p>Hồ sơ cầu thủ được gửi kèm yêu cầu.</p>}</div><div className="pr-meta"><RequestStatus status={row.status}>{row.kind==='JOIN'?requestStatusLabels[row.status]:leaveStatusLabels[row.status]}</RequestStatus><time dateTime={row.date}>{requestDate(row.date)}</time></div><div className="pr-row-actions"><button type="button" className="secondary-button" onClick={()=>{setError(null);if(row.kind==='JOIN')setSelectedJoinRequest(row.request);else setSelectedLeaveId(row.id);}}>Xem chi tiết</button></div></article>)}</div>:<div className="pr-empty"><h3>{allPersonal.length?'Không có yêu cầu phù hợp':'Chưa có yêu cầu đã gửi'}</h3><p>{allPersonal.length?'Thử thay đổi loại yêu cầu, trạng thái hoặc từ khóa.':'Yêu cầu gia nhập, rời đội và phản hồi của đội trưởng sẽ hiển thị tại đây.'}</p></div>}
+    {personalPageCount>1?<div className="pr-page-actions"><button type="button" className="text-button" disabled={!personalPage} onClick={()=>setRequestPage(personalPage-1)}>Trước</button><span>{personalPage+1}/{personalPageCount}</span><button type="button" className="text-button" disabled={personalPage+1>=personalPageCount} onClick={()=>setRequestPage(personalPage+1)}>Sau</button></div>:null}
+  </div>;
   const managerRows = mode === "player"
     ? []
     : requestKind === "JOIN"
@@ -479,7 +510,7 @@ export function PlayerTeamRequestsPanel({
 {mode === "player" && !loading && !error && !leaveRequestsForDisplay.length ? <section><h3>Lịch sử yêu cầu rời đội</h3><p className="actor-context-note">Chưa có yêu cầu rời đội trong lịch sử.</p></section> : null}</div>;
 
   return (
-    <section className="panel data-panel">
+    <section className={`panel data-panel${mode==='player'?' pr-workspace':''}`}>
       {accountMode === "both" && viewMode === undefined ? (
         <nav className="workspace-tabs team-role-tabs" aria-label="Phạm vi đội bóng">
           <button className={mode === "player" ? "is-active" : ""} type="button" onClick={() => { changeCombinedView("player"); setSelectedTeamId(""); setError(null); }}>
@@ -493,13 +524,14 @@ export function PlayerTeamRequestsPanel({
       <div className="panel-heading">
         <div>
           <span className="eyebrow">{mode === "player" ? "HỒ SƠ CẦU THỦ" : "QUẢN LÝ THÀNH VIÊN"}</span>
-          <h2>{mode === "player" ? "Đội bóng và yêu cầu của tôi" : "Yêu cầu thành viên"}</h2>
+          <h2>{mode === "player" ? "Yêu cầu gia nhập và rời đội" : "Yêu cầu thành viên"}</h2>
+          {mode==='player'?<p>Theo dõi hồ sơ đã gửi, phản hồi và quyết định của đội trưởng tại một nơi.</p>:null}
           {accountMode === "both" ? <p className="form-help">{mode === "player" ? "Đội bạn đang là thành viên: xem đội hình và gửi yêu cầu rời đội. Quyền quản lý đội được tách riêng ở tab bên cạnh." : "Chỉ các đội bạn đang điều hành xuất hiện ở đây. Bạn có thể chỉnh sửa đội và xử lý yêu cầu gia nhập hoặc rời đội."}</p> : null}
         </div>
         <div className="button-row">{mode === "captain" && !embedded ? <button className="secondary-button" type="button" onClick={() => setManagerRequestsOpen(true)}>Yêu cầu đội bóng <span>{requests.filter((item) => item.status === "PENDING").length + leaveRequests.filter((item) => item.status === "PENDING").length}</span></button> : null}<button className="text-button" type="button" onClick={() => void load()}>Tải lại</button></div>
       </div>
 
-      {mode === "player" && !currentTeam && !hasPendingJoin ? (
+      {mode === "player" && !loading && !currentTeam && !hasPendingJoin ? (
         <>
         {!institutionId ? <div className="message-banner message-error">Tài khoản chưa có trường trong hồ sơ nên chưa thể gửi yêu cầu tham gia câu lạc bộ.</div> : null}
         <button className="secondary-button" type="button" onClick={() => setPlayerActionOpen("join")}>Tìm đội và gửi yêu cầu tham gia</button>
@@ -526,6 +558,8 @@ export function PlayerTeamRequestsPanel({
             <textarea value={joinMessage} onChange={(event) => setJoinMessage(event.target.value)} maxLength={2000} rows={3} />
           </label>
           <div className="field-wide form-actions">
+            {error?<p className="pr-inline-error" role="alert">{error}</p>:null}
+            <button className="secondary-button" type="button" disabled={submitting} onClick={()=>setPlayerActionOpen(null)}>Hủy</button>
             <button className="primary-button" disabled={submitting || !teams.length || !institutionId || !selectedTeamDetail || teamDetailLoading}>
               {submitting ? "Đang gửi…" : "Gửi yêu cầu gia nhập"}
             </button>
@@ -541,16 +575,20 @@ export function PlayerTeamRequestsPanel({
         </div>
       ) : null}
 
-      {mode === "player" && currentTeam && !pendingLeave ? (
+      {mode === "player" && !loading && currentTeam && !pendingLeave ? (
         <>
-        <button className="secondary-button" type="button" onClick={() => setPlayerActionOpen("leave")}>Gửi yêu cầu rời đội</button>
-        <Modal open={playerActionOpen === "leave"} title="Yêu cầu rời đội" description={`Đội trưởng sẽ xét duyệt yêu cầu của bạn tại ${currentTeam.name}.`} onClose={() => setPlayerActionOpen(null)}>
+        <button className="secondary-button" type="button" onClick={() => {setError(null);setPlayerActionOpen("leave");}}>Gửi yêu cầu rời đội</button>
+        <Modal open={playerActionOpen === "leave"} title="Yêu cầu rời đội" description={`Đội trưởng sẽ xét duyệt yêu cầu của bạn tại ${currentTeam.name}.`} onClose={() => {if(!submitting)setPlayerActionOpen(null);}} className="pr-detail-modal">
         <form className="form-grid" onSubmit={(event) => void handleLeave(event)}>
+          <div className="field-wide pr-context"><div><strong>{currentTeam.name}</strong><p>Bạn vẫn là thành viên trong thời gian chờ. Yêu cầu này không phải yêu cầu rút khỏi một giải đấu.</p></div></div>
           <label className="field field-wide">Lý do xin rời đội
-            <textarea value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={2000} rows={3} required />
+            <textarea value={leaveReason} onChange={(event) => setLeaveReason(event.target.value)} maxLength={2000} rows={4} required aria-invalid={Boolean(error)} placeholder="Nêu lý do để đội trưởng xem xét…"/>
+            <small className="pr-form-note">{leaveReason.length}/2000 ký tự</small>
+            {error?<span className="pr-inline-error" role="alert">{error}</span>:null}
           </label>
           <div className="field-wide form-actions">
-            <button className="text-button" disabled={submitting || !leaveReason.trim()}>Gửi yêu cầu rời đội</button>
+            <button className="secondary-button" type="button" disabled={submitting} onClick={()=>setPlayerActionOpen(null)}>Hủy</button>
+            <button className="primary-button" disabled={submitting || !leaveReason.trim()}>{submitting?'Đang gửi…':'Gửi yêu cầu rời đội'}</button>
           </div>
         </form>
         </Modal>
@@ -564,14 +602,7 @@ export function PlayerTeamRequestsPanel({
         </div>
       ) : null}
 
-      {mode === "player" ? (
-        <button className="request-history-trigger" type="button" onClick={() => setJoinHistoryOpen(true)}>
-          <span className="request-history-icon" aria-hidden="true">◷</span>
-          <span><strong>Yêu cầu gia nhập đội đã gửi</strong><small>Xem trạng thái, chi tiết hoặc cập nhật yêu cầu</small></span>
-          <span className="request-history-count">{requests.length}</span>
-          <span className="request-history-arrow" aria-hidden="true">›</span>
-        </button>
-      ) : null}
+      {mode==='player'&&!loading?playerContent:null}
 
       {mode === "player" && currentTeam ? (
         <details className="actor-members-preview">
@@ -591,30 +622,22 @@ export function PlayerTeamRequestsPanel({
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
       {loading ? <div className="loading-state">Đang tải dữ liệu…</div> : null}
 
-      {mode === "player" || embedded ? managerContent : <Modal open={managerRequestsOpen} title="Yêu cầu thành viên đội bóng" description="Xem hồ sơ và xử lý theo quyền đội trưởng." onClose={() => setManagerRequestsOpen(false)} className="team-requests-management-modal">{managerContent}</Modal>}  <Modal open={mode === "player" && joinHistoryOpen && !selectedJoinRequest && !editingJoinRequest} title="Yêu cầu gia nhập đội đã gửi" description="Theo dõi trạng thái, mở chi tiết và cập nhật yêu cầu của bạn." onClose={() => setJoinHistoryOpen(false)} className="join-request-modal">
-        {requests.length ? <div className="join-history-list">
-          {requests.map((request) => <button className="join-history-item" type="button" key={request.id} onClick={() => { setSelectedJoinRequest(request); setJoinHistoryOpen(false); }}>
-            <span className="join-history-item-main"><strong>{teamById.get(request.teamId) ?? request.teamName ?? "Đội bóng"}</strong><small>Gửi lúc {new Date(request.createdAt).toLocaleString("vi-VN")}</small></span>
-            <span className={`join-history-status join-history-status-${request.status.toLowerCase()}`}>{requestStatusLabels[request.status]}</span>
-            <span className="request-history-arrow" aria-hidden="true">›</span>
-          </button>)}
-        </div> : <div className="empty-state"><p>Bạn chưa gửi yêu cầu gia nhập đội nào.</p></div>}
-      </Modal>
+      {mode!=='player'?(embedded?managerContent:<Modal open={managerRequestsOpen} title="Yêu cầu thành viên đội bóng" description="Xem hồ sơ và xử lý theo quyền đội trưởng." onClose={() => setManagerRequestsOpen(false)} className="team-requests-management-modal">{managerContent}</Modal>):null}
 
-      {selectedJoinRequest ? <Modal open title="Chi tiết yêu cầu gia nhập" description={teamById.get(selectedJoinRequest.teamId) ?? selectedJoinRequest.teamName ?? "Đội bóng"} onClose={() => setSelectedJoinRequest(null)} className="join-request-modal">
+      {selectedJoinRequest ? <Modal open title="Chi tiết yêu cầu gia nhập" description={teamById.get(selectedJoinRequest.teamId) ?? selectedJoinRequest.teamName ?? "Đội bóng"} onClose={() => {if(!submitting)setSelectedJoinRequest(null);}} className="join-request-modal pr-detail-modal">
         <div className="join-request-detail">
           <div className="join-request-detail-heading"><span className={`join-history-status join-history-status-${selectedJoinRequest.status.toLowerCase()}`}>{requestStatusLabels[selectedJoinRequest.status]}</span><span>Gửi lúc {new Date(selectedJoinRequest.createdAt).toLocaleString("vi-VN")}</span></div>
           <h3>{selectedJoinRequest.fullName ?? "Cầu thủ"}</h3>
           <dl className="request-player-profile-facts">
             {selectedJoinRequest.studentId ? <div><dt>Mã sinh viên</dt><dd>{selectedJoinRequest.studentId}</dd></div> : null}
-            {selectedJoinRequest.birthDate ? <div><dt>Ngày sinh</dt><dd>{selectedJoinRequest.birthDate}</dd></div> : null}
+            {selectedJoinRequest.birthDate ? <div><dt>Ngày sinh</dt><dd>{requestProfileValue('birthDate',selectedJoinRequest.birthDate)}</dd></div> : null}
             {selectedJoinRequest.contactEmail ? <div><dt>Email</dt><dd>{selectedJoinRequest.contactEmail}</dd></div> : null}
-            {Object.entries(selectedJoinRequest.profileData ?? {}).filter(([, value]) => Boolean(value)).map(([key, value]) => <div key={key}><dt>{playerProfileLabels[key] ?? key}</dt><dd>{key === "heightCm" ? `${value} cm` : key === "weightKg" ? `${value} kg` : value}</dd></div>)}
+            {Object.entries(selectedJoinRequest.profileData ?? {}).filter(([, value]) => Boolean(value)).map(([key, value]) => <div key={key}><dt>{playerProfileLabels[key] ?? key}</dt><dd>{requestProfileValue(key,value)}</dd></div>)}
           </dl>
           {selectedJoinRequest.message ? <div className="join-request-message"><strong>Lời nhắn</strong><p>{selectedJoinRequest.message}</p></div> : null}
-          {selectedJoinRequest.reviewedBy ? <p className="join-request-review">Người xử lý: {selectedJoinRequest.reviewedBy}{selectedJoinRequest.respondedAt ? ` · ${new Date(selectedJoinRequest.respondedAt).toLocaleString("vi-VN")}` : ""}</p> : null}
-          {selectedJoinRequest.decisionReason ? <div className="join-request-message"><strong>Lý do xử lý</strong><p>{selectedJoinRequest.decisionReason}</p></div> : null}
-          <div className="button-row join-request-detail-actions"><button className="text-button" type="button" onClick={() => { setSelectedJoinRequest(null); setJoinHistoryOpen(true); }}>Quay lại danh sách</button>{selectedJoinRequest.status === "PENDING" || selectedJoinRequest.status === "REJECTED" ? <button className="secondary-button" type="button" onClick={() => { setApplicantName(selectedJoinRequest.fullName ?? fullName); setApplicantStudentId(selectedJoinRequest.studentId ?? studentId); setJoinMessage(selectedJoinRequest.message ?? ""); setEditingJoinRequest(selectedJoinRequest); setSelectedJoinRequest(null); }}>Chỉnh sửa và gửi lại</button> : null}{selectedJoinRequest.status === "PENDING" ? <button className="text-button" type="button" disabled={submitting} onClick={() => { void handleWithdraw(selectedJoinRequest.id); setSelectedJoinRequest(null); }}>Thu hồi yêu cầu</button> : null}</div>
+          <div className="pr-detail"><section><h3>Các mốc đã ghi nhận</h3><RequestTimeline events={[{label:'Đã gửi yêu cầu gia nhập',at:selectedJoinRequest.createdAt},...(selectedJoinRequest.status==='PENDING'?[{label:'Chờ đội trưởng xem xét',description:'Bạn chưa trở thành thành viên cho đến khi yêu cầu được chấp thuận.'}]:[{label:requestStatusLabels[selectedJoinRequest.status],at:selectedJoinRequest.respondedAt,description:selectedJoinRequest.decisionReason}])]}/></section></div>
+          {error?<p className="pr-inline-error" role="alert">{error}</p>:null}
+          <div className="button-row join-request-detail-actions"><button className="text-button" type="button" disabled={submitting} onClick={() => setSelectedJoinRequest(null)}>Đóng</button>{selectedJoinRequest.status === "PENDING" || selectedJoinRequest.status === "REJECTED" ? <button className="secondary-button" type="button" disabled={submitting} onClick={() => { setApplicantName(selectedJoinRequest.fullName ?? fullName); setApplicantStudentId(selectedJoinRequest.studentId ?? studentId); setJoinMessage(selectedJoinRequest.message ?? ""); setEditingJoinRequest(selectedJoinRequest); setSelectedJoinRequest(null); }}>Chỉnh sửa và gửi lại</button> : null}{selectedJoinRequest.status === "PENDING" ? <button className="text-button" type="button" disabled={submitting} onClick={() => void handleWithdraw(selectedJoinRequest.id)}>Thu hồi yêu cầu</button> : null}</div>
         </div>
       </Modal> : null}
 
@@ -624,10 +647,14 @@ export function PlayerTeamRequestsPanel({
           <label className="field">Họ và tên<input value={applicantName} onChange={(event) => setApplicantName(event.target.value)} maxLength={255} required /></label>
           <label className="field">Mã sinh viên<input value={applicantStudentId} onChange={(event) => setApplicantStudentId(event.target.value)} maxLength={100} /></label>
           <label className="field field-wide">Lời nhắn<textarea value={joinMessage} onChange={(event) => setJoinMessage(event.target.value)} maxLength={2000} rows={4} /></label>
+          {error?<p className="field-wide pr-inline-error" role="alert">{error}</p>:null}
           <div className="field-wide form-actions"><button className="secondary-button" type="button" onClick={() => setEditingJoinRequest(null)}>Hủy</button><button className="primary-button" disabled={submitting || !applicantName.trim()}>{submitting ? "Đang gửi…" : "Lưu và gửi lại"}</button></div>
         </form>
       </Modal>
 
+      <Modal open={Boolean(selectedLeaveRequest)} title="Chi tiết yêu cầu rời đội" description={selectedLeaveRequest?.teamName} onClose={()=>{if(!submitting)setSelectedLeaveId('');}} className="pr-detail-modal">
+        {selectedLeaveRequest?<div className="pr-detail"><RequestStatus status={selectedLeaveRequest.status}>{leaveStatusLabels[selectedLeaveRequest.status]}</RequestStatus><dl><div><dt>Đội bóng</dt><dd>{selectedLeaveRequest.teamName}</dd></div><div><dt>Cầu thủ</dt><dd>{selectedLeaveRequest.playerName}</dd></div><div><dt>Ngày gửi</dt><dd>{requestDate(selectedLeaveRequest.requestedAt)}</dd></div><div><dt>Nơi xử lý</dt><dd>Đội trưởng của đội</dd></div></dl><section><h3>Lý do xin rời đội</h3><p>{selectedLeaveRequest.reason}</p></section><section><h3>Các mốc đã ghi nhận</h3><RequestTimeline events={[{label:'Đã gửi yêu cầu',at:selectedLeaveRequest.requestedAt},...(selectedLeaveRequest.status==='PENDING'?[{label:'Chờ đội trưởng xử lý',description:selectedLeaveRequest.overdue?'Yêu cầu đã chờ quá 3 ngày. Bạn có thể liên hệ đội trưởng để được hỗ trợ.':'Bạn vẫn là thành viên cho đến khi được chấp thuận rời đội.'}]:[{label:leaveStatusLabels[selectedLeaveRequest.status],at:selectedLeaveRequest.reviewedAt,description:selectedLeaveRequest.decisionReason??'Không có ghi chú quyết định được lưu.'}])]}/></section>{error?<p className="pr-inline-error" role="alert">{error}</p>:null}<div className="form-actions"><button type="button" className="secondary-button" disabled={submitting} onClick={()=>setSelectedLeaveId('')}>Đóng</button>{selectedLeaveRequest.status==='PENDING'?<button type="button" className="text-button" disabled={submitting} onClick={()=>void handleWithdraw(selectedLeaveRequest.id,true)}>Thu hồi yêu cầu</button>:null}</div></div>:null}
+      </Modal>
       <Modal open={teamPreviewOpen && Boolean(selectedTeamDetail)} title="Hồ sơ câu lạc bộ" description="Thông tin công khai trước khi bạn gửi yêu cầu gia nhập." onClose={() => setTeamPreviewOpen(false)} className="club-preview-modal">
         {selectedTeamDetail ? <div className="public-team-detail club-preview-detail">
           <div className="public-team-summary">

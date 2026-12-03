@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import {ProfileLink} from './ProfileLink';
+import {TournamentStatisticsPanel} from './TournamentStatisticsPanel';
 import {
   getDrawManagement,
   getManagedTournamentFixtures,
@@ -277,7 +279,7 @@ export function TournamentWrapUpStep({
       <section className={`tournament-awards${championId ? " has-champion" : ""}`}>
         <div className="tournament-awards-main">
           <div className="tournament-awards-cup" aria-hidden="true">🏆</div>
-          <div className="tournament-awards-copy"><span>{championId ? "ĐỘI VÔ ĐỊCH" : "CHƯA XÁC ĐỊNH NHÀ VÔ ĐỊCH"}</span><h3>{championTeam?.name ?? (championId ? `Đội ${championId.slice(0, 8)}` : "Giải đấu đang chờ kết quả chính thức")}</h3><p>{championTeam?.institutionName ?? (tournament.status === "COMPLETED" ? "Theo kết quả được xác lập trong hệ thống" : "Chưa đủ căn cứ để công bố đội vô địch")}</p><strong>{tournament.name}</strong></div>
+          <div className="tournament-awards-copy"><span>{championId ? "ĐỘI VÔ ĐỊCH" : "CHƯA XÁC ĐỊNH NHÀ VÔ ĐỊCH"}</span><h3><ProfileLink kind="teams" id={championId}>{championTeam?.name ?? (championId ? `Đội ${championId.slice(0, 8)}` : "Giải đấu đang chờ kết quả chính thức")}</ProfileLink></h3><p>{championTeam?.institutionName ?? (tournament.status === "COMPLETED" ? "Theo kết quả được xác lập trong hệ thống" : "Chưa đủ căn cứ để công bố đội vô địch")}</p><strong>{tournament.name}</strong></div>
           {championTeam?.logoUrl ? <img className="tournament-awards-logo" src={championTeam.logoUrl} alt={`Logo ${championTeam.name}`} /> : null}
           <div className="tournament-champion-record">
             <article><strong>{championRecord?.played ?? "—"}</strong><span>Trận đã đấu</span></article>
@@ -290,7 +292,7 @@ export function TournamentWrapUpStep({
             const team = award.teamId ? teamById.get(award.teamId) : undefined;
             const exists = award.rank === "HẠNG BA" ? isRoundRobin || Boolean(thirdPlaceSlot) : true;
             if (!exists) return null;
-            return <article key={award.rank} className={!team ? "is-pending" : ""}><span>{award.icon} {award.rank}</span><strong>{team?.name ?? (award.rank === "HẠNG BA" && !isRoundRobin ? thirdPlaceSlot ? "Chờ kết quả trận tranh hạng ba" : "Không tổ chức tranh hạng ba" : "Chưa xác định")}</strong><small>{team?.institutionName ?? ""}</small></article>;
+            return <article key={award.rank} className={!team ? "is-pending" : ""}><span>{award.icon} {award.rank}</span><strong><ProfileLink kind="teams" id={award.teamId}>{team?.name ?? (award.rank === "HẠNG BA" && !isRoundRobin ? thirdPlaceSlot ? "Chờ kết quả trận tranh hạng ba" : "Không tổ chức tranh hạng ba" : "Chưa xác định")}</ProfileLink></strong><small>{team?.institutionName ?? ""}</small></article>;
           })}
         </div>
       </section>
@@ -318,6 +320,7 @@ export function TournamentWrapUpStep({
         return <li key={match.id}><span>{roundLabel}</span><strong>{match.homeTeam?.name ?? "Chưa xác định"} <b>{formatResult(match)}</b> {match.awayTeam?.name ?? "Chưa xác định"}</strong><small>{match.venue ?? "Chưa cập nhật sân"}{match.matchDate ? ` · ${new Date(match.matchDate).toLocaleString("vi-VN")}` : ""}</small></li>;
       })}</ol></section> : null}
 
+      <TournamentStatisticsPanel tournamentId={tournament.id} awardsOnly/>
       <section className="tournament-summary-section tournament-completion-section"><div className="tournament-summary-section-heading"><div><span className="eyebrow">ĐIỀU KIỆN HOÀN TẤT</span><h3>Kiểm tra trước khi kết thúc giải</h3><p>Điều kiện hoàn tất và quyền kết thúc vẫn do quy trình hiện có ở backend quyết định.</p></div><span className={`tournament-wrap-up-status${tournament.status === "COMPLETED" ? " is-complete" : workspace.canComplete ? " is-ready" : ""}`}>{tournament.status === "COMPLETED" ? "Đã kết thúc" : workspace.canComplete ? "Đủ điều kiện" : "Còn thiếu điều kiện"}</span></div>
         <ul className="tournament-completion-checks">{completionChecks.map((check) => <li className={check.done ? "is-done" : "is-pending"} key={check.label}><span aria-hidden="true">{check.done ? "✓" : "!"}</span>{check.label}</li>)}</ul>
         {workspace.blockers.length ? <div className="tournament-blocker-list"><h4>Cần xử lý trước khi hoàn tất</h4>{workspace.blockers.map((blocker, index) => <article key={`${blocker.code}-${blocker.matchId ?? index}`}><p>{blocker.message}</p><button type="button" className="text-button" onClick={() => onGoToStep(7)}>Mở Bước 7 để xử lý →</button></article>)}</div> : null}

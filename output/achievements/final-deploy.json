@@ -1,0 +1,11 @@
+{
+  "deployed": true,
+  "verifiedAt": "2026-12-03T12:11:49.904Z",
+  "targets": [
+    "organization-service",
+    "web-client"
+  ],
+  "otherContainersUnchanged": true,
+  "allEnvironmentsUnchanged": true,
+  "noMigrationsOrSeeds": true
+}

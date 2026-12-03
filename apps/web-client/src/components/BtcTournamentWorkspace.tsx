@@ -1,5 +1,5 @@
 import { TournamentDemoTimeButton } from "./TournamentDemoTimeButton";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getTournament,
   getTournaments,
@@ -191,6 +191,10 @@ export function BtcTournamentWorkspace({
   const [selectedCurrentId, setSelectedCurrentId] = useState("");
   const [selectedManagedId, setSelectedManagedId] = useState("");
   const [manageTournamentId, setManageTournamentId] = useState(() => new URLSearchParams(window.location.search).get("manageTournament") ?? "");
+  const managedContext = useRef(manageTournamentId);
+  managedContext.current = manageTournamentId;
+  const workflowLoadSequence = useRef(0);
+  const assignmentPublicationTarget = useRef("");
   const [managedSummaries, setManagedSummaries] = useState<Record<string, { registrationCount: number; currentStep: number }>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
@@ -330,6 +334,8 @@ export function BtcTournamentWorkspace({
   useEffect(() => {
     if (!manageTournamentId || !managedTournament) return;
     let active = true;
+    const sequence = ++workflowLoadSequence.current;
+    const isCurrent = () => active && sequence === workflowLoadSequence.current && managedContext.current === manageTournamentId;
     // Refresh progress in place for the same tournament. Unmounting an already
     // loaded step would discard its selected match, tab and in-progress form.
     setWorkflowLoadedTournamentId((loadedId) => loadedId === manageTournamentId ? loadedId : "");
@@ -337,7 +343,7 @@ export function BtcTournamentWorkspace({
     setManagedError(null);
     Promise.all([getTournamentWorkflowState(manageTournamentId), getCompletedWorkflowSteps(managedTournament)])
       .then(async ([{ workflow }, completion]) => {
-        if (!active) return;
+        if (!isCurrent()) return;
         const workflowCompletion = [...completion.completed];
           const prerequisiteMaximum = !workflowCompletion[2] ? 3 : !workflowCompletion[3] ? 4 : workflowCompletion[6] ? 8 : completion.operationReadiness.canOpenOperations ? 7 : !workflowCompletion[4] ? 5 : 6;
         const maxUnlocked = Math.min(maximumStepForStatus(managedTournament.status), prerequisiteMaximum);
@@ -350,6 +356,9 @@ export function BtcTournamentWorkspace({
           pendingApprovalReviews: completion.pendingApprovalReviewCount,
         });
         setMaxUnlockedStep(maxUnlocked);
+        // A successful publication owns navigation until its fresh readiness
+        // and workflow write finish. A notification refresh must not undo it.
+        if (assignmentPublicationTarget.current === manageTournamentId) return;
         let nextStep = visibleWorkflowStep(workflow.currentStep);
         // Step 3 used to be a standalone roster-lock screen. Roster lock now
         // lives inside registration review (step 2), so normalize saved state.
@@ -359,11 +368,12 @@ export function BtcTournamentWorkspace({
         const selectedStep = Math.min(nextStep, maxUnlocked);
         const selectedApiStep = apiWorkflowStepForVisibleStep(selectedStep);
         if (selectedApiStep > workflow.currentStep) await updateTournamentWorkflowStep(manageTournamentId, selectedApiStep);
+        if (!isCurrent()) return;
         setCurrentStep(selectedStep);
         setWorkflowLoadedTournamentId(manageTournamentId);
       })
-      .catch((error: unknown) => { if (active) setManagedError(error instanceof Error ? error.message : "Không tải được tiến độ quy trình."); })
-      .finally(() => { if (active) setWorkflowLoading(false); });
+      .catch((error: unknown) => { if (isCurrent()) setManagedError(error instanceof Error ? error.message : "Không tải được tiến độ quy trình."); })
+      .finally(() => { if (isCurrent()) setWorkflowLoading(false); });
     return () => { active = false; };
   }, [manageTournamentId, managedTournament?.status, workflowRevision]);
 
@@ -376,10 +386,41 @@ export function BtcTournamentWorkspace({
     onNotice(message);
     if (!manageTournamentId) return;
     void getTournamentOperationReadiness(manageTournamentId).then(({ readiness }) => {
+      if (managedContext.current !== manageTournamentId) return;
       setOperationReadiness(readiness);
       setCompletedSteps(current => current.map((value, index) => index === 5 ? readiness.allAssignmentsPublished : value));
       setMaxUnlockedStep(current => readiness.canOpenOperations ? Math.max(current, 7) : Math.min(current, 6));
-    }).catch(error => setManagedError(error instanceof Error ? error.message : "Không tải được trạng thái phân công."));
+    }).catch(error => { if (managedContext.current === manageTournamentId) setManagedError(error instanceof Error ? error.message : "Không tải được trạng thái phân công."); });
+  }
+
+  async function assignmentsPublished() {
+    if (!manageTournamentId) return;
+    ++workflowLoadSequence.current;
+    assignmentPublicationTarget.current = manageTournamentId;
+    const isCurrent = () => assignmentPublicationTarget.current === manageTournamentId && managedContext.current === manageTournamentId;
+    setWorkflowLoading(true);
+    setManagedError(null);
+    onNotice("Đã công bố phân công trọng tài. Đang cập nhật tiến độ giải.");
+    try {
+      const { readiness } = await getTournamentOperationReadiness(manageTournamentId);
+      if (!isCurrent()) return;
+      setOperationReadiness(readiness);
+      setCompletedSteps(current => current.map((value, index) => index === 5 ? readiness.allAssignmentsPublished : value));
+      setMaxUnlockedStep(current => readiness.canOpenOperations ? Math.max(current, 7) : Math.min(current, 6));
+      if (readiness.canOpenOperations) {
+        await updateTournamentWorkflowStep(manageTournamentId, apiWorkflowStepForVisibleStep(7));
+        if (!isCurrent()) return;
+        setCurrentStep(7);
+      }
+      // Reconcile every workflow indicator from the persisted server state.
+      assignmentPublicationTarget.current = "";
+      setWorkflowRevision(revision => revision + 1);
+    } catch (error) {
+      if (isCurrent()) setManagedError(`Phân công đã công bố, nhưng chưa cập nhật được tiến độ: ${error instanceof Error ? error.message : "Vui lòng tải lại tiến độ giải."}`);
+    } finally {
+      if (managedContext.current === manageTournamentId) setWorkflowLoading(false);
+      if (assignmentPublicationTarget.current === manageTournamentId) assignmentPublicationTarget.current = "";
+    }
   }
 
   async function changeTournamentStatus(status: string) {
@@ -528,7 +569,7 @@ export function BtcTournamentWorkspace({
           {currentStep === 3 ? <DrawWorkflowPanel key={`step3-${managedTournament.id}`} tournaments={[managedTournament]} onNotice={noticeAndRefreshWorkflow} onContinue={() => void selectWorkflowStep(4)} onLivePublished={openFixturesAfterLiveDraw} /> : null}
           {currentStep === 4 ? <FixtureDiagramPanel key={`step4-${managedTournament.id}`} tournaments={currentManaged} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onContinue={advanceToSchedulingStep} onOpenPublicView={() => onOpenSection(managedTournament.id, "matches")} /> : null}
           {currentStep === 5 ? <OfficialScheduleWorkspace key={`step5-official-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} competitionFormat={managedTournament.competitionFormat ?? "ROUND_ROBIN"} footballFormat={managedTournament.footballFormat ?? 7} startDate={managedTournament.startDate} endDate={managedTournament.endDate} regulation={managedTournament.rules ?? null} teamNames={teamNames} onNotice={onNotice} onPublished={markSchedulePublished} /> : null}
-          {currentStep === 6 ? <Step6RefereeWorkspace key={`step6-referees-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} onNotice={noticeAndRefreshAssignments} onGoToSchedule={() => setCurrentStep(5)} /> : null}
+          {currentStep === 6 ? <Step6RefereeWorkspace key={`step6-referees-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} onNotice={noticeAndRefreshAssignments} onPublished={assignmentsPublished} onGoToSchedule={() => setCurrentStep(5)} /> : null}
         {currentStep === 7 ? <MatchAdministrationWorkspace key={`step7-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onTournamentStart={()=>changeTournamentStatus("IN_PROGRESS")} /> : null}
         {currentStep === 8 ? <TournamentWrapUpStep tournament={managedTournament} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} onGoToStep={(step) => void selectWorkflowStep(step)} /> : null}
         </> : null}

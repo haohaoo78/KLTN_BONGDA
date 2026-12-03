@@ -83,6 +83,10 @@ test('clock-time migration is additive, versioned and protects one open interval
  const fs=require('node:fs'),source=fs.readFileSync(require('node:path').join(__dirname,'../src/db/matchClockInterruptionMigration.ts'),'utf8');
  assert.match(source,/version=2009/);assert.match(source,/BEGIN/);assert.match(source,/match_clock_interruptions/);assert.match(source,/match_clock_periods/);assert.match(source,/CREATE UNIQUE INDEX match_clock_one_open_interruption/);assert.match(source,/added_time_declared_at/);assert.doesNotMatch(source,/DROP\s+(TABLE|COLUMN)/i);
 });
+test('completed old clock periods are backfilled only from their immutable start/end action history',()=>{
+ const fs=require('node:fs'),source=fs.readFileSync(require('node:path').join(__dirname,'../src/db/matchClockHistoryBackfillMigration.ts'),'utf8');
+ assert.match(source,/version=2010/);assert.match(source,/START_MATCH','START_NEXT_PERIOD','START_EXTRA_TIME/);assert.match(source,/action='END_PERIOD'/);assert.match(source,/ON CONFLICT\(match_id,phase\) DO NOTHING/);assert.doesNotMatch(source,/UPDATE\s+(matches|match_clock_states|match_events)/i);
+});
 test('temporary suspension and administrative interruption cannot be treated as ordinary pause',()=>{
  assert.throws(()=>assertClockTimingAction(input({interruption:'PLAY_SUSPENDED'})),{code:'MATCH_PLAY_SUSPENDED'});
  assert.doesNotThrow(()=>assertClockTimingAction(input({action:'RESUME',interruption:'PLAY_SUSPENDED'})));

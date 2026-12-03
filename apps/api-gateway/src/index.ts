@@ -53,6 +53,7 @@ function resolveTarget(req: IncomingMessage): string {
 
   if (rest.startsWith("/auth")) return config.authServiceUrl;
   if (rest.startsWith("/users")) return config.authServiceUrl;
+  if (/^\/public\/(?:players|teams)\/[^/]+\/achievements\/?$/.test(rest)) return config.matchServiceUrl;
   if (rest.startsWith("/public/teams")) return config.organizationServiceUrl;
   if (rest.startsWith("/notifications")) return config.notificationServiceUrl;
   if (rest.startsWith("/my/tournaments")) return config.tournamentServiceUrl;

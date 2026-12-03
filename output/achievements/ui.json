@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "at": "2026-12-03T12:47:39.201Z",
+  "checks": [
+    "Guest: lineup player -> profile -> achievements -> tournament filter -> match history",
+    "Team standings/recap -> shared team profile",
+    "Tournament statistics -> scorer profile",
+    "390px: no page-level horizontal overflow",
+    "Player: My account -> own achievements",
+    "Captain: My teams -> team achievements"
+  ],
+  "accounts": [
+    {
+      "key": "t01.player08",
+      "email": "sancodemo.t01.player08@gmail.com"
+    },
+    {
+      "key": "t01.captain",
+      "email": "sancodemo.t01.captain@gmail.com"
+    },
+    {
+      "key": "btc",
+      "email": "sancodemo.btc@gmail.com"
+    },
+    {
+      "key": "referee04",
+      "email": "sancodemo.referee04@gmail.com"
+    }
+  ],
+  "firstPlayer": "Nguyễn Minh An",
+  "noBusinessMutations": true
+}

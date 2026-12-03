@@ -3,6 +3,7 @@ import { schemaSql } from "./schema";
 import { matchOperationRulesSql } from "./matchOperationRulesMigration";
 import { matchOperationRulesBaseSql } from "./matchOperationRulesBaseMigration";
 import { tournamentDemoTimeSql } from "./tournamentDemoTimeMigration";
+import { liveDrawRegulationSnapshotSql } from './liveDrawRegulationSnapshotMigration';
 
 export async function runMigrations(): Promise<void> {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -615,6 +616,7 @@ export async function runMigrations(): Promise<void> {
       { version: 26, name: "versioned-match-operation-rules", sql: matchOperationRulesSql },
       { version: 27, name: "audited-legacy-match-regulation-basis", sql: matchOperationRulesBaseSql },
       { version: 28, name: "development-tournament-scoped-time", sql: tournamentDemoTimeSql },
+      { version: 29, name: "recover-live-draw-published-regulation-snapshots", sql: liveDrawRegulationSnapshotSql },
     ];
     const client = await pool.connect();
     try {

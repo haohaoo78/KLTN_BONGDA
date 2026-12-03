@@ -19,6 +19,7 @@ test("live draw schedule, concurrent/idempotent picks and final publication are 
       [tournamentId, actorId],
     );
     await pool.query("INSERT INTO tournament_rules (tournament_id,published_version,published_at,published_by) VALUES ($1,1,NOW(),$2)", [tournamentId, actorId]);
+    await pool.query("INSERT INTO regulation_versions(tournament_id,version,title,content,created_by) VALUES($1,1,'Rules','Official rules',$2)",[tournamentId,actorId]);
     for (const teamId of teamIds) {
       await pool.query(
         `INSERT INTO tournament_registration_reservations (registration_id,tournament_id,team_id,institution_id,status,persisted_in_organization)
@@ -57,6 +58,9 @@ test("live draw schedule, concurrent/idempotent picks and final publication are 
     const final = simultaneous.find((result) => result.status === "fulfilled").value;
     assert.equal(final.state.status, "FINALIZED");
     assert.equal(final.draw.status, "PUBLISHED");
+    assert.equal(final.draw.config.fixtureRegulationSnapshot.regulationVersion,1);
+    assert.equal(final.draw.config.fixtureRegulationSnapshot.competitionFormat,'ROUND_ROBIN');
+    assert.equal(final.draw.config.fixtureRegulationSnapshot.rules.publishedVersion,1);
     assert.equal(final.draw.groups.reduce((sum, item) => sum + item.assignments.length, 0), 2);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM tournament_live_draw_picks WHERE session_id=$1", [sessionId])).rows[0].count, 2);
     assert.equal((await pool.query("SELECT count(*)::int AS count FROM tournament_live_draw_events WHERE session_id=$1 AND event_type='PUBLISHED'", [sessionId])).rows[0].count, 1);

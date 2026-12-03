@@ -1,4 +1,5 @@
 import { Router, type Router as ExpressRouter } from "express";
+import {publicCareerSource,getSportingIdentities,ownSportProfile} from '../controllers/publicCareerController';
 import { matchRosterController } from "../controllers/matchRosterController";
 import { teamController } from "../controllers/teamController";
 import { institutionController } from "../controllers/institutionController";
@@ -17,6 +18,8 @@ router.get("/health", (_req, res) => {
 router.get("/institutions", institutionController.listInstitutions);
 router.get("/public/teams", requireTrustedGateway, teamController.listPublicTeams);
 router.get("/public/teams/:id", requireTrustedGateway, teamController.getPublicTeamById);
+router.get('/internal/:kind(players|teams)/:id/career',requireTrustedGateway,publicCareerSource);
+router.post('/internal/sporting-identities',requireTrustedGateway,getSportingIdentities);
 router.get(
   "/internal/registration-counts",
   requireTrustedGateway,
@@ -67,6 +70,7 @@ router.post(
   teamController.verifyActiveTeamPlayers,
 );
 router.use(requireGatewayUser);
+router.get('/players/my-sport-profile',ownSportProfile);
 
 router.get("/institutions/manage", requireRole("ADMIN"), institutionController.listManagedInstitutions);
 router.get("/institutions/:id/history", requireRole("ADMIN"), institutionController.listInstitutionHistory);

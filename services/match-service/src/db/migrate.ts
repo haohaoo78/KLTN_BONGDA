@@ -29,6 +29,7 @@ import { applyMatchCaseSupplementMigration } from "./matchCaseSupplementMigratio
 import { applyMatchCorrectionProposalMigration } from './matchCorrectionProposalMigration';
 import { applyMatchCorrectionDeliveryMigration } from './matchCorrectionDeliveryMigration';
 import { applyMatchClockInterruptionMigration } from './matchClockInterruptionMigration';
+import { applyMatchClockHistoryBackfillMigration } from './matchClockHistoryBackfillMigration';
 
 async function applyBaselineMigration(
   databaseUrl: string,
@@ -120,6 +121,7 @@ export async function runMigrations(): Promise<void> {
   await applyMatchCorrectionProposalMigration(matchDatabaseUrl);
   await applyMatchCorrectionDeliveryMigration(matchDatabaseUrl);
   await applyMatchClockInterruptionMigration(matchDatabaseUrl);
+  await applyMatchClockHistoryBackfillMigration(matchDatabaseUrl);
   await applyBaselineMigration(schedulingDatabaseUrl, schedulingSchemaSql, "scheduling");
   await applySchedulingRefereeCrewMigration(schedulingDatabaseUrl);
   await applyScheduleChangeHistoryMigration(schedulingDatabaseUrl);

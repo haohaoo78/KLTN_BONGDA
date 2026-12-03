@@ -1,0 +1,22 @@
+import {useCallback,useEffect,useState} from 'react';
+import {getOfficialTournamentStatistics,type OfficialTournamentStatistics} from '../api/competition';
+import {NOTIFICATION_REALTIME_EVENT} from '../api/client';
+import {useMatchFeedInvalidation} from '../hooks/useMatchFeedInvalidation';
+import {ProfileLink} from './ProfileLink';
+import './sport-achievements.css';
+export function TournamentStatisticsPanel({tournamentId,awardsOnly=false}:{tournamentId:string;awardsOnly?:boolean}){
+ const [data,setData]=useState<OfficialTournamentStatistics|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0),[tab,setTab]=useState('scorers');
+ const refresh=useCallback(()=>setRevision(v=>v+1),[]);useMatchFeedInvalidation(refresh);
+ useEffect(()=>{window.addEventListener(NOTIFICATION_REALTIME_EVENT,refresh);return()=>window.removeEventListener(NOTIFICATION_REALTIME_EVENT,refresh)},[refresh]);
+ useEffect(()=>{let current=true;setLoading(true);setError('');getOfficialTournamentStatistics(tournamentId).then(r=>{if(current)setData(r.statistics)}).catch(e=>{if(current){setData(null);setError(e.code==='PUBLISHED_DRAW_REQUIRED'?'Chưa có dữ liệu thi đấu chính thức để thống kê.':e.message)}}).finally(()=>{if(current)setLoading(false)});return()=>{current=false}},[tournamentId,revision]);
+ if(awardsOnly)return <section><h3>Danh hiệu cá nhân</h3><p>{data?.awardsStatus??'Chưa có danh hiệu cá nhân được ban hành trong hệ thống.'}</p></section>;
+ const players=[...(data?.players??[])].sort((a,b)=>tab==='cards'?(b.yellowCards+b.directRedCards+b.secondYellowCards)-(a.yellowCards+a.directRedCards+a.secondYellowCards):b.goals-a.goals||(a.fullName??'').localeCompare(b.fullName??'','vi'));
+ return <section className="sport-tournament-statistics" aria-label="Thống kê giải đấu"><h3>Thống kê từ kết quả chính thức</h3><p>{data?.officialMatchCount??0} trận được công nhận. Không cộng luân lưu hoặc tỷ số hành chính vào bàn thắng cá nhân.</p><nav>{[['players','Cầu thủ'],['teams','Đội bóng'],['scorers','Vua phá lưới'],['cards','Thẻ phạt']].map(([key,label])=><button type="button" className="button button-secondary" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+  {loading?<p role="status">Đang tải thống kê…</p>:error?<p role="alert">{error}</p>:data?<>
+   {data.goalReconciliationMatchIds.length||data.appearanceUnknownMatchIds.length?<p className="message-banner message-info">Một số trận chưa đủ dữ liệu cá nhân hoặc đang đối soát bàn thắng. Bảng chỉ cộng phần đã xác minh.</p>:null}
+   {tab==='scorers'?<p>Xếp hạng ghi bàn hiện tại, cầu thủ đồng số bàn được xếp đồng hạng. Bảng này không tự động trao danh hiệu.</p>:null}
+   {tab==='teams'?(data.teams?.length?<div className="sport-table-scroll"><table className="sport-table"><thead><tr><th>Đội bóng</th><th>Tr</th><th>T</th><th>H</th><th>B</th><th>BT</th><th>BB</th><th>HS</th><th>Tỷ lệ thắng</th></tr></thead><tbody>{data.teams.map(t=><tr key={t.teamId}><td><ProfileLink kind="teams" id={t.teamId}>{t.name??'Đội bóng'}</ProfileLink></td><td>{t.played}</td><td>{t.won}</td><td>{t.drawn}</td><td>{t.lost}</td><td>{t.goalsFor}</td><td>{t.goalsAgainst}</td><td>{t.goalDifference}</td><td>{t.winRate}%</td></tr>)}</tbody></table></div>:<p>Chưa có kết quả chính thức.</p>):players.filter(p=>tab!=='scorers'||p.goals>0).length?<div className="sport-table-scroll"><table className="sport-table"><thead><tr><th>Hạng</th><th>Cầu thủ</th><th>Đội</th><th>Trận</th><th>Đá chính</th><th>Vào sân từ dự bị</th><th>Bàn thắng</th><th>Vàng</th><th>Đỏ / truất quyền</th></tr></thead><tbody>{players.filter(p=>tab!=='scorers'||p.goals>0).map((p,index)=><tr key={`${p.teamId}:${p.playerId}`}><td>{tab==='scorers'?players.findIndex(row=>row.goals===p.goals)+1:index+1}</td><td><ProfileLink kind="players" id={p.playerId}>{p.fullName??'Chưa cập nhật tên'}</ProfileLink></td><td><ProfileLink kind="teams" id={p.teamId}>{data.teams?.find(t=>t.teamId===p.teamId)?.name??'Đội bóng'}</ProfileLink></td><td>{p.appearances}</td><td>{p.starts??'—'}</td><td>{p.substituteAppearances??'—'}</td><td>{p.goals}</td><td>{p.yellowCards}</td><td>{p.directRedCards+p.secondYellowCards}</td></tr>)}</tbody></table></div>:<p className="sport-empty">Chưa có dữ liệu cầu thủ phù hợp.</p>}
+   <p className="sport-source-note">Kiến tạo chưa được hệ thống thu thập. Hai thẻ vàng dẫn đến truất quyền được phân biệt với thẻ đỏ trực tiếp.</p>
+  </>:null}
+ </section>;
+}
