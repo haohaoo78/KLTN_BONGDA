@@ -3,7 +3,10 @@
 .rf-check-progress>div{padding:8px 10px;background:#fafbfc;display:flex;align-items:center;gap:7px}
 .rf-check-progress dd{margin:0;font-size:17px;font-weight:750;color:#202a34}
 .rf-check-progress dt{font-size:11px;line-height:1.35;color:#65717e}
-.rf-check-meter{display:block;width:100%;height:4px;margin-bottom:12px;accent-color:#ff5000;border:0}
+.rf-check-meter{display:block;width:100%;height:4px;margin-bottom:12px;accent-color:#ff5000;border:0;appearance:none;background:#f0f2f5;border-radius:3px;overflow:hidden}
+.rf-check-meter::-webkit-progress-bar{background:#f0f2f5}
+.rf-check-meter::-webkit-progress-value{background:#ff5000}
+.rf-check-meter::-moz-progress-bar{background:#ff5000}
 .rf-check-group{border-top:1px solid #e9edf1;margin:0}
 .rf-check-group>summary{cursor:pointer;padding:10px 0;font-weight:700;font-size:13px;list-style-position:inside;display:flex;align-items:center;gap:8px;color:#334155}
 .rf-check-group>summary:before{content:'▸';color:#84909e}
@@ -47,5 +50,30 @@
 .squad-request-players li span,.squad-request-players li small{color:#697380}
 .squad-needs-adjustment{background:#fff7ef}
 .squad-field-request{display:block;margin-top:4px;color:#ac471c;font-size:11px;white-space:normal;line-height:1.4}
+.rf-clock-state{display:block;margin:4px 0;color:#f4f4f4;font-size:12px;font-weight:650;line-height:1.45}
+.rf-clock-state.is-overrun{color:#ff7777}
+.rf-live-interruption{display:block!important;color:#ffc078!important;font-variant-numeric:tabular-nums}
+.rf-operation-scoreboard.is-overrun{border-color:#e84d4d}.rf-operation-scoreboard.is-overrun .rf-score-center>time{color:#ff7777}
+.rf-added-time-card{padding:16px 18px}
+.rf-added-time-card>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid #e9edf1}
+.rf-added-time-card>header h3{margin:0;font-size:15px}
+.rf-added-time-card>header>span{font-size:11px}
+.rf-added-published{color:#267a48}.rf-added-unpublished{color:#b25420}
+.rf-added-time-card>dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin:12px 0;background:#e8ebef;border:1px solid #e8ebef}
+.rf-added-time-card>dl>div{padding:9px 11px;background:#fafbfc}
+.rf-added-time-card dt{font-size:10px;color:#707b87}.rf-added-time-card dd{margin:3px 0 0;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.rf-added-time-controls{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding-top:10px}
+.rf-added-time-controls .rf-field{flex:0 0 240px;margin:0}
+.rf-added-time-controls .rf-field>div{display:grid;grid-template-columns:36px minmax(70px,100px) 36px;gap:5px;align-items:center}
+.rf-added-time-controls input{min-height:38px;text-align:center;font-size:19px;font-variant-numeric:tabular-nums}
+.rf-added-time-controls p{margin:0 0 8px;color:#717b86;font-size:11px;flex:1 1 230px}
+.rf-added-time-card details{padding-top:12px}
+.rf-added-time-card details>ul{padding:0;margin:8px 0 0;list-style:none}
+.rf-added-time-card details li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;border-top:1px solid #edf0f3;font-size:12px}
+.rf-added-time-card details li time{font-variant-numeric:tabular-nums;font-weight:700}.rf-added-time-card details li small{grid-column:1/-1;color:#75808b}
+.rf-interruption-modal{width:min(560px,94vw)}
+.rf-interruption-counts{display:flex;gap:9px;align-items:flex-start;font-size:13px}
+.rf-interruption-counts input{margin-top:3px;accent-color:#ff5000}
+@media(max-width:760px){.rf-added-time-card>dl{grid-template-columns:repeat(2,minmax(0,1fr))}.rf-added-time-controls{align-items:stretch;gap:9px}.rf-added-time-controls .rf-field{flex:1 1 100%}.rf-added-time-controls p{flex:1 1 100%}.rf-added-time-controls>.rf-button{width:100%}}
 @media(min-width:1500px){.rf-check-progress{grid-template-columns:repeat(6,minmax(0,1fr))}.rf-check-progress>div{display:block}.rf-check-progress dt{margin-top:3px}}
 @media(max-width:680px){.rf-field-check-list{padding:0 10px 10px}.rf-check-progress>div{padding:7px}.rf-check-progress dt{font-size:10px}.rf-check-identity{flex-wrap:wrap}.rf-check-status{max-width:100px}.rf-request-footer{flex-wrap:wrap}.rf-check-actions .rf-button{flex:1 1 42%}.rf-check-group>summary small{max-width:120px;text-align:right}}

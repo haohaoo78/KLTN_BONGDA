@@ -17,7 +17,7 @@ await c.docker([...args,'build','web-client'],{sensitive:true,timeout:1800000});
 await c.docker([...args,'up','-d','--no-build','--no-deps','--pull','never','--force-recreate','--wait','web-client'],{sensitive:true,timeout:180000});
 for(const name of names){const after=await inspect(before[name].Name.slice(1));if(hash(env(after))!==hash(env(before[name])))throw Error('Unexpected runtime environment change: '+name);if(name!=='web-client'&&(after.Id!==before[name].Id||after.Image!==before[name].Image))throw Error('Unexpected backend recreation: '+name);}
 const dbAfter=await contentSnapshot(c),changed=changedTables(dbBefore,dbAfter);
-const evidence={deployed:true,verifiedAt:new Date().toISOString(),onlyWebRecreated:true,backendEnvironmentsUnchanged:true,publicTableContentsUnchanged:changed.length===0,changedTables:changed};
+const evidence={deployed:true,verifiedAt:new Date().toISOString(),onlyWebRecreated:true,backendEnvironmentsUnchanged:true,publicTableContentsUnchanged:changed.length===0,businessTableContentsUnchanged:changed.every(table=>table==="sfl_auth.refresh_tokens"),changedTables:changed};
 await fs.mkdir(path.join(c.root,'output/pre-match-checks'),{recursive:true});await fs.writeFile(path.join(c.root,'output/pre-match-checks/deploy.json'),JSON.stringify(evidence,null,2));
 console.log(JSON.stringify(evidence));
 }finally{await c.closePools();}})().catch(e=>{console.error(e.message);process.exitCode=1});

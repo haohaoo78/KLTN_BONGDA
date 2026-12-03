@@ -28,6 +28,7 @@ import { applyComplaintAppealFinalizationMigration } from "./complaintAppealFina
 import { applyMatchCaseSupplementMigration } from "./matchCaseSupplementMigration";
 import { applyMatchCorrectionProposalMigration } from './matchCorrectionProposalMigration';
 import { applyMatchCorrectionDeliveryMigration } from './matchCorrectionDeliveryMigration';
+import { applyMatchClockInterruptionMigration } from './matchClockInterruptionMigration';
 
 async function applyBaselineMigration(
   databaseUrl: string,
@@ -118,6 +119,7 @@ export async function runMigrations(): Promise<void> {
   await applyMatchCaseSupplementMigration(matchDatabaseUrl);
   await applyMatchCorrectionProposalMigration(matchDatabaseUrl);
   await applyMatchCorrectionDeliveryMigration(matchDatabaseUrl);
+  await applyMatchClockInterruptionMigration(matchDatabaseUrl);
   await applyBaselineMigration(schedulingDatabaseUrl, schedulingSchemaSql, "scheduling");
   await applySchedulingRefereeCrewMigration(schedulingDatabaseUrl);
   await applyScheduleChangeHistoryMigration(schedulingDatabaseUrl);

@@ -1,4 +1,4 @@
-import { periodTiming } from "@sfl/shared";
+import { periodTiming,clockBreakSeconds } from "@sfl/shared";
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { demoTimeAllowed,matchOperationNow } from "./matchOperationTime";
@@ -12,7 +12,7 @@ import { complaintDeadline } from "./complaintDeadlineService";
 import { getPool as getDisciplinePool } from "../discipline/lib/db";
 import { notifyMatchCaptains } from "./matchPreparationNotification";
 
-const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",WAIT_END:"Hết thời gian chờ QĐ11",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
+const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",WAIT_END:"Hết thời gian chờ QĐ11",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ giữa hiệp",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
 export type DemoTimeAction = "ENABLE"|"DISABLE"|keyof typeof labels;
 
 async function qd11WaitingTeams(matchId:string,minimumPlayers:number){
@@ -59,10 +59,14 @@ export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
   &&typeof operationRules.rules.values.minimumPlayers==="number"
   ?await qd11WaitingTeams(matchId,operationRules.rules.values.minimumPlayers):[];
  for(const team of waitingTeams)deadlines.WAIT_END={allowed:effectiveNow.getTime()<kickoff+15*60000};
+ const clockRow=(await getPool().query("SELECT phase,phase_started_at FROM match_clock_states WHERE match_id=$1",[matchId])).rows[0];
+ const breakSeconds=clockRow?.phase?clockBreakSeconds(clockRow.phase,operationRules.rules.values,operationRules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"):0;
+ const breakEndsAt=breakSeconds&&clockRow?.phase_started_at?new Date(new Date(clockRow.phase_started_at).getTime()+breakSeconds*1000).toISOString():null;
+ if(["HALF_TIME","EXTRA_TIME_HALF_TIME"].includes(clockRow?.phase)&&breakEndsAt)deadlines.HALF_TIME_END={allowed:effectiveNow.getTime()<Date.parse(breakEndsAt)};
  return {available:true as const,enabled:row.enabled===true,activeAction,revision:row.revision??0,used:row.revision!=null,
   effectiveNow:effectiveNow.toISOString(),realNow:new Date().toISOString(),scheduledDate,
   preparationMinutes:typeof preparationMinutes==="number"?preparationMinutes:null,minimumPlayers:operationRules.rules.values.minimumPlayers??null,
-  phase:(await getPool().query("SELECT phase FROM match_clock_states WHERE match_id=$1",[matchId])).rows[0]?.phase??"NOT_STARTED",
+  phase:clockRow?.phase??"NOT_STARTED",breakEndsAt,breakDurationSeconds:breakSeconds,
   waitingTeams,actions:labels,deadlines};
 }
 
@@ -126,8 +130,9 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
      if(now.getTime()<kickoff||!team)throw new AppError(409,"Đội không ở trạng thái đã cam kết chờ cầu thủ hoặc hiện đã đủ số lượng tối thiểu.","DEMO_TIME_WAIT_NOT_ACTIVE");
      target=kickoff+15*60000;
     } else if(input.action==="HALF_TIME_END"){
-     if(phase!=="HALF_TIME"||!clock?.phase_started_at||v.halfTimeMinutes==null)throw new AppError(409,"Chưa ở giờ nghỉ hoặc thiếu thời lượng nghỉ trong quy tắc.","DEMO_TIME_PHASE_INVALID");
-     target=new Date(clock.phase_started_at).getTime()+Number(v.halfTimeMinutes)*60000;
+     if(!["HALF_TIME","EXTRA_TIME_HALF_TIME"].includes(phase)||!clock?.phase_started_at)throw new AppError(409,"Chưa ở thời gian nghỉ theo quy tắc.","DEMO_TIME_PHASE_INVALID");
+     const seconds=clockBreakSeconds(phase,v,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES");if(!seconds)throw new AppError(409,"Điều lệ chưa xác định thời lượng nghỉ.","DEMO_TIME_RULE_MISSING");
+     target=new Date(clock.phase_started_at).getTime()+seconds*1000;
     } else {
      const period=periodTiming(phase,Number(v.periodMinutes),rules.extraTimeMinutes);
      if(!clock?.is_running||!period)throw new AppError(409,"Chỉ tiến thời gian trong hiệp đang chạy với quy tắc đầy đủ.","DEMO_TIME_PHASE_INVALID");

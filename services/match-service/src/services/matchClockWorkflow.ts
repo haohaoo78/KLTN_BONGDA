@@ -1,18 +1,19 @@
 import type { MatchClockAction, MatchClockPhase, MatchStatus } from "../models/match";
 import { AppError } from "../lib/errors";
-import { PLAYING_CLOCK_PHASES,periodTiming,type EffectiveMatchRules,type MatchClockActionOptions,type ClockInterruption } from "@sfl/shared";
+import { PLAYING_CLOCK_PHASES,periodTiming,clockBreakSeconds,CLOCK_INTERRUPTION_REASONS,type EffectiveMatchRules,type MatchClockActionOptions,type ClockInterruption } from "@sfl/shared";
 
 export function transitionMatchClock(
   phase: MatchClockPhase,
   isRunning: boolean,
   action: MatchClockAction,
+  continuousClock=true,
 ): { phase: MatchClockPhase; isRunning: boolean; matchStatus?: MatchStatus } {
   if (action === "START_MATCH" && phase === "NOT_STARTED" && !isRunning) {
     return { phase: "FIRST_HALF", isRunning: true, matchStatus: "IN_PROGRESS" };
   }
-  if ((action === "PAUSE"||action==="SUSPEND_PLAY") && isRunning && PLAYING_CLOCK_PHASES.includes(phase)) return { phase, isRunning: false };
+  if ((action === "PAUSE"||action==="SUSPEND_PLAY") && isRunning && PLAYING_CLOCK_PHASES.includes(phase)) return { phase, isRunning: action==="SUSPEND_PLAY"&&continuousClock };
   if (action === "DECLARE_ADDED_TIME" && isRunning && PLAYING_CLOCK_PHASES.includes(phase)) return {phase,isRunning};
-  if (action === "RESUME" && !isRunning && PLAYING_CLOCK_PHASES.includes(phase)) {
+  if (action === "RESUME" && PLAYING_CLOCK_PHASES.includes(phase)) {
     return { phase, isRunning: true };
   }
   if (action === "END_PERIOD" && (PLAYING_CLOCK_PHASES.includes(phase)||phase==="PENALTIES")) {
@@ -43,20 +44,33 @@ export function transitionMatchClock(
 }
 
 /** Domain guards supplement the existing phase transitions, using the pinned rules. */
-export function assertClockTimingAction(input:{status:string;phase:MatchClockPhase;isRunning:boolean;elapsedSeconds:number;addedTimeSeconds:number;interruption:ClockInterruption|null;rules:EffectiveMatchRules;action:MatchClockAction;options:MatchClockActionOptions;score:{home:number;away:number};shootoutScore?:{home:number;away:number}|null}){
+export function assertClockTimingAction(input:{status:string;phase:MatchClockPhase;isRunning:boolean;elapsedSeconds:number;addedTimeSeconds:number;addedTimeDeclaredAt?:string|null;now?:number;phaseStartedAt?:string|null;interruption:ClockInterruption|null;rules:EffectiveMatchRules;action:MatchClockAction;options:MatchClockActionOptions;score:{home:number;away:number};shootoutScore?:{home:number;away:number}|null}){
  const {status,phase,action,rules,options}=input;
  if(action==="START_MATCH"?status!=="LINEUP_CONFIRMED":status!=="IN_PROGRESS")throw new AppError(409,"Trạng thái trận không cho phép điều khiển đồng hồ.","MATCH_CLOCK_STATE_INVALID");
  if(input.interruption&&["POSTPONED","ABANDONED","CANCELLED"].includes(input.interruption))throw new AppError(409,"Cần quyết định hợp lệ của BTC trước khi đá tiếp; không dùng Resume đồng hồ.","MATCH_CONTINUATION_DECISION_REQUIRED");
  if(input.interruption==="PLAY_SUSPENDED"&&action!=="RESUME")throw new AppError(409,"Trận đang tạm dừng thi đấu. Chỉ tiếp tục theo thẩm quyền hoặc chuyển BTC xử lý.","MATCH_PLAY_SUSPENDED");
  if(action==="PAUSE"&&rules.rules.values.clockMode!=="STOPPED")throw new AppError(409,"Bộ luật dùng đồng hồ chạy liên tục; gián đoạn thông thường được xử lý bằng bù giờ. Tạm dừng thi đấu phải có lý do riêng.","CLOCK_STOP_NOT_ALLOWED");
- if(action==="SUSPEND_PLAY"&&(!options.reason?.trim()||options.reason.trim().length>2000))throw new AppError(400,"Cần nêu lý do tạm dừng thi đấu (tối đa 2000 ký tự).","CLOCK_REASON_REQUIRED");
+ if(action==="SUSPEND_PLAY"){
+  const reason=CLOCK_INTERRUPTION_REASONS.find(r=>r.code===options.reasonCode);
+  if(!reason&&(typeof options.reason!=="string"||!options.reason.trim()||options.reason.length>2000))throw new AppError(400,"Cần chọn hoặc nêu lý do tạm dừng.","CLOCK_REASON_REQUIRED");
+  if(options.reasonCode!=null&&!reason)throw new AppError(400,"Lý do tạm dừng không hợp lệ.","CLOCK_REASON_REQUIRED");
+  if(options.note!=null&&(typeof options.note!=="string"||options.note.length>2000))throw new AppError(400,"Ghi chú tối đa 2000 ký tự.","CLOCK_NOTE_INVALID");
+  if(options.countsTowardsAddedTime!=null&&typeof options.countsTowardsAddedTime!=="boolean")throw new AppError(400,"Cần xác định có tính bù giờ hay không.","CLOCK_ALLOWANCE_REQUIRED");
+  if(reason&&reason.defaultCounts===null&&typeof options.countsTowardsAddedTime!=="boolean")throw new AppError(400,"Trọng tài cần xác định có tính gián đoạn này vào bù giờ.","CLOCK_ALLOWANCE_REQUIRED");
+ }
  if(action==="RESUME"&&!input.interruption)throw new AppError(409,"Không có lần dừng hợp lệ để tiếp tục.","INVALID_CLOCK_TRANSITION");
  const period=periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes);
  if(action==="DECLARE_ADDED_TIME"){
+  if(input.addedTimeDeclaredAt)throw new AppError(409,"Bù giờ của hiệp đã được công bố; thời điểm kết thúc thực tế do trọng tài quyết định.","ADDED_TIME_ALREADY_DECLARED");
   if(rules.rules.values.addedTime!=="REFEREE_ALLOWANCE")throw new AppError(409,"Bộ luật không áp dụng bù giờ thông thường.","ADDED_TIME_NOT_ALLOWED");
   if(!Number.isInteger(options.addedTimeSeconds)||Number(options.addedTimeSeconds)<0||Number(options.addedTimeSeconds)>2147483647)throw new AppError(400,"Thời gian bù giờ phải là số giây không âm.","ADDED_TIME_INVALID");
   if(Number(options.addedTimeSeconds)<input.addedTimeSeconds)throw new AppError(409,"Không được giảm mức bù giờ tối thiểu đã công bố trong hiệp này.","ADDED_TIME_CANNOT_DECREASE");
  }
+ if(["START_NEXT_PERIOD","START_EXTRA_TIME"].includes(action)){
+  const seconds=clockBreakSeconds(phase,rules.rules.values,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES");
+  if(seconds>0&&(!input.phaseStartedAt||input.now==null||input.now<Date.parse(input.phaseStartedAt)+seconds*1000))throw new AppError(409,"Chưa hết thời gian nghỉ theo điều lệ.","CLOCK_BREAK_NOT_COMPLETE");
+ }
+ if(action==="END_PERIOD"&&period&&rules.rules.values.addedTime==="REFEREE_ALLOWANCE"&&!input.addedTimeDeclaredAt)throw new AppError(409,"Cần công bố bù giờ của hiệp, kể cả 0 phút.","ADDED_TIME_NOT_DECLARED");
  if(action==="END_PERIOD"&&period&&input.elapsedSeconds<period.nominalSeconds+input.addedTimeSeconds)throw new AppError(409,"Chưa đủ thời lượng hiệp và bù giờ tối thiểu đã công bố. Nếu không thể tiếp tục, ghi nhận tạm dừng/ngoại lệ.","CLOCK_PERIOD_NOT_COMPLETE");
  const tied=input.score.home===input.score.away;
  if(["START_EXTRA_TIME","START_PENALTIES"].includes(action)&&!tied)throw new AppError(409,"Chỉ chuyển sang giai đoạn phân định khi tỷ số đang hòa.","MATCH_NOT_TIED");

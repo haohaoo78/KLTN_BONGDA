@@ -1,6 +1,6 @@
 import type { MatchClockAction, MatchEvent } from "../../api/competition";
 import type { RefereeMatchContext } from "../../api/refereePortal";
-import {PLAYING_CLOCK_PHASES,periodTiming,type MatchClockPhase} from "../../../../../packages/shared/src/matchTiming";
+import {PLAYING_CLOCK_PHASES,periodTiming,clockBreakSeconds,type MatchClockPhase} from "../../../../../packages/shared/src/matchTiming";
 
 export function scoreFromEvents(events: MatchEvent[], homeId: string | null, awayId: string | null, phase?:MatchClockPhase) {
   const score = { home: 0, away: 0 };
@@ -21,13 +21,16 @@ export function clockActions(context: RefereeMatchContext, now = Date.now()): Ma
   if(context.match.status!=="IN_PROGRESS")return [];
   const timing=periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes);
   const canEnd=timing!==null&&context.clock.elapsedSeconds>=timing.nominalSeconds+(context.clock.addedTimeSeconds??0);
-  const suggestedAddedTime=timing?Math.max(0,Math.ceil(Math.max(0,context.clock.elapsedSeconds-timing.nominalSeconds)/60)*60):0;
+  if(context.clock.interruption==="PLAY_SUSPENDED")return ["RESUME"];
   if (isRunning&&PLAYING_CLOCK_PHASES.includes(phase)) {
-    if (canEnd && rules.rules.values.addedTime === "REFEREE_ALLOWANCE" && (context.clock.addedTimeSeconds ?? 0) === 0) return suggestedAddedTime>0?["DECLARE_ADDED_TIME"]:["END_PERIOD"];
+    if(timing&&context.clock.elapsedSeconds>=timing.nominalSeconds&&rules.rules.values.addedTime==="REFEREE_ALLOWANCE"&&!context.clock.addedTimeDeclaredAt)return ["DECLARE_ADDED_TIME"];
     if (canEnd) return ["END_PERIOD"];
     return ["SUSPEND_PLAY"];
   }
-  if (phase === "HALF_TIME" || phase === "EXTRA_TIME_HALF_TIME") return ["START_NEXT_PERIOD"];
+  if (phase === "HALF_TIME" || phase === "EXTRA_TIME_HALF_TIME") {
+    const duration=clockBreakSeconds(phase,rules.rules.values,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"),end=context.clock.phaseStartedAt?Date.parse(context.clock.phaseStartedAt)+duration*1000:0;
+    return !duration||now>=end?["START_NEXT_PERIOD"]:[];
+  }
   if (PLAYING_CLOCK_PHASES.includes(phase)) {
     if (canEnd && context.clock.interruption === "CLOCK_STOP") return ["END_PERIOD"];
     return context.clock.interruption ? ["RESUME"] : [];
@@ -50,7 +53,7 @@ export function clockActionLabel(value: MatchClockAction, phase: MatchClockPhase
 }
 export const defaultOperationStage = (status: string) => ["FINISHED", "VERIFIED", "LOCKED"].includes(status) ? "post" : status === "IN_PROGRESS" ? "live" : "pre";
 export const canRecordAdministrativeEvent=(context:RefereeMatchContext)=>context.assignment.capabilities.includes("RECORD_EVENT")&&["LINEUP_CONFIRMED","IN_PROGRESS","FINISHED"].includes(context.match.status)&&!context.clock.reviewRequired&&(!context.report||context.report.status==="REVISION_REQUIRED")&&(!context.readiness||context.readiness.crewPublished&&["PREPARING","IN_PROGRESS"].includes(context.readiness.tournamentStatus));
-export const canRecordEvents = (context: RefereeMatchContext) => context.assignment.capabilities.includes("RECORD_EVENT") && context.match.status === "IN_PROGRESS"&&!context.clock.reviewRequired&&PLAYING_CLOCK_PHASES.includes(context.clock.phase)&&(context.clock.isRunning||context.operationRules?.rules.values.clockMode==="STOPPED"&&context.clock.interruption==="CLOCK_STOP")&&(!context.readiness||context.readiness.crewPublished&&context.readiness.tournamentStatus==="IN_PROGRESS");
+export const canRecordEvents = (context: RefereeMatchContext) => context.assignment.capabilities.includes("RECORD_EVENT") && context.match.status === "IN_PROGRESS"&&!context.clock.reviewRequired&&context.clock.interruption!=="PLAY_SUSPENDED"&&PLAYING_CLOCK_PHASES.includes(context.clock.phase)&&(context.clock.isRunning||context.operationRules?.rules.values.clockMode==="STOPPED"&&context.clock.interruption==="CLOCK_STOP")&&(!context.readiness||context.readiness.crewPublished&&context.readiness.tournamentStatus==="IN_PROGRESS");
 export const clockSeconds = (elapsed: number) => `${String(Math.floor(elapsed / 60)).padStart(2,"0")}:${String(Math.floor(elapsed % 60)).padStart(2,"0")}`;
 export const eventMinuteForClock = (elapsedSeconds: number, runningDelta = 0) => Math.floor(Math.max(0, elapsedSeconds + runningDelta) / 60);
 export function currentEventTiming(context:RefereeMatchContext,elapsedSeconds:number){const t=periodTiming(context.clock.phase,Number(context.operationRules?.rules.values.periodMinutes),context.operationRules?.extraTimeMinutes??null);return {phase:context.clock.phase,periodElapsedSeconds:Math.floor(elapsedSeconds),minute:(t?.baseMinute??0)+eventMinuteForClock(elapsedSeconds),expectedClockVersion:context.clock.version};}

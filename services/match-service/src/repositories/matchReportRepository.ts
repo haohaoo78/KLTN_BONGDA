@@ -83,11 +83,13 @@ async function pendingResult(c:PoolClient,matchId:string){
 async function submissionSnapshot(c:PoolClient,match:Row,input:MatchReportCreateInput,actor:string,version:number,options:ReportPreparationOptions):Promise<MatchReportSubmissionSnapshot>{
  const result=await pendingResult(c,input.matchId);
  const context=options.loadContext?await options.loadContext():{};
- const [players,events,clock,periods]=await Promise.all([
+ const [players,events,clock,periods,recordedPeriods,interruptions]=await Promise.all([
   c.query('SELECT * FROM lineups WHERE match_id=$1 ORDER BY team_id,is_starting DESC,jersey_number NULLS LAST,player_id',[input.matchId]),
   c.query('SELECT * FROM match_events WHERE match_id=$1 AND voided_at IS NULL ORDER BY COALESCE(logical_sequence,event_sequence)',[input.matchId]),
   c.query('SELECT * FROM match_clock_states WHERE match_id=$1',[input.matchId]),
-  c.query('SELECT action,version,before_snapshot,after_snapshot,occurred_at FROM match_clock_action_history WHERE match_id=$1 ORDER BY version',[input.matchId])
+  c.query('SELECT action,version,before_snapshot,after_snapshot,occurred_at FROM match_clock_action_history WHERE match_id=$1 ORDER BY version',[input.matchId]),
+  c.query('SELECT * FROM match_clock_periods WHERE match_id=$1 ORDER BY started_at',[input.matchId]),
+  c.query('SELECT * FROM match_clock_interruptions WHERE match_id=$1 ORDER BY real_started_at',[input.matchId])
  ]);
  const goals=events.rows.filter(e=>['GOAL','PENALTY_GOAL','OWN_GOAL'].includes(e.event_type));
  let halfHome=0,halfAway=0;
@@ -99,7 +101,7 @@ async function submissionSnapshot(c:PoolClient,match:Row,input:MatchReportCreate
   lineups:players.rows.map(p=>({teamId:p.team_id,playerId:p.player_id,fullName:names[p.player_id]??null,position:p.position,jerseyNumber:p.jersey_number,isStarting:p.is_starting,confirmedBy:p.confirmed_by,confirmedAt:p.confirmed_at?new Date(p.confirmed_at).toISOString():null})),
   events:events.rows.map(e=>({id:e.id,teamId:e.team_id,playerId:e.player_id,playerName:e.player_id?names[e.player_id]??null:null,eventType:e.event_type,minute:e.minute,description:e.description,createdBy:e.created_by,createdAt:new Date(e.created_at).toISOString(),phase:e.phase,periodElapsedSeconds:e.period_elapsed_seconds,addedTimeSeconds:e.added_time_seconds,eventSequence:e.logical_sequence??e.event_sequence,visibility:e.visibility,relatedPlayerId:e.related_player_id,substitutionId:e.substitution_id})),
   clock:row?{phase:row.phase,elapsedSeconds:row.elapsed_seconds,totalElapsedSeconds:row.total_elapsed_seconds,updatedAt:new Date(row.updated_at).toISOString(),actualStartedAt:row.actual_started_at?new Date(row.actual_started_at).toISOString():null,actualEndedAt:row.actual_ended_at?new Date(row.actual_ended_at).toISOString():null} as MatchReportSubmissionSnapshot['clock']:null,
-  shootout:await getMatchShootout(input.matchId,c),periods:periods.rows,
+  shootout:await getMatchShootout(input.matchId,c),periods:periods.rows,timing:{periods:recordedPeriods.rows,interruptions:interruptions.rows},
  };
 }
 async function assertNoUnresolvedException(c:PoolClient,matchId:string){

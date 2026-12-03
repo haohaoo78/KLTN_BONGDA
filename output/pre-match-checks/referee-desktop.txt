@@ -1,0 +1,330 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Trọng tài
+Chuyển vai trò đang có
+Trọng tài
+Khán giả
+Tổng quan
+TÁC NGHIỆP
+Lịch phân công
+Biên bản trận đấu
+TRA CỨU
+Giải đấu
+Lịch & kết quả
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+NĐ
+Nguyễn Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Trọng tài
+/
+tác nghiệp
+Điều hành trận đấu
+4
+NĐ
+Nguyễn Đình Dũng
+Tổng quan
+/
+Lịch phân công
+/
+Chi tiết trận
+/
+Tác nghiệp trận đấu
+TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết
+Điều hành trận đấu
+
+IUH Cơ khí — IUH Công nghệ thông tin · Vòng 1 · Trận 1
+
+Đã xác nhận
+Trọng tài chính
+27/11/2026 · 09:00 · Sân 1 – IUH
+1
+Trước trận
+2
+Điều hành trận đấu
+3
+Sau trận
+Demo thời gian
+Chưa bật
+Thời gian giả lập
+13:18:16 3/12/2026
+Giờ thi đấu dự kiến
+09:00:00 27/11/2026
+Giai đoạn
+ENDED
+Mốc tiếp theo
+Trận đã bắt đầu · không còn mốc Demo trước trận
+Chuẩn bị trận đấu
+Nhiệm vụ: Trọng tài chính
+✓ Hai đội thi đấu đã được xác định
+✓ Lịch thi đấu và phân công đã công bố
+✓ Hai đội đã gửi và được trọng tài kiểm tra đội hình
+✓ Giờ thi đấu: 09:00 · 27/11/2026
+
+Trận đã kết thúc. Chuyển sang Sau trận để kiểm tra biên bản.
+
+Đã đến giờ thi đấu; danh sách đội hình khóa theo mốc thời gian.
+IC
+IUH Cơ khí
+7 xuất phát · 11 dự bị
+✓ Đã xác nhận đủ điều kiện ra sân · 11:38:47 3/12/2026
+18
+Tổng
+0
+Chưa kiểm tra
+18
+Có mặt hợp lệ
+0
+Vắng mặt
+0
+Vấn đề / không hợp lệ
+7
+Xuất phát hợp lệ
+Chưa kiểm tra
+0
+
+Không còn cầu thủ chưa kiểm tra.
+
+Cần xử lý
+0
+
+Chưa có vấn đề được ghi nhận.
+
+Đã xác nhận hợp lệ
+18
+Thu gọn / mở lại để kiểm tra lại
+1
+Nguyễn Minh An
+Thủ môn · Xuất phát
+Có mặt, đủ điều kiện
+3
+Lê Minh An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+4
+Phạm Minh An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+8
+Vũ Minh An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+9
+Võ Minh An
+Tiền vệ · Xuất phát
+Có mặt, đủ điều kiện
+10
+Đặng Minh An
+Tiền vệ · Xuất phát
+Có mặt, đủ điều kiện
+16
+Đinh Minh An
+Tiền đạo · Xuất phát
+Có mặt, đủ điều kiện
+2
+Trần Minh An
+Thủ môn · Dự bị
+Có mặt, đủ điều kiện
+5
+Hoàng Minh An
+Hậu vệ · Dự bị
+Có mặt, đủ điều kiện
+6
+Huỳnh Minh An
+Hậu vệ · Dự bị
+Có mặt, đủ điều kiện
+11
+Bùi Minh An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+12
+Đỗ Minh An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+13
+Hồ Minh An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+14
+Ngô Minh An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+17
+Lý Minh An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+18
+Trương Minh An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+19
+Mai Minh An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+20
+Đoàn Minh An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+
+Chỉ xem kết quả kiểm tra. Quyền thao tác phụ thuộc phân công, trạng thái trận và thời gian cho phép.
+
+IC
+IUH Công nghệ thông tin
+7 xuất phát · 11 dự bị
+✓ Đã xác nhận đủ điều kiện ra sân · 11:38:54 3/12/2026
+18
+Tổng
+0
+Chưa kiểm tra
+18
+Có mặt hợp lệ
+0
+Vắng mặt
+0
+Vấn đề / không hợp lệ
+7
+Xuất phát hợp lệ
+Chưa kiểm tra
+0
+
+Không còn cầu thủ chưa kiểm tra.
+
+Cần xử lý
+0
+
+Chưa có vấn đề được ghi nhận.
+
+Đã xác nhận hợp lệ
+18
+Thu gọn / mở lại để kiểm tra lại
+1
+Nguyễn Hoàng An
+Thủ môn · Xuất phát
+Có mặt, đủ điều kiện
+3
+Lê Hoàng An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+4
+Phạm Hoàng An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+8
+Vũ Hoàng An
+Hậu vệ · Xuất phát
+Có mặt, đủ điều kiện
+9
+Võ Hoàng An
+Tiền vệ · Xuất phát
+Có mặt, đủ điều kiện
+10
+Đặng Hoàng An
+Tiền vệ · Xuất phát
+Có mặt, đủ điều kiện
+16
+Đinh Hoàng An
+Tiền đạo · Xuất phát
+Có mặt, đủ điều kiện
+2
+Trần Hoàng An
+Thủ môn · Dự bị
+Có mặt, đủ điều kiện
+5
+Hoàng Hoàng An
+Hậu vệ · Dự bị
+Có mặt, đủ điều kiện
+6
+Huỳnh Hoàng An
+Hậu vệ · Dự bị
+Có mặt, đủ điều kiện
+11
+Bùi Hoàng An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+12
+Đỗ Hoàng An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+13
+Hồ Hoàng An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+14
+Ngô Hoàng An
+Tiền vệ · Dự bị
+Có mặt, đủ điều kiện
+17
+Lý Hoàng An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+18
+Trương Hoàng An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+19
+Mai Hoàng An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+20
+Đoàn Hoàng An
+Tiền đạo · Dự bị
+Có mặt, đủ điều kiện
+
+Chỉ xem kết quả kiểm tra. Quyền thao tác phụ thuộc phân công, trạng thái trận và thời gian cho phép.
+
+Vấn đề trước trận
+IUH Cơ khí
+IUH Công nghệ thông tin
+
+Chưa ghi nhận vấn đề. Các điều kiện thực tế do trọng tài kiểm tra tại sân.
+
+Điều lệ áp dụng
+Phiên bản 1
+Bóng đá 7 người · VFF 433/QĐ-LĐBĐVN (22/08/2023)
+
+Điều lệ v1 · bổ sung 1 · bản áp dụng 1.
+
+Đồng hồ: Chạy liên tục · 25 phút/hiệp.
+
+Loại sân
+Bóng đá 7 người
+Thời lượng trận
+50 phút
+Thẻ vàng treo giò
+2 thẻ · nghỉ 1 trận
+Phân định hòa
+Luân lưu trực tiếp
+Tổ trọng tài
+1 người
+D
+Nguyễn Đình DũngBạn
+Trọng tài chính · Xác nhận kết quả cuối cùng
+Báo cáo sự cố và vi phạm
+0 hồ sơ
+Lập báo cáo gửi BTC
+Lọc hồ sơ
+Tất cả hồ sơ
+Đang xử lý
+Cần bổ sung
+Đã xử lý
+0/0 hồ sơ
+
+Chưa có hồ sơ sự cố của trận.
+
+Yêu cầu đính chính đã gửi
+0 hồ sơ
+Trạng thái
+Tất cả trạng thái
+Chờ BTC xem xét
+Đã chấp thuận
+Không chấp thuận
+Tải lại hồ sơ
+
+Bạn chưa gửi yêu cầu đính chính cho trận này.
+
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

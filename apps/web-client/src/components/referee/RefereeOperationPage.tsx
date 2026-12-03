@@ -13,7 +13,7 @@ import {matchStageScores} from '../../../../../packages/shared/src/matchOutcome'
 import {projectMatchPlayers} from "../../../../../packages/shared/src/matchEventState";
 import { RefereePreparationPanel } from "./RefereePreparationPanel";
 import { useEffect, useRef, useState } from "react";
-import {clockElapsedMilliseconds,periodTiming,compareMatchEventTiming,eventTimeLabel,type MatchClockPhase,type MatchClockActionOptions} from "../../../../../packages/shared/src/matchTiming";
+import {clockElapsedMilliseconds,matchClockSeconds,periodTiming,compareMatchEventTiming,eventTimeLabel,CLOCK_INTERRUPTION_REASONS,type MatchClockPhase,type MatchClockActionOptions} from "../../../../../packages/shared/src/matchTiming";
 import {ApiError} from "../../api/client";
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import { applyMatchClockAction, createMatchEvent, correctMatchEvent, voidMatchEvent, updateRefereeMatchStatus, recordMatchResult, submitMatchReport, createResultCorrectionRequest, type MatchClockAction, type MatchEvent } from "../../api/competition";
@@ -33,6 +33,8 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
   const [eventType,setEventType] = useState<MatchEvent["eventType"]|null>(null);
   const [eventTiming,setEventTiming]=useState<{phase:MatchClockPhase;periodElapsedSeconds:number;expectedClockVersion:number}>({phase:context.clock.phase,periodElapsedSeconds:0,expectedClockVersion:context.clock.version});
   const [incoming,setIncoming]=useState(""),[visibility,setVisibility]=useState<"PUBLIC"|"CREW">("PUBLIC"),[opportunity,setOpportunity]=useState("");
+  const [interruptionOpen,setInterruptionOpen]=useState(false),[interruptionCode,setInterruptionCode]=useState<string>(CLOCK_INTERRUPTION_REASONS[0].code),[interruptionCounts,setInterruptionCounts]=useState<boolean|null>(true),[interruptionNote,setInterruptionNote]=useState("");
+  const [addedMinutes,setAddedMinutes]=useState(0),[addedMinutesEdited,setAddedMinutesEdited]=useState(false);
   const operationId=useRef(crypto.randomUUID());
   const [professionalEvents,setProfessionalEvents]=useState<MatchEventCorrection[]>([]),[professionalLineups,setProfessionalLineups]=useState<MatchLineupCorrection[]>([]);
   const [professionalReport,setProfessionalReport]=useState<MatchReportCorrection|undefined>();
@@ -70,41 +72,50 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
   const currentClock={...context.clock,elapsedSeconds:elapsed,elapsedMilliseconds:clockElapsedMilliseconds(context.clock,deltaMilliseconds)};
   const period=periodTiming(context.clock.phase,Number(context.operationRules?.rules.values.periodMinutes),context.operationRules?.extraTimeMinutes??null);
   const breakPhase=["HALF_TIME","EXTRA_TIME_HALF_TIME"].includes(context.clock.phase);
-  const breakElapsed=context.clock.phaseStartedAt?Math.max(0,Math.floor((serverNow-Date.parse(context.clock.phaseStartedAt))/1000)):0;
-  const shownSeconds=breakPhase?breakElapsed:period?elapsed:context.clock.totalElapsedSeconds;
+  const breakRemaining=breakPhase?Math.max(0,Math.ceil(((context.clock.breakEndsAt?Date.parse(context.clock.breakEndsAt):Date.parse(context.clock.phaseStartedAt??"")+(context.clock.breakDurationSeconds??0)*1000)-serverNow)/1000)):0;
+  const shownSeconds=breakPhase?breakRemaining:matchClockSeconds(context.clock,deltaMilliseconds);
   const reachedPeriodEnd=period!==null&&elapsed>=period.nominalSeconds+(context.clock.addedTimeSeconds??0);
   const officialPeriodReached=period!==null&&elapsed>=period.nominalSeconds;
   const expectedEndSeconds=period?period.nominalSeconds+(context.clock.addedTimeSeconds??0):null;
-  const overrunSeconds=expectedEndSeconds===null?0:Math.max(0,elapsed-expectedEndSeconds);
-  const waitingAddedTime=officialPeriodReached&&context.clock.isRunning&&context.clock.addedTimeSeconds===0&&context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE";
-  // The clock snapshot already excludes CLOCK_STOP intervals. Use the elapsed excess
-  // as the system proposal; the referee confirms the proposal instead of typing it.
-  const suggestedAddedTimeSeconds=period&&officialPeriodReached
-    ?Math.max(0,Math.ceil(Math.max(0,elapsed-period.nominalSeconds)/60)*60):0;
-  const clockAlertState=overrunSeconds>0?"is-overrun":waitingAddedTime?"is-added-time":"";
+  const waitingAddedTime=officialPeriodReached&&!context.clock.addedTimeDeclaredAt&&context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE";
+  const activeInterruption=context.clock.interruptions?.find(item=>!item.endedAt);
+  const activeDurationMilliseconds=activeInterruption?Math.max(context.clock.interruptionDurationMilliseconds??0,Math.max(0,Date.parse(context.clock.serverRealNow??new Date().toISOString())-Date.parse(activeInterruption.realStartedAt))+deltaMilliseconds):0;
+  const unreflectedActiveDuration=activeInterruption?Math.max(0,activeDurationMilliseconds-(context.clock.interruptionDurationMilliseconds??0)):0;
+  const totalInterruptionMilliseconds=(context.clock.interruptionSummary?.totalMilliseconds??0)+unreflectedActiveDuration;
+  const addedInterruptionMilliseconds=(context.clock.interruptionSummary?.addedMilliseconds??0)+(activeInterruption?.countsTowardsAddedTime?unreflectedActiveDuration:0);
+  const suggestedAddedMinutes=Math.ceil(addedInterruptionMilliseconds/60000);
+  const declaredPastEnd=Boolean(context.clock.addedTimeDeclaredAt&&expectedEndSeconds!==null&&elapsed>=expectedEndSeconds);
+  const clockAlertState=declaredPastEnd?"is-overrun":waitingAddedTime?"is-added-time":"";
+  useEffect(()=>{if(!addedMinutesEdited)setAddedMinutes(context.clock.addedTimeDeclaredAt?Math.floor((context.clock.addedTimeSeconds??0)/60):suggestedAddedMinutes);},[context.clock.phase,context.clock.addedTimeDeclaredAt,context.clock.addedTimeSeconds,suggestedAddedMinutes,context.clock.version,addedMinutesEdited]);
   useEffect(()=>{
-    const boundary=overrunSeconds>0?`overrun:${context.clock.phase}`:waitingAddedTime?`added:${context.clock.phase}`:"";
+    const boundary=declaredPastEnd?`overrun:${context.clock.phase}`:waitingAddedTime?`added:${context.clock.phase}`:"";
     if(boundary&&announcedClockBoundary.current!==boundary){
       announcedClockBoundary.current=boundary;
       try{const C=window.AudioContext||(window as typeof window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;if(C){const a=new C(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.04;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.18);}}catch{/* audio can be blocked until a gesture */}
     }
-  },[context.clock.phase,overrunSeconds,waitingAddedTime]);
+  },[context.clock.phase,declaredPastEnd,waitingAddedTime]);
   const ownLineupReady=context.preparation?.ready===true;
   const kickoffReached=Date.parse(context.schedule.scheduledDate)<=serverNow;
   async function action(work:()=>Promise<void>) { if(disabled)return;setBusy(true);setError(null);setNotice(null);try{await work();}catch(err){if(err instanceof ApiError&&(err.status===403||["SHOOTOUT_VERSION_CONFLICT","CLOCK_VERSION_CONFLICT","EVENT_PHASE_CHANGED","MATCH_STATE_CONFLICT","EVENT_VERSION_CONFLICT","EVENT_CHAIN_INVALID"].includes(err.code??"")))refresh();if(mounted.current)setError(refereeError(err));}finally{if(mounted.current)setBusy(false);} }
   async function clockAction(value:MatchClockAction) {
     const options:MatchClockActionOptions={};
-    if(value==="SUSPEND_PLAY"){const reason=await prompt({title:"Tạm dừng thi đấu",description:"Dùng khi trận không thể tiếp tục tạm thời; quyết định hoãn, đình chỉ hoặc hủy thuộc quy trình xử lý riêng.",label:"Lý do",required:true});if(reason===null)return;options.reason=reason;}
+    if(value==="SUSPEND_PLAY") { setInterruptionCode(CLOCK_INTERRUPTION_REASONS[0].code);setInterruptionCounts(true);setInterruptionNote("");setInterruptionOpen(true);return; }
     if(value==="DECLARE_ADDED_TIME"){
-      const suggestedMinutes=Math.ceil(suggestedAddedTimeSeconds/60);
-      const minutes=await prompt({title:"Công bố bù giờ của hiệp hiện tại",description:`Hệ thống đề xuất ${suggestedMinutes} phút từ thời gian đã ghi nhận. Trọng tài có thể điều chỉnh trước khi công bố.`,label:"Số phút bù giờ",initialValue:String(suggestedMinutes),required:true,confirmLabel:"Công bố"});
-      if(minutes===null)return;
-      const seconds=Number(minutes)*60;
-      if(!Number.isInteger(seconds)||seconds<0){setError("Thời gian bù giờ không hợp lệ.");return;}
-      options.addedTimeSeconds=Math.max(context.clock.addedTimeSeconds??0,seconds);
+      setAddedMinutes(suggestedAddedMinutes);setAddedMinutesEdited(false);
+      return;
     }
     if(["END_PERIOD","END_MATCH"].includes(value)&&!await confirm({title:clockActionLabels[value]+"?",description:"Thời gian và trạng thái trận sẽ được lưu vào hệ thống.",confirmLabel:clockActionLabels[value]}))return;
     await action(async()=>{await applyMatchClockAction(context.match.id,value,context.clock.version,options);if(value==="START_MATCH")setStage("live");if(value==="END_MATCH"||value==="END_PERIOD"&&context.clock.phase==="PENALTIES")setStage("post");setNotice("Đã lưu trạng thái đồng hồ.");refresh();});
+  }
+  async function submitInterruption(){
+    const reason=CLOCK_INTERRUPTION_REASONS.find(item=>item.code===interruptionCode);if(!reason)return;
+    if(reason.defaultCounts===null&&interruptionCounts===null){setError("Chọn có tính thời gian này vào bù giờ hay không.");return;}
+    const counts=context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE"?interruptionCounts??false:false;
+    await action(async()=>{await applyMatchClockAction(context.match.id,"SUSPEND_PLAY",context.clock.version,{reasonCode:reason.code,note:interruptionNote.trim()||undefined,countsTowardsAddedTime:counts});setInterruptionOpen(false);setNotice(context.operationRules?.rules.values.clockMode==="STOPPED"?"Đã ghi nhận gián đoạn; đồng hồ dừng theo điều lệ.":"Đã ghi nhận gián đoạn. Đồng hồ thi đấu vẫn chạy.");refresh();});
+  }
+  async function publishAddedTime(){
+    const seconds=Number(addedMinutes)*60;if(!Number.isInteger(Number(addedMinutes))||!Number.isInteger(seconds)||seconds<0||!period){setError("Nhập số phút bù giờ là số nguyên không âm.");return;}
+    await action(async()=>{await applyMatchClockAction(context.match.id,"DECLARE_ADDED_TIME",context.clock.version,{addedTimeSeconds:seconds});setAddedMinutesEdited(false);setNotice(`Đã công bố +${addedMinutes} phút bù giờ.`);refresh();});
   }
   function openEvent(type:EventType,teamId:string,playerId="") {
     if(disabled || !eventAvailable(context,type))return;
@@ -152,23 +163,23 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
         <div><TeamMark team={context.home} large/><h2>{context.home.name}</h2></div>
         <div className="rf-score-center"><span>{phaseLabels[context.clock.phase]}</span><strong>{playedScore.home}<span>:</span>{playedScore.away}</strong>
           <time>{context.clock.phase==="PENALTIES"?"Luân lưu":clockSeconds(shownSeconds)}</time>
-          {context.clock.phase.startsWith('EXTRA_TIME')||context.result?.homeExtraTimeScore!=null?<small>Hai hiệp chính: {stageScores.regulation.home} — {stageScores.regulation.away} · Bàn trong hiệp phụ: {stageScores.extraTime.home} — {stageScores.extraTime.away}</small>:null}
-          <small>{breakPhase?"Thời gian nghỉ":context.clock.isRunning?"Đồng hồ đang chạy":context.clock.interruption==="CLOCK_STOP"?"Đã dừng tính giờ":context.clock.interruption==="PLAY_SUSPENDED"?"Tạm dừng thi đấu":context.match.status==="POSTPONED"?"Hoãn đá tiếp":context.match.status==="CANCELLED"?"Đã hủy trận":"Đồng hồ đang dừng"}</small>
-          {period?<small>Phút {period.baseMinute+Math.floor(elapsed/60)} · {context.operationRules?.rules.values.clockMode==="STOPPED"?"Thời gian thi đấu thực tế":"Chạy liên tục"}</small>:null}
-          {period&&officialPeriodReached&&context.clock.isRunning?<span className="rf-clock-phase-alert" role="status">{waitingAddedTime?`Đã qua thời gian chính thức +${clockSeconds(Math.max(0,elapsed-period.nominalSeconds))} · chờ công bố bù giờ`:`Bù giờ đã công bố · còn dự kiến ${clockSeconds(Math.max(0,(context.clock.addedTimeSeconds??0)-Math.max(0,elapsed-period.nominalSeconds)))}`}</span>:null}
-          {(context.clock.addedTimeSeconds??0)>0?<span>Bù giờ đã công bố: +{(context.clock.addedTimeSeconds??0)/60} phút</span>:null}
-          {overrunSeconds>0?<span className="rf-clock-overrun" role="alert">Vượt thời điểm dự kiến +{clockSeconds(overrunSeconds)} · xác nhận kết thúc hiệp</span>:null}
-          <span className={connected?"rf-connection is-connected":"rf-connection"} role="status">{connected?"● Đang đồng bộ":"○ Đang nối lại kết nối"}</span>
+          <strong className={`rf-clock-state${declaredPastEnd?" is-overrun":""}`} role="status">{breakPhase?breakRemaining===0?"Sẵn sàng bắt đầu hiệp tiếp theo":"Nghỉ giữa hiệp":context.clock.interruption==="PLAY_SUSPENDED"?"Đang tạm dừng":waitingAddedTime?"Chờ công bố bù giờ":declaredPastEnd?"Chờ trọng tài kết thúc hiệp":context.clock.addedTimeDeclaredAt?`Bù giờ +${Math.floor((context.clock.addedTimeSeconds??0)/60)} phút · còn ${clockSeconds(Math.max(0,expectedEndSeconds!-elapsed))}`:context.clock.isRunning?"Đang thi đấu":context.match.status==="POSTPONED"?"Hoãn đá tiếp":context.match.status==="CANCELLED"?"Đã hủy trận":"Đồng hồ đang dừng"}</strong>
+          {context.clock.interruption==="PLAY_SUSPENDED"?<small className="rf-live-interruption">{context.clock.interruptionReason??"Đang ghi nhận thời gian gián đoạn"} · {clockSeconds(Math.floor(activeDurationMilliseconds/1000))}</small>:null}
+          {context.clock.addedTimeDeclaredAt&&context.clock.addedTimeSeconds!=null?<small>Bù giờ đã công bố · kết thúc hiệp tại {clockSeconds((period?.baseMinute??0)*60+(period?.nominalSeconds??0)+(context.clock.addedTimeSeconds??0))}</small>:null}
+          <span className={connected?"rf-connection is-connected":"rf-connection"} role="status">{connected?"● Đồng bộ trực tiếp":"○ Đang nối lại"}</span>
         </div>
         <div><TeamMark team={context.away} large/><h2>{context.away.name}</h2></div>
       </article>
-      <section className="rf-match-controls" aria-label="Điều khiển trận đấu"><div className="rf-official-controls">{finalAuthority?clockActions({...context,clock:currentClock},serverNow).map(value=><button className="rf-button" type="button" disabled={disabled} key={value} onClick={()=>void clockAction(value)}>{clockActionLabel(value,context.clock.phase)}</button>):null}{canRecordAdministrativeEvent(context)?<button className="rf-button" type="button" disabled={disabled} onClick={()=>openEvent("INCIDENT",context.home.id??"")}><EventIcon type="INCIDENT"/>Ghi nhận sự cố</button>:null}</div>{finalAuthority?<MatchDemoTimePanel context={context} refresh={refresh} disabled={disabled} actions={context.clock.phase==="HALF_TIME"?["HALF_TIME_END"]:context.clock.isRunning?["PERIOD_END"]:[]}/>:null}</section>
+      {period&&context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE"&&(waitingAddedTime||context.clock.addedTimeDeclaredAt)?<section className="rf-card rf-added-time-card" aria-label="Công bố bù giờ hiệp hiện tại">
+        <header><h3>Công bố bù giờ – {phaseLabels[context.clock.phase]}</h3>{context.clock.addedTimeDeclaredAt?<span className="rf-added-published">Đã công bố</span>:<span className="rf-added-unpublished">Chưa công bố</span>}</header>
+        <dl><div><dt>Số lần gián đoạn</dt><dd>{context.clock.interruptionSummary?.count??0}</dd></div><div><dt>Tổng gián đoạn</dt><dd>{clockSeconds(Math.floor(totalInterruptionMilliseconds/1000))}</dd></div><div><dt>Tính vào bù giờ</dt><dd>{clockSeconds(Math.floor(addedInterruptionMilliseconds/1000))}</dd></div><div><dt>Đề xuất hệ thống</dt><dd>{suggestedAddedMinutes} phút</dd></div>{context.clock.addedTimeDeclaredAt?<><div><dt>Bù giờ chính thức</dt><dd>{Math.floor((context.clock.addedTimeSeconds??0)/60)} phút</dd></div><div><dt>Kết thúc dự kiến</dt><dd>{clockSeconds(period.baseMinute*60+period.nominalSeconds+(context.clock.addedTimeSeconds??0))}</dd></div></>:null}</dl>
+        {context.clock.addedTimeDeclaredAt?<details><summary>Đối chiếu các lần gián đoạn ({context.clock.interruptionSummary?.count??0})</summary><ul>{(context.clock.interruptions??[]).filter(item=>item.phase===context.clock.phase).map(item=><li key={item.id}><span>{item.reason}</span><time>{clockSeconds(Math.floor(item.durationMilliseconds/1000))}</time><small>{item.countsTowardsAddedTime?"Tính bù giờ":"Không tính bù giờ"}{item.note?` · ${item.note}`:""}</small></li>)}</ul></details>:<div className="rf-added-time-controls"><label className="rf-field">Số phút bù giờ chính thức<div><button className="rf-button" type="button" aria-label="Giảm phút bù giờ" disabled={disabled||addedMinutes<=0} onClick={()=>{setAddedMinutes(value=>Math.max(0,value-1));setAddedMinutesEdited(true);}}>−</button><input type="number" min="0" step="1" value={addedMinutes} onChange={event=>{setAddedMinutes(Math.max(0,Number(event.target.value)));setAddedMinutesEdited(true);}} disabled={disabled} aria-label="Số phút bù giờ chính thức"/><button className="rf-button" type="button" aria-label="Tăng phút bù giờ" disabled={disabled} onClick={()=>{setAddedMinutes(value=>value+1);setAddedMinutesEdited(true);}}>+</button></div></label><p>Điều chỉnh cả phần thời gian mất chưa được ghi nhận nếu cần.</p><button className="rf-button primary" type="button" disabled={disabled||!finalAuthority} onClick={()=>void publishAddedTime()}>Công bố bù giờ</button></div>}
+      </section>:null}
+      <section className="rf-match-controls" aria-label="Điều khiển trận đấu"><div className="rf-official-controls">{finalAuthority?clockActions({...context,clock:currentClock},serverNow).filter(value=>value!=="DECLARE_ADDED_TIME").map(value=><button className="rf-button" type="button" disabled={disabled||value==="START_NEXT_PERIOD"&&breakRemaining>0} key={value} onClick={()=>void clockAction(value)}>{clockActionLabel(value,context.clock.phase)}</button>):null}{canRecordAdministrativeEvent(context)?<button className="rf-button" type="button" disabled={disabled} onClick={()=>openEvent("INCIDENT",context.home.id??"")}><EventIcon type="INCIDENT"/>Ghi nhận sự cố</button>:null}</div>{finalAuthority?<MatchDemoTimePanel context={context} refresh={refresh} disabled={disabled} actions={breakPhase?["HALF_TIME_END"]:context.clock.isRunning?["PERIOD_END"]:[]}/>:null}</section>
       {context.clock.phase==='PENALTIES'?<RefereeShootoutPanel context={context} refresh={refresh}/>:null}
       {context.result?.homePenaltyScore!=null&&context.clock.phase!=='PENALTIES'?<p className="rf-clock-notice">Luân lưu: {context.result.homePenaltyScore} — {context.result.awayPenaltyScore} · Tỷ số sau thi đấu: {playedScore.home} — {playedScore.away}</p>:null}
       {context.clock.reviewRequired?<p className="rf-inline-error" role="alert">Dữ liệu thời gian và trạng thái trận chưa khớp. Cần người có thẩm quyền kiểm tra trước khi điều khiển tiếp.</p>:null}
       {context.clock.interruptionReason?<p className="rf-card rf-card-padding">Lý do gián đoạn: {context.clock.interruptionReason}</p>:null}
-      {reachedPeriodEnd?<p className={`rf-clock-notice ${overrunSeconds>0?"is-overrun":""}`} role="status">Đã đạt thời lượng dự kiến và bù giờ tối thiểu. Trọng tài quyết định kết thúc hiệp; đồng hồ không tự chuyển hiệp.</p>:null}
-      {breakPhase&&context.clock.phase==="HALF_TIME"?<p className="rf-clock-notice">Nghỉ giữa hiệp theo điều lệ: {String(context.operationRules?.rules.values.halfTimeMinutes??"chưa xác định")} phút. Trọng tài quyết định bắt đầu hiệp tiếp theo.</p>:null}
       <div className="rf-operation-team-grid">
         <RefereeTeamPanel context={context} side={context.home} tone="home" playing={playing} disabled={disabled} onEvent={openEvent}/>
         <RefereeTeamPanel context={context} side={context.away} tone="away" playing={playing} disabled={disabled} onEvent={openEvent}/>
@@ -182,6 +193,7 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
     </>:null}
 
     {stage==="post"?!isEnded?<article className="rf-card"><EmptyState title="Trận đấu chưa kết thúc">Biên bản được tổng hợp sau khi kết thúc trận đấu.</EmptyState></article>:<><RefereeAfterMatchPanel context={context} refresh={refresh} disabled={disabled}/><RefereeTimeline context={context}/>{finalAuthority&&context.result?.status==="APPROVED"?<article className="rf-card rf-card-padding"><details><summary>Yêu cầu đính chính kết quả</summary><p>Kết quả chính thức được giữ nguyên cho đến khi có quyết định đúng thẩm quyền.</p><div className="rf-report-form"><label className="rf-field">Tỷ số đề xuất · {context.home.name}<input type="number" min="0" step="1" value={homeScore} onChange={(e)=>change(setHomeScore,e.target.value)}/></label><label className="rf-field">Tỷ số đề xuất · {context.away.name}<input type="number" min="0" step="1" value={awayScore} onChange={(e)=>change(setAwayScore,e.target.value)}/></label></div><RefereeReportCorrectionFields context={context} value={professionalReport} onChange={value=>{setProfessionalReport(value);setDirty(true);}}/><RefereeProfessionalCorrectionFields context={context} events={professionalEvents} lineups={professionalLineups} onEvents={value=>{setProfessionalEvents(value);setDirty(true);}} onLineups={value=>{setProfessionalLineups(value);setDirty(true);}}/><button className="rf-button" disabled={disabled||!validScores||professionalReport?.attendance!=null&&(!Number.isInteger(professionalReport.attendance)||professionalReport.attendance<0)||professionalLineups.some(p=>!Number.isInteger(p.jerseyNumber)||p.jerseyNumber<1||context.operationRules?.rules.values.shirtNumbers==='UNIQUE_1_99'&&p.jerseyNumber>99)||professionalEvents.some(e=>e.eventType!=="INCIDENT"&&!e.playerId)} type="button" onClick={()=>void requestCorrection()}>Gửi yêu cầu đính chính</button></details></article>:null}</>:null}
+    <Modal open={interruptionOpen} title="Tạm dừng trận đấu" description={context.operationRules?.rules.values.clockMode==="STOPPED"?"Đồng hồ chính dừng theo điều lệ; hệ thống vẫn ghi riêng thời gian gián đoạn.":"Đồng hồ thi đấu chính vẫn tiếp tục chạy; hệ thống ghi riêng khoảng thời gian gián đoạn."} onClose={()=>{if(!busy)setInterruptionOpen(false);}} className="rf-interruption-modal"><form className="rf-event-form" onSubmit={event=>{event.preventDefault();void submitInterruption();}}><label className="rf-field">Lý do tạm dừng<select value={interruptionCode} onChange={event=>{const code=event.target.value;setInterruptionCode(code);const reason=CLOCK_INTERRUPTION_REASONS.find(item=>item.code===code);setInterruptionCounts(reason?.defaultCounts??null);}}>{CLOCK_INTERRUPTION_REASONS.map(reason=><option key={reason.code} value={reason.code}>{reason.label}{reason.defaultCounts===true?" · tính bù mặc định":reason.defaultCounts===false?" · không tính bù mặc định":" · trọng tài xác định"}</option>)}</select></label><label className="rf-field">Ghi chú bổ sung<input maxLength={2000} value={interruptionNote} onChange={event=>setInterruptionNote(event.target.value)} placeholder="Không bắt buộc"/></label>{context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE"?<fieldset className="rf-interruption-counts"><legend>Tính thời gian vào bù giờ?</legend><label><input type="radio" name="interruptionCounts" checked={interruptionCounts===true} onChange={()=>setInterruptionCounts(true)}/> Có</label><label><input type="radio" name="interruptionCounts" checked={interruptionCounts===false} onChange={()=>setInterruptionCounts(false)}/> Không</label></fieldset>:<p className="rf-muted">Điều lệ không áp dụng bù giờ; thời gian vẫn được lưu để đối chiếu.</p>}{error?<p role="alert" className="rf-inline-error">{error}</p>:null}<div className="rf-card-actions"><button className="rf-button" type="button" disabled={busy} onClick={()=>setInterruptionOpen(false)}>Hủy</button><button className="rf-button primary" type="submit" disabled={busy||context.operationRules?.rules.values.addedTime==="REFEREE_ALLOWANCE"&&interruptionCounts===null}>Xác nhận tạm dừng</button></div></form></Modal>
     <Modal className={`rf-operation-modal rf-event-dialog rf-event-dialog-${eventType?.toLowerCase()??"none"}`} open={eventType!==null} title={eventType?`${editing?"Đính chính":"Ghi nhận"} ${eventLabels[recordedEventType??eventType].toLocaleLowerCase("vi")}`:"Ghi nhận diễn biến"} onClose={()=>{if(!busy)setEventType(null);}}><form className="rf-event-form" onSubmit={(event)=>{event.preventDefault();void addEvent();}}><div className="rf-event-team-banner"><TeamMark team={eventSide}/><div><strong>{eventSide.name}</strong><span><EventIcon type={recordedEventType??"INCIDENT"}/>{eventLabels[recordedEventType??"INCIDENT"]} · {eventMinute}′</span></div></div>
 {editing?<label className="rf-field">Đội bóng của sự kiện cần đính chính<select required value={eventTeam} onChange={event=>{setEventTeam(event.target.value);setEventPlayer("");setIncoming("");setOpportunity("");}}>{[context.home,context.away].filter(side=>side.id).map(side=><option key={side.id} value={side.id!}>{side.name}</option>)}</select></label>:null}
 {eventType==="OWN_GOAL"?<p className="rf-clock-notice">Chọn cầu thủ của <strong>{eventSide.name}</strong> phản lưới nhà. Bàn thắng được cộng cho <strong>{eventTeam===context.home.id?context.away.name:context.home.name}</strong>.</p>:null}

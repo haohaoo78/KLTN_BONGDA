@@ -131,7 +131,7 @@ export const matchController = {
       const publicClock=clock?{phase:clock.phase,elapsedSeconds:clock.elapsedSeconds,elapsedMilliseconds:clock.elapsedMilliseconds,
         totalElapsedSeconds:clock.totalElapsedSeconds,totalElapsedMilliseconds:clock.totalElapsedMilliseconds,isRunning:clock.isRunning,
         startedAt:clock.startedAt,serverNow:clock.serverNow,phaseStartedAt:clock.phaseStartedAt,actualStartedAt:clock.actualStartedAt,
-        actualEndedAt:clock.actualEndedAt,addedTimeSeconds:clock.addedTimeSeconds,interruption:clock.interruption,reviewRequired:clock.reviewRequired}:null;
+        actualEndedAt:clock.actualEndedAt,addedTimeSeconds:clock.addedTimeSeconds,interruption:clock.interruption,reviewRequired:clock.reviewRequired,periodBaseSeconds:clock.periodBaseSeconds,nominalPeriodSeconds:clock.nominalPeriodSeconds,displayElapsedSeconds:clock.displayElapsedSeconds,addedTimeDeclaredAt:clock.addedTimeDeclaredAt,breakEndsAt:clock.breakEndsAt,breakDurationSeconds:clock.breakDurationSeconds,serverRealNow:clock.serverRealNow,interruptionReason:clock.interruption?clock.interruptionReason:null,interruptionDurationMilliseconds:clock.interruptionDurationMilliseconds,interruptionStartedAtReal:clock.interruptionStartedAtReal,interruptionSummary:clock.interruptionSummary,interruptions:clock.interruptions?.map(({id,phase,reason,countsTowardsAddedTime,startedAt,endedAt,durationMilliseconds})=>({id,phase,reason,countsTowardsAddedTime,startedAt,endedAt,durationMilliseconds})),periods:clock.periods}:null;
       res.json({
         match,
         realtimeCursor,
@@ -173,7 +173,7 @@ export const matchController = {
         throw new AppError(400, "action and a non-negative expectedVersion are required", "VALIDATION_ERROR");
       }
         if(req.body.reason!=null&&(typeof req.body.reason!=="string"||req.body.reason.length>2000))throw new AppError(400,"Lý do không hợp lệ.","CLOCK_REASON_REQUIRED");
-        const clock = await applyMatchClockAction(req.params.matchId, req.body.action, req.body.expectedVersion, authenticatedReq.userId,{reason:req.body.reason,addedTimeSeconds:req.body.addedTimeSeconds});
+        const clock = await applyMatchClockAction(req.params.matchId, req.body.action, req.body.expectedVersion, authenticatedReq.userId,{reason:req.body.reason,reasonCode:req.body.reasonCode,note:req.body.note,countsTowardsAddedTime:req.body.countsTowardsAddedTime,addedTimeSeconds:req.body.addedTimeSeconds});
       res.json({ clock });
     } catch (err) { next(err); }
   },

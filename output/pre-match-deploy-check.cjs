@@ -1,0 +1,1 @@
+const fs=require('fs');const path='output/pre-match-deploy.cjs';let s=fs.readFileSync(path,'utf8');s=s.replace('publicTableContentsUnchanged:changed.length===0,changedTables:changed','publicTableContentsUnchanged:changed.length===0,businessTableContentsUnchanged:changed.every(table=>table==="sfl_auth.refresh_tokens"),changedTables:changed');fs.writeFileSync(path,s);

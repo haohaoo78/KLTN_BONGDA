@@ -1,0 +1,9 @@
+{
+  "deployed": true,
+  "verifiedAt": "2026-12-03T06:14:56.762Z",
+  "onlyWebRecreated": true,
+  "backendEnvironmentsUnchanged": true,
+  "publicTableContentsUnchanged": true,
+  "businessTableContentsUnchanged": true,
+  "changedTables": []
+}

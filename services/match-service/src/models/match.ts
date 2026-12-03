@@ -173,6 +173,7 @@ export interface MatchReportSubmissionSnapshot {
   context?: Record<string, unknown>;
   report?: { attendance: number | null; weather: string | null; notes: string | null; submittedBy: string; requiresOrganizerReview: boolean; homeScoreAtHalfTime: number | null; awayScoreAtHalfTime: number | null };
   periods?: Array<Record<string, unknown>>;
+  timing?: {periods:Array<Record<string,unknown>>;interruptions:Array<Record<string,unknown>>};
   shootout?: unknown;
   submittedAt: string;
   result: {

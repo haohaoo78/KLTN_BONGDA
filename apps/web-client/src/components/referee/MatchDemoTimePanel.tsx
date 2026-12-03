@@ -71,7 +71,8 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
     KICKOFF: scheduledAt,
     WAIT_END: scheduledAt + 15 * 60000,
   };
-  const requested = actions ?? (beforeMatch ? ["LINEUP", "PREMATCH", "KICKOFF", "WAIT_END"] : phase === "HALF_TIME" ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
+  const inBreak=phase==="HALF_TIME"||phase==="EXTRA_TIME_HALF_TIME";
+  const requested = actions ?? (beforeMatch ? ["LINEUP", "PREMATCH", "KICKOFF", "WAIT_END"] : inBreak ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
   const orderedPreMatch = requested.filter(action => ["LINEUP", "PREMATCH", "KICKOFF"].includes(action))
     .sort((left, right) => (targets[left] ?? Number.POSITIVE_INFINITY) - (targets[right] ?? Number.POSITIVE_INFINITY));
   const waitingTeams = workspace.waitingTeams ?? [];
@@ -81,7 +82,7 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
       : orderedPreMatch.find(action => targets[action] !== undefined && (targets[action] as number) > displayedNow)
     : requested.find(action => action === "COMPLAINT_END" || action === "APPEAL_END"
       ? workspace.deadlines?.[action]?.allowed
-      : action === "HALF_TIME_END" ? phase === "HALF_TIME"
+      : action === "HALF_TIME_END" ? inBreak&&Boolean(workspace.deadlines?.HALF_TIME_END?.allowed)
       : action === "PERIOD_END" && context?.match.status === "IN_PROGRESS" && context.clock.isRunning);
   const nextLabel = nextAction
     ? nextAction === "WAIT_END"
@@ -93,7 +94,8 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
         ? "Đang chờ đủ điều kiện hoặc hết hạn QĐ11"
       : beforeMatch && displayedNow >= scheduledAt
         ? "Đến giờ thi đấu · tiếp tục bằng thao tác chính thức"
-        : phase !== "NOT_STARTED" ? "Trận đã bắt đầu · không còn mốc Demo trước trận" : "Không có mốc Demo khả dụng";
+      : inBreak&&workspace.breakEndsAt&&displayedNow>=Date.parse(workspace.breakEndsAt)?"Đã hết giờ nghỉ · trọng tài bắt đầu hiệp tiếp theo"
+      : phase !== "NOT_STARTED" ? "Trận đã bắt đầu · không còn mốc Demo trước trận" : "Không có mốc Demo khả dụng";
   const selectedTeamId = waitingTeams.some(team => team.teamId === teamId) ? teamId : waitingTeams[0]?.teamId ?? "";
 
   async function advance(action: DemoTimeAction, milestoneToggle = false) {
