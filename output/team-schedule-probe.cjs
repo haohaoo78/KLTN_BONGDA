@@ -1,0 +1,2 @@
+﻿const {browser,pause}=require('./preparation-browser.cjs');
+(async()=>{const b=await browser();try{const p=await b.page('player019@sanco.test','/team?section=myTeamMatches');await p.wait(`document.querySelector('.captain-stage-group')`);await pause(2000);console.log(await p.evaluate(`JSON.stringify({text:document.querySelector('.team-personal-schedule').innerText,errors:window.qaResponses,overflow:document.documentElement.scrollWidth>innerWidth})`));await p.screenshot('schedule-initial');}finally{b.close()}})().catch(e=>{console.error(e.message);process.exitCode=1});

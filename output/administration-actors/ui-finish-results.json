@@ -1,0 +1,68 @@
+{
+  "at": "2026-12-03T00:56:01.877Z",
+  "results": [
+    {
+      "id": "ACT-CAP-DECISION",
+      "name": "Captain receives final decision and retained original/supplement history live",
+      "status": "PASS",
+      "evidence": {
+        "complaintId": "dc58e619-5b86-4f1f-a0d6-342c4ff9b191"
+      }
+    },
+    {
+      "id": "ACT-CAP-APPEAL",
+      "name": "Original sender submits an appeal through the existing disclosure form",
+      "status": "PASS",
+      "evidence": {
+        "appealId": "b974ed06-f309-427b-a8a6-c2f4f48e206c"
+      }
+    },
+    {
+      "id": "ACT-APPEAL-DECISION",
+      "name": "BTC decides appeal and original captain sees final outcome without altering sports data",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-REF-HISTORY",
+      "name": "Referee sees only own correction requests and actual decisions",
+      "status": "PASS",
+      "evidence": {
+        "count": 2
+      }
+    },
+    {
+      "id": "ACT-REF-VALIDATE",
+      "name": "Incident form shows field error and preserves real match context",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-PLAYER-HISTORY",
+      "name": "Player reads own issued decision, original/replaced sanctions and completion history",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-PERMISSIONS",
+      "name": "Other players and unassigned referee cannot read private dossiers",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-RESPONSIVE",
+      "name": "Report form fits 390px viewport",
+      "status": "PASS",
+      "evidence": {
+        "width": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "id": "ACT-NOTIFICATIONS",
+      "name": "Real Notification service delivers complaint and appeal decisions to sender",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-NET",
+      "name": "No API 5xx during observed actor flows",
+      "status": "PASS"
+    }
+  ]
+}

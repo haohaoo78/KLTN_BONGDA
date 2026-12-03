@@ -27,6 +27,8 @@ router.get("/tournaments/:tournamentId/operations/manage",requireGatewayUser,req
 router.get("/tournaments/:tournamentId/operations/summary",requireGatewayUser,requireRole("BTC"),matchController.getTournamentOperationsSummary);
 router.get("/matches/:matchId/administration",requireGatewayUser,requireRole("BTC"),matchController.getMatchAdministration);
 router.post("/matches/:matchId/administrative-cases",requireGatewayUser,requireRole("BTC","REFEREE"),matchController.createAdministrativeIncident);
+router.get("/matches/:matchId/administrative-cases",requireGatewayUser,requireRole("BTC","REFEREE"),matchController.listAdministrativeIncidents);
+router.post("/matches/:matchId/administrative-cases/:caseId/supplements",requireGatewayUser,requireRole("REFEREE"),matchController.supplementAdministrativeIncident);
 router.post("/matches/:matchId/administrative-cases/:caseId/decisions",requireGatewayUser,requireRole("BTC"),matchController.decideAdministrativeIncident);
 
 // Public routes
@@ -69,6 +71,7 @@ router.get('/matches/:matchId/shootout',requireRole('REFEREE','BTC'),matchShooto
 router.post('/matches/:matchId/shootout/actions',requireRole('REFEREE'),matchShootoutController.change);
 router.get("/matches/:matchId/report/manage", requireRole("REFEREE", "BTC"), lineupController.getManagedMatchReport);
 router.post("/matches/:matchId/result-correction-requests", requireRole("REFEREE", "BTC"), matchController.requestResultCorrection);
+router.get("/matches/:matchId/result-correction-requests", requireRole("REFEREE", "BTC"), matchController.listMatchResultCorrectionRequests);
 router.get("/tournaments/:tournamentId/result-correction-requests", requireRole("BTC"), matchController.listResultCorrectionRequests);
 router.put("/result-correction-requests/:id/review", requireRole("BTC"), matchController.reviewResultCorrectionRequest);
 router.post("/matches/:matchId/forfeit", requireRole("BTC"), matchController.decideForfeit);

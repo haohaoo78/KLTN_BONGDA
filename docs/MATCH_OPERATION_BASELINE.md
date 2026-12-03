@@ -2,6 +2,20 @@
 
 **Phiên bản:** 0.1 - Prompt 0, ngày 26/11/2026, múi giờ Asia/Ho_Chi_Minh (UTC+7).
 
+**Kiểm thử liên vai trò đội hình — 02/12/2026:** xem [báo cáo E2E chuẩn bị đội hình](./PRE_MATCH_LINEUP_E2E_TEST_REPORT.md) để phân biệt UI/API/DB, ca đã chạy và ca BLOCKED. Đã thao tác thật bằng Đội trưởng, Trọng tài, BTC: nháp/gửi/cập nhật, điểm danh, yêu cầu xử lý, nộp bổ sung, KEEP_SHORT/KEEP_WAIT, bắt đầu trận, QĐ11 và quyết định BTC đồng bộ 0–3/BXH. Không reset/seed hoặc đổi điều lệ.
+
+- Sửa validation vị trí; bỏ kiểm tra tại sân của dòng đổi số áo/vị trí/phân bổ hoặc bị loại; cập nhật quyền/thời hạn trên form có thay đổi chưa lưu mà vẫn bảo vệ phiên bản gốc. Sửa lỗi SQL khi ghi lịch sử hết hạn bổ sung, giữ cam kết sau APPROVE và chỉ mở lại khóa qua yêu cầu hợp lệ của trọng tài trước kickoff. Lịch đội giữ trạng thái đã xác minh khi refresh, khóa trạng thái chưa xác minh và lấy mốc chuẩn bị từ điều lệ. Chữ hạn phản hồi/hồ sơ dùng UTC+7 độc lập TZ container.
+- Pipeline kỷ luật bổ sung vô hiệu hóa xác nhận và thông báo khi bản đã gửi có cầu thủ bị án mới, giữ snapshot lịch sử; đã unit test nhưng chưa nghiệm thu E2E phát sinh án mới xuyên hai trận. Trận cũ dùng thử thiếu fieldChecks nên API chặn `EVENT_PLAYER_NOT_PRESENT`; không thêm điểm danh giả hoặc nới gate. Những giới hạn này không được tính PASS.
+- Các quyết định và phiên bản tạo trong đợt này là dữ liệu thật của các giải demo hiện hữu. Trạng thái cuối, ảnh và bằng chứng DB nằm trong báo cáo; không chạy lại nguyên trạng script ghi lên fixture đã được xử lý hoặc có kết quả chính thức.
+
+**Bổ sung giao diện chuẩn bị đội hình — 02/12/2026:** Form hiện hữu tại `/team?section=myTeamMatches` dùng modal tối đa 1240px/94vw, cao tối đa 90dvh, tiêu đề và vùng kiểm tra/thao tác cố định. Danh sách chưa xếp, xuất phát và dự bị là bảng cuộn; phân bổ vẫn bằng hai nút Xuất phát/Dự bị. Menu ba chấm chuyển hoặc loại cầu thủ; tìm kiếm theo tên/số áo; lịch sử và quy định thu gọn. Không thêm route, API hay component nghiệp vụ song song.
+
+- Kiểm tra trực tiếp số áo trống/sai/trùng theo điều lệ; số trùng đánh dấu cả hai dòng, tổng hợp lỗi có nút đưa đến cầu thủ. Cầu thủ không đủ điều kiện nằm trong nhóm khóa cuối danh sách. Khi còn quyền sửa, chỉ loại cầu thủ mới mất tư cách khỏi bản đang chỉnh; bản đã gửi giữ nguyên cho tới khi người dùng gửi cập nhật. Không tự chọn người thay thế. Bản chỉ đọc hoặc đã quá hạn không bị tự sửa.
+- Giữ ngưỡng `minimumPlayers`, giới hạn `startingPlayers`, `maxSubstitutes`, `goalkeepers`, hạn gửi/sửa và cơ chế trọng tài yêu cầu điều chỉnh/nộp bổ sung hiện có. Không ép số xuất phát phải bằng số chuẩn nếu điều lệ vẫn cho phép quân số tối thiểu. Backend và cơ chế phiên bản/lưu nháp không thay đổi.
+- Kiểm chứng: Web Client typecheck/build, 6 kiểm thử đơn vị và thao tác trình duyệt thật trên Docker 5173. Đã kiểm tra phân bổ hai danh sách, chuyển/loại, số áo trống/sai/trùng, thủ môn, cầu thủ treo giò bị khóa, cảnh báo khi thu gọn, menu dòng cuối, lịch sử và footer cố định. Màn 390px không tràn ngang ngoài form. Hết hạn được kiểm tra bằng đồng hồ trình duyệt mô phỏng và unit test; không đổi giờ máy chủ/Demo.
+- Kiểm thử gửi cập nhật thật trên trận IUH Cơ khí – IUH Tình nguyện: phiên bản 1 được giữ trong lịch sử, phiên bản 2 hợp lệ có 17 cầu thủ, loại cầu thủ đang treo giò khỏi danh sách trận. Không reset/seed hoặc ghi trực tiếp database. Nút Lưu nháp khóa đúng đối với hồ sơ đã gửi; chưa nghiệm thu ghi nháp thật vì ba trận chưa gửi khác của đội bị backend chặn `SQUAD_REFEREE_ASSIGNMENT_REQUIRED`, không tự thay đổi phân công để vượt điều kiện.
+- Ảnh giao diện thực tế: [desktop](../output/squad-preparation-desktop.png), [lỗi số áo](../output/squad-preparation-validation.png), [mobile](../output/squad-preparation-mobile.png), [đã cập nhật phiên bản 2](../output/squad-preparation-submitted.png). Ảnh desktop minh họa bản đang chỉnh với hai cầu thủ được đưa về danh sách chưa xếp; bản kiểm thử gửi thành công đã trả hai cầu thủ này về dự bị.
+
 **Bổ sung Prompt 2 — 26/11/2026:** xem mục 14 và [MATCH_RULES_MATRIX.md](./MATCH_RULES_MATRIX.md). Các phần hiện trạng Prompt 0 dưới đây được giữ làm lịch sử; trạng thái triển khai mới được ghi riêng, không thay các quyết định nghiệp vụ chưa xác định bằng giả định.
 
 **Bổ sung Prompt 3 — 26/11/2026:** F01/F10 đã sửa và kiểm tra trên QA; xem mục 15 và [báo cáo Prompt 3](./MATCH_OPERATION_PROMPT_03_REPORT.md). Bản Docker chính thức 5173 đã cập nhật; chưa nghiệm thu E2E toàn bộ trận đấu.
@@ -16,7 +30,9 @@
 
 **Bổ sung Prompt 1–3A — 01/12/2026:** đã nối điểm danh tại sân, phản hồi/khóa đội hình của đội trưởng và hồ sơ QĐ11 vào workflow trọng tài–BTC hiện có. Xem [báo cáo Prompt 1–3A](./MATCH_OPERATION_PROMPT_01_03A_REPORT.md). Build/typecheck và test mục tiêu đạt; chưa chạy migration hoặc nghiệm thu Docker/E2E.
 
-**Bổ sung Prompt 3B — source chưa triển khai:** Demo trước trận dùng các mốc trong điều lệ, có mốc chờ QĐ11 +15 phút chỉ khi đủ bằng chứng đội chờ, và điểm danh hợp lệ được áp dụng khi dựng active lineup. Xem [báo cáo Prompt 3B](./MATCH_OPERATION_PROMPT_3B_REPORT.md). Match build, Web Client typecheck/build và 51 test mục tiêu đạt; chưa chạy migration, Docker redeploy hoặc E2E vì trình duyệt chưa có phiên DEV/TEST được xác thực.
+**Bổ sung Prompt 3B — local DEV/TEST:** behavior Demo trước trận cùng mốc QĐ11 và field-check được triển khai lại cùng Match/Web Client trong follow-up đội hình bên dưới. Xem [báo cáo Prompt 3B](./MATCH_OPERATION_PROMPT_3B_REPORT.md) để biết kết quả source trước lần triển khai này; không gán kết quả cũ thành E2E.
+
+**Bổ sung follow-up đội hình — local DEV/TEST:** tách hạn gửi lần đầu/hạn cập nhật, giữ nguyên phiên bản đã gửi khi lưu nháp, thêm quyền nộp bổ sung một lần theo yêu cầu trọng tài và hồ sơ không nộp đội hình tách biệt QĐ11. Đã backup các Match databases, chạy migration 35, build/recreate Match Service và Web Client. Build/typecheck và 38 test mục tiêu đạt. UI chỉ kiểm tra read-only trên fixture IUH; 20 ca E2E chưa chạy do Demo clock đã vượt kickoff và đội hình hiện tại không được ghi đè. Xem [báo cáo hạn đội hình](./MATCH_LINEUP_DEADLINE_REPORT.md).
 
 ## 1. Phạm vi, checkpoint và cách đọc bằng chứng
 
@@ -882,3 +898,17 @@ Cập nhật 28/11/2026. Chi tiết file, API, kiểm thử và giới hạn t�
 - Migrations bổ sung Match **31** (`source_system/source_event_id` idempotency cho projection) và Scheduling **1015** (transactional realtime outbox). Không thêm service, broker, WebSocket hay đổi ownership database.
 - Clone QA độc lập xác nhận rollback không enqueue, commit enqueue, worker retry idempotent, giao realtime, replay có thứ tự, thu hồi quyền, feed chung không lộ ID trận và backlog 201 yêu cầu snapshot. Unit tests bao phủ cursor-ahead, retention-gap, ngưỡng 200/201 và snapshot không cursor.
 - Giới hạn nghiệm thu: chưa có trận đang diễn ra được phép tác nghiệp trên hệ thống chính thức nên không bắt đầu hoặc ghi sự kiện vào giải đang vận hành. Do đó chưa thực hiện ca đa vai trò đồng thời với bàn thắng/thẻ/thay người thật; API, CSS responsive và tab được build, còn phép thử thao tác trực tiếp của Viewer/BTC/đội trưởng/cầu thủ/trọng tài trên một trận live cần fixture QA đang diễn ra.
+
+
+## Rà soát điều hành và kỷ luật – 02/12/2026
+
+[Báo cáo kiểm thử và các phần chưa nghiệm thu](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md) là căn cứ cho lượt rà soát Bước 7 này. Giữ bảy tab, bổ sung read projection hồ sơ/lịch sử và section kỷ luật trong tab hiện có. Quyết định/gỡ án lưu audit, chống gửi lặp, outbox bền vững và kiểm tra lại đội hình. Discipline migration 2001/2002 chỉ bổ sung bảng/cột, không reset hay sửa điều lệ.
+
+Không xem các dòng BLOCKED trong báo cáo là đã hoàn thành. Khiếu nại bổ sung hai chiều, căn cứ incident cho án bổ sung, thẩm quyền kháng nghị, đính chính event sau khóa và phân loại ảnh hưởng lên tổng kết còn cần công việc tiếp theo.
+
+
+## Bổ sung nghiệp vụ 03/12/2026
+
+BTC quản lý giải giải quyết kháng nghị theo quyền manager-access hiện có (người dùng đã xác nhận). Bổ sung hồ sơ hai chiều, nguồn báo cáo cho kỷ luật, kết luận cuối và effect án rõ ràng; không tự đình chỉ án khi nhận kháng nghị. Đính chính chuyên môn dùng đề xuất bất biến và duyệt có scope/version, append phiên bản biên bản mới; không mở ordinary event edits. Ban bổ sung đóng băng phạm vi từ điều lệ; ngày hiệu lực dùng luồng hiện có. Incident/correction delivery dùng outbox trong Match, notification service thật.
+
+Chưa có ngoại lệ sửa tự do sau COMPLETED, chưa điều phối hết án thủ công/tự động đồng thời, chưa phân loại xong mọi hồ sơ không ảnh hưởng để hoàn tất giải. [Báo cáo kiểm chứng và giới hạn](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md).

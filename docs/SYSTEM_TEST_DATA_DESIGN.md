@@ -1,5 +1,7 @@
 # SÂN CỎ — Thiết kế bộ dữ liệu kiểm thử chính thức 900 cầu thủ
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 Phiên bản sanco-official-900-v1. Run: 20261129022327350. Thiết kế được ghi trước reset/seed; dữ liệu thực tế và mức xác minh nằm ở [báo cáo kiểm tra](./SYSTEM_TEST_DATA_VERIFICATION.md). Căn cứ: [baseline](./SYSTEM_TEST_DATA_BASELINE.md), [hiện trạng UI](./UI_UX_CURRENT_STATE_REPORT.md), [kiểm tra UI cuối](./UI_UX_FINAL_VERIFICATION.md) và source được liên kết ở cuối. Không sửa giao diện hay nghiệp vụ.
 
 **Lưu ý:** Phần thiết kế bên dưới là baseline lịch sử 4 đội. D_E2E hiện đã dựng lại thành 8 đội; xem [bổ sung xác minh](./SYSTEM_TEST_DATA_VERIFICATION.md). Không dùng các con số 40 hồ sơ/720 roster của baseline làm snapshot hiện tại.

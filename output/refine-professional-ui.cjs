@@ -1,0 +1,15 @@
+const fs=require('node:fs');
+let p='apps/web-client/src/components/MatchOperationsPanel.tsx',s=fs.readFileSync(p,'utf8');
+const start=s.indexOf('            {item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length?<details');
+if(start<0)throw Error('Correction summary anchor missing');const end=s.indexOf('</details>:null}',start);if(end<0)throw Error('Correction summary end missing');
+s=s.slice(0,start)+'            {item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length?<ProfessionalCorrectionSummary request={item.request}/>:null}'+s.slice(end+'</details>:null}'.length);
+fs.writeFileSync(p,s);
+p='apps/web-client/src/components/referee/RefereeProfessionalCorrectionFields.tsx';s=fs.readFileSync(p,'utf8');
+s=s.replace('min={1} max={99} step={1}','min={1} max={context.operationRules?.rules.values.shirtNumbers===\'UNIQUE_1_99\'?99:undefined} step={1}');
+s=s.replace('value={change.position} onChange=',"value={({DEF:'DF',MID:'MF',FWD:'FW',GOALKEEPER:'GK'} as Record<string,string>)[change.position]??change.position} onChange=");
+fs.writeFileSync(p,s);
+p='apps/web-client/src/components/referee/RefereeOperationPage.tsx';s=fs.readFileSync(p,'utf8');
+s=s.replace('p.jerseyNumber<1||p.jerseyNumber>99','p.jerseyNumber<1||context.operationRules?.rules.values.shirtNumbers===\'UNIQUE_1_99\'&&p.jerseyNumber>99');
+fs.writeFileSync(p,s);
+p='apps/web-client/src/components/Step7MatchAdministrationWorkspace.tsx';s=fs.readFileSync(p,'utf8');
+s=s.replace('PENDING:"Chờ xử lý",UNDER_REVIEW:', 'PENDING:"Chờ xử lý",NEEDS_SUPPLEMENT:"Cần bổ sung",SUPPLEMENTED:"Đã bổ sung",UNDER_REVIEW:');fs.writeFileSync(p,s);

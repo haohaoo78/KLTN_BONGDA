@@ -1,0 +1,10 @@
+[
+  {
+    "id": "RUN",
+    "status": "FAIL",
+    "mode": "UI+API",
+    "actual": "Timed out: !document.querySelector('.rf-event-dialog-red_card')",
+    "evidence": null,
+    "at": "2026-12-02T05:31:27.780Z"
+  }
+]

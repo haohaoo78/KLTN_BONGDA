@@ -1,5 +1,7 @@
 # Reset dữ liệu demo và kịch bản kiểm thử thủ công
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 Ngày kiểm tra: **27/11/2026 (UTC+7)**. Môi trường: Docker development tại **http://localhost:5173**.
 
 Tài liệu này phản ánh trạng thái PostgreSQL và giao diện BTC sau khi reset. Không có thao tác nghiệp vụ nào chạy sau giai đoạn chờ duyệt. Các bước từ xét duyệt trở đi là hướng dẫn để BTC tự thực hiện.

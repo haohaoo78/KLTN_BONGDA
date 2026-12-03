@@ -1,0 +1,245 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Trọng tài
+Chuyển vai trò đang có
+Trọng tài
+Khán giả
+Tổng quan
+TÁC NGHIỆP
+Lịch phân công
+Biên bản trận đấu
+TRA CỨU
+Giải đấu
+Lịch & kết quả
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PG
+Phạm Gia Đạt
+Thu gọn menu
+SÂN CỎ
+/
+Trọng tài
+/
+tác nghiệp
+Lịch phân công
+16
+PG
+Phạm Gia Đạt
+Tổng quan
+/
+Lịch phân công
+/
+Chi tiết trận
+UEH Cúp Đoàn kết – Sân 11
+Chi tiết trận được phân công
+
+Vòng 1 · Trận 1
+
+Đã xác nhận
+UT
+UEH Tình nguyện
+0 : 0
+Vòng 1 · Trận 1
+UN
+UEH Ngoại ngữ
+29/11/2026 · 10:52
+Sân kiểm thử chính thức C_KO · 11 người · TP. Hồ Chí Minh
+Nhiệm vụ của bạn
+Trọng tài chính · Xác nhận kết quả cuối cùng
+Xem biên bản
+Điều lệ áp dụng
+Phiên bản 1
+Bóng đá 11 người · IFAB 2026/27
+
+Điều lệ v1 · bổ sung 1 · bản áp dụng 1.
+
+Đồng hồ: Chạy liên tục · 45 phút/hiệp.
+
+Loại sân
+Bóng đá 11 người
+Thời lượng trận
+90 phút
+Thẻ vàng treo giò
+2 thẻ · nghỉ 1 trận
+Phân định hòa
+Luân lưu trực tiếp
+Tổ trọng tài
+4 người
+Đ
+Phạm Gia ĐạtBạn
+Trọng tài chính · Xác nhận kết quả cuối cùng
+Đ
+Hoàng Gia Đạt
+Trợ lý trọng tài 1
+Đ
+Huỳnh Gia Đạt
+Trợ lý trọng tài 2
+Đ
+Phan Gia Đạt
+Thư ký trận đấu
+Đội hình thi đấu
+UT
+UEH Tình nguyện
+11 xuất phát · 7 dự bị
+✓ Đã xác nhận đủ điều kiện ra sân · 10:31:55 29/11/2026
+ĐỘI HÌNH XUẤT PHÁT
+4
+Hồ Hữu Bình
+DEF
+8
+Lý Hữu Bình
+MID
+9
+Trương Hữu Bình
+MID
+10
+Mai Hữu Bình
+MID
+11
+Đoàn Hữu Bình
+MID
+12
+Nguyễn Bảo Bình
+MID
+13
+Trần Bảo Bình
+MID
+14
+Lê Bảo Bình
+FWD
+16
+Hoàng Bảo Bình
+FWD
+18
+Phan Bảo Bình
+FWD
+91
+Đặng Hữu Bình
+Thủ môn
+CẦU THỦ DỰ BỊ
+2
+Bùi Hữu Bình
+DEF
+3
+Đỗ Hữu Bình
+DEF
+5
+Ngô Hữu Bình
+DEF
+6
+Dương Hữu Bình
+DEF
+7
+Đinh Hữu Bình
+MID
+15
+Phạm Bảo Bình
+FWD
+17
+Huỳnh Bảo Bình
+FWD
+UN
+UEH Ngoại ngữ
+11 xuất phát · 7 dự bị
+✓ Đã xác nhận đủ điều kiện ra sân · 10:31:55 29/11/2026
+ĐỘI HÌNH XUẤT PHÁT
+1
+Đỗ Nhật Bình
+Thủ môn
+2
+Hồ Nhật Bình
+DEF
+3
+Ngô Nhật Bình
+DEF
+4
+Dương Nhật Bình
+DEF
+5
+Đinh Nhật Bình
+DEF
+7
+Trương Nhật Bình
+MID
+12
+Lê Hữu Bình
+MID
+14
+Hoàng Hữu Bình
+FWD
+15
+Huỳnh Hữu Bình
+FWD
+17
+Vũ Hữu Bình
+FWD
+18
+Võ Hữu Bình
+FWD
+CẦU THỦ DỰ BỊ
+6
+Lý Nhật Bình
+DEF
+8
+Mai Nhật Bình
+MID
+9
+Đoàn Nhật Bình
+MID
+10
+Nguyễn Hữu Bình
+MID
+11
+Trần Hữu Bình
+MID
+13
+Phạm Hữu Bình
+MID
+16
+Phan Hữu Bình
+FWD
+Báo cáo sự cố và vi phạm
+7 hồ sơ
+Lập báo cáo gửi BTC
+Vi phạm điều lệ · Đã xử lý · 01:47:59 3/12/2026
+Vi phạm điều lệ · BTC đang xem xét · 01:34:54 3/12/2026
+Vi phạm điều lệ · Đã xử lý · 01:34:47 3/12/2026
+Vi phạm điều lệ · BTC đang xem xét · 01:28:58 3/12/2026
+Vi phạm điều lệ · Đã xử lý · 01:28:55 3/12/2026
+An ninh · Cần bổ sung · 01:15:13 3/12/2026
+
+Isolated referee incident ce768588-0ca6-4d35-93e5-b4f5af414167
+
+Cầu thủ liên quan
+Đặng Hữu Bình
+Thời điểm phát sinh
+02:58:32 3/12/2026
+Đề xuất gửi BTC
+Referee requests BTC to review the attached incident statement
+Minh chứng gốc
+BTC yêu cầu bổ sung · 01:15:14 3/12/2026
+
+Please supplement the timeline and identify the evidence source
+
+Documented security procedure and match incident policy
+
+Trọng tài bổ sung · 01:15:14 3/12/2026
+
+Additional referee timeline and verified evidence
+
+Supplement reference 1
+
+BTC yêu cầu bổ sung · 01:15:15 3/12/2026
+
+Clarify the second security detail before BTC decides the case
+
+Documented security procedure and match incident policy
+
+Nội dung bổ sung
+Minh chứng bổ sung
+Gửi bổ sung
+Vi phạm điều lệ · Đã xử lý · 01:15:06 3/12/2026
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

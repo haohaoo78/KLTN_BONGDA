@@ -1,0 +1,194 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Trọng tài
+Chuyển vai trò đang có
+Trọng tài
+Khán giả
+Tổng quan
+TÁC NGHIỆP
+Lịch phân công
+Biên bản trận đấu
+TRA CỨU
+Giải đấu
+Lịch & kết quả
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PG
+Phạm Gia Đạt
+Thu gọn menu
+SÂN CỎ
+/
+Trọng tài
+/
+tác nghiệp
+Điều hành trận đấu
+17
+PG
+Phạm Gia Đạt
+Tổng quan
+/
+Lịch phân công
+/
+Chi tiết trận
+/
+Tác nghiệp trận đấu
+UEH Cúp Đoàn kết – Sân 11
+Điều hành trận đấu
+
+UEH Tình nguyện — UEH Ngoại ngữ · Vòng 1 · Trận 1
+
+Đã xác nhận
+Trọng tài chính
+29/11/2026 · 10:52 · Sân kiểm thử chính thức C_KO · 11 người
+1
+Trước trận
+2
+Điều hành trận đấu
+3
+Sau trận
+Kết quả và biên bản
+Đã xác nhận
+UT
+UEH Tình nguyện
+0 – 0
+UN
+UEH Ngoại ngữ
+
+Kết quả đã được công nhận. Muốn thay đổi phải gửi yêu cầu đính chính đúng thẩm quyền.
+
+Luân lưu: 3 – 0 · không cộng vào bàn thắng trận.
+
+Xem biên bản và lịch sử phiên bản →
+Bàn thắng trong trận
+0
+Thẻ phạt
+0
+Lần thay người
+0
+Sự cố đã ghi
+0
+Demo thời gian
+Đang bật
+Thời gian giả lập
+03:48:24 3/12/2026
+Giờ thi đấu dự kiến
+10:52:00 29/11/2026
+Giai đoạn
+ENDED
+Mốc tiếp theo
+Trận đã bắt đầu · không còn mốc Demo trước trận
+Diễn biến trận đấu
+0
+Đội bóng
+Hai đội
+UEH Tình nguyện
+UEH Ngoại ngữ
+Hiệp đấu
+Tất cả hiệp
+Loại sự kiện
+Tất cả sự kiện
+Bàn thắng
+Phản lưới nhà
+Bàn thắng phạt đền
+Thẻ vàng
+Thẻ đỏ
+Thay người
+Thẻ vàng thứ hai · truất quyền
+Chấn thương
+Rời sân tạm thời
+Trở lại sân
+Bổ sung người sau truất quyền
+Sự cố
+Chưa có diễn biến
+
+Các sự kiện đã lưu sẽ xuất hiện theo thời gian. Thay đổi bộ lọc để xem lại.
+
+Yêu cầu đính chính kết quả
+
+Kết quả chính thức được giữ nguyên cho đến khi có quyết định đúng thẩm quyền.
+
+Tỷ số đề xuất · UEH Tình nguyện
+Tỷ số đề xuất · UEH Ngoại ngữ
+Đính chính nội dung biên bản
+ Có đề xuất sửa nội dung biên bản
+Thời tiết sau đính chính
+Số khán giả sau đính chính
+Ghi chú sau đính chính
+
+Sau khi BTC chấp thuận, hệ thống tạo phiên bản biên bản mới; các phiên bản đã gửi vẫn được lưu.
+
+Đính chính cầu thủ, thẻ phạt, thay người hoặc số áo của trận
+
+Chọn đúng bản ghi cần đối chiếu. Dữ liệu gốc được giữ lại; thay đổi chỉ áp dụng sau quyết định của BTC quản lý giải. Nếu đổi bàn thắng, cập nhật cả tỷ số đề xuất cho khớp.
+
+Thêm sự kiện cần đính chính
+Chọn bản ghi gốc
+Đỗ Nhật Bình · số áo gốc 1
+Số áo sau đính chính
+Vị trí sau đính chính
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+Bỏ đề xuất số áo
+Thêm cầu thủ cần đối chiếu số áo / vị trí
+Chọn cầu thủ trong đội hình trận
+Hồ Nhật Bình · #2
+Ngô Nhật Bình · #3
+Dương Nhật Bình · #4
+Hồ Hữu Bình · #4
+Đinh Nhật Bình · #5
+Trương Nhật Bình · #7
+Lý Hữu Bình · #8
+Trương Hữu Bình · #9
+Mai Hữu Bình · #10
+Đoàn Hữu Bình · #11
+Nguyễn Bảo Bình · #12
+Lê Hữu Bình · #12
+Trần Bảo Bình · #13
+Hoàng Hữu Bình · #14
+Lê Bảo Bình · #14
+Huỳnh Hữu Bình · #15
+Hoàng Bảo Bình · #16
+Vũ Hữu Bình · #17
+Võ Hữu Bình · #18
+Phan Bảo Bình · #18
+Đặng Hữu Bình · #91
+Bùi Hữu Bình · #2
+Đỗ Hữu Bình · #3
+Ngô Hữu Bình · #5
+Lý Nhật Bình · #6
+Dương Hữu Bình · #6
+Đinh Hữu Bình · #7
+Mai Nhật Bình · #8
+Đoàn Nhật Bình · #9
+Nguyễn Hữu Bình · #10
+Trần Hữu Bình · #11
+Phạm Hữu Bình · #13
+Phạm Bảo Bình · #15
+Phan Hữu Bình · #16
+Huỳnh Bảo Bình · #17
+Gửi yêu cầu đính chính
+Báo cáo sự cố và vi phạm
+7 hồ sơ
+Lập báo cáo gửi BTC
+Vi phạm điều lệ · Đã xử lý · 01:47:59 3/12/2026
+Vi phạm điều lệ · BTC đang xem xét · 01:34:54 3/12/2026
+Vi phạm điều lệ · Đã xử lý · 01:34:47 3/12/2026
+Vi phạm điều lệ · BTC đang xem xét · 01:28:58 3/12/2026
+Vi phạm điều lệ · Đã xử lý · 01:28:55 3/12/2026
+An ninh · BTC đang xem xét · 01:15:13 3/12/2026
+Vi phạm điều lệ · Đã xử lý · 01:15:06 3/12/2026
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.
+CỬA SỔ THAO TÁC
+Yêu cầu đính chính kết quả
+
+BTC sẽ xét duyệt yêu cầu; kết quả chính thức được giữ nguyên đến khi có quyết định.
+
+×
+Lý do đính chính (ít nhất 10 ký tự)
+Hủy
+Gửi yêu cầu

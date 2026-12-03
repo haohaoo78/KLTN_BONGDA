@@ -8,6 +8,7 @@ import { Modal } from "./Modal";
 import { useDialog } from "./DialogProvider";
 import { DrawDemoFixtureWorkspace, type OfficialFixtureData } from "./DrawDemoFixtureWorkspace";
 import type { DemoPublishedAllocation, DemoFixture, DrawTestState } from "../utils/drawTestStorage";
+import { buildOfficialFixturePresentation } from "../utils/officialFixtureViewState";
 
 type FixtureTournament = { id: string; name: string; status: string; competitionFormat?: "ROUND_ROBIN" | "GROUP_AND_KNOCKOUT" | "KNOCKOUT";
   rules?: { roundRobinLegs?: 1 | 2; advancingTeamsPerGroup?: number; competitionConfig?: { thirdPlaceMatch?: boolean } } | null };
@@ -203,48 +204,22 @@ export function FixtureDiagramPanel({ tournaments, teamNames, onNotice, onContin
     finally{setSubmitting(false);}
   }
 
-  const officialFixtureViewState: DrawTestState | null = drawVersion ? (() => {
-    const orderedGroups = drawVersion.groups.map((group) => [...group.assignments].sort((a, b) => a.position - b.position));
-    const teamIds = orderedGroups.flatMap((group) => group.map((assignment) => assignment.teamId));
-    const slots = format === "KNOCKOUT" ? Array.from({ length: 2 ** Math.ceil(Math.log2(Math.max(2, teamIds.length))) }, (_, index) => orderedGroups[0]?.find((assignment) => assignment.position === index + 1)?.teamId ?? null) : teamIds;
-    const slotByMatch = new Map(bracket.filter((slot) => slot.matchId).map((slot) => [slot.matchId!, slot]));
-    const slotById = new Map(bracket.map((slot) => [slot.id, slot]));
-    const maxRound = Math.max(1, ...bracket.map((slot) => slot.roundNumber));
-    const label = (round: number) => round === maxRound ? "Chung kết" : round === maxRound - 1 ? "Bán kết" : round === maxRound - 2 ? "Tứ kết" : `Vòng ${2 ** (maxRound - round + 1)}`;
-    const source = (slot: typeof bracket[number] | undefined, side: "home" | "away") => {
-      const qualification = side === "home" ? slot?.homeQualification : slot?.awayQualification;
-      if (qualification) return `${qualification.groupRank === 1 ? "Nhất" : qualification.groupRank === 2 ? "Nhì" : "Hạng " + qualification.groupRank} ${groupNames.get(qualification.groupId) ?? "bảng"}`;
-      const parentId = side === "home" ? slot?.homeSourceSlotId : slot?.awaySourceSlotId;
-      const parent = parentId ? slotById.get(parentId) : undefined;
-      return parent ? `${(side === "home" ? slot?.homeSourceOutcome : slot?.awaySourceOutcome) === "LOSER" ? "Thua" : "Thắng"} trận ${(parent.matchId ?? parent.id).slice(0, 8).toUpperCase()}` : undefined;
-    };
-    const fixtures: DemoFixture[] = matches.map((match) => {
-      const slot = slotByMatch.get(match.id);
-      return { id: match.id, stage: match.stage ?? "GROUP", groupName: match.groupId ? groupNames.get(match.groupId) : undefined,
-        round: slot ? slot.slotType === "THIRD_PLACE" ? "Tranh hạng ba" : label(slot.roundNumber) : `Vòng ${match.roundNumber ?? 1}`, roundNumber: match.roundNumber ?? 1,
-        leg: match.leg ?? 1, homeTeamId: match.homeTeamId, awayTeamId: match.awayTeamId, homeSource: source(slot, "home"), awaySource: source(slot, "away") };
-    });
-    for (const slot of bracket.filter((slot) => !slot.matchId)) fixtures.push({ id: slot.id, stage: "KNOCKOUT", round: label(slot.roundNumber), roundNumber: slot.roundNumber,
-      homeTeamId: slot.homeTeamId, awayTeamId: slot.awayTeamId, homeSource: source(slot, "home") ?? (slot.homeQualification ? undefined : "BYE"), awaySource: source(slot, "away") ?? (slot.awayQualification ? undefined : "BYE"), bye: true });
-    const allocation: DemoPublishedAllocation = { method: drawVersion.method === "MANUAL" ? "MANUAL" : "RANDOM", format, teamIds, slots,
-      teamsPerGroup: format === "KNOCKOUT" ? [slots.length] : orderedGroups.map((group) => group.length), groupCount: orderedGroups.length,
-      qualifiersPerGroup: rules?.advancingTeamsPerGroup ?? 0, extraQualificationSlots: 0, publishedAt: drawVersion.publishedAt ?? drawVersion.createdAt };
-    const publishedAt = hasPublishedFixtures ? fixtureStages.map((stage) => stage.publishedAt).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null : null;
-    return { version: 1, tournamentId, configuration: null, publication: allocation, fixtures, fixturesPublishedAt: publishedAt,
-      directSession: null, completedSteps: { step3: true, step4: hasPublishedFixtures }, currentStep: 5, updatedAt: publishedAt ?? drawVersion.createdAt };
-  })() : null;
-  const details: OfficialFixtureData["details"] = {};
-  for (const match of matches) details[match.id] = { status: match.status, result: officialResults[match.id] };
-  for (const slot of bracket) details[slot.matchId ?? slot.id] = { ...details[slot.matchId ?? slot.id], position: slot.position,
-    homeSourceId: bracket.find((parent) => parent.id === slot.homeSourceSlotId)?.matchId ?? slot.homeSourceSlotId ?? undefined,
-    awaySourceId: bracket.find((parent) => parent.id === slot.awaySourceSlotId)?.matchId ?? slot.awaySourceSlotId ?? undefined,
-    status: slot.matchStatus ?? (slot.status === "BYE" || !slot.matchId ? "BYE" : "UNSCHEDULED") };
-  const qualifiers: OfficialFixtureData["qualifiers"] = {};
-  for (const slot of bracket) for (const side of ["home", "away"] as const) {
-    const source = side === "home" ? slot.homeQualification : slot.awayQualification;
-    const teamId = side === "home" ? slot.homeTeamId : slot.awayTeamId;
-    if (source && teamId) (qualifiers[groupNames.get(source.groupId) ?? ""] ??= {})[source.groupRank] = teamId;
-  }
+  const fixturePresentation = drawVersion ? buildOfficialFixturePresentation({
+    tournamentId, drawVersion, format,
+    rules: { advancingTeamsPerGroup: rules?.advancingTeamsPerGroup ?? 0, roundRobinLegs: regulationLegs },
+    fixtureStages: hasPublishedFixtures ? fixtureStages : [],
+    matches: matches.map((match) => {
+      const result = officialResults[match.id];
+      return { ...match, resultStatus: result?.status ?? null, result: result ? {
+        homeScore: result.homeScore, awayScore: result.awayScore, homeExtraTimeScore: result.homeExtraTimeScore,
+        awayExtraTimeScore: result.awayExtraTimeScore, homePenaltyScore: result.homePenaltyScore, awayPenaltyScore: result.awayPenaltyScore,
+      } : null };
+    }),
+    bracket, groupNames,
+  }) : null;
+  const officialFixtureViewState: DrawTestState | null = fixturePresentation?.state ?? null;
+  const details = fixturePresentation?.details ?? {};
+  const qualifiers = fixturePresentation?.qualifiers ?? {};
   const championSlot = bracket.find((slot) => slot.slotType === "STANDARD" && slot.roundNumber === Math.max(...bracket.map((item) => item.roundNumber)));
   const officialData: OfficialFixtureData = { busy: loading || submitting, error, check: diagramCheck, legs: regulationLegs, matchCount: matches.length, details, qualifiers,
     standings: Object.fromEntries(tables.map((group) => [group.name, group.standings])), canGenerate,

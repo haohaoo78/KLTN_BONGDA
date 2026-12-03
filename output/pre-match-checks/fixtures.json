@@ -1,0 +1,85 @@
+{
+  "matches": [
+    {
+      "id": "c18bed25-01a9-4ade-9ece-8cd97abc358c",
+      "status": "VERIFIED",
+      "home_team_id": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "away_team_id": "3a180284-3a77-4287-8117-270f626def3a"
+    },
+    {
+      "id": "57c4e65f-73d1-468a-ad69-7b063fb00f3f",
+      "status": "VERIFIED",
+      "home_team_id": "bff5de9f-141e-4435-a8d1-2413df7c1159",
+      "away_team_id": "5917585b-4105-439e-a2ed-04fd2d6209a6"
+    },
+    {
+      "id": "a8219162-da77-472a-9703-dd4906248bc7",
+      "status": "VERIFIED",
+      "home_team_id": "5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+      "away_team_id": "a2ca2440-f838-4201-a429-53f8c48ab125"
+    },
+    {
+      "id": "9f417564-0fce-4d37-b2d6-f47be252fcd5",
+      "status": "VERIFIED",
+      "home_team_id": "3c792732-3c31-481e-ab84-a88f34b5a0c1",
+      "away_team_id": "6552b838-66da-478f-bc23-26bbde9f8eda"
+    },
+    {
+      "id": "d101731e-f26a-4fcb-8aeb-f7806aab0cf8",
+      "status": "VERIFIED",
+      "home_team_id": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "away_team_id": "bff5de9f-141e-4435-a8d1-2413df7c1159"
+    },
+    {
+      "id": "13b6f4aa-52c7-43ac-8373-811373d59ca6",
+      "status": "VERIFIED",
+      "home_team_id": "5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+      "away_team_id": "3c792732-3c31-481e-ab84-a88f34b5a0c1"
+    },
+    {
+      "id": "3bb5f291-f5f8-498a-902d-748a49ea01da",
+      "status": "SCHEDULED",
+      "home_team_id": "067d33bc-d54a-462c-979d-286f36a901ef",
+      "away_team_id": "5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0"
+    },
+    {
+      "id": "18108eea-4e57-4aa6-a858-6e2bd4340b99",
+      "status": "VERIFIED",
+      "home_team_id": "bff5de9f-141e-4435-a8d1-2413df7c1159",
+      "away_team_id": "3c792732-3c31-481e-ab84-a88f34b5a0c1"
+    }
+  ],
+  "keys": [
+    "id",
+    "name",
+    "description",
+    "status",
+    "location",
+    "organizerName",
+    "organizerContactName",
+    "organizerEmail",
+    "organizerPhone",
+    "scope",
+    "footballFormat",
+    "competitionFormat",
+    "minTeams",
+    "maxTeams",
+    "minPlayers",
+    "maxPlayersPerTeam",
+    "minGoalkeepers",
+    "startDate",
+    "endDate",
+    "organizingInstitutionId",
+    "registrationPeriods",
+    "allowedInstitutionIds",
+    "allowedInstitutionLevels",
+    "allInstitutionsAllowed",
+    "defaultMaxTeamsPerInstitution",
+    "institutionTeamLimits",
+    "rankingCriteria",
+    "rules",
+    "createdBy",
+    "createdAt",
+    "updatedAt"
+  ]
+}

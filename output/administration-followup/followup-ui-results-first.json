@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-02T17:15:16.462Z",
+  "results": [
+    {
+      "id": "UI-REF-01",
+      "name": "Assigned referee sees BTC request and retained original evidence",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-REF-02",
+      "name": "Actual submit appends second response; request becomes pending BTC review",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-BTC-01",
+      "name": "Owning BTC sees both referee supplements inside the existing incident modal",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-HARNESS",
+      "status": "FAIL",
+      "error": "Timed out: document.body.innerText.includes('Quyết định cuối')"
+    }
+  ]
+}

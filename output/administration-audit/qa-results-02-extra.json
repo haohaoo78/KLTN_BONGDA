@@ -1,0 +1,60 @@
+{
+  "at": "2026-12-02T13:44:49.624Z",
+  "databases": {
+    "match": "sfl_admin_audit_match_20261202_02",
+    "scheduling": "sfl_admin_audit_scheduling_20261202_02",
+    "discipline": "sfl_admin_audit_discipline_20261202_02"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 12,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "D05",
+      "name": "In-window complaint succeeds and an expired request fails with a QA-controlled clock only",
+      "status": "PASS",
+      "evidence": {
+        "complaintId": "d5359853-d1cf-41b1-8fc8-03f3f75d2ad7",
+        "decisionId": "c776c8d4-7ac2-4c87-a544-9f03c045be1f",
+        "mode": "real gateway/API/PostgreSQL, dependency clock controlled in QA host only",
+        "initialSnapshot": {
+          "id": "d5359853-d1cf-41b1-8fc8-03f3f75d2ad7",
+          "status": "APPROVED",
+          "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+          "decision": "Initial documented warning",
+          "evidence": "Read-only copy of the current match record; no official result changed",
+          "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+          "description": "Controlled isolated QA: in-window complaint b11fb3fa-b581-445c-84c5-1ca5e61c0815",
+          "reviewed_at": "2026-11-30T05:07:34.713Z",
+          "reviewed_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "submitted_at": "2026-12-02T13:44:49.317Z",
+          "submitted_by": "e5f1b898-9b87-5230-940d-6b42a0244562",
+          "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+          "complaint_type": "REGULATION_VIOLATION",
+          "decision_reason": "Controlled QA: original evidence and applicable clause",
+          "deadline_snapshot": {
+            "hours": 24,
+            "anchor": "FINALIZED_AT",
+            "expired": false,
+            "deadline": "2026-11-30T17:07:34.713Z",
+            "anchoredAt": "2026-11-29T17:07:34.713Z",
+            "supplementId": "41552b5e-c00d-4c55-b904-d9b719a9a5f0",
+            "baseRegulationVersion": 1
+          }
+        },
+        "expired": {
+          "error": {
+            "message": "Đã hết thời hạn khiếu nại theo điều lệ áp dụng.",
+            "code": "COMPLAINT_WINDOW_CLOSED"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+[
+  {
+    "id": "BAN-LOCK",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Phạm Hoàng An nằm trong nhóm Không đủ điều kiện, không có nút phân bổ; lý do: Cầu thủ đang bị treo giò trong trận này. Thẻ đỏ trực tiếp · Án 1 trận · Trận phát sinh: 048260a7-a6ef-4342-9618-401d462241f1 · Phạm vi: giải đấu",
+    "evidence": "suspension-existing-locked.png",
+    "workspace": {
+      "matchId": "5fa094a2-edd7-4534-9111-a5f0bc26b508",
+      "revision": 2,
+      "suspended": {
+        "id": "21a79b22-9761-436c-aeaa-f36d5aa9e255",
+        "fullName": "Phạm Hoàng An",
+        "avatarUrl": null,
+        "position": "MID",
+        "jerseyNumber": 5,
+        "eligible": false,
+        "reasons": [
+          "Cầu thủ đang bị treo giò trong trận này.",
+          "Thẻ đỏ trực tiếp · Án 1 trận · Trận phát sinh: 048260a7-a6ef-4342-9618-401d462241f1 · Phạm vi: giải đấu"
+        ]
+      }
+    }
+  }
+]

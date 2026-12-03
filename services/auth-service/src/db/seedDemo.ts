@@ -428,7 +428,13 @@ async function seedMatches(
   console.log("[demo-seed] match results, standings and referee schedules are current");
 }
 
+// Kept for historical source review; importing this module remains inert.
+function rejectRetiredLegacySeed(): void {
+  throw new Error("Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.");
+}
+
 export async function seedDemo(): Promise<void> {
+  rejectRetiredLegacySeed();
   if (process.env.NODE_ENV !== "development") {
     throw new Error("Demo seeding is permitted only when NODE_ENV=development");
   }

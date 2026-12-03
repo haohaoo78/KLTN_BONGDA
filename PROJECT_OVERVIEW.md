@@ -54,7 +54,7 @@ flowchart LR
 ├── infrastructure/
 │   └── postgres/init/               # Creates the service databases on a new Postgres volume
 ├── docs/                            # API routing, refactor map, audit, testing and use cases
-├── docker-compose.yml               # Runtime, data stores, one-shot migration jobs, dev seed profile
+├── docker-compose.yml               # Runtime, data stores, one-shot migration jobs; legacy seed profiles disabled
 ├── pnpm-workspace.yaml
 └── packages/shared/
 ```
@@ -127,7 +127,7 @@ Các endpoint công khai như giải đấu, lịch, kết quả và bảng xế
 - Email verification và password reset dùng token ngẫu nhiên một lần, có expiry; service lưu token state ở database Auth.
 - Đăng ký công khai tạo VIEWER. `role_applications` lưu yêu cầu PLAYER/TEAM_CAPTAIN; ADMIN/BTC quyết định và việc cấp role được commit transactionally trong Auth. Sau khi được cấp role, người dùng cần đăng nhập lại để phiên mới nhận role.
 - Người gửi có thể xem chi tiết mọi yêu cầu của mình; yêu cầu `PENDING` có thể được sửa hoặc hủy. Thao tác cập nhật/hủy xác minh chủ sở hữu và trạng thái trong transaction; hủy chuyển thành `WITHDRAWN`, giữ hồ sơ trong lịch sử và không xóa dữ liệu. Yêu cầu đã được xét duyệt không thể sửa/hủy.
-- `GET /api/institutions` do Organization sở hữu và chỉ trả danh mục active ở TP.HCM. Dữ liệu demo nguồn chính thức hiện là danh mục đã xác minh từng bản ghi, chưa tuyên bố đầy đủ tất cả trường thành phố; chi tiết tài khoản/seed và giới hạn nằm trong [DEMO_ACCOUNTS_AND_TESTING.md](./docs/DEMO_ACCOUNTS_AND_TESTING.md).
+- `GET /api/institutions` do Organization sở hữu và chỉ trả danh mục active ở TP.HCM có BTC hợp lệ. Danh mục nền tảng được giữ đầy đủ; bộ kiểm thử sử dụng IUH, HUTECH, UEF, HUIT và HCMUTE, không tuyên bố bao phủ toàn bộ trường thành phố. Xem [hướng dẫn seed chính thức](./docs/OFFICIAL_DEMO_SEED_GUIDE.md) và [danh sách tài khoản hiện hành](./docs/OFFICIAL_DEMO_ACCOUNTS.md).
 
 ### Internal service calls
 
@@ -212,7 +212,7 @@ Compose có các thành phần:
 - Web client và API Gateway.
 - PostgreSQL container + named volume `sfl_pg_data`; Redis + named volume `sfl_redis_data`.
 - 5 one-shot migration jobs: `auth-migrate`, `organization-migrate`, `tournament-migrate`, `match-migrate`, `notification-migrate`.
-- `demo-seed` chỉ thuộc profile `demo`, từ chối môi trường khác development và không ghi đè user có sẵn.
+- Bộ dữ liệu kiểm thử duy nhất được khởi tạo qua [demo-setup.ps1](./scripts/demo-setup.ps1); xem [hướng dẫn chính thức](./docs/OFFICIAL_DEMO_SEED_GUIDE.md). Các lệnh và profile seed cũ được giữ để tra cứu lịch sử nhưng dừng ngay trước truy cập dữ liệu; không dùng để bổ sung fixture vào bộ hiện hành. Seed danh mục nền tảng và migrations vẫn được giữ nguyên.
 
 Job migration không phải service chạy liên tục. Auth runner áp dụng schema vào `sfl_auth` và `sfl_user`; Match runner áp dụng vào ba database của Match. Migration được version hóa, chạy transaction + advisory lock, không xóa dữ liệu; không sửa migration đã áp dụng, tạo version mới. Không xóa database/volume khi nâng cấp source.
 

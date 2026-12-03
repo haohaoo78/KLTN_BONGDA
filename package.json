@@ -9,7 +9,7 @@
     "typecheck": "corepack pnpm -r run typecheck",
     "dev:gateway": "pnpm --filter @sfl/api-gateway dev",
     "dev:web": "pnpm --filter @sfl/web-client dev",
-    "seed:official": "powershell -NoProfile -File scripts/test-seeds/Reset-OfficialSystemTestData.ps1",
+    "seed:official": "powershell -NoProfile -File scripts/demo-setup.ps1",
     "seed:test:round-robin-internal": "node scripts/system-test-data/legacy-seed-disabled.cjs seed:test:round-robin-internal",
     "seed:test:player-overlap": "node scripts/system-test-data/legacy-seed-disabled.cjs seed:test:player-overlap",
     "seed:test:withdrawals": "node scripts/system-test-data/legacy-seed-disabled.cjs seed:test:withdrawals",

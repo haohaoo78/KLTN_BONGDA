@@ -1,0 +1,282 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PĐ
+Phan Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+56
+PĐ
+Phan Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+UEH Cúp Đoàn kết – Sân 11
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+4
+Đội đăng ký
+4
+Tối đa đội
+4
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 3 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 1 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+UEH Cúp Đoàn kết – Sân 11
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+3
+Tổng số trận
+2
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+1
+Kết quả chính thức
+4
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+4
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+53
+Loại hồ sơ
+Tất cả loại hồ sơ
+Báo cáo sự cố / vi phạm
+Vấn đề kiểm tra trước trận
+Yêu cầu tạm dừng
+Biên bản cần BTC kiểm tra
+Khiếu nại
+Kháng nghị
+Đính chính
+Quyết định kỷ luật
+Điều chỉnh án treo giò
+Xung đột kết quả / nhánh đấu
+Quyết định xử thua
+Trạng thái
+Tất cả trạng thái
+Chờ xử lý
+Đội bóng
+Tất cả đội
+UEH Tình nguyện
+UEH Ngoại ngữ
+UEH Kinh tế
+UEH Công nghệ thông tin
+Bộ lọc bổ sung · Trận, giai đoạn, vòng và thời gian
+4/4 hồ sơ cần xử lý
+Đặt lại bộ lọc
+Xuất CSV (Excel)
+In / lưu PDF
+MÃ / LOẠI HỒ SƠ	TRẬN / ĐỐI TƯỢNG	NGƯỜI XỬ LÝ / GỬI	THỜI GIAN	NỘI DUNG	TRẠNG THÁI	
+
+Báo cáo sự cố / vi phạm
+c9c161e2-6f45-44be-a181-4b571fc06f1a
+	UEH Tình nguyện – UEH Ngoại ngữ
+Bán kết · UEH Tình nguyện
+	dcb63c5c	01:34:54 3/12/2026	
+QA concurrent measure safety gate 794aca59-fcdf-42fe-a105-296605b20ca1
+	Chờ xử lý	Mở hồ sơ
+
+Báo cáo sự cố / vi phạm
+4d87f37c-a8b1-4ad6-91a6-b5246bb6ad54
+	UEH Tình nguyện – UEH Ngoại ngữ
+Bán kết · UEH Tình nguyện
+	dcb63c5c	01:28:58 3/12/2026	
+QA concurrent measure safety gate d5e000e2-afc2-4fa3-aa04-2e51d6e9360e
+	Chờ xử lý	Mở hồ sơ
+
+Báo cáo sự cố / vi phạm
+5b3f25d8-dcfc-47e9-8859-c3fcb59e111c
+	UEH Tình nguyện – UEH Ngoại ngữ
+Bán kết · UEH Tình nguyện · Cầu thủ Đặng Hữu Bình
+	8e66c694	01:15:13 3/12/2026	
+Isolated referee incident ce768588-0ca6-4d35-93e5-b4f5af414167
+	Chờ xử lý	Mở hồ sơ
+
+Báo cáo sự cố / vi phạm
+fd175af9-60b5-413b-aef2-6f4c7a2c7ddf
+	UEH Kinh tế – UEH Công nghệ thông tin
+Bán kết · UEH Kinh tế
+	8e66c694	15:10:04 2/12/2026	
+Đội chưa nộp danh sách thi đấu hợp lệ khi đến giờ chính thức 03:52:00 30/11/2026. Cả hai đội đều chưa nộp; cần BTC xử lý theo điều lệ, không suy diễn đội thua. Ghi chú trọng tài: Kiểm thử E2E: cả hai đội chưa nộp danh sách, ghi nhận theo điều lệ; không tự chọn đội thua.
+	Chờ xử lý	Mở hồ sơ
+CHI TIẾT TRẬN ĐẤU
+UEH Tình nguyện – UEH Ngoại ngữ
+
+Bán kết · Kết quả chính thức · 10:52:00 29/11/2026
+
+×
+Kết quả chính thức
+Sân kiểm thử chính thức C_KO · 11 người
+Hoàng Gia Đạt · Huỳnh Gia Đạt · Phan Gia Đạt · Phạm Gia Đạt
+Tổng quan
+Đội hình
+Diễn biến
+Tổ trọng tài
+Biên bản
+Hồ sơ liên quan
+A · THÔNG TIN VI PHẠM
+An ninh
+
+Isolated referee incident ce768588-0ca6-4d35-93e5-b4f5af414167
+
+Trận
+UEH Tình nguyện – UEH Ngoại ngữ
+Đội liên quan
+UEH Tình nguyện
+Thời điểm ghi nhận
+01:15:13 3/12/2026
+Người lập hồ sơ
+8e66c694
+Căn cứ hiện có
+Theo mô tả và chứng cứ đính kèm
+Xem chứng cứ / snapshot
+
+Cầu thủ liên quan: Đặng Hữu Bình
+
+Thời điểm phát sinh: 02:58:32 3/12/2026
+
+Đề xuất của người gửi: Referee requests BTC to review the attached incident statement
+
+Trọng tài bổ sung · 01:15:14 3/12/2026
+
+Additional referee timeline and verified evidence
+
+Supplement reference 1
+Trọng tài bổ sung · 01:52:25 3/12/2026
+
+UI referee supplement: clarified timeline and original evidence reference
+
+B · LỊCH SỬ VÀ CĂN CỨ
+Giờ thi đấu
+10:52:00 29/11/2026
+Chuyển hồ sơ
+01:15:13 3/12/2026
+C · QUYẾT ĐỊNH CỦA BTC
+Phương án phù hợp với hồ sơ và quyền hiện có
+Chọn phương án
+Yêu cầu bổ sung căn cứ
+Không chấp thuận / đóng hồ sơ
+Căn cứ xử lý
+Lý do quyết định
+Xác nhận quyết định
+HỒ SƠ CỦA TRẬN
+Vi phạm trước trận · Đang mở
+QA concurrent measure safety gate 794aca59-fcdf-42fe-a105-296605b20ca1
+01:34:54 3/12/2026
+Vi phạm trước trận · Đang mở
+QA concurrent measure safety gate d5e000e2-afc2-4fa3-aa04-2e51d6e9360e
+01:28:58 3/12/2026
+An ninh · Đang mở
+Isolated referee incident ce768588-0ca6-4d35-93e5-b4f5af414167
+01:15:13 3/12/2026
+Ghi nhận sự việc mới cho trận này
+LỊCH SỬ QUYẾT ĐỊNH CỦA TRẬN
+Ban hành quyết định kỷ luật · 01:47:59 3/12/2026
+
+Căn cứ: Recorded factual findings and applicable regulation clause
+
+Lý do: Additional suspension from the official incident
+
+Ban hành quyết định kỷ luật · 01:34:49 3/12/2026
+
+Căn cứ: BTC documents the applicable regulation and future effective interval
+
+Lý do: QA future date-based measure
+
+Ban hành quyết định kỷ luật · 01:28:55 3/12/2026
+
+Căn cứ: BTC documents the applicable regulation and future effective interval
+
+Lý do: QA future date-based measure
+
+Yêu cầu bổ sung căn cứ · 01:15:15 3/12/2026
+
+Căn cứ: Documented security procedure and match incident policy
+
+Lý do: Clarify the second security detail before BTC decides the case
+
+Yêu cầu bổ sung căn cứ · 01:15:14 3/12/2026
+
+Căn cứ: Documented security procedure and match incident policy
+
+Lý do: Please supplement the timeline and identify the evidence source
+
+Ban hành quyết định kỷ luật · 01:15:07 3/12/2026
+
+Căn cứ: Recorded factual findings and applicable regulation clause
+
+Lý do: Additional suspension from the official incident
+
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

@@ -1,5 +1,7 @@
 # SÂN CỎ — Hướng dẫn bộ kiểm thử chính thức
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 Run 20261129022327350. [Thiết kế](./SYSTEM_TEST_DATA_DESIGN.md) · [Kết quả thực tế](./SYSTEM_TEST_DATA_VERIFICATION.md). Chỉ dùng http://localhost:5173, không frontend cổng khác.
 
 **Cập nhật D_E2E 29/11/2026:** giải đang dùng để kiểm thử từ bước BTC duyệt đội có ID `c52e31d8-9641-41af-92f1-5e8e895c40e1`, do `btc06@sanco.test` quản lý. Giải đang `OPEN_REGISTRATION` với **8 hồ sơ PENDING**, mỗi đội 18 lời mời đã chấp nhận; chưa khóa roster, bốc thăm hoặc lập trận. Cấu hình đã công bố: 2 bảng cố định, tối đa 4 đội/bảng, 2 đội/bảng đi tiếp. Xem [hướng dẫn xuyên suốt D_E2E](./D_E2E_END_TO_END_TEST_GUIDE.md) để thao tác. Các đoạn bên dưới mô tả baseline trước lần dựng lại; xem [bổ sung xác minh](./SYSTEM_TEST_DATA_VERIFICATION.md) để phân biệt số liệu hiện tại.

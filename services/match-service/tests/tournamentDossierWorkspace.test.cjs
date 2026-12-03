@@ -1,0 +1,9 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {tournamentDossierWorkspace}=require('../dist/services/tournamentDossierWorkspace');
+test('case projection counts real pending records and does not double-count linked QD11 or ordinary fixtures',async()=>{
+ const at=new Date('2026-12-02T00:00:00Z');
+ const values={match_administrative_cases:[{id:'case',match_id:'m',evidence:JSON.stringify({preparationIssueId:'linked'}),created_at:at}],match_preparation_issues:[{id:'linked',match_id:'m'},{id:'unlinked',match_id:'m'}],match_pause_requests:[{id:'pause',match_id:'m',status:'PENDING'}],match_reports:[{id:'report',match_id:'m',status:'PENDING'}],complaints:[{id:'complaint',match_id:'m',status:'UNDER_REVIEW'}],complaint_appeals:[{id:'appeal',match_id:'m',status:'PENDING'}],match_result_correction_requests:[{id:'correction',match_id:'m',status:'PENDING'}],disciplinary_decisions:[],complaint_review_history:[],suspensions:[{id:'done',player_id:'p',is_active:false,status_reason:'COMPLETED'},{id:'future',player_id:'p2',is_active:true,start_date:'2099-01-01'}],suspension_review_history:[],cards:[{card_type:'YELLOW',event_kind:'YELLOW_CARD'},{card_type:'YELLOW',event_kind:'SECOND_YELLOW_CARD'}],discipline_workflow_outbox:[],match_forfeit_decisions:[],competition_projection_conflicts:[{id:'conflict',match_id:'m',kind:'PUBLISHED_QUALIFIER'}]};
+ const q={query:async(sql,args)=>{assert.equal(args[0],'t');const table=sql.match(/FROM\s+([a-z_]+)/i)[1];return{rows:values[table]??[]};}};
+ const data=await tournamentDossierWorkspace('t',q,q);
+ assert.equal(data.queue.length,8);assert.equal(data.statistics.pendingDossiers,8);assert.equal(data.statistics.yellowCards,2);assert.equal(data.statistics.redCards,1);assert.equal(data.statistics.suspendedPlayers,0);assert.equal(data.statistics.completedSanctions,1);assert(!data.queue.some(r=>r.id==='linked'));
+});

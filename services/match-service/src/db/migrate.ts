@@ -12,6 +12,7 @@ import { applyMatchSquadMigration } from "./matchSquadMigration";
 import { applyMatchFieldCheckMigration } from "./matchFieldCheckMigration";
 import { applyMatchSquadResponseMigration } from "./matchSquadResponseMigration";
 import { applyMatchQd11EvidenceMigration } from "./matchQd11EvidenceMigration";
+import { applyMatchSquadLateSubmissionMigration } from "./matchSquadLateSubmissionMigration";
 import { applyMatchClockTimingMigration } from "./matchClockTimingMigration";
 import {applyMatchEventWorkflowMigration} from './matchEventWorkflowMigration';
 import {applyMatchShootoutMigration} from './matchShootoutMigration';
@@ -20,6 +21,13 @@ import { applyMatchReportWorkflowMigration } from "./matchReportWorkflowMigratio
 import { applyCompetitionProjectionMigration, applyDisciplineProjectionMigration } from "./competitionProjectionMigration";
 import { applyMatchAdministrationMigration, applySchedulingAdministrationMigration, applyDisciplineAdministrationMigration } from "./matchAdministrationMigration";
 import { applyMatchRealtimeOutboxMigration, applySchedulingRealtimeOutboxMigration } from "./matchRealtimeOutboxMigration";
+import { applyDisciplineWorkflowMigration } from "./disciplineWorkflowMigration";
+import { applyComplaintSupplementMigration } from "./complaintSupplementMigration";
+import { applyDisciplineIncidentSourceMigration } from "./disciplineIncidentSourceMigration";
+import { applyComplaintAppealFinalizationMigration } from "./complaintAppealFinalizationMigration";
+import { applyMatchCaseSupplementMigration } from "./matchCaseSupplementMigration";
+import { applyMatchCorrectionProposalMigration } from './matchCorrectionProposalMigration';
+import { applyMatchCorrectionDeliveryMigration } from './matchCorrectionDeliveryMigration';
 
 async function applyBaselineMigration(
   databaseUrl: string,
@@ -106,6 +114,10 @@ export async function runMigrations(): Promise<void> {
   await applyMatchFieldCheckMigration(matchDatabaseUrl);
   await applyMatchSquadResponseMigration(matchDatabaseUrl);
   await applyMatchQd11EvidenceMigration(matchDatabaseUrl);
+  await applyMatchSquadLateSubmissionMigration(matchDatabaseUrl);
+  await applyMatchCaseSupplementMigration(matchDatabaseUrl);
+  await applyMatchCorrectionProposalMigration(matchDatabaseUrl);
+  await applyMatchCorrectionDeliveryMigration(matchDatabaseUrl);
   await applyBaselineMigration(schedulingDatabaseUrl, schedulingSchemaSql, "scheduling");
   await applySchedulingRefereeCrewMigration(schedulingDatabaseUrl);
   await applyScheduleChangeHistoryMigration(schedulingDatabaseUrl);
@@ -127,6 +139,10 @@ export async function runMigrations(): Promise<void> {
   await applyDisciplinaryDecisionSuspensionLinkMigration(disciplineDatabaseUrl);
   await applyDisciplineProjectionMigration(disciplineDatabaseUrl);
   await applyDisciplineAdministrationMigration(disciplineDatabaseUrl);
+  await applyDisciplineWorkflowMigration(disciplineDatabaseUrl);
+  await applyComplaintSupplementMigration(disciplineDatabaseUrl);
+  await applyDisciplineIncidentSourceMigration(disciplineDatabaseUrl);
+  await applyComplaintAppealFinalizationMigration(disciplineDatabaseUrl);
 }
 
 /** Preserve organizer notes and the selected time-window identifier in official drafts. */

@@ -2,6 +2,8 @@ import { getPool } from '../lib/db';
 import { getPool as schedulingPool } from '../scheduling/lib/db';
 import { config } from '../config';
 import { publishMatchUpdate } from '../realtime/matchRealtime';
+import { processDisciplineWorkflowDelivery } from '../discipline/services/disciplineWorkflowDelivery';
+import { processCaseWorkflowDelivery } from './matchCaseWorkflow';
 
 let timer:NodeJS.Timeout|null=null,processing=false;
 /** Each target commits in its own database. A receipt/revision makes replay safe. */
@@ -44,5 +46,5 @@ export async function processAdministrativeDelivery(limit=20){
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }}finally{processing=false;}return count;
 }
-export function startAdministrativeDelivery(){if(timer)return;timer=setInterval(()=>void processAdministrativeDelivery().catch(e=>console.error('[match-administration] delivery retry',e instanceof Error?e.message:'failed')),5000);timer.unref();}
+export function startAdministrativeDelivery(){if(timer)return;timer=setInterval(()=>void Promise.all([processAdministrativeDelivery(),processDisciplineWorkflowDelivery(),processCaseWorkflowDelivery()]).catch(e=>console.error('[match-administration] delivery retry',e instanceof Error?e.message:'failed')),5000);timer.unref();}
 export function stopAdministrativeDelivery(){if(timer)clearInterval(timer);timer=null;}

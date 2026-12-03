@@ -43,7 +43,13 @@ async function api(url: URL, method: "GET" | "POST" | "PATCH", key: string, body
   return payload;
 }
 
+// Kept for historical source review; importing this module remains inert.
+function rejectRetiredLegacySeed(): void {
+  throw new Error("Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.");
+}
+
 async function main(): Promise<void> {
+  rejectRetiredLegacySeed();
   if (!(["development", "test"].includes(process.env.NODE_ENV ?? ""))) throw new Error("Seed 1 withdrawal-stage fixtures are restricted to development/test");
   const databaseUrl = process.env.DATABASE_URL;
   const tournamentServiceUrl = process.env.TOURNAMENT_SERVICE_URL;

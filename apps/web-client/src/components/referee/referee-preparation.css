@@ -1,0 +1,51 @@
+.rf-field-check-list{padding:0 16px 12px;min-width:0}
+.rf-check-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#e9edf1;border:1px solid #e9edf1;border-radius:6px;overflow:hidden;margin:4px 0 8px}
+.rf-check-progress>div{padding:8px 10px;background:#fafbfc;display:flex;align-items:center;gap:7px}
+.rf-check-progress dd{margin:0;font-size:17px;font-weight:750;color:#202a34}
+.rf-check-progress dt{font-size:11px;line-height:1.35;color:#65717e}
+.rf-check-meter{display:block;width:100%;height:4px;margin-bottom:12px;accent-color:#ff5000;border:0}
+.rf-check-group{border-top:1px solid #e9edf1;margin:0}
+.rf-check-group>summary{cursor:pointer;padding:10px 0;font-weight:700;font-size:13px;list-style-position:inside;display:flex;align-items:center;gap:8px;color:#334155}
+.rf-check-group>summary:before{content:'▸';color:#84909e}
+.rf-check-group[open]>summary:before{content:'▾'}
+.rf-check-group>summary span{font-variant-numeric:tabular-nums;background:#f0f2f5;border-radius:4px;padding:1px 6px;font-size:12px}
+.rf-check-group>summary small{margin-left:auto;font-weight:400;font-size:10px;color:#74808c}
+.rf-check-group.is-issues>summary{color:#a34419}
+.rf-check-group ul{list-style:none;padding:0;margin:0}
+.rf-check-player{padding:10px 0;border-top:1px solid #edf0f3}
+.rf-check-player.has-issue{border-left:2px solid #f6b387;padding-left:9px}
+.rf-check-identity{display:flex;align-items:center;gap:9px;min-width:0}
+.rf-check-identity>div{flex:1;min-width:0}
+.rf-check-identity strong{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.rf-check-identity small{display:block;color:#76808c;font-size:11px;margin-top:3px}
+.rf-check-status{font-size:10px;color:#687481;text-align:right;max-width:110px}
+.rf-check-status.is-valid{color:#287349}
+.rf-check-status.is-issues{color:#b54b25}
+.rf-check-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}
+.rf-check-actions .rf-button{min-height:29px;padding:5px 8px;font-size:11px;border-radius:5px;flex:1;white-space:nowrap;justify-content:center}
+.rf-check-actions .is-selected{background:#fff0e8;color:#cf4300;border-color:#ffb18d}
+.rf-check-reason{font-size:12px;line-height:1.5;margin:7px 0 0;color:#a84c25;white-space:pre-line;overflow-wrap:anywhere}
+.rf-check-reason-editor{padding-top:9px;display:grid;gap:8px}
+.rf-check-reason-editor label{font-size:12px;display:grid;gap:5px;color:#475569}
+.rf-check-reason-editor select,.rf-check-reason-editor textarea{width:100%;padding:7px 9px;border:1px solid #dce1e6;border-radius:5px;background:white;font:inherit;color:#273545;box-sizing:border-box}
+.rf-check-reason-editor textarea{min-height:56px;resize:vertical}
+.rf-check-reason-editor>div{display:flex;gap:8px}
+.rf-check-reason-editor .rf-button{min-height:30px;font-size:12px;padding:6px 10px}
+.rf-check-lock,.rf-check-empty{font-size:11px;line-height:1.6;color:#74808c;margin:0;padding:6px 0 10px}
+.rf-check-lock{padding-top:12px}
+.rf-adjustment-preview{width:min(800px,94vw)}
+.rf-request-player-list{max-height:38vh;overflow:auto;border-top:1px solid #e7eaee;margin:14px 0}
+.rf-request-player-list article{padding:10px 0;border-bottom:1px solid #e7eaee;display:grid;gap:4px}
+.rf-request-player-list article p{margin:2px 0;color:#a34419;white-space:pre-line}
+.rf-request-player-list small{color:#75808b;font-size:12px;overflow-wrap:anywhere}
+.rf-request-footer{display:flex;justify-content:flex-end;gap:10px;padding-top:14px}
+.rf-adjustment-preview .rf-field{margin-top:12px}
+.squad-request-note{white-space:pre-line}
+.squad-request-players{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.squad-request-players li{border-left:2px solid #ff5000;padding:4px 10px;font-size:12px;display:grid;gap:3px}
+.squad-request-players li p{margin:0;color:#9d431d}
+.squad-request-players li span,.squad-request-players li small{color:#697380}
+.squad-needs-adjustment{background:#fff7ef}
+.squad-field-request{display:block;margin-top:4px;color:#ac471c;font-size:11px;white-space:normal;line-height:1.4}
+@media(min-width:1500px){.rf-check-progress{grid-template-columns:repeat(6,minmax(0,1fr))}.rf-check-progress>div{display:block}.rf-check-progress dt{margin-top:3px}}
+@media(max-width:680px){.rf-field-check-list{padding:0 10px 10px}.rf-check-progress>div{padding:7px}.rf-check-progress dt{font-size:10px}.rf-check-identity{flex-wrap:wrap}.rf-check-status{max-width:100px}.rf-request-footer{flex-wrap:wrap}.rf-check-actions .rf-button{flex:1 1 42%}.rf-check-group>summary small{max-width:120px;text-align:right}}

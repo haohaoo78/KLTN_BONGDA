@@ -1,0 +1,94 @@
+[
+  {
+    "id": "BENCH-LIMIT",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "Backend từ chối SQUAD_BENCH_LIMIT, không tăng revision.",
+    "fixture": "5fa094a2-edd7-4534-9111-a5f0bc26b508",
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "message": "Đội hình chưa hợp lệ.",
+          "code": "SQUAD_INVALID",
+          "details": {
+            "issues": [
+              {
+                "code": "SQUAD_BENCH_LIMIT",
+                "message": "Chỉ được tối đa 11 cầu thủ dự bị."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "SHIRT-REQUIRED",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "Backend từ chối SQUAD_SHIRT_REQUIRED, không tăng revision.",
+    "fixture": "5fa094a2-edd7-4534-9111-a5f0bc26b508",
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "message": "Đội hình chưa hợp lệ.",
+          "code": "SQUAD_INVALID",
+          "details": {
+            "issues": [
+              {
+                "code": "SQUAD_SHIRT_REQUIRED",
+                "message": "Cần nhập số áo.",
+                "playerId": "0d980e30-777f-4d02-93af-36f0fa866417",
+                "field": "jerseyNumber"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "SHIRT-RANGE",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "Backend từ chối SQUAD_SHIRT_INVALID, không tăng revision.",
+    "fixture": "5fa094a2-edd7-4534-9111-a5f0bc26b508",
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "message": "Đội hình chưa hợp lệ.",
+          "code": "SQUAD_INVALID",
+          "details": {
+            "issues": [
+              {
+                "code": "SQUAD_SHIRT_INVALID",
+                "message": "Số áo không đúng quy định áp dụng.",
+                "playerId": "0d980e30-777f-4d02-93af-36f0fa866417",
+                "field": "jerseyNumber"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "EXPIRED-GRANT",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "Đội chưa nộp không được dùng quyền bổ sung đã hết hạn sau kickoff, dù payload đầy đủ.",
+    "fixture": "f5f1859b-b4d8-49c4-9fcc-03564e071dd8",
+    "response": {
+      "status": 409,
+      "body": {
+        "error": {
+          "message": "Đã đến giờ thi đấu; mọi quyền gửi và chỉnh sửa đội hình đã khóa.",
+          "code": "SQUAD_MATCH_LOCKED"
+        }
+      }
+    }
+  }
+]

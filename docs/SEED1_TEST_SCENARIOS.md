@@ -1,5 +1,7 @@
 # Seed 1 — Kịch bản kiểm thử thủ công
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 Tài liệu này mô tả dữ liệu Seed 1 trên Docker development hiện tại. Seed chuẩn bị trạng thái ban đầu; người kiểm thử tự thao tác trên giao diện. Không chạy seed bằng `scripts/test-seeds/Run-TestSeed.ps1` trên stack này vì script đó tạo/xóa stack isolated.
 
 ## Đăng nhập

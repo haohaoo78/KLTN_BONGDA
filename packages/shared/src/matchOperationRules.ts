@@ -12,6 +12,7 @@ export const MATCH_RULE_FIELDS: readonly RuleField[] = [
   { key: "shirtNumbers", label: "Quy định số áo", group: "Đội hình theo trận", kind: "choice", options: ["UNIQUE", "UNIQUE_1_99"] },
   { key: "lineupSubmissionMinutes", label: "Nộp đội hình trước trận (phút, để trống nếu chưa quy định)", group: "Đội hình theo trận", kind: "number", min: 0 },
   { key: "lineupEditMinutes", label: "Dừng chỉnh đội hình trước trận (phút)", group: "Đội hình theo trận", kind: "number", min: 0 },
+  { key: "noLineupForfeitPolicy", label: "Xử lý riêng khi không nộp đội hình đúng hạn", group: "Đội hình theo trận", kind: "choice", options: ["FORFEIT_0_3"] },
   { key: "lateLineupAuthority", label: "Thẩm quyền xử lý thay đổi sát giờ", group: "Đội hình theo trận", kind: "text" },
   { key: "periods", label: "Số hiệp chính", group: "Thời gian thi đấu", kind: "number", min: 1 },
   { key: "periodMinutes", label: "Thời lượng một hiệp (phút)", group: "Thời gian thi đấu", kind: "number", min: 1 },
@@ -60,6 +61,7 @@ export const MATCH_RULE_FIELDS: readonly RuleField[] = [
 ] as const;
 
 export const RULE_VALUE_LABELS: Record<string, string> = {
+  FORFEIT_0_3: "BTC có thể xử thua 0–3 theo hồ sơ riêng; phải được phê duyệt và công bố",
   UNIQUE: "Không trùng số áo trong đội", UNIQUE_1_99: "Không trùng, từ 1 đến 99", CONTINUOUS: "Chạy liên tục", STOPPED: "Thời gian thi đấu thực tế",
   REFEREE_ALLOWANCE: "Trọng tài quyết định bù giờ", NO_ADDED_TIME: "Không cộng bù giờ thông thường", LIMITED: "Giới hạn số cầu thủ", ROLLING: "Thay luân phiên",
   YES: "Có", NO: "Không", REST_OF_MATCH: "Giảm người hết trận", FUTSAL_TWO_MINUTES: "Giảm người theo Luật futsal (có điều kiện)", DECLARED: "Theo quy định được dẫn rõ",

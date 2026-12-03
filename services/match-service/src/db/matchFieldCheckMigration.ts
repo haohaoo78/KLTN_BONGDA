@@ -6,7 +6,7 @@ export async function applyMatchFieldCheckMigration(databaseUrl: string): Promis
  try {
   await client.query("BEGIN");
   await client.query("SELECT pg_advisory_xact_lock(hashtext(current_database())::bigint)");
-  if (!(await client.query("SELECT 1 FROM sfl_schema_migrations WHERE version=29")).rowCount) {
+  if (!(await client.query("SELECT 1 FROM sfl_schema_migrations WHERE version=33")).rowCount) {
    await client.query(`
     CREATE TABLE match_player_field_checks (
      match_id UUID NOT NULL REFERENCES matches(id), team_id UUID NOT NULL, player_id UUID NOT NULL,
@@ -20,7 +20,7 @@ export async function applyMatchFieldCheckMigration(databaseUrl: string): Promis
      PRIMARY KEY(match_id,team_id)
     );
    `);
-   await client.query("INSERT INTO sfl_schema_migrations(version,name) VALUES(29,'per-player-field-check-and-team-confirmation')");
+   await client.query("INSERT INTO sfl_schema_migrations(version,name) VALUES(33,'per-player-field-check-and-team-confirmation')");
   }
   await client.query("COMMIT");
  } catch (error) { await client.query("ROLLBACK"); throw error; }

@@ -88,8 +88,8 @@ export interface MatchResultCorrectionRequest {
   matchId: string;
   tournamentId: string;
   requestedBy: string;
-  originalResult: Omit<MatchResult, "id" | "recordedBy" | "recordedAt" | "status">;
-  proposedResult: Omit<MatchResultCreateInput, "matchId">;
+  originalResult: Omit<MatchResult, "id" | "recordedBy" | "recordedAt" | "status"> & {events?:Record<string,any>[];lineups?:Record<string,any>[]};
+  proposedResult: MatchCorrectionProposal;
   reason: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   reviewedBy: string | null;
@@ -98,6 +98,10 @@ export interface MatchResultCorrectionRequest {
   cascadeSnapshot?: Array<{ matchId: string; previousHomeTeamId: string | null; previousAwayTeamId: string | null; nextHomeTeamId: string | null; nextAwayTeamId: string | null }>;
   createdAt: string;
 }
+
+export type MatchEventCorrection={eventId:string;expectedRevision:number;teamId:string;playerId?:string;eventType:MatchEventCreateInput['eventType'];relatedPlayerId?:string;description?:string};
+export type MatchLineupCorrection={lineupId:string;jerseyNumber:number;position:string};
+export type MatchCorrectionProposal=Omit<MatchResultCreateInput,'matchId'>&{eventChanges?:MatchEventCorrection[];lineupChanges?:MatchLineupCorrection[];reportChanges?:{weather?:string;attendance?:number|null;notes?:string}};
 
 export interface Lineup {
   id: string;

@@ -18,6 +18,7 @@ import type {
 } from "../models/tournament";
 import { AppError } from "../lib/errors";
 import { getPool } from "../lib/db";
+import { config } from "../config";
 import { canWithdrawRegistrationBeforeDraw, removeTeamFromRosterSnapshot } from "../services/rosterWithdrawal";
 import type { PoolClient } from "pg";
 import { persistedDemoTimeReadable, tournamentNow, withTournamentDemoTime } from "../services/tournamentTime";
@@ -187,10 +188,11 @@ export async function closeExpiredTournamentRegistrations(tournamentId?: string,
          WHERE rp.tournament_id=t.id AND rp.end_date > NOW() + COALESCE((
            SELECT d.offset_milliseconds FROM tournament_demo_times d
            WHERE d.tournament_id=t.id AND $2::boolean
+             AND ('*'=ANY($3::text[]) OR t.id::text=ANY($3::text[]))
          ),0) * INTERVAL '1 millisecond'
        )
      RETURNING t.id`,
-    [tournamentId ?? null, persistedDemoTimeReadable()],
+    [tournamentId ?? null, persistedDemoTimeReadable(), config.demoTimeTournamentIds],
   );
   return result.rowCount ?? 0;
 }

@@ -1,43 +1,63 @@
 "use strict";
-const path=require("node:path"),fs=require("node:fs/promises");
-const {buildManifest}=require("./manifest.cjs"),{createContext}=require("./runtime.cjs"),{writeDocuments}=require("./documents.cjs");
-const reset=require("./reset.cjs"),identity=require("./identity.cjs"),registration=require("./registration.cjs"),competition=require("./competition.cjs");
+const path=require('node:path'),fs=require('node:fs/promises'),readline=require('node:readline/promises');
+const {createContext}=require('./runtime.cjs'),{buildManifest}=require('./manifest.cjs'),{writeDocuments}=require('./documents.cjs');
+const reset=require('./reset.cjs'),identity=require('./identity.cjs'),registration=require('./registration.cjs'),competition=require('./competition.cjs');
+const {applyDemo}=require('../demo-control.cjs');
+const argument=(args,name)=>{const i=args.indexOf(name);return i<0?undefined:args[i+1];};
 async function main(){
- const root=path.resolve(__dirname,"../.."),args=process.argv.slice(2),resumeIndex=args.indexOf("--resume"),runId=resumeIndex<0?undefined:args[resumeIndex+1];
- if(!args.includes("--execute")&&!runId){const manifest=buildManifest(root);await writeDocuments(root,manifest);console.log(JSON.stringify({mode:"DESIGN_ONLY",counts:manifest.expected,command:"powershell -NoProfile -File scripts/test-seeds/Reset-OfficialSystemTestData.ps1 -Execute"},null,2));return;}
- if(runId&&!/^[A-Za-z0-9._-]+$/.test(runId))throw Error("Invalid resume run ID");
- const ctx=await createContext(root,{runId,resume:!!runId});let success=false;
- if(args.includes("--verify-only")||args.includes("--runtime-only")){
-  if(!runId)throw Error("--verify-only requires --resume with an existing run");
-  const verify=require("./verify.cjs");
-  try{if(!args.includes("--runtime-only"))await verify.verifyInitialData(ctx);const access=await(args.includes("--reuse-login-evidence")?verify.verifyRuntimeAccessTargeted(ctx):verify.verifyRuntimeAccess(ctx));ctx.state.finalStatus=access.passed===false?"KHỞI TẠO HOÀN TẤT — CÒN GIỚI HẠN KIỂM TRA PHÂN QUYỀN":"KHỞI TẠO HOÀN TẤT — CHƯA THỰC HIỆN E2E GIẢI";ctx.state.completedStages=[...new Set([...ctx.state.completedStages,"runtime-access"])];delete ctx.state.error;}
-  catch(error){ctx.state.error=error.message;ctx.state.finalStatus="DỮ LIỆU ĐÃ TẠO — KIỂM TRA CUỐI CÒN LỖI";process.exitCode=1;}
-  finally{await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);await ctx.closePools();}
-  ctx.log(ctx.state.finalStatus);return;
+ const root=path.resolve(__dirname,'../..'),args=process.argv.slice(2),runId=argument(args,'--resume');
+ if(runId&&!/^[A-Za-z0-9._-]+$/.test(runId))throw Error('Invalid resume run');
+ if(!args.includes('--execute')&&!args.includes('--prepare')&&!runId){const manifest=buildManifest(root);await writeDocuments(root,manifest);console.log(JSON.stringify({mode:'PLAN_ONLY',counts:manifest.expected,command:'.\\scripts\\demo-setup.ps1'}));return;}
+ const ctx=await createContext(root,{runId,resume:Boolean(runId)});ctx.state.baseDate??=ctx.manifest.baseDate;
+ ctx.manifest=buildManifest(root,{baseDate:ctx.state.baseDate});ctx.state.backupRelative=path.relative(root,ctx.backupDir).replaceAll('\\','/');let success=false,prepared=false;
+ if(args.includes('--prepare')&&ctx.state.resetSafety?.resetStarted){await ctx.closePools();throw Error('PrepareOnly cannot resume an already-reset run. Use verification or explicit recovery; no seed action was performed.');}
+ const save=async()=>{await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);};
+ const stage=async(key,fn)=>{if(ctx.state.completedStages.includes(key)){ctx.log('Giữ stage đã xác minh: '+key);return;}ctx.state.activeStage=key;ctx.log('Bắt đầu '+key);await save();await fn();ctx.state.completedStages.push(key);await save();};
+ const completeRuntime=async()=>{
+  await stage('demo-on',()=>applyDemo(root,true,{docker:ctx.docker,log:ctx.log}));
+  ctx.clearSessions();const verify=require('./verify.cjs');await stage('access',()=>verify.verifyRuntimeAccess(ctx));if(verify.verifyPermissions)await stage('permissions',()=>verify.verifyPermissions(ctx));
+  ctx.state.finalStatus='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC';delete ctx.state.error;await save();
+ };
+ if(args.includes('--execute')&&ctx.state.completedStages.includes('mail-drain')&&ctx.state.resetSafety?.originalRuntimeEnvironmentVerified){
+  try{await completeRuntime();}catch(error){ctx.state.error=error.message;ctx.state.finalStatus='DỮ LIỆU ĐÃ TẠO — KIỂM TRA CUỐI CÒN LỖI';process.exitCode=1;await save();}finally{await ctx.closePools();}return;
  }
- if(runId&&ctx.state.finalStatus?.startsWith("KHỞI TẠO HOÀN TẤT")&&!args.includes("--recover-runtime")){ctx.log("Run đã hoàn tất; không reset, seed hoặc đổi chế độ email lần nữa. Dùng --verify-only nếu chỉ cần đọc/đối soát.");await ctx.closePools();return;}
- const stage=async(key,fn)=>{if(ctx.state.completedStages.includes(key)){ctx.log(`Giữ stage đã hoàn thành: ${key}`);return;}ctx.state.activeStage=key;ctx.log(`Bắt đầu ${key}`);await ctx.save();await fn();ctx.state.completedStages.push(key);await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);};
  try{
-  if(args.includes("--recover-runtime")){await reset.restoreRuntime(ctx,{success:false});await writeDocuments(root,ctx.manifest,ctx.state);return;}
-  await writeDocuments(root,ctx.manifest,ctx.state);
-  if(!runId){await stage("preflight",()=>reset.preflight(ctx));await stage("backup-reset",()=>reset.backupAndReset(ctx));}
-  else if(!ctx.state.resetSafety?.resetComplete)throw Error("Incomplete reset cannot be resumed automatically; use the verified backups and inspect the failed stage.");
-  await stage("identities",()=>identity.seedIdentities(ctx));
+  if(args.includes('--verify-only')){prepared=true;const verify=require('./verify.cjs');await verify.verifyInitialData(ctx);await verify.verifyRuntimeAccess(ctx);if(verify.verifyPermissions)await verify.verifyPermissions(ctx);await save();return;}
+  if(ctx.state.finalStatus==='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC'){prepared=true;ctx.log('Run đã hoàn tất; không tự reset hoặc seed lại. Chạy lệnh chính thức không -ResumeRun để tạo lượt reset mới có backup/xác nhận.');return;}
+  if(!ctx.state.resetSafety?.resetStarted){
+   await stage('preflight',()=>reset.preflight(ctx));
+   await stage('backup',()=>reset.backupCurrentData(ctx));
+   const plan={runId:ctx.runId,project:ctx.state.runtimeSnapshot.project,databases:ctx.databaseNames,redisDatabase:0,backup:ctx.state.backupRelative,files:ctx.state.resetSafety.backups.map(b=>({file:b.file,bytes:b.bytes,sha256:b.sha256})),outsideDatabasesPreserved:ctx.state.resetSafety.outsideOfficialDatabaseCount,confirmation:reset.resetConfirmationPhrase(ctx),schemaAndVolumesPreserved:true};
+   await fs.writeFile(path.join(ctx.privateDir,'reset-plan.json'),JSON.stringify(plan,null,2));
+   ctx.log('Backup đã kiểm tra: '+ctx.state.backupRelative);ctx.log('Phạm vi: '+plan.project+' / '+plan.databases.join(', ')+' / Redis DB 0. CSDL khác, schema, migration và volume được giữ.');
+   if(args.includes('--prepare')){prepared=true;ctx.state.finalStatus='ĐÃ SAO LƯU — CHỜ XÁC NHẬN RESET';await save();ctx.log('Run chuẩn bị: '+ctx.runId);return;}
+   let confirmation=argument(args,'--confirm');
+   if(!confirmation){const input=readline.createInterface({input:process.stdin,output:process.stdout});try{confirmation=await input.question('Để xóa đúng dữ liệu nêu trên, gõ nguyên văn: '+plan.confirmation+'\n> ');}finally{input.close();}}
+   ctx.resetConfirmation=confirmation?.trim();await stage('reset',()=>reset.resetData(ctx));
+  }else if(!ctx.state.resetSafety.resetComplete)throw Error('Lượt reset dừng giữa chừng. Không tự reset lại; kiểm tra backup và private state.');
   if(!ctx.state.resetSafety.seedModeActive)await reset.enterSeedMode(ctx);ctx.seedMailBoundaryVerified=true;ctx.clearSessions();
-  await stage("organizations",()=>identity.seedOrganizations(ctx));
-  await stage("identity-scenarios",()=>identity.seedIdentityScenarios(ctx));
-  await stage("prepare-BDA",()=>competition.prepareCompetitions(ctx,["B","D","A"]));
-  await stage("registrations-BD",()=>registration.seedRegistrations(ctx,["B","D"]));
-  await stage("registration-scenarios",()=>registration.seedRegistrationScenarios(ctx));
-  await stage("prepare-C",()=>competition.prepareCompetitions(ctx,["C"]));
-  await stage("registrations-C",()=>registration.seedRegistrations(ctx,["C"]));
-  await stage("schedule-referee-C",()=>competition.advanceScheduledCompetitions(ctx));
-  await stage("match-preparation-samples",()=>competition.prepareMatchSamples(ctx));
-  const verify=require("./verify.cjs");await stage("invariants",()=>verify.verifyInitialData(ctx));await stage("mail-drain",()=>reset.drainSeedMail(ctx));
-  success=true;
- }catch(error){ctx.state.errorHistory||=[];if(ctx.state.error&&!ctx.state.errorHistory.some(x=>x.message===ctx.state.error))ctx.state.errorHistory.push({message:ctx.state.error,stage:ctx.state.activeStage});ctx.state.error=String(error.message);ctx.state.errorHistory.push({message:ctx.state.error,stage:ctx.state.activeStage,time:new Date().toISOString()});ctx.state.finalStatus="DỪNG — CHƯA HOÀN TẤT";ctx.log(error.message);await ctx.save();}
- finally{try{const result=await reset.restoreRuntime(ctx,{success});if(success&&!result.running){success=false;ctx.state.error=ctx.state.resetSafety.runtimeStartBlocked||"Runtime restoration did not restart the official applications";}}catch(error){success=false;ctx.state.error=`${ctx.state.error||""}; restoration: ${error.message}`;ctx.log("Khôi phục runtime bị chặn; xem private state và báo cáo, không tự bật SMTP/workers.");}await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);}
- if(success){const verify=require("./verify.cjs");try{ctx.clearSessions();await stage("runtime-access",()=>verify.verifyRuntimeAccess(ctx));ctx.state.finalStatus=ctx.state.verification?.runtimeAccess?.passed===false?"KHỞI TẠO HOÀN TẤT — CÒN GIỚI HẠN KIỂM TRA PHÂN QUYỀN":"KHỞI TẠO HOÀN TẤT — CHƯA THỰC HIỆN E2E GIẢI";delete ctx.state.error;}catch(error){success=false;ctx.state.error=error.message;ctx.state.finalStatus="DỮ LIỆU ĐÃ TẠO — KIỂM TRA CUỐI CÒN LỖI";}await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);}
- await ctx.closePools();ctx.log(`Run ${ctx.runId}: ${ctx.state.finalStatus}`);if(!success)process.exitCode=1;
+  await stage('identities',()=>identity.seedIdentities(ctx));
+  await stage('organizations',()=>identity.seedOrganizations(ctx));
+  await stage('tournaments',()=>competition.prepareCompetitions(ctx,['TEST01','TEST02','TEST03','TEST04']));
+  await stage('registrations',()=>registration.seedRegistrations(ctx,['TEST01','TEST02','TEST03','TEST04']));
+  await stage('test04-history',()=>competition.advanceTest04(ctx));
+  const finalMatchId=ctx.state.finalMatchId??ctx.state.finalMatch?.matchId;
+  if(!finalMatchId)throw Error('No protected official final was verified');
+  await fs.writeFile(path.join(__dirname,'protected-fixtures.json'),JSON.stringify({schemaVersion:2,namespace:ctx.manifest.namespace,runId:ctx.runId,generatedAt:new Date().toISOString(),purpose:'Manual official demo: final must remain untouched by automatic E2E.',allowedTournamentIds:[],deniedMatchIds:[finalMatchId],protectedMatches:[{matchId:finalMatchId,tournamentKey:'TEST04',tournamentId:ctx.state.tournaments.TEST04.id,reason:'User assigns the final referee, prepares squads and operates the final.'}]},null,2));
+  const verify=require('./verify.cjs');await stage('invariants',()=>verify.verifyInitialData(ctx));await stage('mail-drain',()=>reset.drainSeedMail(ctx));success=true;
+ }catch(error){ctx.state.error=error.message;ctx.state.errorHistory??=[];ctx.state.errorHistory.push({at:new Date().toISOString(),stage:ctx.state.activeStage,message:error.message});ctx.state.finalStatus='DỪNG — CHƯA HOÀN TẤT';ctx.log(error.message);process.exitCode=1;}
+ finally{
+  if(!prepared){
+   if(!success&&ctx.state.resetSafety?.resetComplete&&ctx.state.resetSafety?.seedModeActive){try{await reset.abortSeedMail(ctx);}catch(error){ctx.state.error=(ctx.state.error||'')+'; mail cleanup: '+error.message;ctx.log('Mail cleanup chưa xác minh; vẫn thử khôi phục cấu hình và giữ writers dừng.');}}
+   try{
+   const restored=await reset.restoreRuntime(ctx,{success});if(success&&!restored.running){success=false;ctx.state.error=ctx.state.resetSafety.runtimeStartBlocked||'Runtime chưa khôi phục an toàn';process.exitCode=1;}
+  }catch(error){success=false;process.exitCode=1;ctx.state.error=(ctx.state.error||'')+'; restore: '+error.message;ctx.log('Khôi phục bị chặn. Không tự khởi động worker; xem private state và báo cáo.');}}
+  await save();
+  if(prepared)await ctx.closePools();
+ }
+ if(success){try{
+  await completeRuntime();
+ }catch(error){ctx.state.error=error.message;ctx.state.finalStatus='DỮ LIỆU ĐÃ TẠO — KIỂM TRA CUỐI CÒN LỖI';process.exitCode=1;await save();}}
+ await ctx.closePools();ctx.log('Run '+ctx.runId+': '+ctx.state.finalStatus);
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;});

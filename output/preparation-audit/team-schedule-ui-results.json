@@ -1,0 +1,126 @@
+{
+  "at": "2026-12-02T11:45:59.192Z",
+  "results": [
+    {
+      "name": "Vòng tròn: một tiêu đề, hai bộ chọn, không lặp lịch",
+      "status": "PASS",
+      "detail": [
+        "048260a7-a6ef-4342-9618-401d462241f1",
+        "5fa094a2-edd7-4534-9111-a5f0bc26b508",
+        "307b0f53-fa88-4dec-96f3-f3d94d8f50c2",
+        "7e3fd9c7-7bee-4766-bf47-ac7853ddd721",
+        "7677d3e8-a28d-4e40-98da-fef1a30a898f"
+      ]
+    },
+    {
+      "name": "Cập nhật mở đúng MatchSquadEditor hiện có",
+      "status": "PASS"
+    },
+    {
+      "name": "Tất cả lựa chọn bộ lọc đội hình và Cần xử lý",
+      "status": "PASS",
+      "detail": {
+        "ALL": 5,
+        "ACTION": 0,
+        "EMPTY": 0,
+        "DRAFT": 0,
+        "UPDATE": 0,
+        "CORRECTION": 0,
+        "SUPPLEMENT": 0,
+        "SUBMITTED": 1,
+        "CHECKING": 0,
+        "APPROVED": 0,
+        "LOCKED": 1,
+        "UNOPENED": 3
+      }
+    },
+    {
+      "name": "Thống kê chọn/bỏ chọn lọc nhanh",
+      "status": "PASS"
+    },
+    {
+      "name": "Kết hợp trạng thái trận + lượt + tìm đối thủ",
+      "status": "PASS"
+    },
+    {
+      "name": "Thu gọn/mở lại lượt",
+      "status": "PASS"
+    },
+    {
+      "name": "Responsive 390px không tràn ngang",
+      "status": "PASS"
+    },
+    {
+      "name": "Chuẩn bị mở đúng form hiện có, không gửi/lưu dữ liệu",
+      "status": "PASS"
+    },
+    {
+      "name": "Loại trực tiếp: thắng bán kết có chung kết và nguồn đối thủ",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+          "text": "Bán kết\n10:52 29 thg 11, 2026\nSân kiểm thử chính thức C_KO · 11 người\nUT\nUEH Tình nguyện\n0 – 0\nLuân lưu 3–0\nUN\nUEH Ngoại ngữ\nKết quả chính thức\nĐã khóa đội hình\nXem kết quả"
+        },
+        {
+          "id": "ce1260ae-85ff-448c-b38c-9a2891a7f915",
+          "text": "Chung kết\nTrận tiếp theo\n10:52 1 thg 12, 2026\nSân kiểm thử chính thức C_KO · 11 người\nUT\nUEH Tình nguyện\n10:52\nThắng Bán kết · Trận 2\nSắp diễn ra\nChưa mở chuẩn bị\nChưa mở chuẩn bị · đội đã giành quyền tham gia; chờ xác định đủ hai đội và hoàn tất thông tin trận.\nChưa mở chuẩn bị"
+        }
+      ]
+    },
+    {
+      "name": "Kết hợp: giữ 3 trận bảng + bán kết/chung kết + vô địch chính thức",
+      "status": "PASS",
+      "detail": [
+        "aba8251c-6ecd-4ecf-9097-3cf6641b0576",
+        "becc8bcd-cbcb-47cf-8cdb-c4719d739ad4",
+        "a1beed6a-4877-4870-a421-ab780a4a9bd8",
+        "0fbdbd41-6ba0-42e6-9eb5-ffddf8927cd6",
+        "aa46e24f-2d32-4851-8843-f2a71ea3500e"
+      ]
+    },
+    {
+      "name": "Lọc trận trực tiếp từ dữ liệu thực tế",
+      "status": "PASS",
+      "detail": 2
+    },
+    {
+      "name": "Hết quyền: không có nút sửa và không lọt vào Cần xử lý",
+      "status": "PASS"
+    },
+    {
+      "name": "Expired referee correction excluded from actionable filter",
+      "status": "PASS",
+      "detail": [
+        {
+          "id": "fed26710-96e0-44d9-984a-9593a19bea8d",
+          "status": "Sắp diễn ra\nCần cập nhật · Trọng tài yêu cầu chỉnh sửa\nĐội trưởng chưa gửi đội hình hiện hành. Đã hết quyền chỉnh sửa. Liên hệ trọng tài/BTC xử lý theo quy trình trước trận.",
+          "action": "Xem đội hình"
+        }
+      ]
+    },
+    {
+      "name": "Không phát sinh lỗi API 5xx",
+      "status": "PASS"
+    },
+    {
+      "name": "Xử lý yêu cầu còn hiệu lực, nộp bổ sung, chuyển vòng mới theo realtime",
+      "status": "NOT_RUN",
+      "detail": "Không tạo yêu cầu, thay đổi thời gian hoặc kết quả để dựng tình huống. Kiểm tra biên quyền bằng unit test; kiểm tra hành trình bằng sơ đồ đã chốt có sẵn."
+    },
+    {
+      "name": "Cần xử lý có kết quả thật, tất cả nút còn quyền",
+      "status": "PASS",
+      "detail": [
+        {
+          "text": "Chuẩn bị đội hình",
+          "disabled": false
+        }
+      ]
+    },
+    {
+      "name": "Responsive tablet 900px và 1024px không tràn ngang",
+      "status": "PASS"
+    }
+  ]
+}

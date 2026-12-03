@@ -13,11 +13,11 @@ router.get("/health", (_req, res) => {
 // Public scorecard data only. Personal suspensions, complaints and decisions
 // contain sensitive player/team information and require scoped authorization.
 router.get("/tournaments/:tournamentId/cards", disciplineController.listCards);
-router.get("/tournaments/:tournamentId/suspensions", requireGatewayUser, requireRole("BTC"), disciplineController.listSuspensions);
+router.get("/tournaments/:tournamentId/suspensions", requireGatewayUser, requireRole("BTC","TEAM_CAPTAIN"), disciplineController.listSuspensions);
 router.get("/players/:playerId/tournaments/:tournamentId/suspension", requireGatewayUser, requireRole("PLAYER"), disciplineController.checkSuspension);
 router.get("/tournaments/:tournamentId/complaints", requireGatewayUser, disciplineController.listComplaints);
 router.get("/tournaments/:tournamentId/complaint-appeals", requireGatewayUser, requireRole("BTC"), disciplineController.listComplaintAppeals);
-router.get("/disciplinary-decisions", requireGatewayUser, requireRole("BTC"), disciplineController.listDisciplinaryDecisions);
+router.get("/disciplinary-decisions", requireGatewayUser, requireRole("BTC","TEAM_CAPTAIN"), disciplineController.listDisciplinaryDecisions);
 
 // Protected routes - require authentication
 router.use(requireGatewayUser);
@@ -35,6 +35,7 @@ router.post("/complaints/:id/appeals", requireRole("BTC", "TEAM_CAPTAIN"), disci
 router.put("/complaint-appeals/:id/review", requireRole("BTC"), disciplineController.decideComplaintAppeal);
 
 router.put("/complaints/:id/review", requireRole("BTC"), disciplineController.reviewComplaint);
+router.post("/complaints/:id/supplements", requireRole("TEAM_CAPTAIN"), disciplineController.supplementComplaint);
 
 router.post("/disciplinary-decisions", requireRole("BTC"), disciplineController.createDisciplinaryDecision);
 

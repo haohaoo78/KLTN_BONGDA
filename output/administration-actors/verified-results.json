@@ -1,0 +1,348 @@
+{
+  "at": "2026-12-03T01:41:01.290Z",
+  "ui": [
+    {
+      "id": "ACT-CAP-SCOPE",
+      "name": "Captain tournament choices match the selected team registrations",
+      "status": "PASS",
+      "evidence": {
+        "tournaments": [
+          {
+            "value": "",
+            "text": "Chọn giải đấu"
+          },
+          {
+            "value": "dba8817f-49e9-4208-857a-c225e5e49345",
+            "text": "UEH Cúp Đoàn kết – Sân 11"
+          }
+        ]
+      },
+      "evidenceFile": "ui-supplement-results.json"
+    },
+    {
+      "id": "ACT-CAP-VALIDATE",
+      "name": "Empty grounds show inline error without a network submission",
+      "status": "PASS",
+      "evidenceFile": "ui-supplement-results.json"
+    },
+    {
+      "id": "ACT-CAP-SEND",
+      "name": "Captain submits complaint through actual existing form",
+      "status": "PASS",
+      "evidence": {
+        "complaintId": "dc58e619-5b86-4f1f-a0d6-342c4ff9b191",
+        "clock": "QA host dependency only; live and persisted clock untouched"
+      },
+      "evidenceFile": "ui-supplement-results.json"
+    },
+    {
+      "id": "ACT-CAP-SUPPLEMENT",
+      "name": "BTC requests evidence, captain receives it live and responds through UI",
+      "status": "PASS",
+      "evidenceFile": "ui-supplement-results.json"
+    },
+    {
+      "id": "ACT-CAP-DECISION",
+      "name": "Captain receives final decision and retained original/supplement history live",
+      "status": "PASS",
+      "evidence": {
+        "complaintId": "dc58e619-5b86-4f1f-a0d6-342c4ff9b191"
+      },
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-CAP-APPEAL",
+      "name": "Original sender submits an appeal through the existing disclosure form",
+      "status": "PASS",
+      "evidence": {
+        "appealId": "b974ed06-f309-427b-a8a6-c2f4f48e206c"
+      },
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-APPEAL-DECISION",
+      "name": "BTC decides appeal and original captain sees final outcome without altering sports data",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-REF-HISTORY",
+      "name": "Referee sees only own correction requests and actual decisions",
+      "status": "PASS",
+      "evidence": {
+        "count": 2
+      },
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-REF-VALIDATE",
+      "name": "Incident form shows field error and preserves real match context",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-PLAYER-HISTORY",
+      "name": "Player reads own issued decision, original/replaced sanctions and completion history",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-PERMISSIONS",
+      "name": "Other players and unassigned referee cannot read private dossiers",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-RESPONSIVE",
+      "name": "Report form fits 390px viewport",
+      "status": "PASS",
+      "evidence": {
+        "width": 390,
+        "scroll": 390
+      },
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-NOTIFICATIONS",
+      "name": "Real Notification service delivers complaint and appeal decisions to sender",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-NET",
+      "name": "No API 5xx during observed actor flows",
+      "status": "PASS",
+      "evidenceFile": "ui-finish-results.json"
+    },
+    {
+      "id": "ACT-VIEWER",
+      "name": "Viewer sees official result and cannot access private correction dossiers",
+      "status": "PASS",
+      "evidence": {
+        "email": "viewer01@sanco.test"
+      },
+      "evidenceFile": "public-ui-results.json"
+    },
+    {
+      "id": "ACT-GUEST",
+      "name": "Guest and Viewer receive the same published result; private requests stay protected",
+      "status": "PASS",
+      "evidenceFile": "public-ui-results.json"
+    },
+    {
+      "id": "ACT-CAP-FILTER",
+      "name": "Captain dossier search combines with selected team and tournament",
+      "status": "PASS",
+      "evidenceFile": "public-ui-results.json"
+    },
+    {
+      "id": "ACT-REF-TEAM-FILTER",
+      "name": "Incident player choices belong to the selected participating team",
+      "status": "PASS",
+      "evidenceFile": "public-ui-results.json"
+    },
+    {
+      "id": "ACT-PUBLIC-NET",
+      "name": "No API 5xx across public views and final layout checks",
+      "status": "PASS",
+      "evidenceFile": "public-ui-results.json"
+    },
+    {
+      "id": "ACT-INCIDENT-SEND",
+      "name": "Assigned referee submits scoped player incident with original evidence and proposal",
+      "status": "PASS",
+      "evidence": {
+        "incidentId": "ce1d4388-8c15-4bf2-8eb6-347f6c01ee20"
+      },
+      "evidenceFile": "incident-ui-results.json"
+    },
+    {
+      "id": "ACT-INCIDENT-DECISION",
+      "name": "Owning BTC issues actual warning through existing form and confirmation",
+      "status": "PASS",
+      "evidence": {
+        "decisionId": "691838c6-ee3b-43d2-9395-12206eca604d"
+      },
+      "evidenceFile": "incident-ui-results.json"
+    },
+    {
+      "id": "ACT-INCIDENT-REF-RESULT",
+      "name": "Referee receives final incident disposition with history through realtime",
+      "status": "PASS",
+      "evidenceFile": "incident-ui-results.json"
+    },
+    {
+      "id": "ACT-INCIDENT-PLAYER-RESULT",
+      "name": "Affected player sees the new warning decision without a fabricated suspension",
+      "status": "PASS",
+      "evidenceFile": "incident-ui-results.json"
+    },
+    {
+      "id": "ACT-INCIDENT-SYNC",
+      "name": "Real personal notification delivered; official sporting result preserved",
+      "status": "PASS",
+      "evidenceFile": "incident-ui-results.json"
+    },
+    {
+      "id": "ACT-CAP-DISCIPLINE",
+      "name": "Captain reads own team sanctions and current decisions without internal evidence/account fields",
+      "status": "PASS",
+      "evidence": {
+        "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+        "sanctions": 8,
+        "decisions": 9
+      },
+      "evidenceFile": "captain-discipline-ui-results.json"
+    },
+    {
+      "id": "ACT-CAP-DISCIPLINE-SCOPE",
+      "name": "Omitting team scope or asking for the opposing team is forbidden",
+      "status": "PASS",
+      "evidenceFile": "captain-discipline-ui-results.json"
+    },
+    {
+      "id": "ACT-CAP-DISCIPLINE-UI",
+      "name": "Existing dossier area shows team discipline on desktop and mobile",
+      "status": "PASS",
+      "evidenceFile": "captain-discipline-ui-results.json"
+    },
+    {
+      "at": "2026-12-03T01:39:13.763Z",
+      "id": "ACT-CAP-DEADLINE",
+      "status": "PASS",
+      "name": "Expired complaint is rejected by actual policy and grounds remain editable",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Đã hết thời hạn khiếu nại theo điều lệ áp dụng.",
+            "code": "COMPLAINT_WINDOW_CLOSED"
+          }
+        }
+      },
+      "clock": "Actual dependency clock; no override or stored clock edit",
+      "evidenceFile": "deadline-ui-result.json"
+    }
+  ],
+  "live": [
+    {
+      "id": "LIVE-ACT-CAP",
+      "name": "Running app displays authorized team discipline",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 0,
+        "decisions": 0
+      }
+    },
+    {
+      "id": "LIVE-ACT-REF",
+      "name": "Running assigned referee sees compact report and correction tracking; no submission",
+      "status": "PASS"
+    },
+    {
+      "id": "LIVE-ACT-PLAYER",
+      "name": "Player history opens using own live data",
+      "status": "PASS"
+    },
+    {
+      "id": "LIVE-ACT-GUEST",
+      "name": "Live guest sees official result and public cards; private dossiers remain protected",
+      "status": "PASS",
+      "evidence": {
+        "cards": 0,
+        "result": {
+          "id": "b620648e-188a-4cfa-acc2-f31e6c5691c8",
+          "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+          "homeScore": 0,
+          "awayScore": 0,
+          "homeExtraTimeScore": null,
+          "awayExtraTimeScore": null,
+          "homePenaltyScore": 3,
+          "awayPenaltyScore": 0,
+          "recordedAt": "2026-11-29T17:06:54.623Z",
+          "status": "APPROVED"
+        }
+      }
+    },
+    {
+      "id": "LIVE-ACT-NET",
+      "name": "No API 5xx in final read-only live smoke",
+      "status": "PASS"
+    }
+  ],
+  "unit": {
+    "pass": 18,
+    "fail": 0,
+    "file": "targeted-tests.log"
+  },
+  "preservation": {
+    "tables": 22,
+    "differences": []
+  },
+  "clockNote": "In-window UI complaint/appeal tests inject one fixture dependency clock only in the isolated QA process. Real deadline rejection and live smoke use the actual clock.",
+  "runtime": {
+    "at": "2026-12-03T01:37:45.263Z",
+    "health": [
+      {
+        "port": 3003,
+        "status": 200
+      },
+      {
+        "port": 3005,
+        "status": 200
+      },
+      {
+        "port": 3006,
+        "status": 200
+      },
+      {
+        "port": 8080,
+        "status": 200
+      }
+    ],
+    "compiled": [
+      {
+        "file": "controllers/matchController.js",
+        "sha256": "b12763c907e797c82b28e94d88fa8aa38d791fc82b574b69e8485dd619ff8993"
+      },
+      {
+        "file": "routes/matchRoutes.js",
+        "sha256": "0f33227bb990dd7a4d67340b94a82d2cfaeeff607fccb1c8437089fa313311b1"
+      },
+      {
+        "file": "repositories/matchRepository.js",
+        "sha256": "9f17265ae1e1c3ffbb20f8d9e2433492a36bac50254f353d153810178d77e562"
+      },
+      {
+        "file": "discipline/controllers/disciplineController.js",
+        "sha256": "a7ddf59af549fc8bda6b2a490fc4a253f47c8268cd1d4439bab4d176e702bd1d"
+      },
+      {
+        "file": "discipline/routes/disciplineRoutes.js",
+        "sha256": "77b5cc46aec0ba68ab62767e15e559b3ddb589484cf5e69e95a69af55469daf0"
+      },
+      {
+        "file": "discipline/repositories/disciplineRepository.js",
+        "sha256": "dfb7fe599cb56bc21c903ced4f96efd698d0573ade664d7c6d672277012ba8d3"
+      },
+      {
+        "file": "discipline/services/disciplineService.js",
+        "sha256": "fe5b29281364ca3591395d682eec2aa8e121432f968b3d14c1f2c5b0b4ec210f"
+      },
+      {
+        "file": "discipline/services/teamDisciplineRead.js",
+        "sha256": "c6d0a50db6ec2295cf7f845720fe68efb1067123e34d93f8cfee683bef191dbd"
+      }
+    ],
+    "frontend": [
+      {
+        "asset": "/assets/index-CLZEcPmv.js",
+        "sha256": "d3f43c61de208769781eb96d6c9c48ef98616a4f3550e96cc4198c7345e55a5e"
+      },
+      {
+        "asset": "/assets/index-DTi2FXMC.css",
+        "sha256": "2f2f19aa20694e131cefc4bbc973afcd75dcc789a36690b26d51468d1fed05dc"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1537 @@
+{
+  "states": [
+    {
+      "id": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+      "status": 200,
+      "data": {
+        "match": {
+          "id": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+          "tournamentId": "836edd0c-35c9-4733-a3ba-312439a6c028",
+          "homeTeamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+          "awayTeamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+          "matchDate": "2026-12-03T03:52:00.000Z",
+          "venue": "Sân kiểm thử chính thức C_HYBRID · 5 người",
+          "round": "Bảng A · Lượt 1 · Vòng 3",
+          "status": "IN_PROGRESS",
+          "createdAt": "2026-11-29T03:31:46.954Z",
+          "updatedAt": "2026-12-03T03:52:01.493Z",
+          "stage": "GROUP",
+          "drawVersionId": "445a2e31-6f49-4841-a622-946c9ad5e86a",
+          "groupId": "ae780f85-e08e-425b-88a2-5463e2b560e3",
+          "roundNumber": 3,
+          "leg": 1,
+          "fixtureKey": "ae780f85-e08e-425b-88a2-5463e2b560e3:1:3:fab9b3ce-20e8-4728-bc0a-c748a013a069:27d0dc93-b867-4fbd-a535-199c0f5618e8"
+        },
+        "realtimeCursor": "1298",
+        "events": [],
+        "lineups": [
+          {
+            "id": "40db3d96-f765-4c34-a2c7-b348bbb56826",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "c5a81ec4-ec80-4d3a-bf89-cdcb1a9790eb",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "fa0a8dc0-fe75-48fc-8fe2-d7b4f7d23a45",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "8b18a1fa-ad88-41fd-bd38-6b8b1d3fe3c6",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "ff1f2d53-3b61-483d-bb06-6b5ac9e3087e",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "1c9bc0bc-23ac-4170-80ed-3e04e5c24347",
+            "position": "DEF",
+            "jerseyNumber": 3,
+            "isStarting": true
+          },
+          {
+            "id": "239f7d3d-b9bc-491f-9f73-411eeec79c16",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "282c1383-9412-4501-9220-cfa69e843d5c",
+            "position": "MID",
+            "jerseyNumber": 8,
+            "isStarting": true
+          },
+          {
+            "id": "8769a385-bd2b-41e1-b345-f7c6873f204e",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "0e8434c1-f251-4098-94d1-c79aebda9e41",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": true
+          },
+          {
+            "id": "77d33148-071f-451e-8bc3-007f8472bf43",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "4004f84d-f77f-4d27-b344-397381b6ffd9",
+            "position": "MID",
+            "jerseyNumber": 13,
+            "isStarting": true
+          },
+          {
+            "id": "4039024f-2d57-432e-9b9d-30317e1b3920",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "29e7d0f7-19fe-4f32-976e-b8e4998e9fab",
+            "position": "FWD",
+            "jerseyNumber": 16,
+            "isStarting": true
+          },
+          {
+            "id": "2c495eb6-de63-48a3-b3e8-335b954e0e50",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "2b7d8f8d-dec1-4995-ab79-710cb6797733",
+            "position": "FWD",
+            "jerseyNumber": 18,
+            "isStarting": true
+          },
+          {
+            "id": "a5cf7360-cada-4aae-848e-6dc8bc9cc6d9",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "0570ed23-cf10-4653-bcd6-b8bb8a6b136f",
+            "position": "FWD",
+            "jerseyNumber": 18,
+            "isStarting": true
+          },
+          {
+            "id": "7c8c25af-afbd-42b7-a1c4-7d57374d9a79",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "13b20bbf-df53-44ac-a219-5a3790729bf4",
+            "position": "MID",
+            "jerseyNumber": 78,
+            "isStarting": true
+          },
+          {
+            "id": "f4eff642-09bf-4543-b791-d229a884d9d1",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "3c7158fd-6c47-4cdd-a1e0-1223b290c2ee",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": false
+          },
+          {
+            "id": "47360f6c-dbf6-4d95-9779-f3ee4ff5cf90",
+            "matchId": "90d54179-1104-44a6-b0d6-0afc98a53b5d",
+            "teamId": "27d0dc93-b867-4fbd-a535-199c0f5618e8",
+            "playerId": "45cf1d0c-1e6e-4cc1-90bf-d79313ffa569",
+            "position": "FWD",
+            "jerseyNumber": 17,
+            "isStarting": false
+          }
+        ],
+        "result": null,
+        "provisionalResult": null,
+        "resultNeedsCorrection": false,
+        "stageScores": {
+          "regulation": {
+            "home": 0,
+            "away": 0
+          },
+          "extraTime": {
+            "home": 0,
+            "away": 0
+          },
+          "total": {
+            "home": 0,
+            "away": 0
+          },
+          "unknownPhase": false
+        },
+        "shootout": null,
+        "clock": {
+          "phase": "FIRST_HALF",
+          "elapsedSeconds": 7068,
+          "elapsedMilliseconds": 7068565,
+          "totalElapsedSeconds": 7068,
+          "totalElapsedMilliseconds": 7068565,
+          "isRunning": false,
+          "startedAt": null,
+          "serverNow": "2026-12-03T08:48:48.002Z",
+          "phaseStartedAt": "2026-12-03T03:52:01.493Z",
+          "actualStartedAt": "2026-12-03T03:52:01.493Z",
+          "actualEndedAt": null,
+          "addedTimeSeconds": 0,
+          "interruption": "CLOCK_STOP",
+          "reviewRequired": false
+        },
+        "clockTimeline": [
+          {
+            "id": 1,
+            "kind": "START_MATCH",
+            "label": "Trận bắt đầu",
+            "phase": "NOT_STARTED",
+            "nextPhase": "FIRST_HALF",
+            "occurredAt": "2026-12-02T06:12:24.510Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+      "status": 200,
+      "data": {
+        "match": {
+          "id": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+          "tournamentId": "c52e31d8-9641-41af-92f1-5e8e895c40e1",
+          "homeTeamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+          "awayTeamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+          "matchDate": "2027-02-10T01:12:00.000Z",
+          "venue": "Sân kiểm thử chính thức D_E2E",
+          "round": "Vòng 2 · Trận 1",
+          "status": "VERIFIED",
+          "createdAt": "2026-11-29T08:50:47.641Z",
+          "updatedAt": "2026-11-29T10:37:58.317Z",
+          "stage": "KNOCKOUT",
+          "drawVersionId": "fcea525d-39d6-4c10-a8c2-46ac5e235e26",
+          "groupId": null,
+          "roundNumber": 2,
+          "leg": 1,
+          "fixtureKey": "knockout:2:1"
+        },
+        "realtimeCursor": "1298",
+        "events": [
+          {
+            "id": "d6bf6c4e-6d33-4780-9540-81de37bd32eb",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "308baee0-f468-40df-acb9-ace1afa1a5e0",
+            "relatedPlayerId": null,
+            "eventType": "GOAL",
+            "minute": 0,
+            "description": null,
+            "createdAt": "2026-11-29T10:36:44.409Z",
+            "phase": "FIRST_HALF",
+            "periodElapsedSeconds": 0,
+            "addedTimeSeconds": 0,
+            "eventSequence": "38"
+          },
+          {
+            "id": "587cf241-8e1a-4a90-9131-849ff62d3f62",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "a887d287-c8ca-4dc8-978b-46975a78b65b",
+            "relatedPlayerId": null,
+            "eventType": "GOAL",
+            "minute": 0,
+            "description": null,
+            "createdAt": "2026-11-29T10:36:48.548Z",
+            "phase": "FIRST_HALF",
+            "periodElapsedSeconds": 4,
+            "addedTimeSeconds": 0,
+            "eventSequence": "39"
+          },
+          {
+            "id": "65d5af46-8689-4930-9ec7-f5665640d04f",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "308baee0-f468-40df-acb9-ace1afa1a5e0",
+            "relatedPlayerId": null,
+            "eventType": "GOAL",
+            "minute": 0,
+            "description": null,
+            "createdAt": "2026-11-29T10:36:53.168Z",
+            "phase": "FIRST_HALF",
+            "periodElapsedSeconds": 8,
+            "addedTimeSeconds": 0,
+            "eventSequence": "40"
+          }
+        ],
+        "lineups": [
+          {
+            "id": "4ebbfeb6-3dcd-4ba0-8833-77c71876ea61",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "2aa4c9d7-603d-4f8b-a430-0507af995d60",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "7e55e33f-a3cf-49a7-82d1-0b61caedcdd4",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "ef349fa1-1dc3-491d-9458-860ab996ca10",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "10ec7748-5f3f-4697-861f-037dba30f04c",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "a887d287-c8ca-4dc8-978b-46975a78b65b",
+            "position": "DEF",
+            "jerseyNumber": 2,
+            "isStarting": true
+          },
+          {
+            "id": "43b8a064-503f-471b-afe4-a874bb161d7f",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "308baee0-f468-40df-acb9-ace1afa1a5e0",
+            "position": "DEF",
+            "jerseyNumber": 4,
+            "isStarting": true
+          },
+          {
+            "id": "600cce48-7e15-48e2-bfbd-e0fb6fb0a019",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "6040d589-729f-4ad4-ae41-a25038c795b1",
+            "position": "MID",
+            "jerseyNumber": 5,
+            "isStarting": true
+          },
+          {
+            "id": "54feff61-1746-4e56-8d27-d4d7804fdcbe",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "4671e9cb-96fd-46ab-851a-1a556e7754f2",
+            "position": "MID",
+            "jerseyNumber": 5,
+            "isStarting": true
+          },
+          {
+            "id": "8236841d-0bc1-4156-8100-b3ee417a8241",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "aaf2acb3-5ef1-454d-be9d-34ad13b2593e",
+            "position": "MID",
+            "jerseyNumber": 7,
+            "isStarting": true
+          },
+          {
+            "id": "b16db756-5184-4008-9f9e-e2efefbb32d9",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "34c7db6b-4302-4b6f-bd48-d0cebce5e507",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": true
+          },
+          {
+            "id": "f6b2399e-933a-463a-b887-7a063117a91a",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "0bd8b651-8508-4409-84ea-209eaf61dc14",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": true
+          },
+          {
+            "id": "21a23f92-85e0-4d2a-8631-e6fadd997281",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "26aba273-2b6e-46c3-b17e-b183265bded2",
+            "position": "MID",
+            "jerseyNumber": 10,
+            "isStarting": true
+          },
+          {
+            "id": "11bfa8e0-3cba-4119-9ad7-6b22b8229428",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "1369e81a-cff7-41b2-89e1-d876ee731ef6",
+            "position": "FWD",
+            "jerseyNumber": 14,
+            "isStarting": true
+          },
+          {
+            "id": "35f8b4bc-9c95-49e1-887f-f7e3fbeb4cbd",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "663b3609-203b-413c-98b6-1d54be9e676a",
+            "position": "FWD",
+            "jerseyNumber": 14,
+            "isStarting": true
+          },
+          {
+            "id": "d84ae6b3-9680-4fb4-b365-20d432e4a0a4",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "2351e8d8-cb20-4e5a-8ec8-6f38d7115ff8",
+            "position": "FWD",
+            "jerseyNumber": 15,
+            "isStarting": true
+          },
+          {
+            "id": "ec3e2c50-fcfd-43e3-b501-a87f72ec534a",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "b1462470-aae7-4e8b-b86a-d4fcf1fa476f",
+            "position": "FWD",
+            "jerseyNumber": 18,
+            "isStarting": true
+          },
+          {
+            "id": "cc36adfb-ea66-42e6-80e8-54638fb49c53",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "712e3786-179f-4fa3-81ee-941c7d8c840b",
+            "position": "DEF",
+            "jerseyNumber": 2,
+            "isStarting": false
+          },
+          {
+            "id": "0eff926e-28bd-4a93-9bcf-678a918a799b",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "4e3e05b1-bf8c-4a9c-8e94-4f9bd972d37b",
+            "position": "DEF",
+            "jerseyNumber": 3,
+            "isStarting": false
+          },
+          {
+            "id": "a4f803ad-7b14-4438-877e-f5a2da7c78eb",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "fe2a7b76-af9c-4d81-9ae5-86ce0e56c522",
+            "position": "DEF",
+            "jerseyNumber": 3,
+            "isStarting": false
+          },
+          {
+            "id": "2139d8f1-30ff-494b-a56c-51953f759501",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "e14806fc-173f-4e66-b3c8-c654c47edc0e",
+            "position": "DEF",
+            "jerseyNumber": 4,
+            "isStarting": false
+          },
+          {
+            "id": "dcb358de-90c0-47ed-bfa6-3abf44568b13",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "bd3501be-5832-4298-a0ca-52d1f2e79c77",
+            "position": "MID",
+            "jerseyNumber": 6,
+            "isStarting": false
+          },
+          {
+            "id": "744f6762-2616-40f8-b35d-c1db6d35fe4b",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "eb35a7fc-b4ec-411d-9cdb-3b85e7fe872c",
+            "position": "MID",
+            "jerseyNumber": 6,
+            "isStarting": false
+          },
+          {
+            "id": "4f9edd87-2506-46b7-b15d-dfd1487265fb",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "48ed5119-958e-49e0-85c9-7fa25e848409",
+            "position": "MID",
+            "jerseyNumber": 7,
+            "isStarting": false
+          },
+          {
+            "id": "63eecd5b-6456-47e3-adc5-c2a493818093",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "a11aa65f-892c-464b-9a52-3ab71ded533b",
+            "position": "MID",
+            "jerseyNumber": 8,
+            "isStarting": false
+          },
+          {
+            "id": "3011971f-0d24-4280-b49c-32bf6f9d0291",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "db54a1f4-ab94-4324-bb9f-64be78271019",
+            "position": "MID",
+            "jerseyNumber": 8,
+            "isStarting": false
+          },
+          {
+            "id": "b7de74f6-c47c-4768-ad5f-374d51b98070",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "f69d2bce-a1a8-462f-ab69-64df469c7663",
+            "position": "MID",
+            "jerseyNumber": 10,
+            "isStarting": false
+          },
+          {
+            "id": "166d0b5e-ba14-423e-944b-1b8a58092e02",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "d646c552-b0d0-481d-a6e3-c86c2c6fed36",
+            "position": "MID",
+            "jerseyNumber": 11,
+            "isStarting": false
+          },
+          {
+            "id": "252a5cf2-71e9-4434-9ecf-8c7c92b916a1",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "d495e9a0-038d-4b4e-b128-32f381c3abb7",
+            "position": "MID",
+            "jerseyNumber": 11,
+            "isStarting": false
+          },
+          {
+            "id": "8f707fae-9070-4fdb-a68b-252464e7a6aa",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "7ac63866-ab63-4e40-a493-09298e4e9a50",
+            "position": "MID",
+            "jerseyNumber": 12,
+            "isStarting": false
+          },
+          {
+            "id": "00ef5642-a70d-4597-8c6a-25724a24ba0e",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "b9a41d88-dd35-4239-82bc-a4686e97ad4b",
+            "position": "MID",
+            "jerseyNumber": 12,
+            "isStarting": false
+          },
+          {
+            "id": "86f5b347-309e-4af6-80e8-e69508a1ebad",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "ce6bd3f1-4dba-4394-b53f-f09f316ee343",
+            "position": "MID",
+            "jerseyNumber": 13,
+            "isStarting": false
+          },
+          {
+            "id": "23f88d87-9e67-4091-9405-4df6ca74e3dc",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "ca25a2c6-8398-47e6-b82a-d93fe694a463",
+            "position": "MID",
+            "jerseyNumber": 13,
+            "isStarting": false
+          },
+          {
+            "id": "aea3c9ca-5796-49ee-863c-af9d59f9dcbf",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "e93b3c26-ff14-4d14-b120-2c314f9ea5b7",
+            "position": "FWD",
+            "jerseyNumber": 15,
+            "isStarting": false
+          },
+          {
+            "id": "1fe1f321-fcb8-4b57-9ab0-102b69a1cf57",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "51d755db-8e1b-4f8d-938d-c7a59c84bd5f",
+            "position": "FWD",
+            "jerseyNumber": 16,
+            "isStarting": false
+          },
+          {
+            "id": "dc088350-b51f-4088-a913-d5340ff0bc62",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "b44b237b-6570-4e4a-885f-0bca567e89f9",
+            "position": "FWD",
+            "jerseyNumber": 16,
+            "isStarting": false
+          },
+          {
+            "id": "ecbd28d3-cacb-4fd3-b6fe-8c6a40cacc99",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "d9bcf616-a4b1-4283-b19f-00d3777a00be",
+            "position": "FWD",
+            "jerseyNumber": 17,
+            "isStarting": false
+          },
+          {
+            "id": "dd5daa4e-9cba-44c1-9ad1-6a81fb290e8d",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "78a4f32c-bc37-4b61-959e-edac91fc0be0",
+            "playerId": "ce232e96-97c6-4377-8906-6f497219c650",
+            "position": "FWD",
+            "jerseyNumber": 17,
+            "isStarting": false
+          },
+          {
+            "id": "259513cd-cc8b-41e4-b531-ab176dbe795f",
+            "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+            "teamId": "7d249249-3498-4668-9de3-b7a11abdf098",
+            "playerId": "db9b1ca3-d513-4c22-ad89-7142e230bb35",
+            "position": "FWD",
+            "jerseyNumber": 18,
+            "isStarting": false
+          }
+        ],
+        "result": {
+          "id": "cb00826b-09a7-4b9d-b25b-6896ac3a5636",
+          "matchId": "aa46e24f-2d32-4851-8843-f2a71ea3500e",
+          "homeScore": 2,
+          "awayScore": 1,
+          "homeExtraTimeScore": null,
+          "awayExtraTimeScore": null,
+          "homePenaltyScore": null,
+          "awayPenaltyScore": null,
+          "recordedAt": "2026-11-29T10:37:52.552Z",
+          "status": "APPROVED"
+        },
+        "provisionalResult": null,
+        "resultNeedsCorrection": false,
+        "stageScores": {
+          "regulation": {
+            "home": 2,
+            "away": 1
+          },
+          "extraTime": {
+            "home": 0,
+            "away": 0
+          },
+          "total": {
+            "home": 2,
+            "away": 1
+          },
+          "unknownPhase": false
+        },
+        "shootout": null,
+        "clock": {
+          "phase": "ENDED",
+          "elapsedSeconds": 0,
+          "elapsedMilliseconds": 0,
+          "totalElapsedSeconds": 4205,
+          "totalElapsedMilliseconds": 4205980,
+          "isRunning": false,
+          "startedAt": null,
+          "serverNow": "2027-02-13T03:03:35.816Z",
+          "phaseStartedAt": "2027-02-10T02:32:17.475Z",
+          "actualStartedAt": "2027-02-10T01:12:02.344Z",
+          "actualEndedAt": "2027-02-10T02:32:17.475Z",
+          "addedTimeSeconds": 0,
+          "interruption": null,
+          "reviewRequired": false
+        },
+        "clockTimeline": [
+          {
+            "id": 1,
+            "kind": "START_MATCH",
+            "label": "Trận bắt đầu",
+            "phase": "NOT_STARTED",
+            "nextPhase": "FIRST_HALF",
+            "occurredAt": "2026-11-29T10:36:40.859Z"
+          },
+          {
+            "id": 3,
+            "kind": "END_PERIOD",
+            "label": "Kết thúc hiệp",
+            "phase": "FIRST_HALF",
+            "nextPhase": "HALF_TIME",
+            "occurredAt": "2026-11-29T10:37:25.963Z"
+          },
+          {
+            "id": 5,
+            "kind": "START_NEXT_PERIOD",
+            "label": "Bắt đầu hiệp tiếp theo",
+            "phase": "HALF_TIME",
+            "nextPhase": "SECOND_HALF",
+            "occurredAt": "2026-11-29T10:37:33.657Z"
+          },
+          {
+            "id": 7,
+            "kind": "END_PERIOD",
+            "label": "Kết thúc hiệp",
+            "phase": "SECOND_HALF",
+            "nextPhase": "REGULATION_COMPLETE",
+            "occurredAt": "2026-11-29T10:37:48.977Z"
+          },
+          {
+            "id": 8,
+            "kind": "END_MATCH",
+            "label": "Kết thúc thi đấu",
+            "phase": "REGULATION_COMPLETE",
+            "nextPhase": "ENDED",
+            "occurredAt": "2026-11-29T10:37:52.552Z"
+          }
+        ]
+      }
+    },
+    {
+      "id": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+      "status": 200,
+      "data": {
+        "match": {
+          "id": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+          "tournamentId": "836edd0c-35c9-4733-a3ba-312439a6c028",
+          "homeTeamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+          "awayTeamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+          "matchDate": "2026-11-30T03:52:00.000Z",
+          "venue": "Sân kiểm thử chính thức C_HYBRID · 5 người",
+          "round": "Bảng A · Lượt 1 · Vòng 1",
+          "status": "IN_PROGRESS",
+          "createdAt": "2026-11-29T03:31:46.954Z",
+          "updatedAt": "2026-11-30T03:54:10.319Z",
+          "stage": "GROUP",
+          "drawVersionId": "445a2e31-6f49-4841-a622-946c9ad5e86a",
+          "groupId": "ae780f85-e08e-425b-88a2-5463e2b560e3",
+          "roundNumber": 1,
+          "leg": 1,
+          "fixtureKey": "ae780f85-e08e-425b-88a2-5463e2b560e3:1:1:5b4ea414-0482-4436-8301-135b2c30048c:fab9b3ce-20e8-4728-bc0a-c748a013a069"
+        },
+        "realtimeCursor": "1298",
+        "events": [
+          {
+            "id": "89c53a43-bbbd-459a-9640-fe8411de4e20",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "0cece2f5-3301-4f78-91fc-7273817c1bb6",
+            "relatedPlayerId": null,
+            "eventType": "RED_CARD",
+            "minute": 0,
+            "description": "Kiểm thử thẻ đỏ và bổ sung người theo điều lệ futsal.",
+            "createdAt": "2026-11-29T17:20:30.945Z",
+            "phase": "FIRST_HALF",
+            "periodElapsedSeconds": 9,
+            "addedTimeSeconds": 0,
+            "eventSequence": "64"
+          },
+          {
+            "id": "b26e8535-e536-4d0a-8cbf-b374c8aff6fd",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "b4a8e872-3ab4-4ec8-ab8b-1e8d4ee86859",
+            "relatedPlayerId": "0cece2f5-3301-4f78-91fc-7273817c1bb6",
+            "eventType": "REPLACEMENT_IN",
+            "minute": 20,
+            "description": null,
+            "createdAt": "2026-11-29T17:26:09.315Z",
+            "phase": "SECOND_HALF",
+            "periodElapsedSeconds": 0,
+            "addedTimeSeconds": 0,
+            "eventSequence": "69"
+          },
+          {
+            "id": "32f9b1be-20f8-418b-b980-01e62548673a",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4",
+            "relatedPlayerId": null,
+            "eventType": "YELLOW_CARD",
+            "minute": 20,
+            "description": "Kiểm thử cảnh cáo lần một.",
+            "createdAt": "2026-11-29T17:26:46.641Z",
+            "phase": "SECOND_HALF",
+            "periodElapsedSeconds": 11,
+            "addedTimeSeconds": 0,
+            "eventSequence": "70"
+          },
+          {
+            "id": "7d403809-fd35-4c04-80da-351c8d8b9a86",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4",
+            "relatedPlayerId": null,
+            "eventType": "SECOND_YELLOW_CARD",
+            "minute": 20,
+            "description": "Kiểm thử cảnh cáo lần hai, truất quyền theo điều lệ.",
+            "createdAt": "2026-11-29T17:27:11.973Z",
+            "phase": "SECOND_HALF",
+            "periodElapsedSeconds": 11,
+            "addedTimeSeconds": 0,
+            "eventSequence": "71"
+          }
+        ],
+        "lineups": [
+          {
+            "id": "0621db4b-8570-459f-b3e0-7faaf6ea5ad7",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "db26e64a-9d61-408b-974c-0e8706b5e397",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "b00574ce-a8d9-4e67-ac74-368d30fdaa83",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "8b18a1fa-ad88-41fd-bd38-6b8b1d3fe3c6",
+            "position": "GK",
+            "jerseyNumber": 1,
+            "isStarting": true
+          },
+          {
+            "id": "b3a0b534-f34a-49e9-9087-1d75409a66ca",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "0cece2f5-3301-4f78-91fc-7273817c1bb6",
+            "position": "DEF",
+            "jerseyNumber": 2,
+            "isStarting": true
+          },
+          {
+            "id": "c9b145ef-4e3d-469a-8fbb-caf2af8fe5aa",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4",
+            "position": "DEF",
+            "jerseyNumber": 2,
+            "isStarting": true
+          },
+          {
+            "id": "34c1d664-f0b2-4874-8ad4-07756ffd92c6",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "053ab799-1ec0-4ede-8cf4-abda81616dc8",
+            "position": "MID",
+            "jerseyNumber": 4,
+            "isStarting": true
+          },
+          {
+            "id": "44ff3c27-3162-49b6-8c23-254b95e33b10",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "282c1383-9412-4501-9220-cfa69e843d5c",
+            "position": "MID",
+            "jerseyNumber": 8,
+            "isStarting": true
+          },
+          {
+            "id": "900d04e5-4420-492a-bed1-9c9ef4c175a1",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "13b20bbf-df53-44ac-a219-5a3790729bf4",
+            "position": "MID",
+            "jerseyNumber": 12,
+            "isStarting": true
+          },
+          {
+            "id": "6c922511-4354-4c2a-ba6f-18bf09e1d5fa",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "041040ba-2aab-43bf-b63f-7024be51bf99",
+            "position": "MID",
+            "jerseyNumber": 13,
+            "isStarting": true
+          },
+          {
+            "id": "ca30ccda-0579-4c51-bca3-a64ec4a14299",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "09920847-53b2-4dad-a0ef-ff33cc44e7a9",
+            "position": "FWD",
+            "jerseyNumber": 15,
+            "isStarting": true
+          },
+          {
+            "id": "83387e67-f8bf-4439-944c-a851c66809cd",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "29e7d0f7-19fe-4f32-976e-b8e4998e9fab",
+            "position": "FWD",
+            "jerseyNumber": 16,
+            "isStarting": true
+          },
+          {
+            "id": "eace4049-11b6-4856-bd2e-4ca11fb146ad",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "b4a8e872-3ab4-4ec8-ab8b-1e8d4ee86859",
+            "position": "DEF",
+            "jerseyNumber": 3,
+            "isStarting": false
+          },
+          {
+            "id": "45cb3277-7f6b-42d0-8234-3dd22ea6f741",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "5cd78526-f9ae-4e3d-80e2-e505e8c677ba",
+            "position": "DEF",
+            "jerseyNumber": 3,
+            "isStarting": false
+          },
+          {
+            "id": "9475ba83-1bf3-4ea8-a479-5540807c0f44",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "6044372d-be05-46d9-96d1-05a4b8dbdb1e",
+            "position": "MID",
+            "jerseyNumber": 4,
+            "isStarting": false
+          },
+          {
+            "id": "92ec5195-9ac9-4bd9-b789-0877b22815b9",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "6df22cf0-8982-4168-aab5-e529a645078f",
+            "position": "MID",
+            "jerseyNumber": 5,
+            "isStarting": false
+          },
+          {
+            "id": "6198ee87-82b1-4c92-b628-d1df68ccac44",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "90430072-8752-46b8-b546-f5fb1655d0f3",
+            "position": "DEF",
+            "jerseyNumber": 7,
+            "isStarting": false
+          },
+          {
+            "id": "62f842ac-686b-41f9-a0c5-b50f3af13e10",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "afd5b4a8-10f0-46a2-94ea-f13b4bde0fdc",
+            "position": "MID",
+            "jerseyNumber": 8,
+            "isStarting": false
+          },
+          {
+            "id": "c8a2f25d-5354-4873-9bab-243f6e39f39d",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "b2b8a659-a65b-4a4e-bfeb-be4649dc538c",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": false
+          },
+          {
+            "id": "7c5e7b1c-0ff3-49e4-8edc-2397b49878ea",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "3c7158fd-6c47-4cdd-a1e0-1223b290c2ee",
+            "position": "MID",
+            "jerseyNumber": 9,
+            "isStarting": false
+          },
+          {
+            "id": "55c66018-cd55-48cb-85c8-da660be259a1",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "37dbe3c1-e72a-4482-b97f-4bc6b009201f",
+            "position": "MID",
+            "jerseyNumber": 10,
+            "isStarting": false
+          },
+          {
+            "id": "ba6704e0-4e69-4d64-8194-8e372aa567aa",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "3e8615aa-9e24-480c-bad5-77b58b1d0713",
+            "position": "MID",
+            "jerseyNumber": 10,
+            "isStarting": false
+          },
+          {
+            "id": "29bd9046-f3b6-4820-b6e5-44ba792048a9",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "4bb9125b-3dd3-4c22-a039-a7a28f4e2352",
+            "position": "MID",
+            "jerseyNumber": 11,
+            "isStarting": false
+          },
+          {
+            "id": "e205f811-bceb-4444-9064-1d856c281ece",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "8b8005a1-3f2c-45fa-9ef2-b5aef8076a33",
+            "position": "MID",
+            "jerseyNumber": 11,
+            "isStarting": false
+          },
+          {
+            "id": "6f78f3e3-25de-404a-9a6c-ea66380b06b9",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "9cfc5aa9-7772-4e0c-b8fd-5f05a5cd496f",
+            "position": "MID",
+            "jerseyNumber": 13,
+            "isStarting": false
+          },
+          {
+            "id": "3e4f26a5-7cb6-4719-96c6-ca20a851d8db",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "6a681412-d121-4fa3-9de5-a5dc104656a4",
+            "position": "FWD",
+            "jerseyNumber": 14,
+            "isStarting": false
+          },
+          {
+            "id": "f2e2d1ec-705c-4042-a960-dc378007f7ec",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "832b7f14-386a-4f4f-8b3d-5a4d78de36dd",
+            "position": "FWD",
+            "jerseyNumber": 14,
+            "isStarting": false
+          },
+          {
+            "id": "1716eb6e-1a98-4959-9ff9-95581309bf67",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "7fcb6d90-d8f4-43cf-989b-3907a29f6684",
+            "position": "FWD",
+            "jerseyNumber": 15,
+            "isStarting": false
+          },
+          {
+            "id": "2366e972-d41b-4c0b-a6b8-2221748499f8",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "5b4ea414-0482-4436-8301-135b2c30048c",
+            "playerId": "5a0d7155-8e76-4a65-8572-75eccf943844",
+            "position": "FWD",
+            "jerseyNumber": 16,
+            "isStarting": false
+          },
+          {
+            "id": "04c37df8-3d25-4014-b531-f4aefcde9f6c",
+            "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+            "teamId": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+            "playerId": "2b7d8f8d-dec1-4995-ab79-710cb6797733",
+            "position": "FWD",
+            "jerseyNumber": 18,
+            "isStarting": false
+          }
+        ],
+        "result": null,
+        "provisionalResult": null,
+        "resultNeedsCorrection": false,
+        "stageScores": {
+          "regulation": {
+            "home": 0,
+            "away": 0
+          },
+          "extraTime": {
+            "home": 0,
+            "away": 0
+          },
+          "total": {
+            "home": 0,
+            "away": 0
+          },
+          "unknownPhase": false
+        },
+        "shootout": null,
+        "clock": {
+          "phase": "SECOND_HALF",
+          "elapsedSeconds": 9878,
+          "elapsedMilliseconds": 9878313,
+          "totalElapsedSeconds": 11126,
+          "totalElapsedMilliseconds": 11126938,
+          "isRunning": false,
+          "startedAt": null,
+          "serverNow": "2026-12-02T22:16:19.853Z",
+          "phaseStartedAt": "2026-11-30T04:33:14.421Z",
+          "actualStartedAt": "2026-11-30T03:54:10.319Z",
+          "actualEndedAt": null,
+          "addedTimeSeconds": 0,
+          "interruption": "CLOCK_STOP",
+          "reviewRequired": false
+        },
+        "clockTimeline": [
+          {
+            "id": 1,
+            "kind": "START_MATCH",
+            "label": "Trận bắt đầu",
+            "phase": "NOT_STARTED",
+            "nextPhase": "FIRST_HALF",
+            "occurredAt": "2026-11-29T17:20:13.492Z"
+          },
+          {
+            "id": 5,
+            "kind": "END_PERIOD",
+            "label": "Kết thúc hiệp",
+            "phase": "FIRST_HALF",
+            "nextPhase": "HALF_TIME",
+            "occurredAt": "2026-11-29T17:25:56.468Z"
+          },
+          {
+            "id": 7,
+            "kind": "START_NEXT_PERIOD",
+            "label": "Bắt đầu hiệp tiếp theo",
+            "phase": "HALF_TIME",
+            "nextPhase": "SECOND_HALF",
+            "occurredAt": "2026-11-29T17:26:05.963Z"
+          }
+        ]
+      }
+    }
+  ],
+  "people": [
+    {
+      "id": "21a79b22-9761-436c-aeaa-f36d5aa9e255",
+      "user_id": "9dbac99d-8dff-55d4-81a7-1dd093353d8a",
+      "full_name": "Phạm Hoàng An",
+      "email": "player023@sanco.test"
+    },
+    {
+      "id": "07cf77bd-5f4d-4596-8cc5-1616ba67d416",
+      "user_id": "d66ccad3-2bff-573d-853d-b889ed2c5098",
+      "full_name": "Trương Hoàng An",
+      "email": "player037@sanco.test"
+    },
+    {
+      "id": "1a3b53f8-331e-4aca-b1d5-a06f5d0fd18f",
+      "user_id": "cec19075-e9b0-58c5-9e12-d42da89ea352",
+      "full_name": "Vũ Đức An",
+      "email": "player047@sanco.test"
+    },
+    {
+      "id": "1fc373e6-3618-414f-8164-b167bdc7f0e3",
+      "user_id": "cbf514b3-b526-5ee1-b11d-ad3199c53a10",
+      "full_name": "Ngô Quốc An",
+      "email": "player073@sanco.test"
+    },
+    {
+      "id": "5611cf2d-199a-47d5-9b1c-e0a2a076ec16",
+      "user_id": "f8dce103-17c3-5c52-b689-98a0723b7a9f",
+      "full_name": "Vũ Bảo An",
+      "email": "player187@sanco.test"
+    },
+    {
+      "id": "03e80448-fbd1-42e4-b8d4-e7472b7ae8b3",
+      "user_id": "35f0f24d-59fc-561c-9b33-2e48e14bab11",
+      "full_name": "Vũ Đình An",
+      "email": "player207@sanco.test"
+    },
+    {
+      "id": "c5a81ec4-ec80-4d3a-bf89-cdcb1a9790eb",
+      "user_id": "0d860bb0-799f-5e7f-9c08-e6a6161786af",
+      "full_name": "Ngô Thiên An",
+      "email": "player253@sanco.test"
+    },
+    {
+      "id": "1c9bc0bc-23ac-4170-80ed-3e04e5c24347",
+      "user_id": "36db862f-4c77-5dbd-b70c-2d26d2fa8c6e",
+      "full_name": "Đinh Thiên An",
+      "email": "player255@sanco.test"
+    },
+    {
+      "id": "0e8434c1-f251-4098-94d1-c79aebda9e41",
+      "user_id": "6bde4584-f1a4-5511-b081-e22e1121fe8e",
+      "full_name": "Trần Khắc An",
+      "email": "player261@sanco.test"
+    },
+    {
+      "id": "4004f84d-f77f-4d27-b344-397381b6ffd9",
+      "user_id": "e6a68c4f-e951-5762-b09a-012d2898108c",
+      "full_name": "Huỳnh Khắc An",
+      "email": "player265@sanco.test"
+    },
+    {
+      "id": "45cf1d0c-1e6e-4cc1-90bf-d79313ffa569",
+      "user_id": "748a6dfc-1179-5529-80a8-54a98a7c0857",
+      "full_name": "Đặng Khắc An",
+      "email": "player269@sanco.test"
+    },
+    {
+      "id": "0570ed23-cf10-4653-bcd6-b8bb8a6b136f",
+      "user_id": "5e8e1e0a-4fdc-55c4-b8ae-738d1e5d5481",
+      "full_name": "Bùi Khắc An",
+      "email": "player270@sanco.test"
+    },
+    {
+      "id": "2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4",
+      "user_id": "55f77aea-cfc6-5105-849f-45089bd22561",
+      "full_name": "Võ Minh Bình",
+      "email": "player308@sanco.test"
+    },
+    {
+      "id": "8b18a1fa-ad88-41fd-bd38-6b8b1d3fe3c6",
+      "user_id": "eaf593b4-2f1d-56ee-a3fa-35d67e8bd4b9",
+      "full_name": "Vũ Minh Bình",
+      "email": "player307@sanco.test"
+    },
+    {
+      "id": "5cd78526-f9ae-4e3d-80e2-e505e8c677ba",
+      "user_id": "1160d0e2-766e-559e-ab74-4d9548509e67",
+      "full_name": "Đặng Minh Bình",
+      "email": "player309@sanco.test"
+    },
+    {
+      "id": "6044372d-be05-46d9-96d1-05a4b8dbdb1e",
+      "user_id": "1820fc93-9f30-5c55-a929-b6a4a9643dcd",
+      "full_name": "Bùi Minh Bình",
+      "email": "player310@sanco.test"
+    },
+    {
+      "id": "282c1383-9412-4501-9220-cfa69e843d5c",
+      "user_id": "1692bd05-6dd7-58c8-8522-9d92908d4c24",
+      "full_name": "Dương Minh Bình",
+      "email": "player314@sanco.test"
+    },
+    {
+      "id": "3c7158fd-6c47-4cdd-a1e0-1223b290c2ee",
+      "user_id": "5dddcaaa-1fdf-5ce2-b9b1-9c2dc47addb1",
+      "full_name": "Đinh Minh Bình",
+      "email": "player315@sanco.test"
+    },
+    {
+      "id": "3e8615aa-9e24-480c-bad5-77b58b1d0713",
+      "user_id": "8497f265-7612-582b-8dfe-8458c19cecb8",
+      "full_name": "Lý Minh Bình",
+      "email": "player316@sanco.test"
+    },
+    {
+      "id": "8b8005a1-3f2c-45fa-9ef2-b5aef8076a33",
+      "user_id": "8ba550d2-eb0a-52cc-8226-ee2f69f72604",
+      "full_name": "Trương Minh Bình",
+      "email": "player317@sanco.test"
+    },
+    {
+      "id": "13b20bbf-df53-44ac-a219-5a3790729bf4",
+      "user_id": "481ee173-1c8e-5ce8-ae4c-9c67d2d17124",
+      "full_name": "Mai Minh Bình",
+      "email": "player318@sanco.test"
+    },
+    {
+      "id": "9cfc5aa9-7772-4e0c-b8fd-5f05a5cd496f",
+      "user_id": "4d57e5aa-6e74-5991-a77b-18cc5d404f07",
+      "full_name": "Đoàn Minh Bình",
+      "email": "player319@sanco.test"
+    },
+    {
+      "id": "6a681412-d121-4fa3-9de5-a5dc104656a4",
+      "user_id": "5869cead-5b83-583f-a8dd-7d9277bbd589",
+      "full_name": "Nguyễn Hoàng Bình",
+      "email": "player320@sanco.test"
+    },
+    {
+      "id": "7fcb6d90-d8f4-43cf-989b-3907a29f6684",
+      "user_id": "5eecf099-3cbe-5a0e-aba1-7576362500fb",
+      "full_name": "Trần Hoàng Bình",
+      "email": "player321@sanco.test"
+    },
+    {
+      "id": "29e7d0f7-19fe-4f32-976e-b8e4998e9fab",
+      "user_id": "9885fafc-2eef-5d07-aa3c-1e75b62bbe9a",
+      "full_name": "Lê Hoàng Bình",
+      "email": "player322@sanco.test"
+    },
+    {
+      "id": "2b7d8f8d-dec1-4995-ab79-710cb6797733",
+      "user_id": "7560f66a-e992-5c2c-bbad-7370765c20e9",
+      "full_name": "Hoàng Hoàng Bình",
+      "email": "player324@sanco.test"
+    },
+    {
+      "id": "41a6bf9b-3626-45bf-a63c-99de8ff18f4e",
+      "user_id": "98293fe0-b9cb-5ad3-bec0-f219fc2d21bd",
+      "full_name": "Đinh Hoàng Bình",
+      "email": "player335@sanco.test"
+    },
+    {
+      "id": "db54a1f4-ab94-4324-bb9f-64be78271019",
+      "user_id": "0f8081bb-3594-5797-b87f-ac7cbcf3e9dc",
+      "full_name": "Võ Thiên Bình",
+      "email": "player548@sanco.test"
+    },
+    {
+      "id": "ef349fa1-1dc3-491d-9458-860ab996ca10",
+      "user_id": "77a4da3c-dfc5-57a8-a719-1074203146fb",
+      "full_name": "Trần Thiên Bình",
+      "email": "player541@sanco.test"
+    },
+    {
+      "id": "a887d287-c8ca-4dc8-978b-46975a78b65b",
+      "user_id": "8d91e8a0-eba5-543a-8d28-4f44b4122d54",
+      "full_name": "Lê Thiên Bình",
+      "email": "player542@sanco.test"
+    },
+    {
+      "id": "fe2a7b76-af9c-4d81-9ae5-86ce0e56c522",
+      "user_id": "eb597db1-6334-5a6c-9acb-65b2c87ca318",
+      "full_name": "Phạm Thiên Bình",
+      "email": "player543@sanco.test"
+    },
+    {
+      "id": "e14806fc-173f-4e66-b3c8-c654c47edc0e",
+      "user_id": "f7ac5832-344e-523d-b21c-622e19893d2e",
+      "full_name": "Hoàng Thiên Bình",
+      "email": "player544@sanco.test"
+    },
+    {
+      "id": "6040d589-729f-4ad4-ae41-a25038c795b1",
+      "user_id": "d292fd93-c7ed-58f5-acbe-ffbe400aff19",
+      "full_name": "Huỳnh Thiên Bình",
+      "email": "player545@sanco.test"
+    },
+    {
+      "id": "eb35a7fc-b4ec-411d-9cdb-3b85e7fe872c",
+      "user_id": "4e4ae3bd-b241-5eba-bc4d-6f9c1e6886dd",
+      "full_name": "Phan Thiên Bình",
+      "email": "player546@sanco.test"
+    },
+    {
+      "id": "aaf2acb3-5ef1-454d-be9d-34ad13b2593e",
+      "user_id": "dcb65db8-9c7b-514d-b299-4147dad95218",
+      "full_name": "Vũ Thiên Bình",
+      "email": "player547@sanco.test"
+    },
+    {
+      "id": "0bd8b651-8508-4409-84ea-209eaf61dc14",
+      "user_id": "2a0875a4-eb4d-5cc5-adcb-9d5ec6d65ecd",
+      "full_name": "Đặng Thiên Bình",
+      "email": "player549@sanco.test"
+    },
+    {
+      "id": "f69d2bce-a1a8-462f-ab69-64df469c7663",
+      "user_id": "e48e91f4-a2d4-58d2-b945-7722c6cca8b4",
+      "full_name": "Bùi Thiên Bình",
+      "email": "player550@sanco.test"
+    },
+    {
+      "id": "d495e9a0-038d-4b4e-b128-32f381c3abb7",
+      "user_id": "5ee157f4-1f19-5ab4-9714-7bf77c853584",
+      "full_name": "Đỗ Thiên Bình",
+      "email": "player551@sanco.test"
+    },
+    {
+      "id": "b9a41d88-dd35-4239-82bc-a4686e97ad4b",
+      "user_id": "0e6874a6-ebb1-56e3-a2ce-6449e1ad6fd8",
+      "full_name": "Hồ Thiên Bình",
+      "email": "player552@sanco.test"
+    },
+    {
+      "id": "ca25a2c6-8398-47e6-b82a-d93fe694a463",
+      "user_id": "4e69a5b3-303a-53d6-8d43-45d27b0affa5",
+      "full_name": "Ngô Thiên Bình",
+      "email": "player553@sanco.test"
+    },
+    {
+      "id": "663b3609-203b-413c-98b6-1d54be9e676a",
+      "user_id": "f69b44c7-9a7c-5c06-b17d-78a2c639e10b",
+      "full_name": "Dương Thiên Bình",
+      "email": "player554@sanco.test"
+    },
+    {
+      "id": "e93b3c26-ff14-4d14-b120-2c314f9ea5b7",
+      "user_id": "983b4ed1-8fbd-5345-b158-2a131322f939",
+      "full_name": "Đinh Thiên Bình",
+      "email": "player555@sanco.test"
+    },
+    {
+      "id": "b44b237b-6570-4e4a-885f-0bca567e89f9",
+      "user_id": "35e39e0d-a983-5e28-a64e-9d84a5c4c978",
+      "full_name": "Lý Thiên Bình",
+      "email": "player556@sanco.test"
+    },
+    {
+      "id": "ce232e96-97c6-4377-8906-6f497219c650",
+      "user_id": "57ee5c01-32bf-55c9-be5d-6d68026b9e40",
+      "full_name": "Trương Thiên Bình",
+      "email": "player557@sanco.test"
+    },
+    {
+      "id": "b1462470-aae7-4e8b-b86a-d4fcf1fa476f",
+      "user_id": "9be96e73-aa31-5c5f-bd35-257785a8aca6",
+      "full_name": "Mai Thiên Bình",
+      "email": "player558@sanco.test"
+    },
+    {
+      "id": "48ed5119-958e-49e0-85c9-7fa25e848409",
+      "user_id": "5c75d52f-f7d7-513e-ab8a-dd5901f04efc",
+      "full_name": "Đinh Đức Châu",
+      "email": "player655@sanco.test"
+    },
+    {
+      "id": "2aa4c9d7-603d-4f8b-a430-0507af995d60",
+      "user_id": "e119faf4-0c8e-5bf6-9852-7149d30b1d9d",
+      "full_name": "Đặng Đức Châu",
+      "email": "player649@sanco.test"
+    },
+    {
+      "id": "712e3786-179f-4fa3-81ee-941c7d8c840b",
+      "user_id": "91067fa3-a75a-5773-bf34-957149d9e959",
+      "full_name": "Bùi Đức Châu",
+      "email": "player650@sanco.test"
+    },
+    {
+      "id": "4e3e05b1-bf8c-4a9c-8e94-4f9bd972d37b",
+      "user_id": "1e7e32a4-54a5-536b-a714-f5743aa8e557",
+      "full_name": "Đỗ Đức Châu",
+      "email": "player651@sanco.test"
+    },
+    {
+      "id": "308baee0-f468-40df-acb9-ace1afa1a5e0",
+      "user_id": "5d9e1098-363b-5caa-a88e-ef65e50b81bb",
+      "full_name": "Hồ Đức Châu",
+      "email": "player652@sanco.test"
+    },
+    {
+      "id": "4671e9cb-96fd-46ab-851a-1a556e7754f2",
+      "user_id": "deb88258-0747-5c50-95af-4c81cfd19489",
+      "full_name": "Ngô Đức Châu",
+      "email": "player653@sanco.test"
+    },
+    {
+      "id": "bd3501be-5832-4298-a0ca-52d1f2e79c77",
+      "user_id": "88d07dac-5735-5f02-91d3-239978538451",
+      "full_name": "Dương Đức Châu",
+      "email": "player654@sanco.test"
+    },
+    {
+      "id": "a11aa65f-892c-464b-9a52-3ab71ded533b",
+      "user_id": "d9a43624-54d3-5a7c-9f38-00fb231996f1",
+      "full_name": "Lý Đức Châu",
+      "email": "player656@sanco.test"
+    },
+    {
+      "id": "34c7db6b-4302-4b6f-bd48-d0cebce5e507",
+      "user_id": "c20ec2ee-fc68-568d-bfcb-92dde7bb4c26",
+      "full_name": "Trương Đức Châu",
+      "email": "player657@sanco.test"
+    },
+    {
+      "id": "26aba273-2b6e-46c3-b17e-b183265bded2",
+      "user_id": "f425dedc-3633-5205-8506-097c9b054727",
+      "full_name": "Mai Đức Châu",
+      "email": "player658@sanco.test"
+    },
+    {
+      "id": "d646c552-b0d0-481d-a6e3-c86c2c6fed36",
+      "user_id": "e5075141-dcb3-5300-8592-c83205b95df1",
+      "full_name": "Đoàn Đức Châu",
+      "email": "player659@sanco.test"
+    },
+    {
+      "id": "7ac63866-ab63-4e40-a493-09298e4e9a50",
+      "user_id": "2051925b-65c9-59c5-907f-74845fc8b310",
+      "full_name": "Nguyễn Quốc Châu",
+      "email": "player660@sanco.test"
+    },
+    {
+      "id": "ce6bd3f1-4dba-4394-b53f-f09f316ee343",
+      "user_id": "1a89b6e6-fde1-5b3a-8066-0be5ac1e77ff",
+      "full_name": "Trần Quốc Châu",
+      "email": "player661@sanco.test"
+    },
+    {
+      "id": "1369e81a-cff7-41b2-89e1-d876ee731ef6",
+      "user_id": "a32f6d59-feaf-53df-8fa1-cacb4a2e4add",
+      "full_name": "Lê Quốc Châu",
+      "email": "player662@sanco.test"
+    },
+    {
+      "id": "2351e8d8-cb20-4e5a-8ec8-6f38d7115ff8",
+      "user_id": "a78e17d9-81cf-53ba-b2e2-f41108099480",
+      "full_name": "Phạm Quốc Châu",
+      "email": "player663@sanco.test"
+    },
+    {
+      "id": "51d755db-8e1b-4f8d-938d-c7a59c84bd5f",
+      "user_id": "05bd61a5-4f33-5636-ad7d-f881e2d24d27",
+      "full_name": "Hoàng Quốc Châu",
+      "email": "player664@sanco.test"
+    },
+    {
+      "id": "d9bcf616-a4b1-4283-b19f-00d3777a00be",
+      "user_id": "ee3bf707-2c5d-5797-8361-b548cf23b344",
+      "full_name": "Huỳnh Quốc Châu",
+      "email": "player665@sanco.test"
+    },
+    {
+      "id": "db9b1ca3-d513-4c22-ad89-7142e230bb35",
+      "user_id": "8ba43765-83d7-58bd-b525-ebb894b5010c",
+      "full_name": "Phan Quốc Châu",
+      "email": "player666@sanco.test"
+    },
+    {
+      "id": "09920847-53b2-4dad-a0ef-ff33cc44e7a9",
+      "user_id": "3893c92c-efd0-512e-b02a-4e42bbcb085c",
+      "full_name": "Trương Gia Châu",
+      "email": "player717@sanco.test"
+    },
+    {
+      "id": "db26e64a-9d61-408b-974c-0e8706b5e397",
+      "user_id": "cd459fd7-fadc-5c55-9ff1-9e49ed8b1137",
+      "full_name": "Phạm Gia Châu",
+      "email": "player703@sanco.test"
+    },
+    {
+      "id": "0cece2f5-3301-4f78-91fc-7273817c1bb6",
+      "user_id": "f72d65ea-b9ed-561e-9c8e-07aca4b022cf",
+      "full_name": "Hoàng Gia Châu",
+      "email": "player704@sanco.test"
+    },
+    {
+      "id": "b4a8e872-3ab4-4ec8-ab8b-1e8d4ee86859",
+      "user_id": "7aefb54b-a057-5338-98f3-bcb98f831f90",
+      "full_name": "Huỳnh Gia Châu",
+      "email": "player705@sanco.test"
+    },
+    {
+      "id": "053ab799-1ec0-4ede-8cf4-abda81616dc8",
+      "user_id": "a1b8ccee-541f-5075-a912-b6a404cf3a6b",
+      "full_name": "Phan Gia Châu",
+      "email": "player706@sanco.test"
+    },
+    {
+      "id": "6df22cf0-8982-4168-aab5-e529a645078f",
+      "user_id": "ba38b635-5f4b-5477-a08d-7346d402510e",
+      "full_name": "Vũ Gia Châu",
+      "email": "player707@sanco.test"
+    },
+    {
+      "id": "90430072-8752-46b8-b546-f5fb1655d0f3",
+      "user_id": "aac7d9ef-19d4-5973-96bc-aa6488e2801d",
+      "full_name": "Đặng Gia Châu",
+      "email": "player709@sanco.test"
+    },
+    {
+      "id": "afd5b4a8-10f0-46a2-94ea-f13b4bde0fdc",
+      "user_id": "aa0378f2-cbe3-52fb-9a27-86af7a1ec5e5",
+      "full_name": "Bùi Gia Châu",
+      "email": "player710@sanco.test"
+    },
+    {
+      "id": "b2b8a659-a65b-4a4e-bfeb-be4649dc538c",
+      "user_id": "71fae009-249e-5ba4-8bb2-1cc2566ea899",
+      "full_name": "Đỗ Gia Châu",
+      "email": "player711@sanco.test"
+    },
+    {
+      "id": "37dbe3c1-e72a-4482-b97f-4bc6b009201f",
+      "user_id": "3d954209-ac7a-5c33-bc2a-f0a1d127d64f",
+      "full_name": "Hồ Gia Châu",
+      "email": "player712@sanco.test"
+    },
+    {
+      "id": "4bb9125b-3dd3-4c22-a039-a7a28f4e2352",
+      "user_id": "6908f6c7-e51c-591e-ad45-7123de1e5753",
+      "full_name": "Ngô Gia Châu",
+      "email": "player713@sanco.test"
+    },
+    {
+      "id": "041040ba-2aab-43bf-b63f-7024be51bf99",
+      "user_id": "f9662c41-c36c-5f9d-9a4c-e39914eba8cc",
+      "full_name": "Đinh Gia Châu",
+      "email": "player715@sanco.test"
+    },
+    {
+      "id": "832b7f14-386a-4f4f-8b3d-5a4d78de36dd",
+      "user_id": "903d0f5a-ed0d-568e-b8ac-0343c8f20334",
+      "full_name": "Lý Gia Châu",
+      "email": "player716@sanco.test"
+    },
+    {
+      "id": "5a0d7155-8e76-4a65-8572-75eccf943844",
+      "user_id": "b5cd1565-9722-5b21-a874-1329f3f7de0c",
+      "full_name": "Mai Gia Châu",
+      "email": "player718@sanco.test"
+    }
+  ]
+}

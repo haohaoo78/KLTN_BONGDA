@@ -1,0 +1,101 @@
+{
+  "at": "2026-12-02T19:40:47.064Z",
+  "health": [
+    {
+      "port": 3003,
+      "status": 200
+    },
+    {
+      "port": 3005,
+      "status": 200
+    },
+    {
+      "port": 3006,
+      "status": 200
+    },
+    {
+      "port": 8080,
+      "status": 200
+    }
+  ],
+  "compiled": [
+    {
+      "file": "discipline/repositories/disciplineRepository.js",
+      "sha256": "2d5bd756fc57046af963b26a771238f2d7a1d68ce9efc2d76235f8051802af44"
+    },
+    {
+      "file": "discipline/services/complaintDecisionEffect.js",
+      "sha256": "a2299927afed565353b721def715e51b8a228f505ae7fd55ecf0aeae91a75093"
+    },
+    {
+      "file": "discipline/services/manualDisciplineScope.js",
+      "sha256": "23f31214c4eb4807b65127749dcf25a72047ff801ac66c623554ef960912e64b"
+    },
+    {
+      "file": "discipline/services/administrativeDisciplineService.js",
+      "sha256": "7c5d9f2e31ee6a7f9cd40195735bf1441c3fcd357649b5c4ddef8eca052a76fa"
+    },
+    {
+      "file": "discipline/services/incidentDecisionApplication.js",
+      "sha256": "e30f3e804415a4e873332de4321fbfbaaf4079cde3529858aa610c595112678e"
+    },
+    {
+      "file": "services/matchCaseWorkflow.js",
+      "sha256": "dcbcfd8ba4cda3adf1606e2a02e5849a68e256745494f3f042af7dd455216116"
+    },
+    {
+      "file": "repositories/matchEventMutationRepository.js",
+      "sha256": "7f4960686e46c5b15945773a14429d5c159dc70b2ecd5a762e7d4b4e7761255a"
+    },
+    {
+      "file": "repositories/matchProfessionalCorrection.js",
+      "sha256": "c61e8679e93e6d6dd2a360c328a3dd8e82f6b8fe449eddfe19c4b1a4e5386343"
+    },
+    {
+      "file": "repositories/matchCorrectedReportSnapshot.js",
+      "sha256": "0b8fd7bed90b03b19156d72e83737ba26428f37bf00baacc8521e8dcce8e63ce"
+    },
+    {
+      "file": "services/tournamentDossierWorkspace.js",
+      "sha256": "c749798eb723b45482a341b45c424f0f106789410dffb7c2c5f96615030688cd"
+    }
+  ],
+  "frontend": [
+    {
+      "asset": "/assets/index-C6gg2mFY.js",
+      "sha256": "54fee1fc279ab137cce911ef47ed852fa42a3a2cddce8ed843705e9116213ddb"
+    },
+    {
+      "asset": "/assets/index-DTRoVXat.css",
+      "sha256": "c5e370d2f9d0cf1d4d051bd8b6dc01618fb284b420c53f01537442b6b13c54a9"
+    }
+  ],
+  "disciplineMigrations": [
+    {
+      "version": 2003,
+      "name": "versioned-complaint-supplement-request-and-response"
+    },
+    {
+      "version": 2004,
+      "name": "disciplinary-decisions-from-official-incident-cases"
+    },
+    {
+      "version": 2005,
+      "name": "immutable-final-appeal-decisions-and-sanction-successors"
+    }
+  ],
+  "matchMigrations": [
+    {
+      "version": 2006,
+      "name": "audited-incident-supplements-and-durable-case-notifications"
+    },
+    {
+      "version": 2007,
+      "name": "immutable-professional-correction-proposals"
+    },
+    {
+      "version": 2008,
+      "name": "durable-professional-correction-notifications"
+    }
+  ]
+}

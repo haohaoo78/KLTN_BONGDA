@@ -1,0 +1,202 @@
+{
+  "at": "2026-12-02T14:14:29.649Z",
+  "results": [
+    {
+      "id": "UI-round-robin",
+      "name": "Giữ bảy tab và lịch thật cho round-robin",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "email": "btc01@sanco.test",
+        "tournamentId": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+        "tabs": [
+          "Trận đấu",
+          "Hồ sơ cần xử lý1",
+          "Biên bản & kết quả",
+          "Khiếu nại",
+          "Kháng nghị",
+          "Yêu cầu đính chính",
+          "Lịch sử xử lý"
+        ]
+      }
+    },
+    {
+      "id": "UI-queue-round-robin",
+      "name": "Số hồ sơ bằng dữ liệu API; không đưa toàn bộ trận chưa đá vào hàng đợi",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "count": 1
+      }
+    },
+    {
+      "id": "UI-discipline-round-robin",
+      "name": "Mở bảng án, nguồn kỷ luật và thống kê thật",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-history-round-robin",
+      "name": "Lịch sử và bộ lọc dùng hồ sơ backend",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-knockout",
+      "name": "Giữ bảy tab và lịch thật cho knockout",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "email": "btc07@sanco.test",
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "tabs": [
+          "Trận đấu",
+          "Hồ sơ cần xử lý1",
+          "Biên bản & kết quả",
+          "Khiếu nại",
+          "Kháng nghị",
+          "Yêu cầu đính chính",
+          "Lịch sử xử lý"
+        ]
+      }
+    },
+    {
+      "id": "UI-queue-knockout",
+      "name": "Số hồ sơ bằng dữ liệu API; không đưa toàn bộ trận chưa đá vào hàng đợi",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "count": 1
+      }
+    },
+    {
+      "id": "UI-discipline-knockout",
+      "name": "Mở bảng án, nguồn kỷ luật và thống kê thật",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-history-knockout",
+      "name": "Lịch sử và bộ lọc dùng hồ sơ backend",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-hybrid",
+      "name": "Giữ bảy tab và lịch thật cho hybrid",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "email": "btc11@sanco.test",
+        "tournamentId": "836edd0c-35c9-4733-a3ba-312439a6c028",
+        "tabs": [
+          "Trận đấu",
+          "Hồ sơ cần xử lý1",
+          "Biên bản & kết quả",
+          "Khiếu nại",
+          "Kháng nghị",
+          "Yêu cầu đính chính",
+          "Lịch sử xử lý"
+        ]
+      }
+    },
+    {
+      "id": "UI-queue-hybrid",
+      "name": "Số hồ sơ bằng dữ liệu API; không đưa toàn bộ trận chưa đá vào hàng đợi",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "count": 1
+      }
+    },
+    {
+      "id": "UI-discipline-hybrid",
+      "name": "Mở bảng án, nguồn kỷ luật và thống kê thật",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-history-hybrid",
+      "name": "Lịch sử và bộ lọc dùng hồ sơ backend",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-player",
+      "name": "Cầu thủ xem lý do, trận phát sinh, số trận đã chấp hành và còn lại",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": "CỬA SỔ THAO TÁC\nTư cách thi đấu · Treo giò\n×\n\nVòng 3 · HUTECH Xây dựng · 10:52:00 3/12/2026\n\nKhông được thi đấu – Treo giò trận này. Hệ thống kỷ luật xác nhận án phạt áp dụng đối với trận này.\n\nKhông được thi đấu – Treo giò trận này\n\nÁn phạt được xác minh theo từng trận; không tự xóa khi chuyển giai đoạn.\n\nHai thẻ vàng trong một trận · Tự động theo điều lệ\n\nTrận phát sinh: TDC Điện - Điện tử · Còn hiệu lực\n\nĐã chấp hành 0/1 trận · Còn 1 trận\n\nLịch sử thẻ của bạn trong giải\nThẻ vàng · Vòng 1 · TDC Điện - Điện tử · Phút 20 · Kiểm thử cảnh cáo lần một.\nThẻ vàng thứ hai · Vòng 1 · TDC Điện - Điện tử · Phút 20 · Kiểm thử cảnh cáo lần hai, truất quyền theo điều lệ."
+    },
+    {
+      "id": "UI-filter-kind",
+      "name": "Lọc hồ sơ khiếu nại và đặt lại",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "all": 3,
+        "filtered": 2
+      }
+    },
+    {
+      "id": "UI-receive",
+      "name": "Tiếp nhận khiếu nại bằng nút thật qua API",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-reject",
+      "name": "Bác hồ sơ có căn cứ, xác nhận và biến mất khỏi danh sách chờ",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-counter",
+      "name": "Số hồ sơ cập nhật sau quyết định",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-history-mixed",
+      "name": "Lịch sử gộp kỷ luật, khiếu nại, kháng nghị và hành chính",
+      "status": "PASS",
+      "mode": "UI"
+    },
+    {
+      "id": "UI-responsive-390",
+      "name": "Không tràn ngang toàn trang ở 390px",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "width": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "id": "UI-responsive-900",
+      "name": "Không tràn ngang toàn trang ở 900px",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "width": 900,
+        "scroll": 885
+      }
+    },
+    {
+      "id": "UI-responsive-1440",
+      "name": "Không tràn ngang toàn trang ở 1440px",
+      "status": "PASS",
+      "mode": "UI",
+      "evidence": {
+        "width": 1440,
+        "scroll": 1425
+      }
+    },
+    {
+      "id": "UI-api-errors",
+      "name": "Không có API 5xx trong lượt UI kiểm thử",
+      "status": "PASS",
+      "mode": "UI"
+    }
+  ]
+}

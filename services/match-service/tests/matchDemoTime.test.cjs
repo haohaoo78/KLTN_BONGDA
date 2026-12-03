@@ -16,11 +16,17 @@ test('only the selected match domain receives the offset; native Date is unchang
  assert(effective.getTime()>=real+offset&&effective.getTime()<real+offset+1000);assert(Date.now()<real+1000);
  const ordinary=await matchOperationNow('other',{query:async()=>({rows:[{tournament_id:'other',enabled:false}]})});assert(Math.abs(ordinary.getTime()-Date.now())<1000);
 });
-test('production rejects active Demo data, and disabling controls never rewinds an existing development clock',async()=>{
+test('production rejects active Demo data; global off uses real time and retains the stored offset for on',async()=>{
  config.nodeEnv='production';config.matchDemoModeEnabled=true;
  await assert.rejects(matchOperationNow('match',{query:async()=>({rows:[{tournament_id:t,enabled:true,offset_milliseconds:123}]})}),{code:'DEMO_TIME_CONFIGURATION_DISABLED'});
  config.nodeEnv='test';config.matchDemoModeEnabled=false;
- const real=Date.now(),offset=3600000;
- const now=await matchOperationNow('match',{query:async()=>({rows:[{tournament_id:t,enabled:true,offset_milliseconds:offset}]})});
- assert(Math.abs(now.getTime()-real-offset)<1000);
+ const real=Date.now(),offset=3600000,row={tournament_id:t,enabled:true,offset_milliseconds:offset},before=structuredClone(row),calls=[];
+ const query={query:async sql=>{calls.push(sql);return{rows:[row]};}};
+ const now=await matchOperationNow('match',query);
+ assert(Math.abs(now.getTime()-real)<1000);assert.deepEqual(row,before);
+ config.matchDemoModeEnabled=true;config.matchDemoTournamentIds=[t];
+ assert(Math.abs((await matchOperationNow('match',query)).getTime()-Date.now()-offset)<1000);
+ config.matchDemoTournamentIds=['other'];
+ assert(Math.abs((await matchOperationNow('match',query)).getTime()-Date.now())<1000);
+ assert(calls.every(sql=>/^SELECT /.test(sql)));assert.deepEqual(row,before);
 });

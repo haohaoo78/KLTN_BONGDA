@@ -39,18 +39,23 @@ test('draw milestone requires roster lock and the scheduled session; it never st
  assert.throws(()=>tournamentDemoTarget('DRAW_START',{...draw,status:'REGISTRATION_CLOSED'},now),{code:'DEMO_TIME_STAGE_INVALID'});
  assert.throws(()=>tournamentDemoTarget('DRAW_START',draw,Date.parse(draw.scheduledDraw.scheduledAt)),{code:'DEMO_TIME_ALREADY_REACHED'});
 });
-test('clock reads use persisted metadata only, and disabling controls preserves a committed time jump',async()=>{
+test('global off uses real time without reading or changing a stored jump; on resumes it',async()=>{
  config.nodeEnv='test';config.demoTimeEnabled=true;config.demoTimeTournamentIds=[id];const offset=86400000,wall=Date.now();
  const q={query:async(sql,params)=>{assert.deepEqual(params,[id]);return{rows:[{offset_milliseconds:offset}]};}};
  assert(Math.abs((await tournamentNow(id,q)).getTime()-wall-offset)<1000);
  const empty={query:async()=>({rows:[]})};
  assert(Math.abs((await tournamentNow('other',empty)).getTime()-Date.now())<1000);
- config.demoTimeEnabled=false;assert(Math.abs((await tournamentNow(id,q)).getTime()-Date.now()-offset)<1000);
+ config.demoTimeEnabled=false;
+ const mustNotQuery={query:async()=>{throw Error('Off must not read or mutate Demo time');}};
+ assert(Math.abs((await tournamentNow(id,mustNotQuery)).getTime()-Date.now())<1000);
+ config.demoTimeEnabled=true;
+ assert(Math.abs((await tournamentNow(id,q)).getTime()-Date.now()-offset)<1000);
+ config.demoTimeTournamentIds=['other'];assert(Math.abs((await tournamentNow(id,mustNotQuery)).getTime()-Date.now())<1000);
 });
 test('Demo expiry reuses the ordinary sweep with an exact ID and never globally releases claims',async()=>{
  config.nodeEnv='test';config.demoTimeEnabled=true;config.demoTimeTournamentIds=[id];const calls=[];
  const q={query:async(sql,params)=>{calls.push({sql,params});return{rowCount:1,rows:[]};}};
  assert.equal(await closeExpiredTournamentRegistrations(id,q),1);assert.equal(calls.length,1);
- assert.match(calls[0].sql,/SET status='REGISTRATION_CLOSED'/);assert.match(calls[0].sql,/t.id=\$1/);assert.deepEqual(calls[0].params,[id,true]);
+ assert.match(calls[0].sql,/SET status='REGISTRATION_CLOSED'/);assert.match(calls[0].sql,/t.id=\$1/);assert.deepEqual(calls[0].params,[id,true,[id]]);
  assert.doesNotMatch(calls[0].sql,/APPROVED|ROSTER_LOCKED|UPDATE registration_periods/);
 });

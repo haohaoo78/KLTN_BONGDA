@@ -305,3 +305,34 @@ See [Prompt 9 report](./MATCH_OPERATION_PROMPT_09_REPORT.md) for the 17 QA group
 | POST | `/tournaments/:id/operations/complete` | Tournament, authenticated BTC manager | Two-phase readiness/fence/status/settle workflow; returns `PENDING` when cross-service completion synchronization is incomplete |
 
 Internal Match endpoints for governance, summary/readiness, completion prepare/settle require the trusted internal key and are not public Gateway routes. Match owns `match_administrative_*`, completion fences and Match events; Scheduling owns `schedules.operation_status`; Discipline owns complaint/appeal deadlines/history/fence. No cross-database direct queries or shared transaction are introduced. See [Prompt 10 report](./MATCH_OPERATION_PROMPT_10_REPORT.md) for migrations and QA.
+
+
+## Cập nhật tương thích Bước 7 – 02/12/2026
+
+Không thêm route. GET operations/manage của BTC bổ sung dossiers (queue/history/statistics/discipline/delivery), chỉ sau kiểm tra quản lý đúng giải. GET suspension của cầu thủ bổ sung sanctions được allowlist sau kiểm tra ownership; không trả minh chứng nội bộ.
+
+POST /disciplinary-decisions bắt buộc hồ sơ đã chấp thuận, lý do/căn cứ và đối tượng đúng trận; payload lặp trả cùng quyết định, payload khác cho cùng sự việc bị 409. Án bổ sung mới khi còn án khác cần đối chiếu, không tự áp đồng thời. POST /suspensions giữ path nhưng trả 409 DISCIPLINARY_DECISION_REQUIRED để tránh tạo án rời hồ sơ. PUT /suspensions/:id/lift yêu cầu reason 10–4000 ký tự, lưu snapshot và outbox. GET cards chỉ trả fixture công khai và không trả issuedBy.
+
+[Phạm vi kiểm thử và giới hạn](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md), đặc biệt các ca kháng nghị/đính chính chưa hoàn chỉnh. Không coi phản hồi chấp thuận khiếu nại là tự động đổi tỷ số hoặc án.
+
+
+### Step 7 follow-up 03/12/2026
+
+- POST /complaints/:id/supplements: TEAM_CAPTAIN, ownership + expectedVersion, NEEDS_SUPPLEMENT.
+- GET /matches/:matchId/administrative-cases: BTC chủ giải hoặc REFEREE được phân công (READ).
+- POST /matches/:matchId/administrative-cases/:caseId/supplements: REFEREE có RECORD_EVENT; chỉ trả lời yêu cầu bổ sung còn hiện hành.
+- POST administrative-cases hiện có nhận thêm playerId/occurredAt/proposedAction; đội/cầu thủ kiểm tra theo trận.
+- PUT complaints/:id/review giữ API cũ, thêm expectedVersion và effect NONE/LIFT_SUSPENSION/REPLACE_SUSPENSION; quyết định cuối dùng đúng BTC quản lý giải.
+- POST /matches/:matchId/result-correction-requests giữ route cũ, thêm eventChanges/lineupChanges/reportChanges; gửi bởi trọng tài FINALIZE được phân công. BTC xét duyệt bằng route review hiện có; ordinary event API không nhận đặc quyền này.
+- POST /disciplinary-decisions giữ route cũ, thêm administrativeCaseId/expectedCaseVersion/teamId làm nguồn thay cho complaintId khi xử lý báo cáo.
+- CSV/in dùng dữ liệu authorized hiện có, không thêm export service.
+
+Chi tiết và giới hạn: [báo cáo](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md#12-cập-nhật-tiếp-ngày-03122026--thẩm-quyền-btc-hiện-có).
+
+### Tra cứu hồ sơ theo actor — 03/12/2026
+
+- `GET /matches/:matchId/result-correction-requests`: BTC sở hữu giải hoặc trọng tài được phân công READ. Trọng tài chỉ nhận yêu cầu do chính mình gửi; không cấp quyền duyệt hoặc sửa hồ sơ.
+- `GET /players/:playerId/tournaments/:tournamentId/suspension`: giữ kiểm tra chủ tài khoản PLAYER; bổ sung quyết định đã ban hành cho chính cầu thủ, không trả hồ sơ nguồn, minh chứng hoặc tài khoản ban hành.
+- `GET /tournaments/:tournamentId/suspensions?teamId=...` và `GET /disciplinary-decisions?tournamentId=...&teamId=...`: BTC giữ quyền theo giải; TEAM_CAPTAIN phải có `teamId` và là đội trưởng của đội đó. Response của đội trưởng bỏ dữ liệu nội bộ. Quyết định gắn cầu thủ được đối chiếu với đội trong trận nguồn; hồ sơ cũ không xác minh được đối tượng không tự gán cho đội.
+- Không đổi quyền POST/PUT kỷ luật, gỡ án, duyệt khiếu nại, kháng nghị hay đính chính. Cầu thủ và Viewer/Khách không có quyền đọc hồ sơ đội khác hoặc quyết định nội bộ BTC.
+- API thẻ công khai vẫn kiểm tra giải và trận đã công bố; request server-to-server đến Tournament service mang header tin cậy như các projection công khai khác.

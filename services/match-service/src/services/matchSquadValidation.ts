@@ -7,6 +7,9 @@ export function validateSquad(entries:SquadEntry[],roster:SquadRoster,rules:Effe
   if(ids.has(p.playerId))add("SQUAD_DUPLICATE_PLAYER","Cầu thủ xuất hiện nhiều lần.",p.playerId);ids.add(p.playerId);
   const player=roster.players.find(r=>r.id===p.playerId);
   if(!player?.eligible)add("SQUAD_PLAYER_INELIGIBLE",player?.reasons.join(" ")||"Cầu thủ không thuộc roster chính thức của đội trong giải.",p.playerId);
+  // Preserve the position aliases already used by older match lineups.
+  if(p.position!==null&&!['GK','GOALKEEPER','DEF','DF','MID','MF','FWD','FW'].includes(p.position))add("SQUAD_POSITION_INVALID","Vị trí thi đấu không hợp lệ.",p.playerId,"position");
+  if(p.position===null&&complete)add("SQUAD_POSITION_REQUIRED","Cần chọn vị trí thi đấu.",p.playerId,"position");
   if(p.jerseyNumber!==null&&(!Number.isInteger(p.jerseyNumber)||p.jerseyNumber<1||v.shirtNumbers==="UNIQUE_1_99"&&p.jerseyNumber>99))add("SQUAD_SHIRT_INVALID","Số áo không đúng quy định áp dụng.",p.playerId,"jerseyNumber");
   if(p.jerseyNumber===null&&complete)add("SQUAD_SHIRT_REQUIRED","Cần nhập số áo.",p.playerId,"jerseyNumber");
   if(p.jerseyNumber!==null){if(shirts.has(p.jerseyNumber))add("SQUAD_DUPLICATE_SHIRT","Số áo bị trùng trong đội hình trận.",p.playerId,"jerseyNumber");shirts.add(p.jerseyNumber);}

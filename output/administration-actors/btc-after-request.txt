@@ -1,0 +1,149 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PĐ
+Phan Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+61
+PĐ
+Phan Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+UEH Cúp Đoàn kết – Sân 11
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+4
+Đội đăng ký
+4
+Tối đa đội
+4
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 3 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 1 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+UEH Cúp Đoàn kết – Sân 11
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+3
+Tổng số trận
+2
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+1
+Kết quả chính thức
+5
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+5
+Biên bản & kết quả
+Khiếu nại
+1
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+55
+BƯỚC 7 · HỒ SƠ GIẢI ĐẤU
+Khiếu nại
+
+Dữ liệu và thao tác chỉ thuộc giải đang chọn.
+
+Tải lại
+MÃ HỒ SƠ	TRẬN ĐẤU	NGƯỜI / ĐỘI GỬI	NỘI DUNG	THỜI GIAN	TRẠNG THÁI	
+dc58e619	0b2d2ead	UEH Tình nguyện	
+RESULT
+QA UI 2026-12-03T00:26:18.623Z: Đề nghị đối chiếu hồ sơ và phản hồi quyết định theo điều lệ.
+	07:26:19 3/12/2026	NEEDS_SUPPLEMENT	Xem / xử lý
+HỒ SƠ KHIẾU NẠI
+Khiếu nại
+
+dc58e619-5b86-4f1f-a0d6-342c4ff9b191
+
+×
+
+RESULT · UEH Tình nguyện
+
+QA UI 2026-12-03T00:26:18.623Z: Đề nghị đối chiếu hồ sơ và phản hồi quyết định theo điều lệ.
+
+Chứng cứ: QA UI: Liên kết minh chứng đã được đối chiếu trong hồ sơ kiểm thử cô lập.
+
+Lịch sử xử lý và bổ sung (1)
+Ảnh hưởng tới án treo giò
+Gửi lúc 07:26:19 3/12/2026 · người gửi e5f1b898 · trận 0b2d2ead
+Kết luận / biện pháp
+Lý do / căn cứ
+Tiếp nhận xử lý
+Yêu cầu bổ sung
+Chấp thuận
+Đóng hồ sơ
+Bác khiếu nại
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

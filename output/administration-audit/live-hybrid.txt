@@ -1,0 +1,246 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+BĐ
+Bùi Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+BĐ
+Bùi Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+Cúp Giao lưu Sinh viên – Futsal Thành phố
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+6
+Đội đăng ký
+6
+Tối đa đội
+6
+Tối thiểu đội
+Vòng bảng · loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+4 chuẩn bị · 2 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 9 đã công bố · 0 cần kiểm tra · 4 đủ điều kiện chuẩn bị · 2 đang thi đấu · 0 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+Cúp Giao lưu Sinh viên – Futsal Thành phố
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+9
+Tổng số trận
+7
+Chưa diễn ra
+2
+Đang thi đấu
+0
+Kết thúc trên sân
+0
+Kết quả chính thức
+1
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+1
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+Vòng bảng
+6
+Vòng loại trực tiếp
+3
+Tìm đội bóng
+Vòng đấu
+Tất cả vòng đấu
+Bảng A · Vòng 1
+Bảng A · Vòng 2
+Bảng A · Vòng 3
+Bảng B · Vòng 1
+Bảng B · Vòng 2
+Bảng B · Vòng 3
+Bảng đấu
+Tất cả bảng
+Bảng A
+Bảng B
+Ngày thi đấu
+Sân
+Tất cả sân
+Sân kiểm thử chính thức C_HYBRID · 5 người
+Trạng thái trận
+Tất cả trạng thái
+Chưa xếp lịch
+Đã lên lịch
+Đã kiểm tra trước trận
+Đang thi đấu
+Kết thúc trên sân
+Kết quả chính thức
+Đã khóa
+Đang hoãn
+Đã hủy
+
+6 trận trong vòng bảng
+
+Bảng A · Vòng 1
+Bảng A
+1 trận
+0 hoàn tất
+1 đang đấu / cần xử lý
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng A · Vòng 1
+Bảng A · Lượt 1
+81a95a3c
+	10:52:00 30/11/2026	
+TD
+TDC Điện - Điện tử
+vs
+UE
+UEF Điện - Điện tử
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đang thi đấu	Xem chi tiết
+Bảng B · Vòng 1
+Bảng B
+1 trận
+0 hoàn tất
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng B · Vòng 1
+Bảng B · Lượt 1
+3591906a
+	10:52:00 29/11/2026	
+HI
+HITC Điện - Điện tử
+vs
+HC
+HCMCT Điện - Điện tử
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đã lên lịch	Xem chi tiết
+Bảng A · Vòng 2
+Bảng A
+1 trận
+0 hoàn tất
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng A · Vòng 2
+Bảng A · Lượt 1
+0d2d29c0
+	10:52:00 1/12/2026	
+HU
+HUTECH Xây dựng
+vs
+TD
+TDC Điện - Điện tử
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đã lên lịch	Xem chi tiết
+Bảng B · Vòng 2
+Bảng B
+1 trận
+0 hoàn tất
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng B · Vòng 2
+Bảng B · Lượt 1
+b703a085
+	10:52:00 2/12/2026	
+CA
+Cao Thắng Điện - Điện tử
+vs
+HI
+HITC Điện - Điện tử
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đã lên lịch	Xem chi tiết
+Bảng A · Vòng 3
+Bảng A
+1 trận
+0 hoàn tất
+1 đang đấu / cần xử lý
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng A · Vòng 3
+Bảng A · Lượt 1
+90d54179
+	10:52:00 3/12/2026	
+UE
+UEF Điện - Điện tử
+vs
+HU
+HUTECH Xây dựng
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đang thi đấu	Xem chi tiết
+Bảng B · Vòng 3
+Bảng B
+1 trận
+0 hoàn tất
+1 đang đấu / cần xử lý
+MÃ TRẬN / VÒNG	NGÀY GIỜ	HAI ĐỘI	SÂN	TRỌNG TÀI	TỶ SỐ	TRẠNG THÁI	THAO TÁC
+
+Bảng B · Vòng 3
+Bảng B · Lượt 1
+f5f1859b
+	10:52:00 4/12/2026	
+HC
+HCMCT Điện - Điện tử
+vs
+CA
+Cao Thắng Điện - Điện tử
+	Sân kiểm thử chính thức C_HYBRID · 5 người	Vũ Gia Đạt	—	Đã lên lịch	Xem chi tiết
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

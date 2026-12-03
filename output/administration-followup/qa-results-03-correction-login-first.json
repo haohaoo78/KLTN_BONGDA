@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-02T17:29:13.725Z",
+  "databases": {
+    "match": "sfl_admin_followup_match_20261202_03",
+    "scheduling": "sfl_admin_followup_scheduling_20261202_03",
+    "discipline": "sfl_admin_followup_discipline_20261202_03",
+    "notification": "sfl_admin_followup_notification_20261202_03"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 13,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "HARNESS",
+      "status": "FAIL",
+      "error": "Login haohaao78@gmail.com 401"
+    }
+  ]
+}

@@ -18,7 +18,13 @@ type DemoTournament = {
   minTeams: number; maxTeams: number; maxPerSchool: number | null; groupCapacity: number;
 };
 
+// Kept for historical source review; importing this module remains inert.
+function rejectRetiredLegacySeed(): void {
+  throw new Error("Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.");
+}
+
 async function main(): Promise<void> {
+  rejectRetiredLegacySeed();
   if (!(process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test")) throw new Error("Approval workflow demo seeding is restricted to development/test");
   const databaseUrl = process.env.DATABASE_URL;
   const organizationUrl = process.env.ORGANIZATION_SERVICE_URL;

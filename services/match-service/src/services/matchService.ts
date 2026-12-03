@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   Match,
   MatchCreateInput,
@@ -25,13 +26,11 @@ import {
   findResultCorrectionRequest,
   listResultCorrectionRequests,
   reviewResultCorrectionRequest as reviewCorrectionRequestRecord,
-  recordForfeitResult,
 } from "../repositories/matchRepository";
-import { getTournamentDisciplinePolicy } from "./tournamentDisciplinePolicy";
 import { assertResultRulePolicy, getEffectiveMatchRules } from "./matchOperationRulesService";
 import { validateMatchScore } from "./matchResultValidation";
-import { config } from "../config";
-import { matchOperationNow } from "./matchOperationTime";
+import { getPool } from "../lib/db";
+import { administrativeContext, decideAdministrativeCase, forfeitIncidentEligible } from "../repositories/matchAdministrationRepository";
 
 // Workflow state transitions
 const validTransitions: Record<MatchStatus, MatchStatus[]> = {
@@ -161,84 +160,48 @@ export async function decideMatchForfeit(
   forfeitingTeamId: string,
   reason: string,
   decidedBy: string,
-): Promise<Awaited<ReturnType<typeof recordForfeitResult>> & { notificationFailures: string[] }> {
+): Promise<{ decision: Record<string, unknown>; result: MatchResult; alreadyApplied: boolean; notificationFailures: string[] }> {
   const match = await getMatch(matchId);
-  if (!["SCHEDULED", "LINEUP_CONFIRMED"].includes(match.status)) {
-    throw new AppError(409, "A forfeit can only be decided before the match starts", "MATCH_NOT_FORFEITABLE");
-  }
   if (![match.homeTeamId, match.awayTeamId].includes(forfeitingTeamId)) {
     throw new AppError(400, "The forfeiting team must be part of this match", "MATCH_TEAM_MISMATCH");
-  }
-  const scheduledAt = match.matchDate ? Date.parse(match.matchDate) : NaN;
-  if (!Number.isFinite(scheduledAt)) {
-    throw new AppError(409, "Không thể xử thua khi trận chưa có giờ thi đấu hợp lệ", "MATCH_SCHEDULE_REQUIRED");
-  }
-  const operationNow = await matchOperationNow(match.id);
-  if (operationNow.getTime() < scheduledAt + 15 * 60 * 1000) {
-    throw new AppError(409, "Chỉ được xử thua do không đủ cầu thủ sau 15 phút kể từ giờ thi đấu", "FORFEIT_WAITING_PERIOD");
   }
   const normalizedReason = reason.trim();
   if (normalizedReason.length < 10 || normalizedReason.length > 2000) {
     throw new AppError(400, "Forfeit reason must contain 10–2000 characters", "FORFEIT_REASON_REQUIRED");
   }
-  const policy = await getTournamentDisciplinePolicy(match.tournamentId, match.id);
-  if(policy.forfeitPolicy===null||policy.forfeitWinnerScore===null||policy.forfeitLoserScore===null)throw new AppError(409,"Điều lệ chưa công bố chính sách và tỷ số xử thua; không tự áp tỷ số mặc định.","FORFEIT_POLICY_UNDEFINED");
-  if (policy.forfeitPolicy === "NO_AUTOMATIC_RESULT") {
-    throw new AppError(409, "Điều lệ không cho áp dụng tỷ số xử thua tự động; BTC cần xử lý theo quy trình thủ công của giải.", "FORFEIT_REQUIRES_MANUAL_DECISION");
-  }
-  if (policy.forfeitWinnerScore <= policy.forfeitLoserScore) {
-    throw new AppError(409, "Configured forfeit score does not determine a winner", "INVALID_FORFEIT_SCORE");
-  }
-  const outcome = await recordForfeitResult({
-    matchId,
-    forfeitingTeamId,
-    reason: normalizedReason,
-    winnerScore: policy.forfeitWinnerScore,
-    loserScore: policy.forfeitLoserScore,
-    policy: policy.forfeitPolicy,
-  }, decidedBy);
-  if (!outcome.alreadyApplied) {
-    const recipientTeams = [match.homeTeamId, match.awayTeamId].filter((teamId): teamId is string => Boolean(teamId));
-    const recipients = await Promise.all(recipientTeams.map(async (teamId) => {
-      try {
-        const endpoint = new URL(`/internal/teams/${encodeURIComponent(teamId)}/captain-notification-recipient`, config.organizationServiceUrl);
-        const response = await fetch(endpoint, {
-          headers: config.internalApiKey ? { "x-gateway-internal-key": config.internalApiKey } : {},
-          signal: AbortSignal.timeout(5_000),
-        });
-        if (!response.ok) return null;
-        const body = await response.json() as { userId?: string | null };
-        return body.userId ?? null;
-      } catch { return null; }
-    }));
-    const userIds = [...new Set(recipients.filter((userId): userId is string => Boolean(userId)))];
-    const notificationFailures: string[] = [];
-    for (const userId of userIds) {
-      try {
-        const response = await fetch(new URL("/internal/notifications", config.notificationServiceUrl), {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-internal-api-key": config.internalApiKey },
-          body: JSON.stringify({
-            userId,
-            type: "MATCH_RESULT",
-            title: "Trận đấu được xử lý theo điều lệ",
-            body: `BTC đã ghi nhận quyết định xử thua trận ${match.id}. Kết quả chính thức: ${outcome.result.homeScore}–${outcome.result.awayScore}. Lý do: ${normalizedReason}`,
-            data: { category: "MATCH_FORFEIT", matchId: match.id, tournamentId: match.tournamentId, decisionId: outcome.decision.id },
-          }),
-          signal: AbortSignal.timeout(5_000),
-        });
-        if (!response.ok) notificationFailures.push(userId);
-      } catch { notificationFailures.push(userId); }
+  const cases = (await getPool().query(
+    "SELECT id,kind,evidence,description,version FROM match_administrative_cases WHERE match_id=$1 AND resolved_at IS NULL ORDER BY created_at DESC",
+    [matchId],
+  )).rows as Array<{ id: string; kind: string; evidence: string | null; description: string; version: number }>;
+  const incident = cases.find((item) => {
+    if (!forfeitIncidentEligible(item.kind) || !item.evidence) return false;
+    try {
+      const evidence = JSON.parse(item.evidence) as { teamId?: unknown; snapshot?: { teamId?: unknown } };
+      return (evidence.teamId ?? evidence.snapshot?.teamId) === forfeitingTeamId;
+    } catch {
+      return false;
     }
-    if (notificationFailures.length) console.error("[match-service] forfeit notification failures", notificationFailures);
-    return { ...outcome, notificationFailures };
-  }
-  return { ...outcome, notificationFailures: [] };
+  });
+  if (!incident) throw new AppError(409, "Ghi nhận walkover qua hồ sơ hành chính Bước 7; quyết định phải gắn với chứng cứ và loại vi phạm cụ thể.", "FORFEIT_CASE_REQUIRED");
+  const current = await administrativeContext(matchId);
+  const outcome = await decideAdministrativeCase(matchId, incident.id, decidedBy, {
+    requestId: randomUUID(),
+    expectedVersion: incident.version,
+    expectedMatchRevision: current.revision,
+    expectedClockVersion: current.clockVersion,
+    action: "FORFEIT",
+    basis: incident.description,
+    reason: normalizedReason,
+    forfeitingTeamId,
+  });
+  const result = await findMatchResultByMatchId(matchId);
+  if (!result) throw new AppError(500, "Administrative forfeit completed without an official result", "FORFEIT_RESULT_INCONSISTENT");
+  return { decision: outcome.decision, result, alreadyApplied: outcome.alreadyApplied, notificationFailures: [] };
 }
 
 export async function requestMatchResultCorrection(
   matchId: string,
-  input: Omit<MatchResultCreateInput, "matchId">,
+    input: import('../models/match').MatchCorrectionProposal,
   reason: string,
   requestedBy: string,
 ): Promise<MatchResultCorrectionRequest> {

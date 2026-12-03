@@ -1,0 +1,1226 @@
+{
+  "at": "2026-12-02T13:06:57.762Z",
+  "schema": {
+    "match": [
+      {
+        "table_name": "competition_completion_fences",
+        "columns": "{tournament_id,request_id,state,snapshot,prepared_at,completed_at}"
+      },
+      {
+        "table_name": "competition_projection_conflicts",
+        "columns": "{id,tournament_id,match_id,conflict_key,kind,details,created_at,resolved_at,resolved_by,resolution}"
+      },
+      {
+        "table_name": "lineups",
+        "columns": "{id,match_id,team_id,player_id,position,jersey_number,is_starting,confirmed_by,confirmed_at,created_at}"
+      },
+      {
+        "table_name": "match_administrative_cases",
+        "columns": "{id,match_id,kind,description,evidence,reported_by,version,resolved_at,created_at}"
+      },
+      {
+        "table_name": "match_administrative_decisions",
+        "columns": "{id,request_id,case_id,match_id,revision,action,basis,reason,actor_id,before_snapshot,after_snapshot,rule_snapshot,created_at}"
+      },
+      {
+        "table_name": "match_administrative_outbox",
+        "columns": "{id,decision_id,target,payload,attempts,next_attempt_at,completed_at,error_code}"
+      },
+      {
+        "table_name": "match_bracket_qualification_sources",
+        "columns": "{id,slot_id,draw_version_id,side,group_id,group_rank,created_at}"
+      },
+      {
+        "table_name": "match_bracket_slots",
+        "columns": "{id,tournament_id,draw_version_id,round_number,position,home_team_id,away_team_id,home_source_slot_id,away_source_slot_id,home_resolved,away_resolved,winner_team_id,match_id,status,created_at,updated_at,slot_type,home_source_outcome,away_source_outcome}"
+      },
+      {
+        "table_name": "match_clock_action_history",
+        "columns": "{id,match_id,version,action,actor_id,reason,before_snapshot,after_snapshot,occurred_at}"
+      },
+      {
+        "table_name": "match_clock_states",
+        "columns": "{match_id,phase,elapsed_seconds,total_elapsed_seconds,is_running,started_at,updated_by,updated_at,version,phase_started_at,actual_started_at,actual_ended_at,elapsed_milliseconds,total_elapsed_milliseconds,added_time_seconds,interruption_kind,interruption_reason,timing_model_version}"
+      },
+      {
+        "table_name": "match_demo_time_history",
+        "columns": "{id,match_id,revision,action,actor_id,before_state,after_state,real_time,effective_time}"
+      },
+      {
+        "table_name": "match_demo_times",
+        "columns": "{match_id,enabled,offset_milliseconds,revision,updated_by,updated_at}"
+      },
+      {
+        "table_name": "match_event_discipline_outbox",
+        "columns": "{id,event_id,action,payload,attempts,available_at,claimed_until,processed_at,last_error,created_at,deduplication_key}"
+      },
+      {
+        "table_name": "match_event_history",
+        "columns": "{id,event_id,match_id,action,event_snapshot,actor_id,reason,occurred_at}"
+      },
+      {
+        "table_name": "match_events",
+        "columns": "{id,match_id,team_id,player_id,event_type,minute,description,created_by,created_at,voided_at,voided_by,void_reason,phase,period_elapsed_seconds,added_time_seconds,event_sequence,operation_id,request_hash,substitution_id,related_player_id,opportunity_id,revision,supersedes_event_id,logical_sequence,visibility}"
+      },
+      {
+        "table_name": "match_fixture_generations",
+        "columns": "{id,tournament_id,draw_version_id,legs,generated_by,created_at,stage,publication_status,published_by,published_at,regulation_version}"
+      },
+      {
+        "table_name": "match_forfeit_decisions",
+        "columns": "{id,match_id,tournament_id,forfeiting_team_id,winner_team_id,reason,policy,home_score,away_score,decided_by,created_at}"
+      },
+      {
+        "table_name": "match_group_lot_draws",
+        "columns": "{id,tournament_id,draw_version_id,group_id,tie_key,tied_team_ids,drawn_order,witness_name,reason,drawn_by,drawn_at,result_signature}"
+      },
+      {
+        "table_name": "match_knockout_qualifications",
+        "columns": "{id,tournament_id,draw_version_id,team_id,group_id,group_rank,created_at}"
+      },
+      {
+        "table_name": "match_operation_rule_bindings",
+        "columns": "{match_id,revision,supplement_id,source,reason,applied_by,applied_at}"
+      },
+      {
+        "table_name": "match_pause_requests",
+        "columns": "{id,match_id,requested_by,reason,status,reviewed_by,reviewed_at,review_note,created_at}"
+      },
+      {
+        "table_name": "match_player_field_checks",
+        "columns": "{match_id,team_id,player_id,status,reason,checked_by,checked_at}"
+      },
+      {
+        "table_name": "match_preparation_issues",
+        "columns": "{id,match_id,team_id,kind,description,created_by,created_at,resolved_by,resolved_at,resolution,evidence}"
+      },
+      {
+        "table_name": "match_realtime_events",
+        "columns": "{id,match_id,event_type,occurred_at,source_system,source_event_id}"
+      },
+      {
+        "table_name": "match_replay_attempts",
+        "columns": "{id,match_id,decision_id,snapshot,created_at}"
+      },
+      {
+        "table_name": "match_report_operations",
+        "columns": "{match_id,actor_id,operation_id,request_hash,response,created_at}"
+      },
+      {
+        "table_name": "match_report_reviews",
+        "columns": "{id,report_id,status,review_note,reviewed_by,reviewed_at,report_version}"
+      },
+      {
+        "table_name": "match_reports",
+        "columns": "{id,match_id,referee_id,home_captain_id,away_captain_id,home_score_at_half_time,away_score_at_half_time,attendance,weather,notes,submitted_by,submitted_at,verified_by,verified_at,status,review_note,submission_snapshots,version,draft,requires_organizer_review}"
+      },
+      {
+        "table_name": "match_result_correction_requests",
+        "columns": "{id,match_id,requested_by,original_result,proposed_result,reason,status,reviewed_by,reviewed_at,review_reason,created_at,tournament_id,cascade_snapshot}"
+      },
+      {
+        "table_name": "match_results",
+        "columns": "{id,match_id,home_score,away_score,home_extra_time_score,away_extra_time_score,home_penalty_score,away_penalty_score,recorded_by,recorded_at,notes,status,score_source,winner_team_id,finished_at,result_origin}"
+      },
+      {
+        "table_name": "match_shootout_history",
+        "columns": "{id,match_id,version,operation_id,request_hash,action,actor_id,reason,before_snapshot,after_snapshot,created_at}"
+      },
+      {
+        "table_name": "match_shootouts",
+        "columns": "{match_id,version,state,updated_at,updated_by}"
+      },
+      {
+        "table_name": "match_squad_history",
+        "columns": "{id,match_id,team_id,revision,action,actor_id,reason,snapshot,created_at}"
+      },
+      {
+        "table_name": "match_squad_late_submission_requests",
+        "columns": "{id,match_id,team_id,status,requested_by,reason,requested_at,deadline_at,completed_at,completed_revision}"
+      },
+      {
+        "table_name": "match_squads",
+        "columns": "{match_id,team_id,revision,status,submitted_by,submitted_at,reviewed_by,reviewed_at,roster_revision,rules_revision,note,updated_at,response_choice,response_at,locked_at}"
+      },
+      {
+        "table_name": "match_team_field_confirmations",
+        "columns": "{match_id,team_id,squad_revision,confirmed_by,confirmed_at}"
+      },
+      {
+        "table_name": "matches",
+        "columns": "{id,tournament_id,home_team_id,away_team_id,match_date,venue,round,status,created_at,updated_at,draw_version_id,fixture_key,group_id,stage,round_number,leg,administration_revision}"
+      },
+      {
+        "table_name": "sfl_schema_migrations",
+        "columns": "{version,name,applied_at}"
+      },
+      {
+        "table_name": "standings",
+        "columns": "{id,tournament_id,team_id,played,won,drawn,lost,goals_for,goals_against,goal_difference,points,updated_at,group_id,group_rank,ranking_issue}"
+      }
+    ],
+    "scheduling": [
+      {
+        "table_name": "match_schedule_resource_presets",
+        "columns": "{manager_user_id,state,version,updated_at}"
+      },
+      {
+        "table_name": "match_schedule_test_snapshots",
+        "columns": "{tournament_id,diagram_version,state,revision,updated_by,created_at,updated_at}"
+      },
+      {
+        "table_name": "referee_assignment_email_attempts",
+        "columns": "{id,message_id,request_id,requested_by,status,error_code,sent_at,dispatched_at,created_at,updated_at}"
+      },
+      {
+        "table_name": "referee_assignment_messages",
+        "columns": "{id,schedule_id,publication_revision,referee_id,position,kind,payload,notification_status,created_at}"
+      },
+      {
+        "table_name": "referee_profiles",
+        "columns": "{id,user_id,created_at}"
+      },
+      {
+        "table_name": "referee_team_access_emails",
+        "columns": "{id,tournament_id,member_id,request_id,operation,requested_by,event_key,status,attempts,lease_until,last_attempt_at,sent_at,error_code,created_at,updated_at}"
+      },
+      {
+        "table_name": "schedule_change_history",
+        "columns": "{id,schedule_id,before_state,after_state,changed_by,reason,changed_at}"
+      },
+      {
+        "table_name": "schedule_referee_assignment_history",
+        "columns": "{id,schedule_id,before_assignments,after_assignments,changed_by,reason,changed_at}"
+      },
+      {
+        "table_name": "schedule_referee_assignments",
+        "columns": "{id,schedule_id,referee_id,position,is_final_authority,is_active,assigned_by,assigned_at,updated_at}"
+      },
+      {
+        "table_name": "schedule_referee_draft_slots",
+        "columns": "{schedule_id,position,referee_id}"
+      },
+      {
+        "table_name": "schedule_referee_drafts",
+        "columns": "{schedule_id,tournament_id,revision,configuration_revision,positions,occupied_from,occupied_to,minimum_rest_minutes,published_at,updated_by,updated_at}"
+      },
+      {
+        "table_name": "schedule_referee_publications",
+        "columns": "{schedule_id,revision,action,positions,slots,published_by,published_at,reason,request_id,request_hash,schedule_signature,source_draft_revision,voided_at,voided_by,void_reason}"
+      },
+      {
+        "table_name": "schedules",
+        "columns": "{id,tournament_id,match_id,venue_id,referee_id,scheduled_date,duration_minutes,status,created_by,created_at,updated_at,is_locked,notes,slot_id,operation_status,operation_revision,operation_decision_id}"
+      },
+      {
+        "table_name": "scheduling_realtime_outbox",
+        "columns": "{id,match_id,event_type,source_table,source_operation,created_at,attempts,next_attempt_at,claimed_until,dispatched_at,last_error}"
+      },
+      {
+        "table_name": "sfl_schema_migrations",
+        "columns": "{version,name,applied_at}"
+      },
+      {
+        "table_name": "tournament_referee_configurations",
+        "columns": "{tournament_id,configuration,revision,updated_by,updated_at}"
+      },
+      {
+        "table_name": "tournament_referee_team",
+        "columns": "{id,tournament_id,referee_profile_id,profile,added_by,notification_status,notification_error_code,created_at,updated_at}"
+      },
+      {
+        "table_name": "tournament_schedule_resources",
+        "columns": "{tournament_id,resources,revision,updated_by,created_at,updated_at}"
+      },
+      {
+        "table_name": "venue_availability",
+        "columns": "{id,venue_id,available_from,available_to,reason,created_at}"
+      },
+      {
+        "table_name": "venues",
+        "columns": "{id,name,location,capacity,surface,is_active,created_at,updated_at}"
+      }
+    ],
+    "discipline": [
+      {
+        "table_name": "cards",
+        "columns": "{id,player_id,match_id,tournament_id,team_id,card_type,minute,reason,issued_by,issued_at,source_event_id,voided_at,voided_by,void_reason,event_kind,event_phase,source_match_date,source_stage,rule_snapshot}"
+      },
+      {
+        "table_name": "complaint_appeals",
+        "columns": "{id,complaint_id,submitted_by,description,evidence,status,submitted_at,reviewed_by,reviewed_at,decision_reason,original_decision,deadline_snapshot}"
+      },
+      {
+        "table_name": "complaint_review_history",
+        "columns": "{id,complaint_id,appeal_id,actor_id,before_snapshot,after_snapshot,created_at}"
+      },
+      {
+        "table_name": "complaints",
+        "columns": "{id,match_id,tournament_id,team_id,submitted_by,complaint_type,description,evidence,status,submitted_at,reviewed_by,reviewed_at,decision,decision_reason,deadline_snapshot}"
+      },
+      {
+        "table_name": "disciplinary_decisions",
+        "columns": "{id,complaint_id,player_id,action,additional_matches_suspended,start_date,end_date,issued_by,issued_at,notes,suspension_id}"
+      },
+      {
+        "table_name": "discipline_projection_history",
+        "columns": "{id,tournament_id,player_id,source_signature,snapshot,created_at}"
+      },
+      {
+        "table_name": "sfl_schema_migrations",
+        "columns": "{version,name,applied_at}"
+      },
+      {
+        "table_name": "suspensions",
+        "columns": "{id,player_id,tournament_id,team_id,type,start_date,end_date,reason,match_id,issued_by,issued_at,is_active,source_card_id,matches_suspended,source_event_ids,scope_stage,status_reason,served_match_ids,rule_snapshot,projection_key,manually_lifted}"
+      },
+      {
+        "table_name": "tournament_operation_completion_fences",
+        "columns": "{tournament_id,request_id,state,snapshot,prepared_at,completed_at}"
+      }
+    ],
+    "tournament": [
+      {
+        "table_name": "draws",
+        "columns": "{id,tournament_id,group_id,team_id,position,drawn_at,drawn_by}"
+      },
+      {
+        "table_name": "groups",
+        "columns": "{id,tournament_id,name,stage,max_teams,created_at}"
+      },
+      {
+        "table_name": "registration_periods",
+        "columns": "{id,tournament_id,name,start_date,end_date,created_at}"
+      },
+      {
+        "table_name": "regulation_operation_rules",
+        "columns": "{id,tournament_id,base_regulation_version,revision,status,rules,reason,created_by,created_at,published_by,published_at,base_snapshot}"
+      },
+      {
+        "table_name": "regulation_versions",
+        "columns": "{id,tournament_id,version,title,content,effective_date,created_by,created_at}"
+      },
+      {
+        "table_name": "regulations",
+        "columns": "{id,tournament_id,title,content,created_at,updated_at}"
+      },
+      {
+        "table_name": "seasons",
+        "columns": "{id,name,year,description,is_active,created_at,updated_at}"
+      },
+      {
+        "table_name": "sfl_schema_migrations",
+        "columns": "{version,name,applied_at}"
+      },
+      {
+        "table_name": "tournament_allowed_institutions",
+        "columns": "{tournament_id,institution_id,created_at}"
+      },
+      {
+        "table_name": "tournament_demo_time_history",
+        "columns": "{id,tournament_id,revision,action,actor_id,real_time,effective_time}"
+      },
+      {
+        "table_name": "tournament_demo_times",
+        "columns": "{tournament_id,offset_milliseconds,revision,updated_by,updated_at}"
+      },
+      {
+        "table_name": "tournament_draw_assignments",
+        "columns": "{id,draw_version_id,group_id,team_id,position,seed_group,created_at}"
+      },
+      {
+        "table_name": "tournament_draw_groups",
+        "columns": "{id,draw_version_id,name,max_teams,created_at}"
+      },
+      {
+        "table_name": "tournament_draw_test_configs",
+        "columns": "{tournament_id,config,updated_by,updated_at}"
+      },
+      {
+        "table_name": "tournament_draw_test_snapshots",
+        "columns": "{tournament_id,state,revision,updated_by,created_at,updated_at}"
+      },
+      {
+        "table_name": "tournament_draw_versions",
+        "columns": "{id,tournament_id,version,status,method,config,change_reason,created_by,created_at,confirmed_by,confirmed_at,published_by,published_at}"
+      },
+      {
+        "table_name": "tournament_institution_limits",
+        "columns": "{tournament_id,institution_id,max_teams,updated_at}"
+      },
+      {
+        "table_name": "tournament_live_draw_events",
+        "columns": "{id,session_id,actor_id,event_type,detail,sequence,created_at}"
+      },
+      {
+        "table_name": "tournament_live_draw_picks",
+        "columns": "{id,session_id,sequence,group_index,group_name,team_id,position,seed_group,drawn_at,request_key}"
+      },
+      {
+        "table_name": "tournament_live_draw_sessions",
+        "columns": "{id,tournament_id,created_by,method,status,total_picks,revealed_count,hidden_plan,created_at,updated_at,completed_at,finalized_at,event_name,scheduled_at,time_zone,announcement,location,cancellation_reason}"
+      },
+      {
+        "table_name": "tournament_organizer_history",
+        "columns": "{id,tournament_id,user_id,action,actor_id,occurred_at}"
+      },
+      {
+        "table_name": "tournament_organizers",
+        "columns": "{tournament_id,user_id,assigned_by,assigned_at}"
+      },
+      {
+        "table_name": "tournament_player_participation_claims",
+        "columns": "{invitation_id,tournament_id,team_id,player_id,state,created_at,released_at,updated_at}"
+      },
+      {
+        "table_name": "tournament_player_participation_reservations",
+        "columns": "{registration_id,tournament_id,player_id,created_at}"
+      },
+      {
+        "table_name": "tournament_ranking_criteria",
+        "columns": "{tournament_id,priority,criterion,created_at}"
+      },
+      {
+        "table_name": "tournament_registration_control_audit",
+        "columns": "{id,tournament_id,actor_id,action,previous_status,new_status,created_at}"
+      },
+      {
+        "table_name": "tournament_registration_reservations",
+        "columns": "{registration_id,tournament_id,team_id,institution_id,status,persisted_in_organization,expires_at,created_at,updated_at,roster_player_ids,conflict_details}"
+      },
+      {
+        "table_name": "tournament_roster_lock_snapshots",
+        "columns": "{id,tournament_id,version,roster_data,locked_by,locked_at}"
+      },
+      {
+        "table_name": "tournament_roster_withdrawal_adjustments",
+        "columns": "{id,tournament_id,registration_id,team_id,actor_id,reason,previous_snapshot_version,snapshot_version,created_at}"
+      },
+      {
+        "table_name": "tournament_rules",
+        "columns": "{tournament_id,eligibility_description,points_for_win,points_for_draw,points_for_loss,advancing_teams_per_group,yellow_cards_for_suspension,suspension_matches,complaint_window_hours,minimum_rest_minutes,match_duration_minutes,forfeit_policy,forfeit_winner_score,forfeit_loser_score,published_version,published_at,published_by,updated_at,round_robin_legs,max_teams_per_group,knockout_decision_method,extra_time_minutes,planned_pitch_count,playable_hours_per_day,competition_config}"
+      },
+      {
+        "table_name": "tournament_workflow_state",
+        "columns": "{tournament_id,current_step,updated_by,updated_at}"
+      },
+      {
+        "table_name": "tournaments",
+        "columns": "{id,name,description,status,location,organizer_name,organizer_contact_name,organizer_email,organizer_phone,scope,football_format,competition_format,min_teams,max_teams,min_players,max_players_per_team,start_date,end_date,created_by,created_at,updated_at,allowed_institution_levels,all_institutions_allowed,default_max_teams_per_institution,organizing_institution_id,min_goalkeepers}"
+      }
+    ],
+    "notification": [
+      {
+        "table_name": "delivery_logs",
+        "columns": "{id,notification_id,channel,status,error_message,sent_at,created_at}"
+      },
+      {
+        "table_name": "email_delivery_logs",
+        "columns": "{id,recipient,message_type,status,error_code,provider_message_id,created_at,updated_at}"
+      },
+      {
+        "table_name": "notifications",
+        "columns": "{id,user_id,type,title,body,data,is_read,read_at,created_at,updated_at,idempotency_key}"
+      },
+      {
+        "table_name": "referee_access_email_deliveries",
+        "columns": "{event_key,recipient,payload_hash,status,error_code,provider_message_id,sent_at,created_at,updated_at}"
+      },
+      {
+        "table_name": "referee_assignment_email_deliveries",
+        "columns": "{event_key,recipient,payload_hash,status,error_code,provider_message_id,sent_at,created_at,updated_at}"
+      },
+      {
+        "table_name": "sfl_schema_migrations",
+        "columns": "{version,name,applied_at}"
+      }
+    ]
+  },
+  "counts": {
+    "match": {
+      "competition_completion_fences": 1,
+      "competition_projection_conflicts": 0,
+      "lineups": 919,
+      "match_administrative_cases": 6,
+      "match_administrative_decisions": 3,
+      "match_administrative_outbox": 4,
+      "match_bracket_qualification_sources": 12,
+      "match_bracket_slots": 12,
+      "match_clock_action_history": 125,
+      "match_clock_states": 22,
+      "match_demo_time_history": 137,
+      "match_demo_times": 28,
+      "match_event_discipline_outbox": 41,
+      "match_event_history": 93,
+      "match_events": 75,
+      "match_fixture_generations": 9,
+      "match_forfeit_decisions": 1,
+      "match_group_lot_draws": 0,
+      "match_knockout_qualifications": 4,
+      "match_operation_rule_bindings": 48,
+      "match_pause_requests": 0,
+      "match_player_field_checks": 81,
+      "match_preparation_issues": 1,
+      "match_realtime_events": 1298,
+      "match_replay_attempts": 0,
+      "match_report_operations": 35,
+      "match_report_reviews": 19,
+      "match_reports": 19,
+      "match_result_correction_requests": 0,
+      "match_results": 20,
+      "match_shootout_history": 7,
+      "match_shootouts": 1,
+      "match_squad_history": 297,
+      "match_squad_late_submission_requests": 4,
+      "match_squads": 55,
+      "match_team_field_confirmations": 0,
+      "matches": 63,
+      "sfl_schema_migrations": 35,
+      "standings": 18
+    },
+    "scheduling": {
+      "match_schedule_resource_presets": 0,
+      "match_schedule_test_snapshots": 0,
+      "referee_assignment_email_attempts": 54,
+      "referee_assignment_messages": 54,
+      "referee_profiles": 10,
+      "referee_team_access_emails": 12,
+      "schedule_change_history": 63,
+      "schedule_referee_assignment_history": 40,
+      "schedule_referee_assignments": 54,
+      "schedule_referee_draft_slots": 68,
+      "schedule_referee_drafts": 54,
+      "schedule_referee_publications": 40,
+      "schedules": 63,
+      "scheduling_realtime_outbox": 491,
+      "sfl_schema_migrations": 14,
+      "tournament_referee_configurations": 6,
+      "tournament_referee_team": 11,
+      "tournament_schedule_resources": 6,
+      "venue_availability": 0,
+      "venues": 8
+    },
+    "discipline": {
+      "cards": 17,
+      "complaint_appeals": 0,
+      "complaint_review_history": 0,
+      "complaints": 0,
+      "disciplinary_decisions": 0,
+      "discipline_projection_history": 21,
+      "sfl_schema_migrations": 7,
+      "suspensions": 10,
+      "tournament_operation_completion_fences": 1
+    },
+    "tournament": {
+      "draws": 0,
+      "groups": 0,
+      "registration_periods": 13,
+      "regulation_operation_rules": 9,
+      "regulation_versions": 11,
+      "regulations": 13,
+      "seasons": 0,
+      "sfl_schema_migrations": 28,
+      "tournament_allowed_institutions": 12,
+      "tournament_demo_time_history": 4,
+      "tournament_demo_times": 4,
+      "tournament_draw_assignments": 36,
+      "tournament_draw_groups": 9,
+      "tournament_draw_test_configs": 0,
+      "tournament_draw_test_snapshots": 0,
+      "tournament_draw_versions": 6,
+      "tournament_institution_limits": 8,
+      "tournament_live_draw_events": 9,
+      "tournament_live_draw_picks": 6,
+      "tournament_live_draw_sessions": 1,
+      "tournament_organizer_history": 13,
+      "tournament_organizers": 13,
+      "tournament_player_participation_claims": 919,
+      "tournament_player_participation_reservations": 720,
+      "tournament_ranking_criteria": 59,
+      "tournament_registration_control_audit": 0,
+      "tournament_registration_reservations": 51,
+      "tournament_roster_lock_snapshots": 7,
+      "tournament_roster_withdrawal_adjustments": 0,
+      "tournament_rules": 13,
+      "tournament_workflow_state": 10,
+      "tournaments": 13
+    },
+    "notification": {
+      "delivery_logs": 4042,
+      "email_delivery_logs": 144,
+      "notifications": 4042,
+      "referee_access_email_deliveries": 12,
+      "referee_assignment_email_deliveries": 54,
+      "sfl_schema_migrations": 8
+    }
+  },
+  "managers": [
+    {
+      "id": "1d54aac5-63dd-593c-8d08-9ab1d2c83a5a",
+      "email": "btc01@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "6ee4000f-021d-560f-a60c-8295be0f3238",
+      "email": "btc02@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "9da5901e-53d5-5cb5-ac31-74ee1ae70c1c",
+      "email": "btc03@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "3328cbe9-5993-5930-bde5-c61639a3621f",
+      "email": "btc04@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "35bc178a-ab98-5759-ab04-60bcfd514725",
+      "email": "btc05@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "8952f8d2-fc38-552f-97b2-88d2bbfd08ef",
+      "email": "btc06@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+      "email": "btc07@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "b26f83bd-0d46-56f8-a092-a043d27e2525",
+      "email": "btc08@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "ac620d82-360c-53e6-864f-442d08ef7ca3",
+      "email": "btc09@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "12e2c9fc-b5c3-5cb5-a255-d342724fa186",
+      "email": "btc10@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "d9dfbb3a-e9f8-5d12-a6fd-c716923e0435",
+      "email": "btc11@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "70bcfeb9-64a4-5b70-b60c-503988085827",
+      "email": "btc12@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "6de6d423-3cc6-5ac9-89be-10a1b22d5468",
+      "email": "btc13@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "f532d316-cd95-5052-9b37-869a9308b650",
+      "email": "btc14@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "7eb7a217-1d24-522d-a692-f7fbf08fced7",
+      "email": "btc15@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    },
+    {
+      "id": "1e4d7af4-775e-59a9-a024-9c836556d577",
+      "email": "btc16@sanco.test",
+      "roles": [
+        "BTC"
+      ]
+    }
+  ],
+  "tournaments": [
+    {
+      "id": "ed9c9f40-0c38-43df-8f0e-7ff664595113",
+      "name": "Cúp Giao hữu Sinh viên Thành phố – Sân 11",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "9da5901e-53d5-5cb5-ac31-74ee1ae70c1c"
+    },
+    {
+      "id": "836edd0c-35c9-4733-a3ba-312439a6c028",
+      "name": "Cúp Giao lưu Sinh viên – Futsal Thành phố",
+      "status": "IN_PROGRESS",
+      "created_by": "d9dfbb3a-e9f8-5d12-a6fd-c716923e0435"
+    },
+    {
+      "id": "c52e31d8-9641-41af-92f1-5e8e895c40e1",
+      "name": "Cúp Hành trình Sân Cỏ – Giải kiểm chứng xuyên suốt",
+      "status": "COMPLETED",
+      "created_by": "8952f8d2-fc38-552f-97b2-88d2bbfd08ef"
+    },
+    {
+      "id": "20ae113e-fa47-4fdd-993c-e32941294131",
+      "name": "Cúp Hành trình Sân Cỏ – Giải kiểm chứng xuyên suốt (fixture cũ - đã khóa roster)",
+      "status": "ROSTER_LOCKED",
+      "created_by": "8952f8d2-fc38-552f-97b2-88d2bbfd08ef"
+    },
+    {
+      "id": "c12be26a-2801-4850-ab5a-9978c3d3e869",
+      "name": "Cúp Tân Sinh viên Thành phố – Mở đăng ký mới",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "ac620d82-360c-53e6-864f-442d08ef7ca3"
+    },
+    {
+      "id": "4d415ba3-f93a-4e05-be46-8333d6dac043",
+      "name": "Giải bóng đá 5 người Khối trường Thành phố – Cúp Kết nối",
+      "status": "IN_PROGRESS",
+      "created_by": "35bc178a-ab98-5759-ab04-60bcfd514725"
+    },
+    {
+      "id": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+      "name": "Giải bóng đá 7 người IUH – Cúp Sinh viên mùa Đông",
+      "status": "IN_PROGRESS",
+      "created_by": "1d54aac5-63dd-593c-8d08-9ab1d2c83a5a"
+    },
+    {
+      "id": "43ba9c9d-ae82-420f-a448-8f04abc0d9ce",
+      "name": "Giải kiểm thử loại trực tiếp - 8 đội - tranh hạng ba",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "35bc178a-ab98-5759-ab04-60bcfd514725"
+    },
+    {
+      "id": "abad4cbf-21ff-4247-b565-cdfced64672b",
+      "name": "Giải kiểm thử vòng tròn 2 lượt - 8 đội",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "35bc178a-ab98-5759-ab04-60bcfd514725"
+    },
+    {
+      "id": "964289df-2710-56f6-ad72-937aef0a4d1c",
+      "name": "HCMC Inter-School Cup 2026 — Bộ dữ liệu duyệt đội & lập lịch",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "09a8c534-abc8-55cb-aab9-336d13aaaed1"
+    },
+    {
+      "id": "c55c2048-4920-4d98-999c-f4735694f1bd",
+      "name": "HUTECH Campus League – Sân 7",
+      "status": "IN_PROGRESS",
+      "created_by": "3328cbe9-5993-5930-bde5-c61639a3621f"
+    },
+    {
+      "id": "146f17f0-e4ba-542f-b5e2-f86c1fae6f87",
+      "name": "IUH Student Cup 2026 — Bộ dữ liệu duyệt đội & chia bảng",
+      "status": "OPEN_REGISTRATION",
+      "created_by": "09a8c534-abc8-55cb-aab9-336d13aaaed1"
+    },
+    {
+      "id": "dba8817f-49e9-4208-857a-c225e5e49345",
+      "name": "UEH Cúp Đoàn kết – Sân 11",
+      "status": "IN_PROGRESS",
+      "created_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373"
+    }
+  ],
+  "cases": [
+    {
+      "id": "80f3f3b4-8fb4-4961-b81b-70ccde19cd4d",
+      "match_id": "46a0b576-4159-4be0-96a8-c7612e2b5606",
+      "kind": "OTHER",
+      "description": "Kiểm thử hoàn thiện: hồ sơ sự cố để xác minh tải lại và đóng hồ sơ, không thay đổi kết quả trận.",
+      "evidence": null,
+      "reported_by": "3328cbe9-5993-5930-bde5-c61639a3621f",
+      "version": 2,
+      "resolved_at": "2026-11-29T17:09:47.742Z",
+      "created_at": "2026-11-29T16:39:12.445Z",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd"
+    },
+    {
+      "id": "666d11d5-289a-4ac6-86af-2d42a7bfe5f7",
+      "match_id": "46a0b576-4159-4be0-96a8-c7612e2b5606",
+      "kind": "OTHER",
+      "description": "Retest UI sau sửa: hồ sơ xuất hiện ngay sau lưu, không thay đổi kết quả trận.",
+      "evidence": null,
+      "reported_by": "3328cbe9-5993-5930-bde5-c61639a3621f",
+      "version": 2,
+      "resolved_at": "2026-11-29T17:39:56.397Z",
+      "created_at": "2026-11-29T17:34:08.410Z",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd"
+    },
+    {
+      "id": "8042f6f9-3d3d-4d8e-b79c-ab038ca98c90",
+      "match_id": "fed26710-96e0-44d9-984a-9593a19bea8d",
+      "kind": "LINEUP_NOT_SUBMITTED",
+      "description": "Đội chưa nộp danh sách thi đấu hợp lệ khi đến giờ chính thức 02:55:00 7/12/2026. Ghi chú trọng tài: cho đi",
+      "evidence": "{\"rule\":\"LINEUP_NOT_SUBMITTED\",\"teamId\":\"e34c93dd-e43f-4355-b290-6c2d43f2dbca\",\"kickoff\":\"2026-12-07T02:55:00.000Z\",\"firstSubmissionDeadline\":\"2026-12-07T02:50:00.000Z\",\"reportedAt\":\"2026-12-07T07:40:56.158Z\",\"request\":null,\"squadRevision\":0,\"bothTeamsUnsubmitted\":false}",
+      "reported_by": "d976fa87-9a2b-4735-bf00-b3a5c615b391",
+      "version": 1,
+      "resolved_at": null,
+      "created_at": "2026-12-01T09:51:42.175Z",
+      "tournament_id": "a0657589-7cb1-4851-80b0-a77dc47fa560"
+    },
+    {
+      "id": "c98d5235-81eb-4874-b104-24539659b20e",
+      "match_id": "4c7905c8-b2fa-4b95-a8b2-b8808ebbb8b6",
+      "kind": "INSUFFICIENT_PLAYERS",
+      "description": "QĐ11: tại hạn 2026-12-03T04:06:00.000Z, đội có 3/4 cầu thủ xuất phát được kiểm tra có mặt hợp lệ; thiếu 1. Trọng tài chuyển BTC quyết định theo điều lệ.",
+      "evidence": "{\"rule\":\"QD11\",\"preparationIssueId\":\"f85a3506-a759-460d-817f-56e20d6570b1\",\"snapshot\":{\"rule\":\"QD11\",\"kickoff\":\"2026-12-03T03:51:00.000Z\",\"deadline\":\"2026-12-03T04:06:00.000Z\",\"reportedAt\":\"2026-12-03T04:06:02.090Z\",\"teamId\":\"0a9644f4-e7c8-4f2f-b8d5-a5a793bba99e\",\"registered\":18,\"starting\":7,\"present\":3,\"minimum\":4,\"absentPlayerIds\":[\"26fb9236-0c0f-4adc-ae23-cf674fed18b4\",\"43bb929d-d1a7-41f5-a157-e2ee83d87c25\",\"5611cf2d-199a-47d5-9b1c-e0a2a076ec16\",\"58a6f0f5-159d-43b6-981b-f66190fc58c9\"],\"players\":[{\"playerId\":\"1d74ffcd-5080-4282-8beb-ba66c45b4cdd\",\"jerseyNumber\":88,\"fullName\":\"Huỳnh Bảo An\",\"status\":\"PRESENT_VALID\",\"reason\":null,\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:40.216Z\"},{\"playerId\":\"21bb9b62-ffee-4157-8553-2a9df6fabf27\",\"jerseyNumber\":2,\"fullName\":\"Lê Bảo An\",\"status\":\"PRESENT_VALID\",\"reason\":null,\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:44.925Z\"},{\"playerId\":\"26fb9236-0c0f-4adc-ae23-cf674fed18b4\",\"jerseyNumber\":10,\"fullName\":\"Bùi Bảo An\",\"status\":\"ABSENT\",\"reason\":\"Chưa có mặt tại sân\",\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:48.658Z\"},{\"playerId\":\"43bb929d-d1a7-41f5-a157-e2ee83d87c25\",\"jerseyNumber\":9,\"fullName\":\"Đặng Bảo An\",\"status\":\"ABSENT\",\"reason\":\"Chưa có mặt tại sân\",\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:52.344Z\"},{\"playerId\":\"5611cf2d-199a-47d5-9b1c-e0a2a076ec16\",\"jerseyNumber\":7,\"fullName\":\"Vũ Bảo An\",\"status\":\"ABSENT\",\"reason\":\"Chưa có mặt tại sân\",\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:54.901Z\"},{\"playerId\":\"58a6f0f5-159d-43b6-981b-f66190fc58c9\",\"jerseyNumber\":13,\"fullName\":\"Ngô Bảo An\",\"status\":\"ABSENT\",\"reason\":\"Chưa có mặt tại sân\",\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:36:57.365Z\"},{\"playerId\":\"cfd8b1f5-7818-422e-91d3-5dfd36b21a4c\",\"jerseyNumber\":1,\"fullName\":\"Trần Bảo An\",\"status\":\"PRESENT_VALID\",\"reason\":null,\"checkedBy\":\"025f0d51-8b85-58b4-8501-6080fbf93039\",\"checkedAt\":\"2026-12-02T05:37:00.396Z\"}],\"squadRevision\":5}}",
+      "reported_by": "025f0d51-8b85-58b4-8501-6080fbf93039",
+      "version": 2,
+      "resolved_at": "2026-12-02T06:15:28.494Z",
+      "created_at": "2026-12-02T05:44:29.474Z",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd"
+    },
+    {
+      "id": "15015c53-6de1-42b8-8257-facb9494e1b1",
+      "match_id": "f5f1859b-b4d8-49c4-9fcc-03564e071dd8",
+      "kind": "LINEUP_NOT_SUBMITTED",
+      "description": "Đội chưa nộp danh sách thi đấu hợp lệ khi đến giờ chính thức 03:52:00 4/12/2026. Ghi chú trọng tài: Kiểm thử lại sau sửa 42P18: đội đã nhận quyền bổ sung nhưng không nộp trước kickoff; chuyển BTC theo đúng điều lệ.",
+      "evidence": "{\"rule\":\"LINEUP_NOT_SUBMITTED\",\"teamId\":\"060c122f-fb9f-40f2-a3d2-d74209bd2448\",\"kickoff\":\"2026-12-04T03:52:00.000Z\",\"firstSubmissionDeadline\":\"2026-12-04T03:47:00.000Z\",\"reportedAt\":\"2026-12-04T04:55:12.240Z\",\"request\":{\"id\":\"0fffd85e-331b-441d-b316-364a6dfd5bd7\",\"status\":\"EXPIRED\",\"requestedAt\":\"2026-12-02T06:29:11.166Z\",\"deadlineAt\":\"2026-12-04T03:52:00.000Z\",\"reason\":\"Kiểm thử E2E: yêu cầu nộp danh sách trong thời gian chuẩn bị theo quyền hiện có.\"},\"squadRevision\":0,\"bothTeamsUnsubmitted\":false}",
+      "reported_by": "ea1426a3-50a3-5cc7-9d72-08b6b6a68bc2",
+      "version": 1,
+      "resolved_at": null,
+      "created_at": "2026-12-02T08:09:52.530Z",
+      "tournament_id": "836edd0c-35c9-4733-a3ba-312439a6c028"
+    },
+    {
+      "id": "fd175af9-60b5-413b-aef2-6f4c7a2c7ddf",
+      "match_id": "98dcf0a7-95ef-477b-9bee-993f86eeaab6",
+      "kind": "LINEUP_NOT_SUBMITTED",
+      "description": "Đội chưa nộp danh sách thi đấu hợp lệ khi đến giờ chính thức 03:52:00 30/11/2026. Cả hai đội đều chưa nộp; cần BTC xử lý theo điều lệ, không suy diễn đội thua. Ghi chú trọng tài: Kiểm thử E2E: cả hai đội chưa nộp danh sách, ghi nhận theo điều lệ; không tự chọn đội thua.",
+      "evidence": "{\"rule\":\"LINEUP_NOT_SUBMITTED\",\"teamId\":\"6b521aed-abff-474b-b458-bd51f186374f\",\"kickoff\":\"2026-11-30T03:52:00.000Z\",\"firstSubmissionDeadline\":\"2026-11-30T03:47:00.000Z\",\"reportedAt\":\"2026-12-02T08:10:04.282Z\",\"request\":null,\"squadRevision\":0,\"bothTeamsUnsubmitted\":true}",
+      "reported_by": "8e66c694-b13e-5d07-b938-ecee2306bd71",
+      "version": 1,
+      "resolved_at": null,
+      "created_at": "2026-12-02T08:10:04.275Z",
+      "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345"
+    }
+  ],
+  "complaints": [],
+  "appeals": [],
+  "decisions": [],
+  "suspensions": [
+    {
+      "id": "48efd065-cc52-451c-9355-7d05619db6ad",
+      "player_id": "41a6bf9b-3626-45bf-a63c-99de8ff18f4e",
+      "tournament_id": "c52e31d8-9641-41af-92f1-5e8e895c40e1",
+      "team_id": "0ec6e34d-b6e1-4bcf-8338-514d32b8389b",
+      "type": "RED_CARD",
+      "start_date": "2027-02-05T01:15:11.104Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "1df78d31-b193-4fc4-bbe2-fb44a2784dcd",
+      "issued_by": "16cf3a22-6126-5fa9-860e-58796da8c128",
+      "issued_at": "2026-11-29T09:15:24.673Z",
+      "is_active": false,
+      "source_card_id": "a8098463-b1d6-486e-8caf-4a026f47b0df",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "b83d8f8f-e69d-42d4-ba72-0adba16713cf"
+      ],
+      "scope_stage": null,
+      "status_reason": "COMPLETED",
+      "served_match_ids": [
+        "becc8bcd-cbcb-47cf-8cdb-c4719d739ad4"
+      ],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "0ec0a729-3851-499a-a144-0a35695028e9",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:b83d8f8f-e69d-42d4-ba72-0adba16713cf",
+      "manually_lifted": false
+    },
+    {
+      "id": "0b952072-54a1-4d2c-a79b-f17661e010ec",
+      "player_id": "03e80448-fbd1-42e4-b8d4-e7472b7ae8b3",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd",
+      "team_id": "5070dc4d-f912-4616-a03a-ed932eeef08c",
+      "type": "RED_CARD",
+      "start_date": "2026-11-29T08:41:44.415Z",
+      "end_date": null,
+      "reason": "Hai thẻ vàng trong một trận",
+      "match_id": "46a0b576-4159-4be0-96a8-c7612e2b5606",
+      "issued_by": "025f0d51-8b85-58b4-8501-6080fbf93039",
+      "issued_at": "2026-11-29T15:46:14.801Z",
+      "is_active": false,
+      "source_card_id": "5dc5204e-000b-4dda-8794-e00097baa739",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "c51af6a3-71ee-4073-8ea5-3a6df13ce90b",
+        "f50e70f8-7476-4449-b347-8a8fde0411f1"
+      ],
+      "scope_stage": null,
+      "status_reason": "SOURCE_VOID_OR_REPLACED",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "10f03992-be29-454e-a38e-a9aba8ae41fd",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "SECOND_YELLOW_CARD:f50e70f8-7476-4449-b347-8a8fde0411f1",
+      "manually_lifted": false
+    },
+    {
+      "id": "d77d5e9a-4c72-40a3-b76d-7e1db0e431e9",
+      "player_id": "5611cf2d-199a-47d5-9b1c-e0a2a076ec16",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd",
+      "team_id": "0a9644f4-e7c8-4f2f-b8d5-a5a793bba99e",
+      "type": "RED_CARD",
+      "start_date": "2026-11-29T08:41:44.415Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "46a0b576-4159-4be0-96a8-c7612e2b5606",
+      "issued_by": "025f0d51-8b85-58b4-8501-6080fbf93039",
+      "issued_at": "2026-11-29T15:46:24.796Z",
+      "is_active": false,
+      "source_card_id": "1e546eb4-c827-4398-b7b1-449930aec046",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "70e97ee8-af8e-4236-b917-de3a6f825aaa"
+      ],
+      "scope_stage": null,
+      "status_reason": "SOURCE_VOID_OR_REPLACED",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "10f03992-be29-454e-a38e-a9aba8ae41fd",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:70e97ee8-af8e-4236-b917-de3a6f825aaa",
+      "manually_lifted": false
+    },
+    {
+      "id": "8cc620cc-cc9a-4801-a18f-cd9669a78ef5",
+      "player_id": "21a79b22-9761-436c-aeaa-f36d5aa9e255",
+      "tournament_id": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+      "team_id": "6d22c86e-80f8-4897-b277-109d0d511933",
+      "type": "RED_CARD",
+      "start_date": "2026-12-06T01:12:18.611Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "048260a7-a6ef-4342-9618-401d462241f1",
+      "issued_by": "d976fa87-9a2b-4735-bf00-b3a5c615b391",
+      "issued_at": "2026-11-29T16:11:15.568Z",
+      "is_active": true,
+      "source_card_id": "9ac276fb-4113-4788-b262-6a6b8e7a2bd2",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "00be9dc5-6dda-4f1b-b021-62eb091c5f58"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "a258a5fe-cca1-4d28-9f98-11d0cc5954f4",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:00be9dc5-6dda-4f1b-b021-62eb091c5f58",
+      "manually_lifted": false
+    },
+    {
+      "id": "6f5ccf07-7f2f-4a2e-ac91-c8488a35d0f7",
+      "player_id": "0cece2f5-3301-4f78-91fc-7273817c1bb6",
+      "tournament_id": "836edd0c-35c9-4733-a3ba-312439a6c028",
+      "team_id": "5b4ea414-0482-4436-8301-135b2c30048c",
+      "type": "RED_CARD",
+      "start_date": "2026-11-30T03:54:10.319Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+      "issued_by": "ea1426a3-50a3-5cc7-9d72-08b6b6a68bc2",
+      "issued_at": "2026-11-29T17:20:34.498Z",
+      "is_active": true,
+      "source_card_id": "8761d4e2-edf3-4275-92f7-8bb06c34f6ad",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "89c53a43-bbbd-459a-9640-fe8411de4e20"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "9dbb2b8e-5269-4d71-a566-beda4e98cd21",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:89c53a43-bbbd-459a-9640-fe8411de4e20",
+      "manually_lifted": false
+    },
+    {
+      "id": "94d5abf5-2dcf-4b8f-ba1f-4d6e1e18e41f",
+      "player_id": "2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4",
+      "tournament_id": "836edd0c-35c9-4733-a3ba-312439a6c028",
+      "team_id": "fab9b3ce-20e8-4728-bc0a-c748a013a069",
+      "type": "RED_CARD",
+      "start_date": "2026-11-30T03:54:10.319Z",
+      "end_date": null,
+      "reason": "Hai thẻ vàng trong một trận",
+      "match_id": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+      "issued_by": "ea1426a3-50a3-5cc7-9d72-08b6b6a68bc2",
+      "issued_at": "2026-11-29T17:27:14.516Z",
+      "is_active": true,
+      "source_card_id": "ae3b9a75-c314-49cf-8167-7eb4dee9f424",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "32f9b1be-20f8-418b-b980-01e62548673a",
+        "7d403809-fd35-4c04-80da-351c8d8b9a86"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "9dbb2b8e-5269-4d71-a566-beda4e98cd21",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "SECOND_YELLOW_CARD:7d403809-fd35-4c04-80da-351c8d8b9a86",
+      "manually_lifted": false
+    },
+    {
+      "id": "bc1c9bfd-ad39-41d9-84be-6ab6699eb936",
+      "player_id": "03e80448-fbd1-42e4-b8d4-e7472b7ae8b3",
+      "tournament_id": "c55c2048-4920-4d98-999c-f4735694f1bd",
+      "team_id": "5070dc4d-f912-4616-a03a-ed932eeef08c",
+      "type": "RED_CARD",
+      "start_date": "2026-11-29T08:41:44.415Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "46a0b576-4159-4be0-96a8-c7612e2b5606",
+      "issued_by": "025f0d51-8b85-58b4-8501-6080fbf93039",
+      "issued_at": "2026-11-29T17:48:55.103Z",
+      "is_active": true,
+      "source_card_id": "0eddb10d-da27-4add-a928-69dc318c8ea7",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "bf490c82-2530-4f2f-8b12-2c798eedb86e"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "10f03992-be29-454e-a38e-a9aba8ae41fd",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:bf490c82-2530-4f2f-8b12-2c798eedb86e",
+      "manually_lifted": false
+    },
+    {
+      "id": "173b0a0e-5c48-444f-abf4-155aaa8b05e6",
+      "player_id": "07cf77bd-5f4d-4596-8cc5-1616ba67d416",
+      "tournament_id": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+      "team_id": "690a7913-6427-4169-9ba0-e414a9695d12",
+      "type": "RED_CARD",
+      "start_date": "2026-12-06T04:38:05.021Z",
+      "end_date": null,
+      "reason": "Thẻ đỏ trực tiếp",
+      "match_id": "97bcc0f8-4746-49a9-bd73-7c287adb41fe",
+      "issued_by": "d976fa87-9a2b-4735-bf00-b3a5c615b391",
+      "issued_at": "2026-12-01T02:17:03.480Z",
+      "is_active": true,
+      "source_card_id": "1beaf380-93d7-42ee-9568-cb3d4129318e",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "d7cf8354-0d43-444b-a3ab-2b84113edb92"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "a258a5fe-cca1-4d28-9f98-11d0cc5954f4",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "RED_CARD:d7cf8354-0d43-444b-a3ab-2b84113edb92",
+      "manually_lifted": false
+    },
+    {
+      "id": "710ce7d4-4ab0-45f5-a603-66ecfe7be31e",
+      "player_id": "1fc373e6-3618-414f-8164-b167bdc7f0e3",
+      "tournament_id": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+      "team_id": "21a382c3-4b81-4bfd-bd18-884635945033",
+      "type": "RED_CARD",
+      "start_date": "2026-12-06T04:38:05.021Z",
+      "end_date": null,
+      "reason": "Hai thẻ vàng trong một trận",
+      "match_id": "97bcc0f8-4746-49a9-bd73-7c287adb41fe",
+      "issued_by": "d976fa87-9a2b-4735-bf00-b3a5c615b391",
+      "issued_at": "2026-12-01T02:19:48.498Z",
+      "is_active": true,
+      "source_card_id": "c0c2e285-262a-42d1-9a78-fbeaad020fe5",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "88b6cd8d-2063-434c-9f67-3d721bdfa74c",
+        "45e577e1-34e9-4e15-beaf-1639c12537e1"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "a258a5fe-cca1-4d28-9f98-11d0cc5954f4",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "SECOND_YELLOW_CARD:45e577e1-34e9-4e15-beaf-1639c12537e1",
+      "manually_lifted": false
+    },
+    {
+      "id": "1828bc6d-8ae2-40de-8153-5ffb5d8a52da",
+      "player_id": "1a3b53f8-331e-4aca-b1d5-a06f5d0fd18f",
+      "tournament_id": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+      "team_id": "690a7913-6427-4169-9ba0-e414a9695d12",
+      "type": "RED_CARD",
+      "start_date": "2026-12-06T04:38:05.021Z",
+      "end_date": null,
+      "reason": "Hai thẻ vàng trong một trận",
+      "match_id": "97bcc0f8-4746-49a9-bd73-7c287adb41fe",
+      "issued_by": "d976fa87-9a2b-4735-bf00-b3a5c615b391",
+      "issued_at": "2026-12-01T02:26:33.470Z",
+      "is_active": true,
+      "source_card_id": "a441a830-4a2b-4ced-827b-d3d3bbdd68aa",
+      "matches_suspended": 1,
+      "source_event_ids": [
+        "13b08ae0-3604-43de-886a-d88076818959",
+        "bf162bb1-44d2-48f2-b772-c244d481083c"
+      ],
+      "scope_stage": null,
+      "status_reason": "MATCHES_REMAINING",
+      "served_match_ids": [],
+      "rule_snapshot": {
+        "reset": "CARRY_ALL",
+        "scope": "TOURNAMENT",
+        "starts": "NEXT_TEAM_MATCH",
+        "yellowBan": 1,
+        "baseVersion": 1,
+        "directRedBan": 1,
+        "supplementId": "a258a5fe-cca1-4d28-9f98-11d0cc5954f4",
+        "secondYellowBan": 1,
+        "yellowThreshold": 2,
+        "shootoutDiscipline": "CARRY_CARDS",
+        "concurrentSanctions": "SEQUENTIAL",
+        "secondYellowAccumulation": "COUNT_FIRST",
+        "directRedYellowAccumulation": "COUNT_FIRST"
+      },
+      "projection_key": "SECOND_YELLOW_CARD:bf162bb1-44d2-48f2-b772-c244d481083c",
+      "manually_lifted": false
+    }
+  ]
+}

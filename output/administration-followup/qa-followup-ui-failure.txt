@@ -1,0 +1,157 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PĐ
+Phan Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+56
+PĐ
+Phan Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+UEH Cúp Đoàn kết – Sân 11
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+4
+Đội đăng ký
+4
+Tối đa đội
+4
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 3 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 1 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+UEH Cúp Đoàn kết – Sân 11
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+3
+Tổng số trận
+2
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+1
+Kết quả chính thức
+4
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+4
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+53
+Kỷ luật và thống kê hồ sơ · 2 cầu thủ có án đang hiệu lực
+Loại hồ sơ
+Tất cả loại hồ sơ
+Báo cáo sự cố / vi phạm
+Vấn đề kiểm tra trước trận
+Yêu cầu tạm dừng
+Biên bản cần BTC kiểm tra
+Khiếu nại
+Kháng nghị
+Đính chính
+Quyết định kỷ luật
+Điều chỉnh án treo giò
+Xung đột kết quả / nhánh đấu
+Quyết định xử thua
+Trạng thái
+Tất cả trạng thái
+Đã bổ sung
+Từ chối
+Đã ghi nhận
+Chấp thuận
+Đã gỡ theo quyết định
+Đang xem xét
+Cần bổ sung
+Đội bóng
+Tất cả đội
+UEH Tình nguyện
+UEH Ngoại ngữ
+UEH Kinh tế
+UEH Công nghệ thông tin
+Bộ lọc bổ sung · Trận, giai đoạn, vòng và thời gian
+1/53 bản ghi xử lý
+Đặt lại bộ lọc
+Xuất CSV (Excel)
+In / lưu PDF
+MÃ / LOẠI HỒ SƠ	TRẬN / ĐỐI TƯỢNG	NGƯỜI XỬ LÝ / GỬI	THỜI GIAN	NỘI DUNG	TRẠNG THÁI	
+
+Đính chính
+73efb5bf-ff5b-4012-b7f9-511da024e8a9
+	UEH Tình nguyện – UEH Ngoại ngữ
+Bán kết
+	dcb63c5c	01:15:25 3/12/2026	
+API QA: documented match-shirt correction reviewed by current final authority
+	Chấp thuận	Xem lịch sử
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

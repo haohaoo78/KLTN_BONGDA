@@ -1,0 +1,210 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+BĐ
+Bùi Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+BĐ
+Bùi Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+Cúp Giao lưu Sinh viên – Futsal Thành phố
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+6
+Đội đăng ký
+6
+Tối đa đội
+6
+Tối thiểu đội
+Vòng bảng · loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+4 chuẩn bị · 2 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 9 đã công bố · 0 cần kiểm tra · 4 đủ điều kiện chuẩn bị · 2 đang thi đấu · 0 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+Cúp Giao lưu Sinh viên – Futsal Thành phố
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+9
+Tổng số trận
+7
+Chưa diễn ra
+2
+Đang thi đấu
+0
+Kết thúc trên sân
+0
+Kết quả chính thức
+1
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+1
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+Kỷ luật và thống kê hồ sơ · 2 cầu thủ có án đang hiệu lực
+Báo cáo sự cố / vi phạm
+1
+Quyết định kỷ luật
+0
+Thẻ vàng
+2
+Thẻ đỏ / vàng thứ hai
+2
+Án đã chấp hành
+0
+Khiếu nại
+0
+Kháng nghị
+0
+Đính chính
+0
+Hồ sơ đang chờ
+1
+Bản ghi đã xử lý
+0
+
+Thẻ vàng thứ hai được ghi vào thống kê vàng và truất quyền. Án tự động lấy từ điều lệ; án bổ sung phải có hồ sơ làm căn cứ.
+
+CẦU THỦ / ĐỘI	NGUỒN ÁN	CĂN CỨ / TRẬN PHÁT SINH	THỜI HẠN / SỐ TRẬN	TRẠNG THÁI	
+Võ Minh Bình
+UEF Điện - Điện tử
+	Tự động theo điều lệ	Hai thẻ vàng trong một trận
+81a95a3c
+	0/1 trận đã chấp hành · còn 1	Còn trận phải chấp hành	Gỡ theo quyết định
+Chi tiết án
+
+Hoàng Gia Châu
+TDC Điện - Điện tử
+	Tự động theo điều lệ	Thẻ đỏ trực tiếp
+81a95a3c
+	0/1 trận đã chấp hành · còn 1	Còn trận phải chấp hành	Gỡ theo quyết định
+Chi tiết án
+Ban hành biện pháp từ hồ sơ đã chấp thuận
+
+Đồng bộ hồ sơ: 0 yêu cầu đang chờ. Lỗi giao nhận được giữ lại để thử lại.
+
+Loại hồ sơ
+Tất cả loại hồ sơ
+Báo cáo sự cố / vi phạm
+Vấn đề kiểm tra trước trận
+Yêu cầu tạm dừng
+Biên bản cần BTC kiểm tra
+Khiếu nại
+Kháng nghị
+Đính chính
+Quyết định kỷ luật
+Điều chỉnh án treo giò
+Xung đột kết quả / nhánh đấu
+Quyết định xử thua
+Trạng thái
+Tất cả trạng thái
+Đội bóng
+Tất cả đội
+HITC Điện - Điện tử
+HCMCT Điện - Điện tử
+TDC Điện - Điện tử
+UEF Điện - Điện tử
+HUTECH Xây dựng
+Cao Thắng Điện - Điện tử
+Trận đấu
+Tất cả trận
+HITC Điện - Điện tử – HCMCT Điện - Điện tử
+TDC Điện - Điện tử – UEF Điện - Điện tử
+HUTECH Xây dựng – TDC Điện - Điện tử
+Cao Thắng Điện - Điện tử – HITC Điện - Điện tử
+UEF Điện - Điện tử – HUTECH Xây dựng
+HCMCT Điện - Điện tử – Cao Thắng Điện - Điện tử
+Nhất Bảng A – Nhì Bảng B
+Nhất Bảng B – Nhì Bảng A
+Thắng Bán kết 1 – Thắng Bán kết 2
+Giai đoạn
+Tất cả giai đoạn
+Vòng bảng / vòng tròn
+Loại trực tiếp
+Vòng đấu
+Tất cả vòng
+Bảng B · Vòng 1
+Bảng A · Vòng 1
+Bảng A · Vòng 2
+Bảng B · Vòng 2
+Bảng A · Vòng 3
+Bảng B · Vòng 3
+Bán kết
+Chung kết
+Từ ngày
+Đến ngày
+Nội dung / đối tượng
+0/0 bản ghi xử lý
+Đặt lại bộ lọc
+
+Không có lịch sử phù hợp bộ lọc.
+
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

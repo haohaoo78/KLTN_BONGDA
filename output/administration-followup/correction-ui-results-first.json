@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-02T19:05:06.107Z",
+  "results": [
+    {
+      "id": "UI-COR-HARNESS",
+      "status": "FAIL",
+      "error": "Timed out: document.querySelector('.modal-card input')"
+    }
+  ]
+}

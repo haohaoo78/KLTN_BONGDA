@@ -1,0 +1,106 @@
+/* Match preparation modal only. Other preparation/referee surfaces keep their layout. */
+.modal-card.squad-modal{width:min(1240px,94vw);max-width:94vw;height:min(860px,90dvh);max-height:90dvh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:12px}
+.squad-modal .modal-header{flex:0 0 auto;padding:16px 22px;border-bottom:1px solid #e4e6e9;background:#fff}
+.squad-modal .modal-header .eyebrow{display:none}
+.squad-modal .modal-header h2{font-size:21px;line-height:1.3;margin:0}
+.squad-modal .modal-content{display:flex;flex:1;min-height:0;overflow:hidden;padding:0}
+.squad-modal .match-squad-editor{display:flex;flex:1;flex-direction:column;gap:0;min-height:0;min-width:0;width:100%;color:#242424;font-size:13px}
+.match-squad-editor .squad-editor-body{flex:1;min-height:0;overflow-y:auto;padding:14px 22px 18px;display:flex;flex-direction:column;gap:12px;scrollbar-gutter:stable}
+.match-squad-editor .squad-match-header{text-align:left;display:grid;gap:7px}
+.match-squad-editor .squad-match-context,.match-squad-editor .squad-match-overview{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.match-squad-editor .squad-match-context p{margin:0;color:#757575;font-size:12px}
+.match-squad-editor .squad-state{max-width:42%;color:#626970;font-size:12px;text-align:right}
+.match-squad-editor .squad-state.needs-update{color:#ad6308}
+.match-squad-editor .squad-match-teams{display:flex;align-items:center;gap:20px;min-width:0}
+.match-squad-editor .squad-match-teams>span{display:flex;align-items:center;gap:9px;min-width:0}
+.match-squad-editor .squad-match-teams strong{font-size:18px;line-height:1.3}
+.match-squad-editor .squad-match-teams img,.match-squad-editor .squad-match-teams i{width:30px;height:30px;flex:0 0 30px;object-fit:contain}
+.match-squad-editor .squad-match-teams i{display:grid;place-items:center;border:1px solid #e4e6e9;border-radius:50%;background:#f4f5f7;color:#657079;font-style:normal;font-size:12px}
+.match-squad-editor .squad-versus{color:#969ba1;font-size:12px;font-weight:500;margin-right:9px}
+.match-squad-editor .squad-match-time{display:grid;gap:5px;text-align:right;flex:0 0 auto;font-size:12px}
+.match-squad-editor .squad-match-time small{color:#757575;font-size:11px}
+.match-squad-editor .squad-preparation-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;border:0;border-radius:5px;background:#f4f5f7}
+.match-squad-editor .squad-preparation-summary>span{display:flex;align-items:center;gap:12px;padding:10px 16px;font-size:12px;line-height:1.4;color:#757575}
+.match-squad-editor .squad-preparation-summary strong{font-size:17px;color:#242424;white-space:nowrap}
+.match-squad-editor .squad-rules-details{font-size:12px;color:#686e75;border-bottom:1px solid #eceef0;padding-bottom:9px}
+.match-squad-editor .squad-rules-details summary,.match-squad-editor .squad-referee-request summary{cursor:pointer;font-weight:600}
+.match-squad-editor .squad-rules-details p,.match-squad-editor .squad-referee-request p{margin:7px 0;line-height:1.5}
+.match-squad-editor .squad-referee-request{padding:9px 12px;border-left:3px solid #ff5000;background:#fff8f3;font-size:12px}
+.match-squad-editor .squad-referee-request p{white-space:pre-line}
+.match-squad-editor .squad-keep-response{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.match-squad-editor .squad-keep-response label{flex:1;min-width:220px}
+.match-squad-editor .squad-context-note,.match-squad-editor .squad-removal-note{margin:0;font-size:12px;line-height:1.5;color:#9a5208}
+.match-squad-editor .inline-error{margin:0;font-size:12px}
+.match-squad-editor .squad-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px}
+.match-squad-editor .squad-section-heading h3{margin:0;font-size:14px;line-height:1.4;font-weight:700}
+.match-squad-editor .squad-section-heading h3 span{font-weight:500}
+.match-squad-editor .squad-section-heading>div{display:flex;align-items:center;gap:14px}
+.match-squad-editor .squad-section-heading>b{color:#e24a06;font-size:14px;font-variant-numeric:tabular-nums}
+.match-squad-editor .squad-unavailable-count{color:#8a5b36;font-size:11px}
+.match-squad-editor .squad-section-heading .text-button{font-size:12px;padding:4px 0;min-height:28px;color:#757575}
+.match-squad-editor .squad-roster-search{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 8px}
+.match-squad-editor .squad-roster-search input{width:min(310px,100%);height:32px;min-height:32px;padding:6px 10px;border:1px solid #dce0e4;border-radius:5px;font-size:12px}
+.match-squad-editor .squad-roster-search small{color:#757575;font-size:11px}
+.match-squad-editor .squad-roster-table{max-height:205px;overflow:auto;border:0;border-radius:0;scrollbar-gutter:stable}
+.match-squad-editor .squad-roster-table table{width:100%;min-width:630px;border-collapse:collapse;font-size:12px}
+.match-squad-editor .squad-roster-table th,.match-squad-editor .squad-roster-table td{padding:7px 10px;border-bottom:1px solid #eceef0;text-align:left;vertical-align:middle;background:transparent;font-size:12px;line-height:1.4}
+.match-squad-editor .squad-roster-table thead th{position:sticky;top:0;z-index:2;background:#f4f5f7;color:#757575;font-weight:500}
+.match-squad-editor .squad-roster-table tbody th{position:static;font-weight:500;color:#353a40}
+.match-squad-editor .squad-roster-table th:first-child,.match-squad-editor .squad-roster-table td:first-child{width:64px;text-align:center}
+.match-squad-editor .squad-roster-table th:last-child,.match-squad-editor .squad-roster-table td:last-child{width:225px}
+.match-squad-editor .squad-allocation-actions{display:flex;gap:8px}
+.match-squad-editor .squad-allocation-actions button{flex:1;min-height:29px;height:29px;min-width:0;padding:4px 10px;border:0;border-radius:4px;font-size:12px;box-shadow:none;transform:none}
+.match-squad-editor .squad-allocation-actions .squad-start-action{background:#fff0e7;color:#db4604;cursor:pointer}
+.match-squad-editor .squad-allocation-actions .button-secondary{background:#f1f3f5;color:#59626b}
+.match-squad-editor .squad-allocation-actions button:disabled{opacity:.5;cursor:not-allowed}
+.match-squad-editor .squad-roster-table .squad-unavailable-group th{padding:8px 10px;background:#fbf1ef;color:#a14d3f;font-size:11px;font-weight:700;text-align:left}
+.match-squad-editor .squad-roster-table .squad-unavailable-row>*{background:#fdf7f6;color:#767070}
+.match-squad-editor .squad-unavailable-row small{display:block;margin-top:4px;color:#ac4c40;font-size:11px;font-weight:400;white-space:normal}
+.match-squad-editor .squad-locked-player{display:flex;align-items:center;gap:7px;color:#a55348;font-size:11px}
+.match-squad-editor .squad-selected-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;min-height:230px}
+.match-squad-editor .squad-selected-columns>section{display:flex;flex-direction:column;min-width:0;padding:0;border:1px solid #dce0e4;border-radius:6px;overflow:hidden;background:#fff}
+.match-squad-editor .squad-selected-columns .squad-section-heading{padding:8px 12px;background:#f4f5f7;flex:0 0 auto}
+.match-squad-editor .squad-selected-scroll{height:245px;max-height:30vh;min-height:170px;overflow:auto;scrollbar-gutter:stable}
+.match-squad-editor .squad-selected-scroll table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:420px}
+.match-squad-editor .squad-selected-scroll thead th{position:sticky;top:0;z-index:2;background:#fff;color:#858b91;font-size:10px;font-weight:500;text-align:left;padding:5px 6px;border-bottom:1px solid #eceef0}
+.match-squad-editor .squad-selected-scroll td,.match-squad-editor .squad-selected-scroll tbody th{padding:6px;border-bottom:1px solid #f0f1f3;vertical-align:top;background:#fff;font-size:12px;text-align:left;line-height:1.4}
+.match-squad-editor .squad-selected-scroll th:first-child,.match-squad-editor .squad-selected-scroll td:first-child{width:58px;padding-left:10px}
+.match-squad-editor .squad-selected-scroll th:nth-child(3),.match-squad-editor .squad-selected-scroll td:nth-child(3){width:111px}
+.match-squad-editor .squad-selected-scroll th:last-child,.match-squad-editor .squad-selected-scroll td:last-child{width:35px}
+.match-squad-editor .squad-selected-scroll tbody th strong{display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px;font-weight:500;padding-top:5px}
+.match-squad-editor .squad-selected-scroll input,.match-squad-editor .squad-selected-scroll select{height:30px;min-height:30px;width:100%;min-width:0;padding:4px 5px;border:1px solid #d8dde2;border-radius:4px;background:#fff;font-size:12px;box-shadow:none}
+.match-squad-editor .squad-selected-scroll input{appearance:textfield;-moz-appearance:textfield;text-align:center}
+.match-squad-editor .squad-selected-scroll input::-webkit-inner-spin-button{appearance:none}
+.match-squad-editor .squad-selected-scroll input[aria-invalid="true"]{border-color:#c73c32;background:#fff8f7;outline-color:#c73c32}
+.match-squad-editor .squad-selected-scroll input:focus,.match-squad-editor .squad-selected-scroll select:focus{outline:2px solid #ff500033;border-color:#ff5000}
+.match-squad-editor .squad-field-error{display:block;margin-top:4px;color:#b92c25;font-size:10px;line-height:1.4;font-weight:400;overflow-wrap:anywhere}
+.match-squad-editor .squad-goalkeeper-label{display:block;margin-top:3px;color:#ba4b15;font-size:10px;font-weight:600}
+.match-squad-editor .squad-player-actions{position:relative}
+.match-squad-editor .squad-player-actions>button{display:grid;place-items:center;min-height:30px;width:25px;padding:0;border:0;border-radius:4px;background:transparent;color:#69717a;font-size:22px;cursor:pointer}
+.match-squad-editor .squad-player-actions>button:hover{background:#f0f2f4}
+.match-squad-editor .squad-player-menu{position:absolute;right:8px;top:32px;z-index:5;min-width:190px;display:grid;padding:5px;border:1px solid #dde0e4;border-radius:6px;background:#fff;box-shadow:0 6px 18px #00000018}
+.match-squad-editor .squad-player-menu button{min-height:34px;padding:7px 10px;border:0;border-radius:3px;background:#fff;color:#353b42;text-align:left;font-size:12px;cursor:pointer}
+.match-squad-editor .squad-player-menu button:hover{background:#fff2e9;color:#c64000}
+.match-squad-editor .squad-player-menu button:last-child{color:#b43f32}
+.match-squad-editor .squad-empty{margin:0;padding:14px 12px;color:#858b91;font-size:12px}
+.match-squad-editor .squad-editor-footer{position:relative;flex:0 0 auto;border-top:1px solid #e2e5e8;padding:10px 22px 14px;background:#fff;z-index:6}
+.match-squad-editor .squad-validation{display:flex;align-items:baseline;gap:12px;min-height:25px;margin-bottom:7px;font-size:12px}
+.match-squad-editor .squad-validation>strong{font-size:13px;font-weight:600;color:#ad6308}
+.match-squad-editor .squad-validation.is-valid>strong{color:#256747}
+.match-squad-editor .squad-validation small{color:#757575;font-size:11px}
+.match-squad-editor .squad-validation details{font-size:11px;color:#77706a}
+.match-squad-editor .squad-validation details summary{cursor:pointer}
+.match-squad-editor .squad-validation details[open]{position:absolute;bottom:calc(100% - 30px);left:22px;right:22px;max-height:220px;overflow:auto;padding:12px 16px;border:1px solid #e5c7af;border-radius:7px;background:#fffaf6;box-shadow:0 -4px 16px #0000000d}
+.match-squad-editor .squad-validation ul{padding-left:18px;margin:8px 0;line-height:1.6}
+.match-squad-editor .squad-error-links{display:flex;gap:7px 14px;flex-wrap:wrap}
+.match-squad-editor .squad-error-links button{font-size:11px;padding:3px 0}
+.match-squad-editor .squad-actions{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.match-squad-editor .squad-secondary-actions,.match-squad-editor .squad-primary-actions{display:flex;align-items:center;gap:9px}
+.match-squad-editor .squad-actions button{min-height:36px;padding:7px 13px;border-radius:5px;font-size:12px;box-shadow:none;transform:none}
+.match-squad-editor .squad-actions .primary-button{min-width:165px;background:#ff5000;color:white}
+.match-squad-editor .squad-actions .primary-button:disabled{background:#f6b89c;color:#fff;cursor:not-allowed;opacity:1}
+.match-squad-editor .squad-actions .button-secondary{border:1px solid #d9dde2;background:#fff;color:#505861}
+.match-squad-editor .squad-history-popover{position:absolute;bottom:calc(100% + 5px);left:22px;width:min(520px,calc(100% - 44px));max-height:250px;overflow:auto;padding:12px 16px;border:1px solid #dce0e4;border-radius:7px;background:#fff;box-shadow:0 -4px 20px #00000018;font-size:12px}
+.match-squad-editor .squad-history-popover header{display:flex;align-items:center;justify-content:space-between}
+.match-squad-editor .squad-history-popover ul{padding-left:18px;line-height:1.8}
+@media(max-width:850px){.modal-card.squad-modal{width:94vw;max-width:94vw}.squad-modal .modal-header{padding:12px 15px}.match-squad-editor .squad-editor-body{padding:12px 15px}.match-squad-editor .squad-match-overview{align-items:flex-start;flex-direction:column}.match-squad-editor .squad-match-time{text-align:left}.match-squad-editor .squad-match-teams strong{font-size:16px}.match-squad-editor .squad-selected-columns{grid-template-columns:1fr}.match-squad-editor .squad-preparation-summary>span{padding:10px;gap:5px;flex-direction:column;align-items:flex-start}.match-squad-editor .squad-editor-footer{padding:10px 15px}.match-squad-editor .squad-actions{gap:9px}.match-squad-editor .squad-secondary-actions,.match-squad-editor .squad-primary-actions{flex:1;justify-content:space-between}.match-squad-editor .squad-roster-search small{display:none}.match-squad-editor .squad-state{font-size:10px}.match-squad-editor .squad-unavailable-count{font-size:10px}.match-squad-editor .squad-section-heading>div{gap:8px}.match-squad-editor .squad-validation{flex-wrap:wrap;gap:4px 10px}}

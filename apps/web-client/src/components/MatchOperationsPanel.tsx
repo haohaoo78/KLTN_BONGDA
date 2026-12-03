@@ -1,6 +1,12 @@
 import { MatchDemoTimePanel } from "./referee/MatchDemoTimePanel";
 import { BtcPreparationQueue } from "./BtcPreparationPanel";
+import { Modal } from "./Modal";
+import { ComplaintHistory } from "./ComplaintHistory";
+import { ComplaintDecisionEffectForm } from "./ComplaintDecisionEffectForm";
+import { AppealDecisionSummary } from "./AppealDecisionSummary";
+import { ProfessionalCorrectionSummary } from './ProfessionalCorrectionSummary';
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useDialog } from "./DialogProvider";
 import { NOTIFICATION_REALTIME_EVENT } from "../api/client";
 import { useMatchFeedInvalidation } from "../hooks/useMatchFeedInvalidation";
@@ -39,15 +45,20 @@ import {
   type RefereeSchedule,
   type ComplaintAppeal,
   type TournamentComplaint,
+  type TournamentOperationsMatch,
+  type ComplaintReviewEffect,
 } from "../api/competition";
 
 type TournamentRef = { id: string; name: string };
+export type BtcOperationsPanel = "reports" | "complaints" | "appeals" | "corrections" | "history";
 type Props = {
   mode: "referee" | "btc";
+  activePanel?: BtcOperationsPanel;
   schedules?: RefereeSchedule[];
   tournaments?: TournamentRef[];
   teamNames: Map<string, string>;
   onNotice: (message: string) => void;
+  matchLookup?: Map<string, TournamentOperationsMatch>;
 };
 
 type MatchWork = { match: Match; result: MatchResult | null; report: MatchReport | null; tournamentName: string };
@@ -65,7 +76,7 @@ function matchSideLabel(teamId: string | null, side: "home" | "away", names: Map
   return teamId ? names.get(teamId) ?? teamId.slice(0, 8) : side === "home" ? "Đang chờ đội vào nhánh" : "Đang chờ đối thủ ở nhánh";
 }
 
-export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], teamNames, onNotice }: Props) {
+export function MatchOperationsPanel({ mode, activePanel, schedules = [], tournaments = [], teamNames, onNotice, matchLookup = new Map() }: Props) {
   const { confirm, prompt } = useDialog();
   const [items, setItems] = useState<MatchWork[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -108,6 +119,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
   const [complaints, setComplaints] = useState<ComplaintWork[]>([]);
   const [decidedComplaints, setDecidedComplaints] = useState<ComplaintWork[]>([]);
   const [complaintDrafts, setComplaintDrafts] = useState<Record<string, { decision: string; reason: string }>>({});
+  const [reportFilter, setReportFilter] = useState("ALL");
   const [realtimeRevision, setRealtimeRevision] = useState(0);
   const refreshRealtime = useCallback(() => setRealtimeRevision((revision) => revision + 1), []);
   useMatchFeedInvalidation(refreshRealtime);
@@ -150,7 +162,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
           .filter(({ match }) => Boolean(match.homeTeamId && match.awayTeamId) && (match.status === "SCHEDULED" || match.status === "LINEUP_CONFIRMED"))
           .map(({ match, tournamentName }) => ({ match, tournamentName })));
         const correctionResults = await Promise.all(tournaments.map(async (tournament) => {
-          const { requests } = await getResultCorrectionRequests(tournament.id, "PENDING");
+          const { requests } = await getResultCorrectionRequests(tournament.id);
           return requests.map((request) => ({
             request,
             match: matchesWithTournament.find((item) => item.match.id === request.matchId)?.match ?? null,
@@ -164,7 +176,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
         }));
         setForfeitHistory(forfeitResults.flat());
         const appealResults = await Promise.all(tournaments.map(async (tournament) => {
-          const { appeals: tournamentAppeals } = await getComplaintAppeals(tournament.id, "PENDING");
+          const { appeals: tournamentAppeals } = await getComplaintAppeals(tournament.id);
           return tournamentAppeals.map((appeal) => ({ appeal, tournamentName: tournament.name }));
         }));
         setAppeals(appealResults.flat());
@@ -173,7 +185,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
           return tournamentComplaints
             .map((complaint) => ({ complaint, tournamentName: tournament.name }));
         }));
-        setComplaints(complaintResults.flat().filter(item=>["PENDING","UNDER_REVIEW"].includes(item.complaint.status)));
+        setComplaints(complaintResults.flat().filter(item=>["PENDING","UNDER_REVIEW","NEEDS_SUPPLEMENT"].includes(item.complaint.status)));
         setDecidedComplaints(complaintResults.flat().filter(item=>["APPROVED","REJECTED","CLOSED"].includes(item.complaint.status)));
       } else {
         setForfeitCandidates([]);
@@ -183,7 +195,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
         setComplaints([]);
       }
       const visible = mode === "btc"
-        ? work.filter((item) => item.report?.status === "PENDING" && item.report.requiresOrganizerReview !== false)
+        ? work.sort((a, b) => (a.match.matchDate ?? "").localeCompare(b.match.matchDate ?? ""))
         : work.sort((a, b) => (a.match.matchDate ?? "").localeCompare(b.match.matchDate ?? ""));
       setItems(visible);
       setSelectedId((current) => visible.some((item) => item.match.id === current) ? current : visible[0]?.match.id ?? "");
@@ -194,7 +206,7 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
 
   useEffect(() => { void refresh(); // refresh when the assigned work changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, schedules.map((item) => item.matchId).join(","), tournaments.map((item) => item.id).join(","), realtimeRevision]);
+  }, [mode, activePanel, schedules.map((item) => item.matchId).join(","), tournaments.map((item) => item.id).join(","), realtimeRevision]);
 
   useEffect(() => {
     window.addEventListener(NOTIFICATION_REALTIME_EVENT, refreshRealtime);
@@ -283,6 +295,13 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
     EXTRA_TIME_SECOND_HALF: "Hiệp phụ hai", EXTRA_TIME_COMPLETE: "Hết hiệp phụ",
     PENALTIES: "Luân lưu", ENDED: "Đã kết thúc",
   };
+  const reportItems = items.filter(({ match, report }) => {
+    if (reportFilter === "NOT_COMPLETED") return match.status === "FINISHED" && report?.status !== "APPROVED";
+    if (reportFilter === "SUBMITTED") return report?.status === "PENDING";
+    if (reportFilter === "NEEDS_REVIEW") return report?.status === "PENDING" && report.requiresOrganizerReview !== false;
+    if (reportFilter === "OFFICIAL") return report?.status === "APPROVED";
+    return true;
+  });
 
   async function submitResultAndReport() {
     if (!selected) return;
@@ -365,14 +384,16 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
 
   async function decideCorrection(item: CorrectionWork, decision: "APPROVED" | "REJECTED") {
     const reviewReason = correctionReviewNotes[item.request.id]?.trim() ?? "";
+    const professional=Boolean(item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length||item.request.proposedResult.reportChanges);
+    if(professional&&reviewReason.length<5){setError("Nhập căn cứ xét duyệt đính chính ít nhất 5 ký tự.");return;}
     if (decision === "REJECTED" && reviewReason.length < 5) { setError("Nhập lý do từ chối ít nhất 5 ký tự."); return; }
-    if (decision === "APPROVED" && !await confirm({ title: "Duyệt yêu cầu đính chính?", description: "Kết quả chính thức và bảng xếp hạng sẽ được cập nhật. Nếu đội thắng playoff thay đổi, trận kế tiếp chỉ được cập nhật khi chưa lên lịch hoặc bắt đầu; lịch sử và Match ID được giữ nguyên.", confirmLabel: "Duyệt đính chính" })) return;
+    if (decision === "APPROVED" && !await confirm({ title: "Duyệt yêu cầu đính chính?", description: `${item.request.proposedResult.eventChanges?.length??0} sự kiện, ${item.request.proposedResult.lineupChanges?.length??0} cầu thủ và ${item.request.proposedResult.reportChanges?'nội dung biên bản được đề xuất':'kết quả đề xuất'} sẽ được đối chiếu và cập nhật. Hệ thống lưu phiên bản biên bản mới, kiểm tra ảnh hưởng BXH/nhánh đấu và đồng bộ tư cách thi đấu theo điều lệ. Lịch sử được giữ lại.`, confirmLabel: "Duyệt đính chính" })) return;
     setCorrectionSubmitting(true); setError(null);
     try {
       await reviewResultCorrectionRequest(item.request.id, decision, reviewReason);
       setCorrectionRequests((current) => current.filter((entry) => entry.request.id !== item.request.id));
       await refresh();
-      onNotice(decision === "APPROVED" ? "Đã duyệt đính chính; kết quả, bảng xếp hạng và trận playoff chưa lên lịch đã được đồng bộ." : "Đã từ chối yêu cầu và lưu lý do.");
+      onNotice(decision === "APPROVED" ? "Đã lưu quyết định và phiên bản biên bản sau đính chính. Theo dõi trạng thái đồng bộ tư cách thi đấu và thông báo trong hồ sơ." : "Đã từ chối yêu cầu và lưu lý do.");
     } catch (err) { setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu sửa kết quả."); }
     finally { setCorrectionSubmitting(false); }
   }
@@ -405,29 +426,76 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
     finally { setAppealBusy(false); }
   }
 
-  async function decideComplaint(item: ComplaintWork, status: "APPROVED" | "REJECTED" | "CLOSED") {
+  async function decideComplaint(item: ComplaintWork, status: "UNDER_REVIEW" | "NEEDS_SUPPLEMENT" | "APPROVED" | "REJECTED" | "CLOSED",effect?:ComplaintReviewEffect) {
     const draft = complaintDrafts[item.complaint.id] ?? { decision: "", reason: "" };
-    if (status === "REJECTED" && draft.reason.trim().length < 5) { setError("Nhập lý do bác khiếu nại (ít nhất 5 ký tự)."); return; }
+    if (draft.reason.trim().length < 5) { setError("Nhập lý do và căn cứ xử lý (ít nhất 5 ký tự)."); return; }
     if (status === "APPROVED" && draft.decision.trim().length < 5) { setError("Mô tả biện pháp xử lý (ít nhất 5 ký tự)."); return; }
+    const consequence=effect?.type==='LIFT_SUSPENSION'?' Án được chọn sẽ được gỡ theo quyết định này.':effect?.type==='REPLACE_SUSPENSION'?` Án gốc được thay thế bằng ${effect.remainingMatches!==undefined?`${effect.remainingMatches} trận còn phải chấp hành`:'khoảng thời gian đã nhập'}.`:' Các án hiện có được giữ nguyên.';
+    if(status!=="UNDER_REVIEW"&&!await confirm({title:status==="NEEDS_SUPPLEMENT"?"Yêu cầu đội bổ sung hồ sơ?":"Ghi quyết định giải quyết khiếu nại?",description:status==="NEEDS_SUPPLEMENT"?draft.reason:`Kết luận, căn cứ và dữ liệu trước/sau được lưu vào lịch sử.${consequence} Tỷ số và sự kiện trận không bị sửa từ thao tác này.`,confirmLabel:status==="NEEDS_SUPPLEMENT"?"Gửi yêu cầu":"Ghi quyết định"}))return;
     setAppealBusy(true); setError(null);
     try {
-      await reviewTournamentComplaint(item.complaint.id, { status, decision: draft.decision.trim() || undefined, decisionReason: draft.reason.trim() || undefined });
-      setComplaints((current) => current.filter((entry) => entry.complaint.id !== item.complaint.id));
+        await reviewTournamentComplaint(item.complaint.id, { status, decision: draft.decision.trim() || undefined, decisionReason: draft.reason.trim() || undefined,expectedVersion:item.complaint.version,effect });
+        if(["APPROVED","REJECTED","CLOSED"].includes(status))setComplaints((current) => current.filter((entry) => entry.complaint.id !== item.complaint.id));
       void refresh();
-      onNotice(status === "APPROVED" ? "Đã ghi nhận kết luận khiếu nại. Kiểm tra riêng luồng sửa kết quả nếu quyết định ảnh hưởng tỷ số." : status === "REJECTED" ? "Đã bác khiếu nại và lưu lý do." : "Đã đóng hồ sơ khiếu nại.");
+      onNotice(status === "APPROVED" ? "Đã ghi nhận kết luận khiếu nại. Kiểm tra riêng luồng sửa kết quả nếu quyết định ảnh hưởng tỷ số." : status === "REJECTED" ? "Đã bác khiếu nại và lưu lý do." : status === "NEEDS_SUPPLEMENT" ? "Đã yêu cầu đội bổ sung; hồ sơ tiếp tục chờ xử lý." : status === "UNDER_REVIEW" ? "Đã tiếp nhận hồ sơ để xem xét." : "Đã đóng hồ sơ khiếu nại.");
     } catch (err) { setError(err instanceof Error ? err.message : "Không cập nhật được khiếu nại."); }
     finally { setAppealBusy(false); }
   }
 
+  if (mode === "btc" && activePanel) {
+    return <BtcStep7OperationsTab
+      activePanel={activePanel}
+      loading={loading}
+      busy={busy}
+      error={error}
+      items={items}
+      selected={selected}
+      selectedId={selectedId}
+      reportFilter={reportFilter}
+      setReportFilter={setReportFilter}
+      setSelectedId={setSelectedId}
+      reviewNote={reviewNote}
+      setReviewNote={setReviewNote}
+      review={review}
+      correctionRequests={correctionRequests}
+      correctionReviewNotes={correctionReviewNotes}
+      setCorrectionReviewNotes={setCorrectionReviewNotes}
+      correctionSubmitting={correctionSubmitting}
+      decideCorrection={decideCorrection}
+      appeals={appeals}
+      appealReasons={appealReasons}
+      setAppealReasons={setAppealReasons}
+      appealBusy={appealBusy}
+      decideAppeal={decideAppeal}
+      complaints={complaints}
+      complaintDrafts={complaintDrafts}
+      setComplaintDrafts={setComplaintDrafts}
+      decidedComplaints={decidedComplaints}
+      decideComplaint={decideComplaint}
+      forfeitHistory={forfeitHistory}
+      teamNames={teamNames}
+      matchLookup={matchLookup}
+      refresh={() => void refresh()}
+    />;
+  }
+
+  const panelTitles: Record<BtcOperationsPanel, string> = {
+    reports: "Biên bản và kết quả",
+    complaints: "Khiếu nại",
+    appeals: "Kháng nghị",
+    corrections: "Yêu cầu đính chính",
+    history: "Lịch sử xử lý",
+  };
   return <section className="panel data-panel match-operations-panel">
-    <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">{"THEO DÕI KẾT QUẢ"}</span><h2>{"Kết quả và biên bản cần xử lý"}</h2><p>{"Theo dõi kết quả chính thức và xử lý các biên bản ngoại lệ được chuyển đến BTC."}</p></div><button className="text-button" type="button" onClick={() => void refresh()}>Tải lại</button></div>
+    <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">BƯỚC 7 · HỒ SƠ GIẢI ĐẤU</span><h2>{activePanel ? panelTitles[activePanel] : "Kết quả và biên bản cần xử lý"}</h2><p>{activePanel === "reports" ? "Theo dõi trạng thái biên bản và giữ nguyên quyền xét duyệt hiện có." : activePanel === "history" ? "Lịch sử các quyết định đã ban hành là chỉ đọc." : "Hồ sơ được giới hạn trong giải đang chọn."}</p></div><button className="text-button" type="button" onClick={() => void refresh()}>Tải lại</button></div>
     {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
-    {mode==="btc"?<BtcPreparationQueue matches={forfeitCandidates} teamNames={teamNames}/>:null}
-    {loading ? <p className="loading-state">Đang tải…</p> : !items.length ? <div className="empty-state"><h3>{"Chưa có biên bản chờ duyệt"}</h3><p>{"Biên bản sẽ xuất hiện ở đây sau khi trọng tài kết thúc trận và gửi kết quả."}</p></div> : <>
-          <div className="form-grid">
-        <label className="field field-wide">{"Biên bản cần xem"}<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{items.map(({ match, report, tournamentName }) => <option key={match.id} value={match.id}>{tournamentName} · {matchSideLabel(match.homeTeamId, "home", teamNames)} – {matchSideLabel(match.awayTeamId, "away", teamNames)}{report ? ` · ${new Date(report.submittedAt).toLocaleString("vi-VN")}` : ""}</option>)}</select></label>
-      </div>
-      {selected ? <div className="match-operation-detail">
+    {mode === "btc" && !activePanel ? <BtcPreparationQueue matches={forfeitCandidates} teamNames={teamNames}/> : null}
+    {(mode !== "btc" || !activePanel || activePanel === "reports") ? <>
+    {loading ? <p className="loading-state">Đang tải…</p> : !reportItems.length ? <div className="empty-state"><h3>{"Không có biên bản thuộc bộ lọc"}</h3><p>{"Danh sách hiển thị trạng thái thực tế từ báo cáo của trọng tài."}</p></div> : <>
+      {mode === "btc" ? <div className="step7-report-toolbar"><label className="field">Trạng thái biên bản<select value={reportFilter} onChange={(event) => setReportFilter(event.target.value)}><option value="ALL">Tất cả</option><option value="NOT_COMPLETED">Chưa hoàn thành</option><option value="SUBMITTED">Đã gửi</option><option value="NEEDS_REVIEW">Cần BTC xử lý</option><option value="OFFICIAL">Kết quả chính thức</option></select></label></div> : null}
+      {mode === "btc" ? <div className="match-admin-table-wrap"><table className="data-table step7-queue-table"><thead><tr><th>Trận đấu</th><th>Ngày giờ</th><th>Kết quả</th><th>Biên bản</th><th>Trạng thái trận</th></tr></thead><tbody>{reportItems.map(({ match, report, result, tournamentName }) => <tr key={match.id} className={match.id === selectedId ? "selected" : ""} onClick={() => setSelectedId(match.id)}><td><strong>{tournamentName} · {matchSideLabel(match.homeTeamId, "home", teamNames)} – {matchSideLabel(match.awayTeamId, "away", teamNames)}</strong><small>{match.round ?? "Trận đấu"} · {match.id.slice(0, 8)}</small></td><td>{match.matchDate ? new Date(match.matchDate).toLocaleString("vi-VN") : "Chưa xếp lịch"}</td><td>{result ? `${result.homeScore}–${result.awayScore}` : "Chưa có"}</td><td>{report?.status ?? "Chưa hoàn thành"}{report ? <small>{new Date(report.submittedAt).toLocaleString("vi-VN")}</small> : null}</td><td>{match.status}</td></tr>)}</tbody></table></div> : null}
+      {mode !== "btc" ? <div className="form-grid"><label className="field field-wide">Biên bản cần xem<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{reportItems.map(({ match, report, tournamentName }) => <option key={match.id} value={match.id}>{tournamentName} · {matchSideLabel(match.homeTeamId, "home", teamNames)} – {matchSideLabel(match.awayTeamId, "away", teamNames)}{report ? ` · ${new Date(report.submittedAt).toLocaleString("vi-VN")}` : ""}</option>)}</select></label></div> : null}
+      {selected && reportItems.some((item) => item.match.id === selected.match.id) ? <div className="match-operation-detail">
         <p><strong>{matchSideLabel(selected.match.homeTeamId, "home", teamNames)} – {matchSideLabel(selected.match.awayTeamId, "away", teamNames)}</strong> · {selected.match.round ?? "Trận đấu"} · Trạng thái: {selected.match.status}</p>
         {selected.report ? <>
           <dl className="match-report-summary"><div><dt>Trạng thái</dt><dd>{selected.report.status}</dd></div><div><dt>Giờ gửi</dt><dd>{new Date(selected.report.submittedAt).toLocaleString("vi-VN")}</dd></div><div><dt>Tỷ số cuối</dt><dd>{selected.result ? `${selected.result.homeScore} – ${selected.result.awayScore}` : "Chưa có kết quả"}</dd></div><div><dt>Hiệp một</dt><dd>{selected.report.homeScoreAtHalfTime ?? "—"} – {selected.report.awayScoreAtHalfTime ?? "—"}</dd></div><div><dt>Khán giả / thời tiết</dt><dd>{selected.report.attendance ?? "—"} · {selected.report.weather ?? "—"}</dd></div><div><dt>Ghi chú trọng tài</dt><dd>{selected.report.notes || "Không có"}</dd></div></dl>
@@ -435,15 +503,286 @@ export function MatchOperationsPanel({ mode, schedules = [], tournaments = [], t
           <label className="field">Ghi chú xét duyệt<input maxLength={2000} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Bắt buộc khi từ chối hoặc yêu cầu bổ sung" /></label>
           <div className="button-row"><button className="primary-button" disabled={busy || selected.match.status !== "FINISHED" || selected.result?.status !== "PENDING"} type="button" onClick={() => void review("APPROVED")}>{busy ? "Đang xử lý…" : "Duyệt kết quả chính thức"}</button><button className="button button-secondary" disabled={busy || !reviewNote.trim()} type="button" onClick={() => void review("REVISION_REQUIRED")}>Yêu cầu chỉnh sửa</button><button className="text-button danger-text-button" disabled={busy || !reviewNote.trim()} type="button" onClick={() => void review("REJECTED")}>Từ chối biên bản</button></div>
           {selected.match.status !== "FINISHED" || !selected.result || selected.result.status !== "PENDING" ? <p className="form-help">Chỉ duyệt khi trận đã kết thúc và có tỷ số đang chờ xét duyệt.</p> : null}
-        </> : null}
+        </> : <p className="form-help">Chưa có biên bản để xét duyệt. BTC không tạo biên bản thay trọng tài.</p>}
       </div> : null}
     </>}
+    </> : null}
     {mode === "btc" ? <>
         <section className="result-correction-queue"><div className="panel-heading"><div><span className="eyebrow">XỬ LÝ NGOẠI LỆ</span><h3>Đội bỏ cuộc / không có mặt</h3><p>Chỉ dùng trước khi trận bắt đầu. Tỷ số được lấy từ điều lệ giải; thao tác sẽ ghi audit, cập nhật bảng xếp hạng và nhánh đấu.</p></div><span className="status-pill">{forfeitCandidates.length} trận có thể xử lý</span></div>{forfeitCandidates.length ? forfeitCandidates.map((item) => { const homeTeamId = item.match.homeTeamId!; const awayTeamId = item.match.awayTeamId!; const draft = forfeitDrafts[item.match.id] ?? { forfeitingTeamId: homeTeamId, reason: "" }; return <article className="result-correction-card" key={item.match.id}><strong>{item.tournamentName} · {matchSideLabel(homeTeamId, "home", teamNames)} – {matchSideLabel(awayTeamId, "away", teamNames)}</strong><div className="form-grid"><label className="field">Đội bị xử thua<select value={draft.forfeitingTeamId} onChange={(event) => setForfeitDrafts((current) => ({ ...current, [item.match.id]: { ...draft, forfeitingTeamId: event.target.value } }))}><option value={homeTeamId}>{matchSideLabel(homeTeamId, "home", teamNames)}</option><option value={awayTeamId}>{matchSideLabel(awayTeamId, "away", teamNames)}</option></select></label><label className="field field-wide">Biên bản / căn cứ<textarea rows={2} maxLength={2000} value={draft.reason} onChange={(event) => setForfeitDrafts((current) => ({ ...current, [item.match.id]: { ...draft, reason: event.target.value } }))} placeholder="Ghi nhận xác minh, thời gian chờ, liên hệ đội và căn cứ điều lệ" /></label><div className="field-wide form-actions"><button className="button button-secondary" type="button" disabled={forfeitSubmitting || draft.reason.trim().length < 10} onClick={() => void submitForfeit(item)}>{forfeitSubmitting ? "Đang ghi nhận…" : "Xác nhận xử thua theo điều lệ"}</button></div></div></article>; }) : <div className="empty-state"><p>Không có trận trước giờ thi đấu đang chờ xử lý bỏ cuộc.</p></div>}</section>
       <section className="result-correction-queue"><div className="panel-heading"><div><span className="eyebrow">AUDIT</span><h3>Lịch sử quyết định xử thua</h3><p>Hiển thị căn cứ, người quyết định và tỷ số đã áp dụng theo điều lệ.</p></div></div>{forfeitHistory.length ? forfeitHistory.map(({ decision, tournamentName }) => <article className="result-correction-card" key={decision.id}><strong>{tournamentName} · {teamNames.get(decision.forfeitingTeamId) ?? decision.forfeitingTeamId.slice(0, 8)} bị xử thua</strong><p>Kết quả: {decision.homeScore}–{decision.awayScore} · Chính sách: {decision.policy} · {new Date(decision.createdAt).toLocaleString("vi-VN")}</p><p>Căn cứ: {decision.reason}</p><small>Trận {decision.matchId} · người quyết định {decision.decidedBy}</small></article>) : <div className="empty-state"><p>Chưa có quyết định xử thua được ghi nhận.</p></div>}</section>
         <section className="result-correction-queue"><div className="panel-heading"><div><span className="eyebrow">LỊCH SỬ KẾT QUẢ</span><h3>Yêu cầu đính chính</h3><p>BTC xem xét hồ sơ và lý do. Nếu sửa đội thắng playoff, backend chỉ cập nhật nhánh khi các trận phụ thuộc còn chưa xếp lịch và chưa phát sinh đội hình, biên bản hay diễn biến.</p></div><span className="status-pill">{correctionRequests.length} chờ xử lý</span></div>{correctionRequests.length ? correctionRequests.map((item) => <article className="result-correction-card" key={item.request.id}><div><strong>{item.tournamentName} · {item.match ? `${matchSideLabel(item.match.homeTeamId, "home", teamNames)} – ${matchSideLabel(item.match.awayTeamId, "away", teamNames)}` : "Trận đấu"}</strong><p>Kết quả: {item.request.originalResult.homeScore} – {item.request.originalResult.awayScore} → <b>{item.request.proposedResult.homeScore} – {item.request.proposedResult.awayScore}</b></p><p>Lý do: {item.request.reason}</p></div><label className="field">Ghi chú xét duyệt<input value={correctionReviewNotes[item.request.id] ?? ""} onChange={(event) => setCorrectionReviewNotes((current) => ({ ...current, [item.request.id]: event.target.value }))} placeholder="Bắt buộc nếu từ chối" /></label><div className="button-row"><button className="primary-button" type="button" disabled={correctionSubmitting} onClick={() => void decideCorrection(item, "APPROVED")}>Duyệt đính chính</button><button className="text-button danger-text-button" type="button" disabled={correctionSubmitting || (correctionReviewNotes[item.request.id]?.trim().length ?? 0) < 5} onClick={() => void decideCorrection(item, "REJECTED")}>Từ chối</button></div></article>) : <div className="empty-state"><p>Không có yêu cầu đính chính đang chờ.</p></div>}</section>
       <section className="result-correction-queue"><div className="panel-heading"><div><span className="eyebrow">KHIẾU NẠI</span><h3>Kháng nghị chờ xử lý</h3><p>BTC chỉ quyết định kháng nghị; chấp thuận sẽ yêu cầu xem xét lại hồ sơ gốc và không tự đảo tỷ số hay kết quả playoff.</p></div><span className="status-pill">{appeals.length} chờ xử lý</span></div>{decidedComplaints.map(item=><div className="button-row" key={item.complaint.id}><small>Quyết định hồ sơ {item.complaint.id.slice(0,8)} · {teamNames.get(item.complaint.teamId)??"Đội bóng"}</small><MatchDemoTimePanel matchId={item.complaint.matchId} complaintId={item.complaint.id} organizer refresh={()=>void refresh()} disabled={appealBusy} actions={["APPEAL_END"]}/></div>)}{appeals.length ? appeals.map((item) => <article className="result-correction-card" key={item.appeal.id}><strong>{item.tournamentName} · Kháng nghị hồ sơ {item.appeal.complaintId.slice(0, 8)}</strong><p>{item.appeal.description}</p>{item.appeal.evidence ? <p><b>Chứng cứ:</b> {item.appeal.evidence}</p> : null}<small>Gửi lúc {new Date(item.appeal.submittedAt).toLocaleString("vi-VN")} · người gửi {item.appeal.submittedBy}</small><label className="field">Lý do quyết định<input maxLength={2000} value={appealReasons[item.appeal.id] ?? ""} onChange={(event) => setAppealReasons((current) => ({ ...current, [item.appeal.id]: event.target.value }))} placeholder="Bắt buộc cho cả hai quyết định" /></label><div className="button-row"><button className="primary-button" type="button" disabled={appealBusy || (appealReasons[item.appeal.id]?.trim().length ?? 0) < 5} onClick={() => void decideAppeal(item, "APPROVED")}>Chấp thuận kháng nghị</button><button className="text-button danger-text-button" type="button" disabled={appealBusy || (appealReasons[item.appeal.id]?.trim().length ?? 0) < 5} onClick={() => void decideAppeal(item, "REJECTED")}>Bác kháng nghị</button></div></article>) : <div className="empty-state"><p>Không có kháng nghị đang chờ xử lý.</p></div>}</section>
       <section className="result-correction-queue"><div className="panel-heading"><div><span className="eyebrow">HỒ SƠ KHIẾU NẠI</span><h3>Khiếu nại cần kết luận</h3><p>Chấp thuận kết luận không tự sửa tỷ số; nếu cần thay kết quả, dùng hồ sơ đính chính có kiểm soát.</p></div><span className="status-pill">{complaints.length} đang mở</span></div>{complaints.length ? complaints.map((item) => { const draft = complaintDrafts[item.complaint.id] ?? { decision: "", reason: "" }; return <article className="result-correction-card" key={item.complaint.id}><strong>{item.tournamentName} · {item.complaint.complaintType} · {teamNames.get(item.complaint.teamId) ?? "Đội khiếu nại"}</strong><p>{item.complaint.description}</p>{item.complaint.evidence ? <p><b>Chứng cứ:</b> {item.complaint.evidence}</p> : null}<small>Gửi lúc {new Date(item.complaint.submittedAt).toLocaleString("vi-VN")} · trận {item.complaint.matchId}</small><label className="field">Kết luận / biện pháp<input maxLength={2000} value={draft.decision} onChange={(event) => setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, decision: event.target.value } }))} placeholder="Bắt buộc khi chấp thuận" /></label><label className="field">Lý do / căn cứ<textarea rows={2} maxLength={2000} value={draft.reason} onChange={(event) => setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, reason: event.target.value } }))} /></label><div className="button-row"><button className="primary-button" type="button" disabled={appealBusy || draft.decision.trim().length < 5} onClick={() => void decideComplaint(item, "APPROVED")}>Chấp thuận</button><button className="button button-secondary" type="button" disabled={appealBusy || item.complaint.status === "UNDER_REVIEW"} onClick={() => void decideComplaint(item, "CLOSED")}>Đóng hồ sơ</button><button className="text-button danger-text-button" type="button" disabled={appealBusy || draft.reason.trim().length < 5} onClick={() => void decideComplaint(item, "REJECTED")}>Bác khiếu nại</button></div></article>; }) : <div className="empty-state"><p>Không có khiếu nại nào đang chờ kết luận.</p></div>}</section>
+    </> : null}
+  </section>;
+}
+
+type BtcStep7OperationsTabProps = {
+  activePanel: BtcOperationsPanel;
+  loading: boolean;
+  busy: boolean;
+  error: string | null;
+  items: MatchWork[];
+  selected: MatchWork | null;
+  selectedId: string;
+  reportFilter: string;
+  setReportFilter: (value: string) => void;
+  setSelectedId: (value: string) => void;
+  reviewNote: string;
+  setReviewNote: Dispatch<SetStateAction<string>>;
+  review: (status: "APPROVED" | "REJECTED" | "REVISION_REQUIRED") => Promise<void>;
+  correctionRequests: CorrectionWork[];
+  correctionReviewNotes: Record<string, string>;
+  setCorrectionReviewNotes: Dispatch<SetStateAction<Record<string, string>>>;
+  correctionSubmitting: boolean;
+  decideCorrection: (item: CorrectionWork, decision: "APPROVED" | "REJECTED") => Promise<void>;
+  appeals: AppealWork[];
+  appealReasons: Record<string, string>;
+  setAppealReasons: Dispatch<SetStateAction<Record<string, string>>>;
+  appealBusy: boolean;
+  decideAppeal: (item: AppealWork, status: "APPROVED" | "REJECTED") => Promise<void>;
+  complaints: ComplaintWork[];
+  complaintDrafts: Record<string, { decision: string; reason: string }>;
+  setComplaintDrafts: Dispatch<SetStateAction<Record<string, { decision: string; reason: string }>>>;
+  decidedComplaints: ComplaintWork[];
+  decideComplaint: (item: ComplaintWork, status: "UNDER_REVIEW" | "NEEDS_SUPPLEMENT" | "APPROVED" | "REJECTED" | "CLOSED",effect?:ComplaintReviewEffect) => Promise<void>;
+  forfeitHistory: ForfeitHistoryWork[];
+  teamNames: Map<string, string>;
+  matchLookup: Map<string, TournamentOperationsMatch>;
+  refresh: () => void;
+};
+
+function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
+  const [complaintId, setComplaintId] = useState("");
+  const [complaintEffect,setComplaintEffect]=useState<ComplaintReviewEffect|undefined>({type:'NONE'});
+  useEffect(()=>{setComplaintEffect({type:'NONE'});},[complaintId]);
+  const [appealId, setAppealId] = useState("");
+  const [correctionId, setCorrectionId] = useState("");
+  const [reviewTouched,setReviewTouched]=useState<Record<string,boolean>>({});
+  const reportItems = props.items.filter(({ match, report }) => {
+    if (props.reportFilter === "NOT_COMPLETED") return match.status === "FINISHED" && report?.status !== "APPROVED";
+    if (props.reportFilter === "SUBMITTED") return report?.status === "PENDING";
+    if (props.reportFilter === "NEEDS_REVIEW") return report?.status === "PENDING" && report.requiresOrganizerReview !== false;
+    if (props.reportFilter === "OFFICIAL") return report?.status === "APPROVED";
+    return true;
+  });
+  const title: Record<BtcOperationsPanel, string> = {
+    reports: "Biên bản và kết quả",
+    complaints: "Khiếu nại",
+    appeals: "Kháng nghị",
+    corrections: "Yêu cầu đính chính",
+    history: "Lịch sử xử lý",
+  };
+  const ended = (matchId: string) => ["FINISHED", "VERIFIED", "LOCKED"].includes(props.matchLookup.get(matchId)?.status ?? "");
+  const selectedComplaint = props.complaints.find((item) => item.complaint.id === complaintId) ?? null;
+  const selectedAppeal = props.appeals.find((item) => item.appeal.id === appealId) ?? null;
+  const selectedCorrection = props.correctionRequests.find((item) => item.request.id === correctionId) ?? null;
+
+  return <section className="panel data-panel match-operations-panel step7-operations-panel">
+    <header className="panel-heading panel-heading-wrap">
+      <div><span className="eyebrow">BƯỚC 7 · HỒ SƠ GIẢI ĐẤU</span><h2>{title[props.activePanel]}</h2>
+        <p>{props.activePanel === "history" ? "Lịch sử quyết định đã ban hành ở chế độ chỉ đọc." : "Dữ liệu và thao tác chỉ thuộc giải đang chọn."}</p>
+      </div>
+      <button className="text-button" type="button" onClick={props.refresh}>Tải lại</button>
+    </header>
+    {props.error ? <div className="message-banner message-error" role="alert">{props.error}</div> : null}
+    {props.loading ? <p className="loading-state">Đang tải hồ sơ…</p> : null}
+
+    {props.activePanel === "reports" && !props.loading ? <>
+      <div className="step7-report-toolbar">
+        <label className="field">Trạng thái biên bản
+          <select value={props.reportFilter} onChange={(event) => props.setReportFilter(event.target.value)}>
+            <option value="ALL">Tất cả</option>
+            <option value="NOT_COMPLETED">Chưa hoàn thành</option>
+            <option value="SUBMITTED">Đã gửi</option>
+            <option value="NEEDS_REVIEW">Cần BTC xử lý</option>
+            <option value="OFFICIAL">Kết quả chính thức</option>
+          </select>
+        </label>
+      </div>
+      {reportItems.length ? <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
+        <thead><tr><th>Trận đấu</th><th>Ngày giờ</th><th>Kết quả</th><th>Biên bản</th><th>Trạng thái trận</th><th /></tr></thead>
+        <tbody>{reportItems.map(({ match, report, result, tournamentName }) => <tr key={match.id} className={match.id === props.selectedId ? "selected" : ""}>
+          <td><strong>{tournamentName} · {matchSideLabel(match.homeTeamId, "home", props.teamNames)} – {matchSideLabel(match.awayTeamId, "away", props.teamNames)}</strong><small>{match.round ?? "Trận đấu"} · {match.id.slice(0, 8)}</small></td>
+          <td>{match.matchDate ? new Date(match.matchDate).toLocaleString("vi-VN") : "Chưa xếp lịch"}</td>
+          <td>{result ? `${result.homeScore}–${result.awayScore}` : "Chưa có"}</td>
+          <td>{report?.status ?? "Chưa hoàn thành"}{report ? <small>{new Date(report.submittedAt).toLocaleString("vi-VN")}</small> : null}</td>
+          <td>{match.status}</td>
+          <td><button className="sc-button sc-button-secondary" type="button" onClick={() => props.setSelectedId(match.id)}>Xem</button></td>
+        </tr>)}</tbody>
+      </table></div> : <div className="empty-state step7-empty"><p>Không có biên bản thuộc bộ lọc.</p></div>}
+      {props.selected && reportItems.some((item) => item.match.id === props.selected!.match.id) ? <article className="match-operation-detail">
+        <h3>{matchSideLabel(props.selected.match.homeTeamId, "home", props.teamNames)} – {matchSideLabel(props.selected.match.awayTeamId, "away", props.teamNames)}</h3>
+        {props.selected.report ? <>
+          <dl className="match-report-summary">
+            <div><dt>Trạng thái</dt><dd>{props.selected.report.status}</dd></div>
+            <div><dt>Thời điểm gửi</dt><dd>{new Date(props.selected.report.submittedAt).toLocaleString("vi-VN")}</dd></div>
+            <div><dt>Tỷ số</dt><dd>{props.selected.result ? `${props.selected.result.homeScore}–${props.selected.result.awayScore}` : "Chưa có"}</dd></div>
+            <div><dt>Hiệp một</dt><dd>{props.selected.report.homeScoreAtHalfTime ?? "—"}–{props.selected.report.awayScoreAtHalfTime ?? "—"}</dd></div>
+            <div><dt>Khán giả / thời tiết</dt><dd>{props.selected.report.attendance ?? "—"} · {props.selected.report.weather ?? "—"}</dd></div>
+            <div><dt>Ghi chú</dt><dd>{props.selected.report.notes || "Không có"}</dd></div>
+          </dl>
+          {props.selected.report.reviewHistory?.length ? <details><summary>Lịch sử biên bản</summary><ol>{props.selected.report.reviewHistory.map((entry, index) => <li key={`${entry.reviewedAt}-${index}`}>{entry.status} · {new Date(entry.reviewedAt).toLocaleString("vi-VN")} · {entry.reviewNote ?? "Không có ghi chú"}</li>)}</ol></details> : null}
+          <label className="field">Ghi chú xét duyệt
+            <input maxLength={2000} value={props.reviewNote} onChange={(event) => props.setReviewNote(event.target.value)} placeholder="Bắt buộc khi từ chối hoặc yêu cầu chỉnh sửa" />
+          </label>
+          <div className="button-row">
+            <button className="primary-button" disabled={props.busy || props.selected.match.status !== "FINISHED" || props.selected.result?.status !== "PENDING" || props.selected.report.status !== "PENDING" || props.selected.report.requiresOrganizerReview === false} type="button" onClick={() => void props.review("APPROVED")}>Duyệt kết quả chính thức</button>
+            <button className="button button-secondary" disabled={props.busy || !props.reviewNote.trim() || props.selected.report.status !== "PENDING"} type="button" onClick={() => void props.review("REVISION_REQUIRED")}>Yêu cầu chỉnh sửa</button>
+            <button className="text-button danger-text-button" disabled={props.busy || !props.reviewNote.trim() || props.selected.report.status !== "PENDING"} type="button" onClick={() => void props.review("REJECTED")}>Từ chối biên bản</button>
+          </div>
+          {props.selected.report.requiresOrganizerReview === false ? <p className="form-help">Biên bản không yêu cầu BTC xét duyệt; quy trình hiện tại do trọng tài có thẩm quyền xác nhận.</p> : null}
+        </> : <p className="form-help">Chưa có biên bản. BTC không tạo biên bản thay trọng tài.</p>}
+      </article> : null}
+    </> : null}
+
+    {props.activePanel === "complaints" && !props.loading ? props.complaints.length ? <>
+      <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
+        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người / đội gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <tbody>{props.complaints.map((item) => <tr key={item.complaint.id}>
+          <td>{item.complaint.id.slice(0, 8)}</td>
+          <td>{item.complaint.matchId.slice(0, 8)}</td>
+          <td>{props.teamNames.get(item.complaint.teamId) ?? item.complaint.submittedBy.slice(0, 8)}</td>
+          <td><strong>{item.complaint.complaintType}</strong><small>{item.complaint.description}</small></td>
+          <td>{new Date(item.complaint.submittedAt).toLocaleString("vi-VN")}</td>
+          <td>{item.complaint.status}</td>
+          <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setComplaintId(item.complaint.id)}>Xem / xử lý</button></td>
+        </tr>)}</tbody>
+      </table></div>
+      <Modal open={Boolean(selectedComplaint)} title="Khiếu nại" description={selectedComplaint?.complaint.id} onClose={() => setComplaintId("")} eyebrow="HỒ SƠ KHIẾU NẠI">
+        {selectedComplaint ? (() => {
+          const item = selectedComplaint;
+          const draft = props.complaintDrafts[item.complaint.id] ?? { decision: "", reason: "" };
+          return <div className="step7-record-detail">
+            {props.error?<p className="form-error" role="alert">{props.error}</p>:null}
+            <p><strong>{item.complaint.complaintType} · {props.teamNames.get(item.complaint.teamId) ?? "Đội khiếu nại"}</strong></p>
+            <p>{item.complaint.description}</p>
+            {item.complaint.evidence ? <p><b>Chứng cứ:</b> {item.complaint.evidence}</p> : null}
+            <ComplaintHistory complaint={item.complaint}/>
+            <ComplaintDecisionEffectForm key={item.complaint.id} complaint={item.complaint} onChange={setComplaintEffect}/>
+            <small>Gửi lúc {new Date(item.complaint.submittedAt).toLocaleString("vi-VN")} · người gửi {item.complaint.submittedBy.slice(0, 8)} · trận {item.complaint.matchId.slice(0, 8)}</small>
+            <label className="field">Kết luận / biện pháp<input maxLength={2000} value={draft.decision} onChange={(event) => props.setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, decision: event.target.value } }))} placeholder="Bắt buộc khi chấp thuận" /></label>
+            <label className="field">Lý do / căn cứ<textarea rows={2} maxLength={2000} value={draft.reason} onBlur={()=>setReviewTouched(old=>({...old,[item.complaint.id]:true}))} aria-invalid={!!(reviewTouched[item.complaint.id]&&draft.reason.trim().length<5)} onChange={(event) => props.setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, reason: event.target.value } }))} />{reviewTouched[item.complaint.id]&&draft.reason.trim().length<5?<small className="form-error">Nhập lý do và căn cứ xử lý ít nhất 5 ký tự.</small>:null}</label>
+            <div className="button-row">
+              <button className="button button-secondary" type="button" disabled={props.appealBusy || draft.reason.trim().length < 5 || item.complaint.status === "UNDER_REVIEW"} onClick={() => void props.decideComplaint(item, "UNDER_REVIEW")}>Tiếp nhận xử lý</button>
+              <button className="button button-secondary" type="button" disabled={props.appealBusy || draft.reason.trim().length<5 || item.complaint.status==="NEEDS_SUPPLEMENT"} onClick={()=>void props.decideComplaint(item,"NEEDS_SUPPLEMENT")}>Yêu cầu bổ sung</button>
+              <button className="primary-button" type="button" disabled={props.appealBusy || !complaintEffect || draft.reason.trim().length < 5 || draft.decision.trim().length < 5} onClick={() => void props.decideComplaint(item, "APPROVED",complaintEffect)}>Chấp thuận</button>
+              <button className="button button-secondary" type="button" disabled={props.appealBusy || !complaintEffect || draft.reason.trim().length < 5} onClick={() => void props.decideComplaint(item, "CLOSED",complaintEffect)}>Đóng hồ sơ</button>
+              <button className="text-button danger-text-button" type="button" disabled={props.appealBusy || !complaintEffect || draft.reason.trim().length < 5} onClick={() => void props.decideComplaint(item, "REJECTED",complaintEffect)}>Bác khiếu nại</button>
+            </div>
+          </div>;
+        })() : null}
+      </Modal>
+    </> : <div className="empty-state step7-empty"><p>Không có khiếu nại đang chờ kết luận.</p></div> : null}
+
+    {props.activePanel === "appeals" && !props.loading ? props.appeals.length ? <>
+      <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
+        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <tbody>{props.appeals.map((item) => {
+          const complaint = props.decidedComplaints.find(({ complaint: record }) => record.id === item.appeal.complaintId)?.complaint;
+          return <tr key={item.appeal.id}>
+            <td>{item.appeal.id.slice(0, 8)}</td>
+            <td>{complaint?.matchId.slice(0, 8) ?? item.appeal.complaintId.slice(0, 8)}</td>
+            <td>{item.appeal.submittedBy.slice(0, 8)}</td>
+            <td><strong>Kháng nghị khiếu nại {item.appeal.complaintId.slice(0, 8)}</strong><small>{item.appeal.description}</small></td>
+            <td>{new Date(item.appeal.submittedAt).toLocaleString("vi-VN")}</td>
+            <td>{item.appeal.status}</td>
+            <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setAppealId(item.appeal.id)}>Xem / xử lý</button></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <Modal open={Boolean(selectedAppeal)} title="Kháng nghị" description={selectedAppeal?.appeal.id} onClose={() => setAppealId("")} eyebrow="HỒ SƠ KHÁNG NGHỊ">
+        {selectedAppeal ? (() => {
+          const item = selectedAppeal;
+          return <div className="step7-record-detail">
+            {props.error?<p className="form-error" role="alert">{props.error}</p>:null}
+            <p><strong>Kháng nghị hồ sơ {item.appeal.complaintId.slice(0, 8)} · {item.appeal.status}</strong></p>
+            <p>{item.appeal.description}</p>
+            <AppealDecisionSummary appeal={item.appeal}/>
+            {item.appeal.evidence ? <p><b>Chứng cứ:</b> {item.appeal.evidence}</p> : null}
+            <small>Gửi lúc {new Date(item.appeal.submittedAt).toLocaleString("vi-VN")} · người gửi {item.appeal.submittedBy.slice(0, 8)}</small>
+            {item.appeal.status === "PENDING" ? <>
+              <label className="field">Lý do quyết định<input maxLength={2000} value={props.appealReasons[item.appeal.id] ?? ""} onBlur={()=>setReviewTouched(old=>({...old,[item.appeal.id]:true}))} aria-invalid={!!(reviewTouched[item.appeal.id]&&(props.appealReasons[item.appeal.id]?.trim().length??0)<5)} onChange={(event) => props.setAppealReasons((current) => ({ ...current, [item.appeal.id]: event.target.value }))} placeholder="Bắt buộc cho cả hai quyết định" />{reviewTouched[item.appeal.id]&&(props.appealReasons[item.appeal.id]?.trim().length??0)<5?<small className="form-error">Nhập căn cứ quyết định ít nhất 5 ký tự.</small>:null}</label>
+              <div className="button-row">
+                <button className="primary-button" type="button" disabled={props.appealBusy || (props.appealReasons[item.appeal.id]?.trim().length ?? 0) < 5} onClick={() => void props.decideAppeal(item, "APPROVED")}>Chấp thuận kháng nghị</button>
+                <button className="text-button danger-text-button" type="button" disabled={props.appealBusy || (props.appealReasons[item.appeal.id]?.trim().length ?? 0) < 5} onClick={() => void props.decideAppeal(item, "REJECTED")}>Bác kháng nghị</button>
+              </div>
+            </> : <p>Đã xử lý lúc {item.appeal.reviewedAt ? new Date(item.appeal.reviewedAt).toLocaleString("vi-VN") : "—"} · {item.appeal.decisionReason ?? "Không có ghi chú"}</p>}
+            {props.decidedComplaints.filter(({ complaint }) => complaint.id === item.appeal.complaintId && ended(complaint.matchId)).map(({ complaint }) => <MatchDemoTimePanel key={`${item.appeal.id}-${complaint.id}`} matchId={complaint.matchId} complaintId={complaint.id} organizer refresh={props.refresh} disabled={props.appealBusy} actions={["APPEAL_END"]} />)}
+          </div>;
+        })() : null}
+      </Modal>
+    </> : <div className="empty-state step7-empty"><p>Không có kháng nghị trong giải đấu này.</p></div> : null}
+
+    {props.activePanel === "corrections" && !props.loading ? props.correctionRequests.length ? <>
+      <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
+        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người gửi</th><th>Kết quả đề xuất</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <tbody>{props.correctionRequests.map((item) => <tr key={item.request.id}>
+          <td>{item.request.id.slice(0, 8)}</td>
+          <td>{item.match ? `${matchSideLabel(item.match.homeTeamId, "home", props.teamNames)} – ${matchSideLabel(item.match.awayTeamId, "away", props.teamNames)}` : item.request.matchId.slice(0, 8)}</td>
+          <td>{item.request.requestedBy.slice(0, 8)}</td>
+          <td>{item.request.originalResult.homeScore}–{item.request.originalResult.awayScore} → <strong>{item.request.proposedResult.homeScore}–{item.request.proposedResult.awayScore}</strong></td>
+          <td>{new Date(item.request.createdAt).toLocaleString("vi-VN")}</td>
+          <td>{item.request.status}</td>
+          <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setCorrectionId(item.request.id)}>Xem / xử lý</button></td>
+        </tr>)}</tbody>
+      </table></div>
+      <Modal open={Boolean(selectedCorrection)} title="Yêu cầu đính chính" description={selectedCorrection?.request.id} onClose={() => setCorrectionId("")} eyebrow="HỒ SƠ ĐÍNH CHÍNH">
+        {selectedCorrection ? (() => {
+          const item = selectedCorrection;
+          const professional=Boolean(item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length||item.request.proposedResult.reportChanges);
+          return <div className="step7-record-detail">
+            {props.error?<p className="form-error" role="alert">{props.error}</p>:null}
+            <strong>{item.match ? `${matchSideLabel(item.match.homeTeamId, "home", props.teamNames)} – ${matchSideLabel(item.match.awayTeamId, "away", props.teamNames)}` : `Trận ${item.request.matchId.slice(0, 8)}`} · {item.request.status}</strong>
+            <p>Kết quả: {item.request.originalResult.homeScore}–{item.request.originalResult.awayScore} → <b>{item.request.proposedResult.homeScore}–{item.request.proposedResult.awayScore}</b></p>
+            {item.request.originalResult.homeExtraTimeScore!=null||item.request.proposedResult.homeExtraTimeScore!=null?<p>Hiệp phụ: {item.request.originalResult.homeExtraTimeScore??'—'}–{item.request.originalResult.awayExtraTimeScore??'—'} → <b>{item.request.proposedResult.homeExtraTimeScore??'—'}–{item.request.proposedResult.awayExtraTimeScore??'—'}</b></p>:null}
+            {item.request.originalResult.homePenaltyScore!=null||item.request.proposedResult.homePenaltyScore!=null?<p>Luân lưu: {item.request.originalResult.homePenaltyScore??'—'}–{item.request.originalResult.awayPenaltyScore??'—'} → <b>{item.request.proposedResult.homePenaltyScore??'—'}–{item.request.proposedResult.awayPenaltyScore??'—'}</b></p>:null}
+            {item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length||item.request.proposedResult.reportChanges?<ProfessionalCorrectionSummary request={item.request}/>:null}
+            <p>{item.request.reason}</p>
+            <small>Gửi lúc {new Date(item.request.createdAt).toLocaleString("vi-VN")} · người gửi {item.request.requestedBy.slice(0, 8)}</small>
+            {item.request.status === "PENDING" ? <>
+              <label className="field">Căn cứ xét duyệt<input maxLength={2000} value={props.correctionReviewNotes[item.request.id] ?? ""} onBlur={()=>setReviewTouched(old=>({...old,[item.request.id]:true}))} aria-invalid={!!(reviewTouched[item.request.id]&&professional&&(props.correctionReviewNotes[item.request.id]?.trim().length??0)<5)} onChange={(event) => props.setCorrectionReviewNotes((current) => ({ ...current, [item.request.id]: event.target.value }))} placeholder={professional?"Bắt buộc khi duyệt hoặc từ chối đính chính chuyên môn":"Bắt buộc nếu từ chối"} />{reviewTouched[item.request.id]&&professional&&(props.correctionReviewNotes[item.request.id]?.trim().length??0)<5?<small className="form-error">Nhập căn cứ xét duyệt ít nhất 5 ký tự.</small>:null}</label>
+              <div className="button-row">
+                <button className="primary-button" type="button" disabled={props.correctionSubmitting||professional&&(props.correctionReviewNotes[item.request.id]?.trim().length??0)<5} onClick={() => void props.decideCorrection(item, "APPROVED")}>Duyệt đính chính</button>
+                <button className="text-button danger-text-button" type="button" disabled={props.correctionSubmitting || (props.correctionReviewNotes[item.request.id]?.trim().length ?? 0) < 5} onClick={() => void props.decideCorrection(item, "REJECTED")}>Từ chối</button>
+              </div>
+            </> : <p>Đã xử lý lúc {item.request.reviewedAt ? new Date(item.request.reviewedAt).toLocaleString("vi-VN") : "—"} · {item.request.reviewReason ?? "Không có ghi chú"}</p>}
+          </div>;
+        })() : null}
+      </Modal>
+    </> : <div className="empty-state step7-empty"><p>Không có yêu cầu đính chính trong giải đấu này.</p></div> : null}
+
+    {props.activePanel === "history" ? <>
+      <section className="result-correction-queue">
+        <h3>Quyết định xử thua đã ghi nhận</h3>
+        {props.forfeitHistory.length ? props.forfeitHistory.map(({ decision }) => <article className="result-correction-card" key={decision.id}>
+          <strong>{props.teamNames.get(decision.forfeitingTeamId) ?? decision.forfeitingTeamId.slice(0, 8)} bị xử thua</strong>
+          <p>Kết quả {decision.homeScore}–{decision.awayScore} · {decision.policy} · {new Date(decision.createdAt).toLocaleString("vi-VN")}</p>
+          <p>Căn cứ: {decision.reason}</p>
+          <small>Trận {decision.matchId.slice(0, 8)} · người xử lý {decision.decidedBy.slice(0, 8)}</small>
+        </article>) : <div className="empty-state step7-empty"><p>Chưa có quyết định xử thua.</p></div>}
+      </section>
+      <section className="result-correction-queue">
+        <h3>Yêu cầu đính chính đã xử lý</h3>
+        {props.correctionRequests.filter((item) => item.request.status !== "PENDING").map((item) => <article className="result-correction-card" key={item.request.id}>
+          <strong>{item.request.status} · Trận {item.request.matchId.slice(0, 8)}</strong><p>{item.request.reason}</p>
+          <small>{item.request.reviewedAt ? new Date(item.request.reviewedAt).toLocaleString("vi-VN") : "Không có thời điểm duyệt"} · {item.request.reviewReason ?? "Không có ghi chú"}</small>
+        </article>)}
+      </section>
+      <section className="result-correction-queue">
+        <h3>Kháng nghị đã xử lý</h3>
+        {props.appeals.filter((item) => item.appeal.status !== "PENDING").map((item) => <article className="result-correction-card" key={item.appeal.id}>
+          <strong>{item.appeal.status} · Hồ sơ {item.appeal.complaintId.slice(0, 8)}</strong><p>{item.appeal.description}</p>
+          <small>{item.appeal.reviewedAt ? new Date(item.appeal.reviewedAt).toLocaleString("vi-VN") : "Không có thời điểm duyệt"} · {item.appeal.decisionReason ?? "Không có ghi chú"}</small>
+        </article>)}
+      </section>
+      <section className="result-correction-queue">
+        <h3>Khiếu nại đã kết luận</h3>
+        {props.decidedComplaints.map(({ complaint }) => <article className="result-correction-card" key={complaint.id}>
+          <strong>{complaint.status} · {complaint.complaintType} · {complaint.id.slice(0, 8)}</strong><p>{complaint.description}</p>
+          <small>{complaint.reviewedAt ? new Date(complaint.reviewedAt).toLocaleString("vi-VN") : "Không có thời điểm kết luận"} · {complaint.decisionReason ?? complaint.decision ?? "Không có ghi chú"}</small>
+        </article>)}
+      </section>
     </> : null}
   </section>;
 }

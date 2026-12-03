@@ -1,51 +1,19 @@
 {
-  "schemaVersion": 1,
-  "namespace": "sanco-official-900-v1",
-  "runId": "20261129022327350",
-  "generatedAt": "2026-11-29T07:52:00.000Z",
-  "purpose": "Phạm vi quy ước dành cho automation E2E tiếp theo; không phải khóa phân quyền backend.",
-  "allowedTournamentKeys": [
-    "D_E2E"
-  ],
-  "allowedTournamentIds": [
-    "c52e31d8-9641-41af-92f1-5e8e895c40e1"
-  ],
+  "schemaVersion": 2,
+  "namespace": "sanco-official-demo-v2",
+  "runId": "20261203035233710",
+  "generatedAt": "2026-12-03T04:40:08.521Z",
+  "purpose": "Manual official demo: final must remain untouched by automatic E2E.",
+  "allowedTournamentIds": [],
   "deniedMatchIds": [
-    "6e94446e-9ce2-4077-997c-fe80133615c9"
+    "3bb5f291-f5f8-498a-902d-748a49ea01da"
   ],
   "protectedMatches": [
     {
-      "matchId": "6e94446e-9ce2-4077-997c-fe80133615c9",
-      "tournamentKey": "C_RR",
-      "tournamentId": "c55c2048-4920-4d98-999c-f4735694f1bd",
-      "homeTeamId": "f32c028c-d94c-4798-a227-20e9337ebaea",
-      "awayTeamId": "5070dc4d-f912-4616-a03a-ed932eeef08c",
-      "scheduledDate": "2026-12-04T03:51:00.000Z",
-      "reason": "Dành cho người dùng thêm và phân công trọng tài email thật. Automation không tạo draft crew, assignment, publication hoặc tác nghiệp trận này."
+      "matchId": "3bb5f291-f5f8-498a-902d-748a49ea01da",
+      "tournamentKey": "TEST04",
+      "tournamentId": "b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+      "reason": "User assigns the final referee, prepares squads and operates the final."
     }
-  ],
-  "e2eTarget": {
-    "key": "D_E2E",
-    "tournamentId": "c52e31d8-9641-41af-92f1-5e8e895c40e1",
-    "status": "OPEN_REGISTRATION",
-    "startDate": "2027-02-04T17:00:00.000Z",
-    "endDate": "2027-04-05T17:00:00.000Z",
-    "registrationPeriods": [
-      {
-        "startDate": "2026-11-27T17:00:00+00:00",
-        "endDate": "2027-02-05T16:59:59.999+00:00"
-      }
-    ],
-    "requiredNextSteps": [
-      "Dùng Demo Hết hạn đăng ký trên D_E2E khi muốn bắt đầu xét duyệt",
-      "Duyệt 8 hồ sơ đúng FIFO theo quy trình chính thức",
-      "Khóa roster và các bước chính thức còn lại"
-    ]
-  },
-  "automationRules": [
-    "Đọc tệp này trước mỗi automation; từ chối nếu run/ID không khớp dữ liệu hiện hành.",
-    "Chỉ mutation trong allowedTournamentIds; không mutation các giải A/B/C hoặc deniedMatchIds.",
-    "Không bỏ qua RBAC, ownership, deadline, clock, state machine, publication hoặc result authority.",
-    "Không coi tệp này là backend lock; người dùng vẫn thao tác theo quyền và quy trình hiện có."
   ]
 }

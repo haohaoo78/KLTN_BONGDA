@@ -1,0 +1,541 @@
+{
+  "at": "2026-12-02T18:15:31.195Z",
+  "databases": {
+    "match": "sfl_admin_followup_match_20261202_05",
+    "scheduling": "sfl_admin_followup_scheduling_20261202_05",
+    "discipline": "sfl_admin_followup_discipline_20261202_05",
+    "notification": "sfl_admin_followup_notification_20261202_05"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 10,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "SUP-01",
+      "name": "Create real in-window complaint with original evidence retained",
+      "status": "PASS",
+      "evidence": {
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "managerEmail": "btc07@sanco.test",
+        "captainEmail": "player469@sanco.test",
+        "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+        "clock": "QA dependency clock; original rules unchanged"
+      }
+    },
+    {
+      "id": "SUP-02",
+      "name": "BTC requests supplement; wrong organizer and player cannot respond",
+      "status": "PASS",
+      "evidence": {
+        "version": 2,
+        "reviewHistory": [],
+        "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+        "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+        "complaintType": "REGULATION_VIOLATION",
+        "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+        "evidence": "Original evidence must remain immutable",
+        "status": "NEEDS_SUPPLEMENT",
+        "submittedAt": "2026-12-02T18:15:04.115Z",
+        "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "reviewedAt": "2026-11-30T05:07:34.713Z",
+        "decision": null,
+        "decisionReason": "Please provide the factual timeline and additional evidence"
+      }
+    },
+    {
+      "id": "SUP-03",
+      "name": "Captain response is versioned, idempotent, preserves original complaint/evidence",
+      "status": "PASS",
+      "evidence": {
+        "version": 3,
+        "reviewHistory": [
+          {
+            "id": "1",
+            "actorId": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+            "createdAt": "2026-12-02T18:15:04.33308+00:00",
+            "before": {
+              "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+              "status": "PENDING",
+              "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+              "version": 1,
+              "decision": null,
+              "evidence": "Original evidence must remain immutable",
+              "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+              "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+              "reviewed_at": null,
+              "reviewed_by": null,
+              "submitted_at": "2026-12-02T18:15:04.115Z",
+              "submitted_by": "e5f1b898-9b87-5230-940d-6b42a0244562",
+              "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+              "complaint_type": "REGULATION_VIOLATION",
+              "decision_reason": null,
+              "deadline_snapshot": {
+                "hours": 24,
+                "anchor": "FINALIZED_AT",
+                "expired": false,
+                "deadline": "2026-11-30T17:07:34.713Z",
+                "anchoredAt": "2026-11-29T17:07:34.713Z",
+                "supplementId": "41552b5e-c00d-4c55-b904-d9b719a9a5f0",
+                "baseRegulationVersion": 1
+              }
+            },
+            "after": {
+              "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+              "status": "NEEDS_SUPPLEMENT",
+              "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+              "version": 2,
+              "decision": null,
+              "evidence": "Original evidence must remain immutable",
+              "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+              "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+              "reviewed_at": "2026-11-30T05:07:34.713Z",
+              "reviewed_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+              "submitted_at": "2026-12-02T18:15:04.115Z",
+              "submitted_by": "e5f1b898-9b87-5230-940d-6b42a0244562",
+              "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+              "complaint_type": "REGULATION_VIOLATION",
+              "decision_reason": "Please provide the factual timeline and additional evidence",
+              "deadline_snapshot": {
+                "hours": 24,
+                "anchor": "FINALIZED_AT",
+                "expired": false,
+                "deadline": "2026-11-30T17:07:34.713Z",
+                "anchoredAt": "2026-11-29T17:07:34.713Z",
+                "supplementId": "41552b5e-c00d-4c55-b904-d9b719a9a5f0",
+                "baseRegulationVersion": 1
+              }
+            }
+          },
+          {
+            "id": "2",
+            "actorId": "e5f1b898-9b87-5230-940d-6b42a0244562",
+            "createdAt": "2026-12-02T18:15:04.514967+00:00",
+            "before": {
+              "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+              "status": "NEEDS_SUPPLEMENT",
+              "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+              "version": 2,
+              "decision": null,
+              "evidence": "Original evidence must remain immutable",
+              "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+              "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+              "reviewed_at": "2026-11-30T05:07:34.713Z",
+              "reviewed_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+              "submitted_at": "2026-12-02T18:15:04.115Z",
+              "submitted_by": "e5f1b898-9b87-5230-940d-6b42a0244562",
+              "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+              "complaint_type": "REGULATION_VIOLATION",
+              "decision_reason": "Please provide the factual timeline and additional evidence",
+              "deadline_snapshot": {
+                "hours": 24,
+                "anchor": "FINALIZED_AT",
+                "expired": false,
+                "deadline": "2026-11-30T17:07:34.713Z",
+                "anchoredAt": "2026-11-29T17:07:34.713Z",
+                "supplementId": "41552b5e-c00d-4c55-b904-d9b719a9a5f0",
+                "baseRegulationVersion": 1
+              }
+            },
+            "after": {
+              "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+              "status": "UNDER_REVIEW",
+              "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+              "version": 3,
+              "decision": null,
+              "evidence": "Original evidence must remain immutable",
+              "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+              "supplement": {
+                "evidence": "Additional document reference",
+                "description": "Additional verified timeline from the team",
+                "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562"
+              },
+              "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+              "reviewed_at": null,
+              "reviewed_by": null,
+              "submitted_at": "2026-12-02T18:15:04.115Z",
+              "submitted_by": "e5f1b898-9b87-5230-940d-6b42a0244562",
+              "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+              "complaint_type": "REGULATION_VIOLATION",
+              "decision_reason": null,
+              "deadline_snapshot": {
+                "hours": 24,
+                "anchor": "FINALIZED_AT",
+                "expired": false,
+                "deadline": "2026-11-30T17:07:34.713Z",
+                "anchoredAt": "2026-11-29T17:07:34.713Z",
+                "supplementId": "41552b5e-c00d-4c55-b904-d9b719a9a5f0",
+                "baseRegulationVersion": 1
+              }
+            }
+          }
+        ],
+        "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+        "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+        "complaintType": "REGULATION_VIOLATION",
+        "description": "Followup complaint 20da85df-2551-462f-ac90-b667970d9b34",
+        "evidence": "Original evidence must remain immutable",
+        "status": "UNDER_REVIEW",
+        "submittedAt": "2026-12-02T18:15:04.115Z",
+        "reviewedBy": null,
+        "reviewedAt": null,
+        "decision": null,
+        "decisionReason": null
+      }
+    },
+    {
+      "id": "SUP-04",
+      "name": "New request invalidates old response; final decision keeps every request/response",
+      "status": "PASS",
+      "evidence": {
+        "id": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+        "status": "APPROVED",
+        "history": 5
+      }
+    },
+    {
+      "id": "NOTIFY-01",
+      "name": "Actual Notification service persists scoped in-app delivery once per recipient/key",
+      "status": "PASS",
+      "evidence": {
+        "notificationCount": 12,
+        "recipientIds": [
+          "e5f1b898-9b87-5230-940d-6b42a0244562",
+          "dcb63c5c-d11f-53bf-91b9-f23d6e738373"
+        ],
+        "deliveryLogs": 12,
+        "mode": "actual service/router/repository and isolated Notification DB; no SMTP operation invoked"
+      }
+    },
+    {
+      "id": "INC-01",
+      "name": "Record an incident as the discipline source without manufacturing a complaint",
+      "status": "PASS",
+      "evidence": {
+        "id": "5ea8c8be-1be0-472e-85ac-067486c225e6",
+        "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "kind": "REGULATION_VIOLATION",
+        "description": "Followup official incident 20da85df-2551-462f-ac90-b667970d9b34",
+        "evidence": "{\"note\":\"Incident evidence and identified participant\",\"teamId\":\"7a5796b7-377b-497f-bfbb-2c1813a53f3b\"}",
+        "reported_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "version": 1,
+        "resolved_at": null,
+        "created_at": "2026-12-02T18:15:06.564Z",
+        "notificationFailures": [],
+        "notificationDelivery": "QUEUED"
+      }
+    },
+    {
+      "id": "INC-02",
+      "name": "Source scope and version are checked before a disciplinary decision",
+      "status": "PASS",
+      "evidence": {
+        "source": "5ea8c8be-1be0-472e-85ac-067486c225e6",
+        "target": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c"
+      }
+    },
+    {
+      "id": "INC-03",
+      "name": "Concurrent issue creates one sanction and one decision bound to the incident",
+      "status": "PASS",
+      "evidence": {
+        "administrativeCaseId": "5ea8c8be-1be0-472e-85ac-067486c225e6",
+        "id": "ccb65902-ba63-4e8a-a6a0-fec5ab5caf68",
+        "complaintId": null,
+        "playerId": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+        "action": "Additional suspension from the official incident",
+        "additionalMatchesSuspended": 1,
+        "startDate": null,
+        "endDate": null,
+        "issuedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "issuedAt": "2026-12-02T18:15:06.937Z",
+        "notes": "Recorded factual findings and applicable regulation clause",
+        "suspensionId": "327de116-6078-4517-8089-af90737fed46"
+      }
+    },
+    {
+      "id": "INC-04",
+      "name": "Conflicting administrative resolution cannot overwrite an issued disciplinary decision",
+      "status": "PASS",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Hồ sơ đã có quyết định kỷ luật. Xem lịch sử quyết định và trạng thái đồng bộ.",
+            "code": "INCIDENT_DISCIPLINE_DECISION_EXISTS"
+          }
+        }
+      }
+    },
+    {
+      "id": "INC-05",
+      "name": "Durable application closes source, retains sporting results and is safe after commit/retry",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "5ea8c8be-1be0-472e-85ac-067486c225e6",
+        "version": 2,
+        "auditId": "5c8ea3c1-a8b6-41fe-a0bb-5a95fa031007",
+        "resultUnchanged": true
+      }
+    },
+    {
+      "id": "INC-06",
+      "name": "Affected player receives the decision and sees their own effective sanction",
+      "status": "PASS",
+      "evidence": {
+        "email": "player469@sanco.test",
+        "suspensionId": "327de116-6078-4517-8089-af90737fed46"
+      }
+    },
+    {
+      "id": "APP-01",
+      "name": "BTC accepts reconsideration without automatically lifting the sanction",
+      "status": "PASS",
+      "evidence": {
+        "id": "ee199649-ca97-42d1-b6a3-e39e27a1fbe9",
+        "complaintId": "627e29b7-7bfc-4d7e-8a7c-e70ba943acf8",
+        "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+        "description": "Reconsider the administrative findings and remaining sanction",
+        "evidence": "Further grounds from the same match",
+        "status": "APPROVED",
+        "submittedAt": "2026-12-02T18:15:10.715Z",
+        "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "reviewedAt": "2026-11-30T05:07:34.713Z",
+        "decisionReason": "BTC accepts reconsideration; original decision remains recorded",
+        "originalDecision": {
+          "status": "APPROVED",
+          "decision": "Documented complaint resolution after two supplements",
+          "reviewedAt": "2026-11-30T05:07:34.713Z",
+          "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "decisionReason": "The evidence has been reviewed against the published regulation"
+        },
+        "finalDecision": null
+      }
+    },
+    {
+      "id": "APP-02",
+      "name": "Invalid effects roll back; valid final replacement preserves both decisions and original sanction",
+      "status": "PASS",
+      "evidence": {
+        "appealId": "ee199649-ca97-42d1-b6a3-e39e27a1fbe9",
+        "originalSanction": "327de116-6078-4517-8089-af90737fed46",
+        "replacement": "a0c8f607-b237-4077-88d3-eb2014419b51",
+        "finalDecision": {
+          "effect": {
+            "type": "REPLACE_SUSPENSION",
+            "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+            "playerId": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+            "suspensionId": "327de116-6078-4517-8089-af90737fed46",
+            "replacementDecisionId": "cbe0c80c-118c-4190-b129-dbf7c062aa8e",
+            "replacementSuspensionId": "a0c8f607-b237-4077-88d3-eb2014419b51"
+          },
+          "status": "APPROVED",
+          "decision": "Revised finding: replace the remaining sanction as explicitly decided",
+          "publishedAt": "2026-11-30T05:07:34.713Z",
+          "publishedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "decisionReason": "BTC final decision based on the original and supplemental evidence"
+        }
+      }
+    },
+    {
+      "id": "APP-03",
+      "name": "Rejected appeal keeps the original decision and has an immutable final outcome",
+      "status": "PASS",
+      "evidence": {
+        "id": "d0fbd864-a532-4fea-bfc3-9c1621e73e76",
+        "complaintId": "00025e3a-72f7-4913-a061-95d16606a235",
+        "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+        "description": "Request reconsideration with a documented additional ground",
+        "evidence": null,
+        "status": "REJECTED",
+        "submittedAt": "2026-12-02T18:15:11.904Z",
+        "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "reviewedAt": "2026-11-30T05:07:34.713Z",
+        "decisionReason": "BTC considered the new ground and upheld the original decision",
+        "originalDecision": {
+          "status": "REJECTED",
+          "decision": null,
+          "reviewedAt": "2026-11-30T05:07:34.713Z",
+          "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "decisionReason": "Initial rejection based on insufficient grounds"
+        },
+        "finalDecision": {
+          "effect": null,
+          "status": "REJECTED",
+          "outcome": "UPHELD",
+          "publishedAt": "2026-11-30T05:07:34.713Z",
+          "publishedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "decisionReason": "BTC considered the new ground and upheld the original decision",
+          "originalDecision": {
+            "status": "REJECTED",
+            "decision": null,
+            "reviewedAt": "2026-11-30T05:07:34.713Z",
+            "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+            "decisionReason": "Initial rejection based on insufficient grounds"
+          }
+        }
+      }
+    },
+    {
+      "id": "REF-01",
+      "name": "Assigned referee records an incident; outsiders and players cannot read or report",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "5b3f25d8-dcfc-47e9-8859-c3fcb59e111c",
+        "position": "REFEREE",
+        "playerId": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+        "occurredAt": "2026-12-02T19:58:32.230Z"
+      }
+    },
+    {
+      "id": "REF-02",
+      "name": "BTC requests evidence; only the assigned competent referee can respond",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "5b3f25d8-dcfc-47e9-8859-c3fcb59e111c",
+        "version": 3
+      }
+    },
+    {
+      "id": "REF-03",
+      "name": "A second evidence request retains the first response and appears in the BTC history",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "5b3f25d8-dcfc-47e9-8859-c3fcb59e111c",
+        "awaitingSupplement": true,
+        "retainedSupplements": 1
+      }
+    },
+    {
+      "id": "REF-04",
+      "name": "Real Notification service delivers report, evidence request and supplement without duplicate",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "5b3f25d8-dcfc-47e9-8859-c3fcb59e111c",
+        "deliveries": 28,
+        "recipients": 7
+      }
+    },
+    {
+      "id": "COR-01",
+      "name": "Professional correction is proposed by current final referee; source stays unchanged before approval",
+      "status": "PASS",
+      "evidence": {
+        "requestId": "a3355ce4-bb40-458c-b458-25a5a9e2024d",
+        "matchId": "048260a7-a6ef-4342-9618-401d462241f1",
+        "tournamentId": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+        "managerEmail": "btc01@sanco.test",
+        "refereeEmail": "haohaao78@gmail.com",
+        "submissionLevel": "service/PostgreSQL: current final referee has no known demo login; no password/role reset"
+      }
+    },
+    {
+      "id": "COR-02",
+      "name": "Only owning BTC can approve; ordinary event endpoint cannot bypass official lock",
+      "status": "PASS",
+      "evidence": {
+        "ordinaryEdit": "repository guard MATCH_EVENT_LOCKED; no authenticated account reset"
+      }
+    },
+    {
+      "id": "COR-03",
+      "name": "Approval atomically replaces scorer/card/substitution pair and match jersey while preserving report/source history",
+      "status": "PASS",
+      "evidence": {
+        "requestId": "a3355ce4-bb40-458c-b458-25a5a9e2024d",
+        "replacedEventIds": [
+          "8699eed7-1da4-46ca-8754-4daa8430397f",
+          "00be9dc5-6dda-4f1b-b021-62eb091c5f58",
+          "5e418446-4832-49a3-b6e3-ffb493fcc67e"
+        ],
+        "activeEventCount": 5,
+        "matchJersey": 90
+      }
+    },
+    {
+      "id": "COR-04",
+      "name": "Card correction is delivered through the existing durable discipline projection",
+      "status": "PASS",
+      "evidence": {
+        "oldEvent": "00be9dc5-6dda-4f1b-b021-62eb091c5f58",
+        "newEvent": "13903497-5343-40a1-9bee-03a07e1a0365",
+        "newCard": "536723c2-bf5f-46f3-a023-6648d4dd0750"
+      }
+    },
+    {
+      "id": "COR-05",
+      "name": "Real final-referee session proposes a match-jersey correction; owning BTC approves through the same existing API",
+      "status": "PASS",
+      "evidence": {
+        "requestId": "73efb5bf-ff5b-4012-b7f9-511da024e8a9",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "referee": "referee03@sanco.test",
+        "organizer": "btc07@sanco.test"
+      }
+    },
+    {
+      "id": "COR-06",
+      "name": "Invalid jersey proposal rolls back the approval and retains a reviewable rejected request",
+      "status": "PASS",
+      "evidence": {
+        "requestId": "99ce4da0-48e9-4e58-8ce2-d62214c4e4f8",
+        "error": "LINEUP_JERSEY_CONFLICT",
+        "originalJersey": 90
+      }
+    },
+    {
+      "id": "COR-07",
+      "name": "Score/event mismatch rolls back new events, histories, outbox and report changes atomically",
+      "status": "PASS",
+      "evidence": {
+        "requestId": "1cb14ea4-5941-42d1-b89c-eb2d5b9c2f9c",
+        "error": "CORRECTION_SCORE_EVENT_MISMATCH",
+        "sourceAndReportUnchanged": true
+      }
+    },
+    {
+      "id": "DELIVERY-01",
+      "name": "All new incident/correction messages reach the real isolated Notification service once per recipient",
+      "status": "PASS",
+      "evidence": {
+        "correctionRecords": [
+          {
+            "record_id": "1cb14ea4-5941-42d1-b89c-eb2d5b9c2f9c",
+            "n": 8,
+            "users": 4
+          },
+          {
+            "record_id": "73efb5bf-ff5b-4012-b7f9-511da024e8a9",
+            "n": 14,
+            "users": 7
+          },
+          {
+            "record_id": "99ce4da0-48e9-4e58-8ce2-d62214c4e4f8",
+            "n": 8,
+            "users": 4
+          },
+          {
+            "record_id": "a3355ce4-bb40-458c-b458-25a5a9e2024d",
+            "n": 8,
+            "users": 4
+          }
+        ],
+        "notifications": 4156,
+        "duplicateKeys": 0,
+        "mode": "real service/router/repository with isolated Notification DB; no SMTP operation invoked"
+      }
+    }
+  ]
+}

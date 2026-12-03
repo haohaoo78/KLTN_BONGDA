@@ -1,5 +1,7 @@
 # Isolated test seed datasets
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 These commands build a separate Compose project per seed (`sftms-test-seed-1` through `sftms-test-seed-4`) with its own PostgreSQL and Redis volumes. They do not use or delete the regular `student-football-league` volumes. The test-only Compose overlay binds the web app at `http://localhost:15173` and gateway at `http://localhost:18080`.
 
 Run one seed from the repository root in PowerShell:

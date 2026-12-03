@@ -20,7 +20,13 @@ function nameFor(n: number): string {
   return `${familyNames[n % familyNames.length]} ${firstNames[(n * 7 + 3) % firstNames.length]} ${firstNames[(n * 11 + 9) % firstNames.length]}`;
 }
 
+// Kept for historical source review; importing this module remains inert.
+function rejectRetiredLegacySeed(): void {
+  throw new Error("Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.");
+}
+
 async function main(): Promise<void> {
+  rejectRetiredLegacySeed();
   if (!(process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test")) throw new Error("Demo dataset seeding is restricted to development/test");
   if (!Number.isInteger(teamCount) || teamCount < 8 || teamCount > 32 || !Number.isInteger(playerCount) || playerCount !== 20) throw new Error("DEMO_TEAM_COUNT must be 8..32 and DEMO_PLAYERS_PER_TEAM must be 20");
   const databaseUrl = process.env.ACCOUNT_DATABASE_URL;

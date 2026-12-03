@@ -1,0 +1,4362 @@
+{
+  "runId": "20261203035233710",
+  "preparedAt": "2026-12-03T04:48:50.823Z",
+  "passed": true,
+  "modes": {
+    "off": {
+      "mode": "off",
+      "passed": true,
+      "startedAt": "2026-12-03T04:51:48.065Z",
+      "actors": [
+        {
+          "actor": "admin",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "7ee5667a-f6ae-5a1b-bc96-89ec6547b6c1",
+            "roles": [
+              "ADMIN",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/admin?section=accounts",
+            "heading": "Quản lý tài khoản",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-admin.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/users",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/users",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "btc",
+          "tournamentKey": "TEST02",
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "a183acbc-5ea0-55ea-93ac-76ffdfb6d5c3",
+            "roles": [
+              "BTC",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/btc?manageTournament=01fe5c87-272f-4c33-9681-846d42caf31e",
+            "heading": "Giải đấu của tôi",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-btc.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/my/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/my/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registration-review-summary",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3a180284-3a77-4287-8117-270f626def3a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bff5de9f-141e-4435-a8d1-2413df7c1159",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5917585b-4105-439e-a2ed-04fd2d6209a6",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/39066fc6-bf73-466a-8192-22bf05af3d2e",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6e1f6704-a45f-4427-937e-3df42654d4ca",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/d0896f14-46ba-488e-bc7d-6f48f6d1a228",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/2841a7e3-abde-4335-9256-8d388bf112b3",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6d2cf249-96f4-49a8-bbe5-934e1db31ffa",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/4b71eeeb-dd63-44fc-babf-f96b6472bf4c",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/20fa9738-77f3-4b01-9994-34630714c267",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/ed2a85b8-bf0d-42fb-aa23-ad5aba1e7be1",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/8f26facc-a277-47a5-ba16-8f1aabfae57b",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/8c62a44c-d457-47f6-a0c6-a257365a7c1a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/352f11cd-378a-4098-ad7a-302a0814a2bb",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bd6f221b-2ab2-47ca-92ba-1637a1f4901b",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/a2ca2440-f838-4201-a429-53f8c48ab125",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3c792732-3c31-481e-ab84-a88f34b5a0c1",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/605eeb8c-5562-4c5e-981f-b5e9ee977bb9",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/cce872ee-2753-4242-99c0-a69121aececf",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6552b838-66da-478f-bc23-26bbde9f8eda",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/draw-management",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/manage",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules/manage",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/operation-readiness",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/operations/summary",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registration-change-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3a180284-3a77-4287-8117-270f626def3a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bff5de9f-141e-4435-a8d1-2413df7c1159",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5917585b-4105-439e-a2ed-04fd2d6209a6",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/a2ca2440-f838-4201-a429-53f8c48ab125",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3c792732-3c31-481e-ab84-a88f34b5a0c1",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 503
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 503
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "t01.captain",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "e5f04966-b6f6-567e-8161-c82852d5b0d7",
+            "roles": [
+              "VIEWER",
+              "TEAM_CAPTAIN"
+            ]
+          },
+          "observed": {
+            "path": "/team?section=myTeamMatches",
+            "heading": "Lịch của đội",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-t01-captain.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my/managed",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/group-standings/public",
+              "status": 409
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 409
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 409
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "t01.player08",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "5d9b51f0-43d0-5198-8bf4-039ad40c8ad4",
+            "roles": [
+              "VIEWER",
+              "PLAYER"
+            ]
+          },
+          "observed": {
+            "path": "/player?section=playerSchedule",
+            "heading": "Lịch thi đấu của tôi",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-t01-player08.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournament-invitations/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/draw-public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/group-standings/public",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournament-invitations/my",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/draw-public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/group-standings/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/statistics",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/statistics",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournament-invitations/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/draw-public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/group-standings/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 503
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "referee01",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "a46f2ca7-1ec4-523a-b1db-d126e524f6a9",
+            "roles": [
+              "REFEREE",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/referee/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/operation",
+            "heading": "Điều hành trận đấu",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-referee01.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 403
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 503
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 503
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "viewer01",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "01b96dc3-f593-597a-ad66-6ca95150c0a9",
+            "roles": [
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/viewer?section=matches",
+            "heading": "Lịch & kết quả",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-viewer01.png",
+          "api": [
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "guest",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": null,
+          "observed": {
+            "path": "/",
+            "heading": "ĐAM MÊ TRÊNSÂN CỎ.",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/off-guest.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 401
+            },
+            {
+              "path": "/api/public/teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 503
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 503
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        }
+      ],
+      "runtimeFlags": {
+        "tournament-service": {
+          "DEMO_TIME_ENABLED": "false",
+          "DEMO_TIME_TOURNAMENT_IDS": ""
+        },
+        "match-service": {
+          "DEMO_TIME_ENABLED": "false",
+          "DEMO_TIME_TOURNAMENT_IDS": "",
+          "SCHEDULING_TEST_API_ENABLED": "false"
+        }
+      },
+      "frontend": {
+        "origin": "http://127.0.0.1:5173",
+        "containerImageId": "sha256:82c4b63d0348ed2738e3b740afe4436e10faa0d7e7490f9d35f6b49626ac7d4b"
+      },
+      "completedAt": "2026-12-03T04:52:11.239Z"
+    },
+    "on": {
+      "mode": "on",
+      "passed": true,
+      "startedAt": "2026-12-03T04:54:26.708Z",
+      "actors": [
+        {
+          "actor": "admin",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "7ee5667a-f6ae-5a1b-bc96-89ec6547b6c1",
+            "roles": [
+              "ADMIN",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/admin?section=accounts",
+            "heading": "Quản lý tài khoản",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-admin.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/users",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "btc",
+          "tournamentKey": "TEST02",
+          "passed": true,
+          "expectedDemo": true,
+          "authenticatedIdentity": {
+            "userId": "a183acbc-5ea0-55ea-93ac-76ffdfb6d5c3",
+            "roles": [
+              "BTC",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/btc?manageTournament=01fe5c87-272f-4c33-9681-846d42caf31e",
+            "heading": "Giải đấu của tôi",
+            "demoButtons": [
+              {
+                "text": "DemoMở đăng ký",
+                "disabled": true
+              },
+              {
+                "text": "DemoHết hạn đăng ký",
+                "disabled": false
+              }
+            ],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-btc.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/my/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registration-review-summary",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/workflow-state",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3a180284-3a77-4287-8117-270f626def3a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bff5de9f-141e-4435-a8d1-2413df7c1159",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/39066fc6-bf73-466a-8192-22bf05af3d2e",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5917585b-4105-439e-a2ed-04fd2d6209a6",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6e1f6704-a45f-4427-937e-3df42654d4ca",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/2841a7e3-abde-4335-9256-8d388bf112b3",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/d0896f14-46ba-488e-bc7d-6f48f6d1a228",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/4b71eeeb-dd63-44fc-babf-f96b6472bf4c",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6d2cf249-96f4-49a8-bbe5-934e1db31ffa",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/20fa9738-77f3-4b01-9994-34630714c267",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/ed2a85b8-bf0d-42fb-aa23-ad5aba1e7be1",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/8f26facc-a277-47a5-ba16-8f1aabfae57b",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/8c62a44c-d457-47f6-a0c6-a257365a7c1a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/352f11cd-378a-4098-ad7a-302a0814a2bb",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bd6f221b-2ab2-47ca-92ba-1637a1f4901b",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/a2ca2440-f838-4201-a429-53f8c48ab125",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3c792732-3c31-481e-ab84-a88f34b5a0c1",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/605eeb8c-5562-4c5e-981f-b5e9ee977bb9",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/cce872ee-2753-4242-99c0-a69121aececf",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/6552b838-66da-478f-bc23-26bbde9f8eda",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/draw-management",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/manage",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules/manage",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/operation-readiness",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/operations/summary",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/registration-change-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3a180284-3a77-4287-8117-270f626def3a",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/bff5de9f-141e-4435-a8d1-2413df7c1159",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5917585b-4105-439e-a2ed-04fd2d6209a6",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/5241b795-bc7f-4b9e-8f7d-6ce64a6b49e0",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/a2ca2440-f838-4201-a429-53f8c48ab125",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/3c792732-3c31-481e-ab84-a88f34b5a0c1",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/withdrawal-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/demo-time",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "t01.captain",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "e5f04966-b6f6-567e-8161-c82852d5b0d7",
+            "roles": [
+              "VIEWER",
+              "TEAM_CAPTAIN"
+            ]
+          },
+          "observed": {
+            "path": "/team?section=myTeamMatches",
+            "heading": "Lịch của đội",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-t01-captain.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my/registrations",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my/managed",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/group-standings/public",
+              "status": 409
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 409
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 409
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/squads/067d33bc-d54a-462c-979d-286f36a901ef",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": [
+            {
+              "method": "GET",
+              "origin": "http://127.0.0.1:5173",
+              "path": "/api/matches/live/stream",
+              "operation": "continueRead",
+              "code": -32602,
+              "message": "Invalid InterceptionId."
+            }
+          ]
+        },
+        {
+          "actor": "t01.player08",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "5d9b51f0-43d0-5198-8bf4-039ad40c8ad4",
+            "roles": [
+              "VIEWER",
+              "PLAYER"
+            ]
+          },
+          "observed": {
+            "path": "/player?section=playerSchedule",
+            "heading": "Lịch thi đấu của tôi",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-t01-player08.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournament-invitations/my",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/teams/my",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/draw-public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/group-standings/public",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournament-invitations/my",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/draw-public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/group-standings/public",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/3bb5f291-f5f8-498a-902d-748a49ea01da/live-state",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/statistics",
+              "status": 200
+            },
+            {
+              "path": "/api/players/e331fdbf-fd64-4d36-b0ee-98037485b081/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/suspension",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/statistics",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "referee01",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": true,
+          "authenticatedIdentity": {
+            "userId": "a46f2ca7-1ec4-523a-b1db-d126e524f6a9",
+            "roles": [
+              "REFEREE",
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/referee/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/operation",
+            "heading": "Điều hành trận đấu",
+            "demoButtons": [],
+            "demoPanels": 1,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-referee01.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules/workspace",
+              "status": 200
+            },
+            {
+              "path": "/api/my/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/referee-context",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/administrative-cases",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result-correction-requests",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/demo-time",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "viewer01",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": {
+            "userId": "01b96dc3-f593-597a-ad66-6ca95150c0a9",
+            "roles": [
+              "VIEWER"
+            ]
+          },
+          "observed": {
+            "path": "/viewer?section=matches",
+            "heading": "Lịch & kết quả",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-viewer01.png",
+          "api": [
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/users/me",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/unread-count",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications/events",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/notifications",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/auth/me",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        },
+        {
+          "actor": "guest",
+          "tournamentKey": null,
+          "passed": true,
+          "expectedDemo": false,
+          "authenticatedIdentity": null,
+          "observed": {
+            "path": "/",
+            "heading": "ĐAM MÊ TRÊNSÂN CỎ.",
+            "demoButtons": [],
+            "demoPanels": 0,
+            "testResetButtons": [],
+            "demoErrors": []
+          },
+          "screenshot": "output/official-demo-browser/20261203035233710/on-guest.png",
+          "api": [
+            {
+              "path": "/api/auth/me",
+              "status": 401
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/public/teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments",
+              "status": 200
+            },
+            {
+              "path": "/api/institutions",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live/stream",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/matches",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/standings",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b59b7df2-188c-45f0-8c6b-daa0c80d0889/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/4c7ce669-959b-469e-884f-7cc395cf2f90/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/01fe5c87-272f-4c33-9681-846d42caf31e/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/fixtures/public",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/schedules",
+              "status": 200
+            },
+            {
+              "path": "/api/tournaments/b1b5b534-3eee-4a7f-ab76-33b2969f35e8/approved-teams",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/c18bed25-01a9-4ade-9ece-8cd97abc358c/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/57c4e65f-73d1-468a-ad69-7b063fb00f3f/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/a8219162-da77-472a-9703-dd4906248bc7/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/9f417564-0fce-4d37-b2d6-f47be252fcd5/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/d101731e-f26a-4fcb-8aeb-f7806aab0cf8/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/13b6f4aa-52c7-43ac-8373-811373d59ca6/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/18108eea-4e57-4aa6-a858-6e2bd4340b99/result",
+              "status": 200
+            },
+            {
+              "path": "/api/matches/live",
+              "status": 200
+            }
+          ],
+          "blockedMutationRequests": [],
+          "interceptionErrors": [],
+          "canceledReadRequests": []
+        }
+      ],
+      "runtimeFlags": {
+        "tournament-service": {
+          "DEMO_TIME_ENABLED": "true",
+          "DEMO_TIME_TOURNAMENT_IDS": "*"
+        },
+        "match-service": {
+          "DEMO_TIME_ENABLED": "true",
+          "DEMO_TIME_TOURNAMENT_IDS": "*",
+          "SCHEDULING_TEST_API_ENABLED": "true"
+        }
+      },
+      "frontend": {
+        "origin": "http://127.0.0.1:5173",
+        "containerImageId": "sha256:cb735e7e166c11ee31b920bbea73fdc8269048f2084cb822be9d7c4c70d411e9"
+      },
+      "completedAt": "2026-12-03T04:54:53.857Z"
+    }
+  },
+  "policy": "Six ordinary actor logins and page-read warmups precede fingerprints; browser blocks every non-GET/HEAD/OPTIONS request; no Demo/control/form click is performed",
+  "warmupCanceledReads": {},
+  "warmupCompletedAt": "2026-12-03T04:49:23.715Z"
+}

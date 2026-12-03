@@ -1,0 +1,13 @@
+const fs=require('node:fs');
+const p='apps/web-client/src/components/referee/RefereeMatchDetailPage.tsx';
+let s=fs.readFileSync(p,'utf8');
+const marker='<RefereeLineups context={context} /></section></>;';
+if(!s.includes(marker))throw Error('Detail page anchor missing');
+s=s.replace(marker,'<RefereeLineups context={context} /></section><RefereeIncidentCases context={context} refresh={refresh}/></>;');
+fs.writeFileSync(p,s);
+const q='output/administration-qa.cjs';s=fs.readFileSync(q,'utf8');
+const anchor=' let np;';
+if(!s.includes(anchor))throw Error('QA anchor missing');
+s=s.replace(anchor," await require('../services/match-service/dist/db/matchCaseSupplementMigration').applyMatchCaseSupplementMigration(process.env.DATABASE_URL);\n"+anchor);
+s=s.replace("process.argv.includes('--reuse')?'-browser'","process.argv.includes('--serve-only')?'-browser'");
+fs.writeFileSync(q,s);

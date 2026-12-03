@@ -1,0 +1,146 @@
+[
+  {
+    "id": "PRE-01",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Hai đội chưa gửi; trọng tài thấy danh sách rỗng, nút bắt đầu khóa.",
+    "evidence": "base-both-unsubmitted-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:41:25.814Z"
+  },
+  {
+    "id": "PRE-02",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Lưu nháp thật thành công; trọng tài vẫn thấy chưa gửi.",
+    "evidence": "base-draft-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:41:34.285Z"
+  },
+  {
+    "id": "API-too-few",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "SQUAD_INVALID [{\"code\":\"SQUAD_TOO_FEW_PLAYERS\",\"message\":\"Cần ít nhất 3 cầu thủ xuất phát.\"}]",
+    "evidence": null,
+    "at": "2026-12-02T04:41:35.152Z"
+  },
+  {
+    "id": "API-too-many",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "SQUAD_INVALID [{\"code\":\"SQUAD_STARTER_LIMIT\",\"message\":\"Chỉ được tối đa 5 cầu thủ xuất phát.\"}]",
+    "evidence": null,
+    "at": "2026-12-02T04:41:35.392Z"
+  },
+  {
+    "id": "API-duplicate",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "SQUAD_INVALID [{\"code\":\"SQUAD_DUPLICATE_SHIRT\",\"message\":\"Số áo bị trùng trong đội hình trận.\",\"playerId\":\"3c7158fd-6c47-4cdd-a1e0-1223b290c2ee\",\"field\":\"jerseyNumber\"}]",
+    "evidence": null,
+    "at": "2026-12-02T04:41:35.642Z"
+  },
+  {
+    "id": "API-no-keeper",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "SQUAD_INVALID [{\"code\":\"SQUAD_GOALKEEPER_REQUIRED\",\"message\":\"Cần đúng 1 thủ môn trong đội hình xuất phát.\"}]",
+    "evidence": null,
+    "at": "2026-12-02T04:41:35.919Z"
+  },
+  {
+    "id": "API-outside-roster",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "SQUAD_INVALID [{\"code\":\"SQUAD_PLAYER_INELIGIBLE\",\"message\":\"Cầu thủ không thuộc roster chính thức của đội trong giải.\",\"playerId\":\"00000000-0000-4000-8000-000000000001\"}]",
+    "evidence": null,
+    "at": "2026-12-02T04:41:36.183Z"
+  },
+  {
+    "id": "API-suspended",
+    "status": "PASS",
+    "mode": "API",
+    "actual": "{\"message\":\"Đội hình chưa hợp lệ.\",\"code\":\"SQUAD_INVALID\",\"details\":{\"issues\":[{\"code\":\"SQUAD_PLAYER_INELIGIBLE\",\"message\":\"Cầu thủ đang bị treo giò trong trận này.\",\"playerId\":\"2424d1f5-6aeb-401c-bdb0-f1a0c821c4c4\"}]}}",
+    "evidence": null,
+    "at": "2026-12-02T04:41:36.408Z"
+  },
+  {
+    "id": "PRE-03-0",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Đội UEF Điện - Điện tử gửi revision 2, 6 cầu thủ.",
+    "evidence": "base-submitted-0-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:41:41.897Z"
+  },
+  {
+    "id": "PRE-04",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Một đội gửi, đội còn lại chưa gửi; trọng tài nhận đúng phiên bản.",
+    "evidence": null,
+    "at": "2026-12-02T04:41:42.162Z"
+  },
+  {
+    "id": "PRE-05",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Sửa số áo chưa gửi không xuất hiện trong bản chính thức của trọng tài.",
+    "evidence": null,
+    "at": "2026-12-02T04:41:42.514Z"
+  },
+  {
+    "id": "PRE-06",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Gửi lại trước hạn tạo revision mới và giữ lịch sử.",
+    "evidence": null,
+    "at": "2026-12-02T04:41:45.705Z"
+  },
+  {
+    "id": "RUN",
+    "status": "FAIL",
+    "mode": "HARNESS",
+    "actual": "{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":298,\"scriptId\":\"6\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Preparation not available\\n    at <anonymous>:1:305\\n    at <anonymous>:1:356\",\"objectId\":\"-8604833263002172120.2.2\"}}",
+    "evidence": null,
+    "at": "2026-12-02T04:41:47.972Z"
+  },
+  {
+    "id": "PRE-01",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Hai đội chưa gửi; trọng tài thấy danh sách rỗng, nút bắt đầu khóa.",
+    "evidence": "base-both-unsubmitted-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:42:27.697Z"
+  },
+  {
+    "id": "RUN",
+    "status": "FAIL",
+    "mode": "HARNESS",
+    "actual": "{\"exceptionId\":1,\"text\":\"Uncaught\",\"lineNumber\":0,\"columnNumber\":238,\"scriptId\":\"6\",\"exception\":{\"type\":\"object\",\"subtype\":\"error\",\"className\":\"Error\",\"description\":\"Error: Fixture not found\\n    at <anonymous>:1:245\\n    at <anonymous>:1:458\",\"objectId\":\"-4918100268788565163.2.2\"}}",
+    "evidence": null,
+    "at": "2026-12-02T04:42:31.106Z"
+  },
+  {
+    "id": "PRE-01",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Hai đội chưa gửi; trọng tài thấy danh sách rỗng, nút bắt đầu khóa.",
+    "evidence": "base-both-unsubmitted-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:44:40.833Z"
+  },
+  {
+    "id": "PRE-03-1",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Đội HUTECH Xây dựng gửi revision 1, 6 cầu thủ.",
+    "evidence": "base-submitted-1-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:44:49.294Z"
+  },
+  {
+    "id": "PRE-07",
+    "status": "PASS",
+    "mode": "UI+API",
+    "actual": "Cả hai đội gửi hợp lệ; chưa kiểm tra và chưa đến giờ nên chưa được bắt đầu.",
+    "evidence": "base-both-submitted-90d54179-1104-44a6-b0d6-0afc98a53b5d.png",
+    "at": "2026-12-02T04:44:52.456Z"
+  }
+]

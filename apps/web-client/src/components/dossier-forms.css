@@ -1,0 +1,26 @@
+.dossier-form{display:grid;gap:12px;min-width:0}
+.dossier-form .field,.dossier-form .rf-field{min-width:0;margin:0}
+.dossier-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+.dossier-form-grid .dossier-span{grid-column:1/-1}
+.dossier-form textarea{resize:vertical;min-height:64px}
+.dossier-form [aria-invalid=true]{border-color:#c42d24;box-shadow:0 0 0 1px #c42d241a}
+.dossier-form small.form-error,.dossier-form small.rf-inline-error{display:block;margin:2px 0 0;padding:0;border:0;background:transparent;box-shadow:none;color:#b42318;font-size:12px;line-height:1.5}
+.step7-record-detail [aria-invalid=true]{border-color:#c42d24;box-shadow:0 0 0 1px #c42d241a}
+.dossier-compose,.rf-correction-history,.team-complaint-card,.team-complaint-panel{scroll-margin-top:105px}
+.dossier-form .form-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0;flex-wrap:wrap}
+.dossier-toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:14px 0}
+.dossier-toolbar .field,.dossier-toolbar .rf-field{min-width:180px;flex:1;margin:0}
+.dossier-toolbar>small{align-self:center;color:#64748b}
+.dossier-compose>summary,.dossier-history-row>summary{cursor:pointer;font-weight:600;line-height:1.6}
+.dossier-compose>summary{color:#d84600}
+.dossier-history-row{padding:12px 0;border-top:1px solid #e5e7eb;overflow-wrap:anywhere}
+.dossier-history-row p{white-space:pre-wrap}
+.team-complaint-appeal>summary{cursor:pointer;font-weight:600}
+.team-complaint-appeal .form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.team-complaint-form .button-row{align-items:center;gap:12px;flex-wrap:wrap}
+.team-discipline-summary{margin:12px 0;padding:12px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}
+.team-discipline-summary>summary{cursor:pointer;font-weight:600}
+.team-discipline-summary details{margin-top:10px}
+.team-discipline-table{max-height:280px;overflow:auto}
+.team-discipline-table table{min-width:580px}
+@media(max-width:640px){.dossier-form-grid{grid-template-columns:minmax(0,1fr)}.dossier-toolbar .field,.dossier-toolbar .rf-field{min-width:0;flex-basis:100%}.dossier-form .form-actions>button{flex:1}.dossier-form textarea{width:100%}}

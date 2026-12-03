@@ -337,9 +337,13 @@ Nguồn: [MatchAdministrationWorkspace](../apps/web-client/src/components/MatchA
 
 ### 7.11. Bước 8 — Kết thúc giải
 
-**B26:** [TournamentWrapUpStep](../apps/web-client/src/components/TournamentProgressSteps.tsx) đọc readiness/summary: fixture cần giải quyết, trận có kết quả thường lệ hoặc quyết định hành chính hợp lệ, biên bản thiếu, case/complaint/appeal mở, projection conflict/sync, BXH/nhánh cuối và đội vô địch nếu có đủ căn cứ.
+**B26:** [TournamentWrapUpStep](../apps/web-client/src/components/TournamentWrapUpStep.tsx) tổng hợp readiness từ backend, dữ liệu fixture đã công bố, đội và thống kê chính thức. Màn hình hiển thị khu vực vinh danh, số liệu trận/kết quả/hồ sơ/bàn thắng, sơ đồ knockout dùng chung component và dữ liệu nguồn Bước 4, bảng xếp hạng theo nhóm, hành trình đội vô địch ở thể thức kết hợp và checklist hoàn tất.
 
-Thao tác hiện có: tải lại/kiểm tra và xác nhận kết thúc khi đủ điều kiện; quay lại bước để xử lý blocker. Quyền BTC đúng giải; không coi BYE là trận cần biên bản; không tạo tỷ số/report giả cho xử thua. Vòng tròn lấy thứ hạng chính thức; knockout/kết hợp lấy trận quyết định đã được công nhận. Không tự sinh danh hiệu ngoài điều lệ. API GET `/operations/summary`, POST `/operations/complete`; quá trình hoàn tất có fence/outbox theo source hiện tại. Chưa có dữ liệu hiện tại để quan sát màn hình tổng kết được điền đầy đủ.
+Vòng tròn lấy thứ hạng và thống kê đội từ backend; knockout/kết hợp chỉ vinh danh đội vô địch khi backend trả về kết quả đã xác lập. Hạng ba chỉ xuất hiện theo bảng xếp hạng vòng tròn hoặc khi bracket có trận tranh hạng ba. BYE không tạo tỷ số; luân lưu và xử thua được phân biệt trong sơ đồ/chi tiết trận. Thao tác kết thúc vẫn gọi luồng hiện có qua Bước 7, có xác nhận, blocker điều hướng về xử lý và trạng thái completed chỉ đọc. Thống kê bàn thắng tách bàn từ kết quả hành chính khỏi bàn ghi nhận. API đọc gồm `/operations/manage`, `/fixtures/manage`, `/draw-management`, `/statistics`; lệnh hoàn tất và fence/outbox giữ nguyên backend hiện có.
+
+Tra cứu công khai trong [TournamentDetailPanel](../apps/web-client/src/components/TournamentDetailPanel.tsx) có tab **Tổng kết**, chỉ đọc dữ liệu lịch/trận đã công bố, kết quả APPROVED, BXH backend và nhánh đã công bố; tái sử dụng sơ đồ Bước 4 và bảng BXH chung, không thêm luồng ghi kết quả. Khi mở tab, polling 15 giây chỉ làm mới trạng thái sơ đồ trực tiếp, không còn đặt lại toàn bộ dữ liệu giải gây nhấp nháy trạng thái tải.
+
+Đã kiểm tra trên dữ liệu thật của giải kết hợp đã kết thúc “Cúp Hành trình Sân Cỏ – Giải kiểm chứng xuyên suốt”: 8 đội, 15/15 kết quả chính thức, 33 bàn thắng, nhà vô địch HITC Ngoại ngữ, á quân Cao Thắng Kinh tế, tỷ số bán kết/chung kết, BXH hai bảng và hành trình vô địch hiển thị. Không chạy seed hoặc thay đổi dữ liệu. Hai giải công khai kiểm thử vòng tròn và loại trực tiếp hiện vẫn đang mở đăng ký, chưa có đội/trận/BXH đã công bố; đã xác nhận trạng thái chờ/empty state, nhưng không có dữ liệu để kiểm tra kết quả hoàn tất của hai thể thức này. Ở bài kiểm tra viewport hẹp, browser trả về 585 CSS px khi đặt 390 px; nội dung tổng kết không tràn ngang, sơ đồ nhánh tự cuộn ngang bên trong. Cần xác minh thêm trên viewport CSS 390 px thực tế trước khi khẳng định tương thích điện thoại.
 
 ### 7.12. Tương tác của BTC với các actor
 
@@ -1328,8 +1332,26 @@ Các đoạn Use Case/architecture cũ nói đại diện trường, BTC duyệt
 
 **Kết thúc báo cáo hiện trạng. Không có phương án thiết kế mới trong tài liệu này.**
 
+### Bổ sung sau audit: tỷ số công khai và sơ đồ tổng kết (01/12/2026)
+
+- Tab Sơ đồ & Lịch thi đấu và sơ đồ tổng kết dùng chung `DrawDemoFixtureWorkspace` với Bước 8 BTC: tỷ số nằm cạnh từng đội, đội thắng được nhấn màu cam. Trận có kết quả không chèn VS hoặc lặp tỷ số/trạng thái ở chân thẻ; luân lưu hiển thị riêng.
+- Tab BXH & Tổng kết giữ sơ đồ loại trực tiếp cho giải loại trực tiếp/kết hợp, kể cả khi chưa hoàn tất giải. Vô địch/á quân chờ kết quả chung cuộc; hạng ba của giải loại trực tiếp/kết hợp được hiển thị ngay khi trận tranh hạng ba có kết quả chính thức và đội thắng hợp lệ, độc lập với chung kết. Giải vòng tròn giữ điều kiện BXH chung cuộc chính thức.
+- Danh sách lịch cộng bàn hiệp phụ vào tỷ số chung, tách chú thích hiệp phụ/luân lưu. Popup bảng đấu nhận BXH từ dữ liệu công khai đã tải.
+- Nút Đăng ký tham gia trên danh sách giải chỉ mở khi actor đang là đội trưởng, còn kỳ đăng ký và có đội do mình điều hành được API registration-options xác nhận đủ phạm vi trường/bậc đào tạo. Form chọn sẵn đội phù hợp; chưa xác minh hoặc lỗi API thì chỉ cho xem chi tiết. Backend vẫn kiểm tra vai trò, quyền đội và trường thực tế từ hồ sơ đội khi gửi; registration-options dùng cùng thời gian nghiệp vụ/Demo với bước gửi hồ sơ. Kiểm thử tự động bao phủ nội bộ IUH, liên trường theo danh sách/bậc đào tạo, đội chưa có trường và đội trưởng có nhiều đội; chưa gửi hồ sơ thật trong đợt rà soát này.
+- Bảng xếp hạng dùng chung ở Chi tiết giải, Bước 8 BTC và popup bảng đấu có cột hạng/thống kê cố định, cột đội co giãn, tên trường riêng một dòng rút gọn kèm tooltip, nhãn Đi tiếp riêng và cột Điểm in đậm. Tabs bảng đấu dùng chung khoảng cách và màu được chọn; màn hình hẹp cuộn ngang trong bảng, không ép các cột số sát nhau.
+- Phạm vi kiểm tra: Web Client typecheck/build và kiểm tra giao diện công khai tại localhost. Chưa nghiệm thu lại toàn bộ actor BTC, đội trưởng và cầu thủ; không thay đổi API, database hoặc dữ liệu trận.
+
 ### Kiểm tra bảo toàn trong nhiệm vụ audit
 
 Đã đối chiếu HEAD và danh sách Git trước/sau; entry mới duy nhất là chính báo cáo này. Tổng hợp SHA-256 của **1.144 file hiện hữu** trong cây apps/services/packages/docs (không tính báo cáo, dependency, dist, backup và output) giữ nguyên: `ddc85082fcfe7cef8b9c4c834d71ef1477a08ddd09ebf78cdd7c407f5a804777`. Điều này xác minh không sửa các file nguồn/tài liệu hiện hữu trong khoảng đối chiếu, không thay thế nghiệm thu nghiệp vụ hay chứng minh database không có hoạt động nền. SQL của nhiệm vụ chỉ đọc; không có câu lệnh mutation dữ liệu nghiệp vụ.
 
 Kiểm tra cấu trúc báo cáo: các liên kết file tương đối đều trỏ tới file có thật; hai ảnh JPEG được nhúng trong chính Markdown. Trình đọc Markdown cần cho phép ảnh `data:` để render ảnh; không có file ảnh mới được tạo.
+
+### Sửa hiển thị hạng ba trước chung kết (03/12/2026)
+
+- Tab Tổng kết công khai trước đây đặt hạng ba trong điều kiện phải có nhà vô địch, nên TEST 04 vẫn hiện chờ trận hạng ba dù trận này đã được duyệt. Đã tách điều kiện và dùng chung [tournamentPodium.ts](../apps/web-client/src/utils/tournamentPodium.ts) trong [PublicTournamentRecap](../apps/web-client/src/components/PublicTournamentRecap.tsx) và [Bước 8 BTC](../apps/web-client/src/components/TournamentWrapUpStep.tsx).
+- Chỉ lấy đội thắng từ nguồn chính thức của đúng trận tranh hạng ba, kiểm tra đội thuộc cặp đấu; không suy ra hạng từ tỷ số. Kết quả chưa duyệt, nguồn mâu thuẫn hoặc thiếu đội thắng tiếp tục chờ. Giữ nguyên điều kiện vô địch/á quân và bảng xếp hạng vòng tròn.
+- Dữ liệu thực tế TEST 04: IUH Điện – Điện tử thắng IUH Công nghệ hóa học 2–0, kết quả/biên bản APPROVED, slot COMPLETED; chung kết chưa có kết quả. Khách và Viewer đã được kiểm tra trên website Docker và hiển thị đúng đội hạng ba, vẫn chờ vô địch/á quân.
+- [10 kiểm thử hồi quy](../apps/web-client/scripts/tournamentPodium.test.mjs), Web Client typecheck và Docker build đạt. Chỉ recreate web-client; ID/image/môi trường backend giữ nguyên, toàn bộ nội dung bảng public không đổi trong khoảng đối chiếu deployment. Đăng nhập kiểm tra giao diện tạo session bình thường.
+- Giới hạn: Bước 8 hiện bị khóa theo tiến trình của TEST 04; không mở khóa hoặc điều hành chung kết để kiểm tra. Đã xác minh DTO điều hành BTC thật và cùng hàm hiển thị; chưa thực hiện E2E giao diện bên trong Bước 8 trên giải này.
+- Ảnh thực tế: [Khách](../output/recap-bronze/guest-bronze.png), [Viewer](../output/recap-bronze/viewer-bronze.png). Không reset dữ liệu hoặc sửa kết quả trận.

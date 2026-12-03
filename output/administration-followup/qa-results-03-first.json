@@ -1,0 +1,165 @@
+{
+  "at": "2026-12-02T16:29:10.460Z",
+  "databases": {
+    "match": "sfl_admin_followup_match_20261202_03",
+    "scheduling": "sfl_admin_followup_scheduling_20261202_03",
+    "discipline": "sfl_admin_followup_discipline_20261202_03",
+    "notification": "sfl_admin_followup_notification_20261202_03"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 10,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "SUP-01",
+      "name": "Create real in-window complaint with original evidence retained",
+      "status": "PASS",
+      "evidence": {
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "managerEmail": "btc07@sanco.test",
+        "captainEmail": "player469@sanco.test",
+        "id": "7bdc2f2d-0373-42b4-ad7e-ab92d089f3b8",
+        "clock": "QA dependency clock; original rules unchanged"
+      }
+    },
+    {
+      "id": "SUP-02",
+      "name": "BTC requests supplement; wrong organizer and player cannot respond",
+      "status": "PASS",
+      "evidence": {
+        "version": 2,
+        "reviewHistory": [],
+        "id": "7bdc2f2d-0373-42b4-ad7e-ab92d089f3b8",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+        "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+        "complaintType": "REGULATION_VIOLATION",
+        "description": "Followup complaint 5259e61d-8875-4a9e-a343-993a62ca2e1e",
+        "evidence": "Original evidence must remain immutable",
+        "status": "NEEDS_SUPPLEMENT",
+        "submittedAt": "2026-12-02T16:29:02.834Z",
+        "reviewedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "reviewedAt": "2026-11-30T05:07:34.713Z",
+        "decision": null,
+        "decisionReason": "Please provide the factual timeline and additional evidence"
+      }
+    },
+    {
+      "id": "SUP-03",
+      "name": "Captain response is versioned, idempotent, preserves original complaint/evidence",
+      "status": "FAIL",
+      "error": "Cannot read properties of undefined (reading 'evidence')"
+    },
+    {
+      "id": "SUP-04",
+      "name": "New request invalidates old response; final decision keeps every request/response",
+      "status": "PASS",
+      "evidence": {
+        "id": "7bdc2f2d-0373-42b4-ad7e-ab92d089f3b8",
+        "status": "APPROVED",
+        "history": 5
+      }
+    },
+    {
+      "id": "NOTIFY-01",
+      "name": "Actual Notification service persists scoped in-app delivery once per recipient/key",
+      "status": "PASS",
+      "evidence": {
+        "notificationCount": 12,
+        "recipientIds": [
+          "e5f1b898-9b87-5230-940d-6b42a0244562",
+          "dcb63c5c-d11f-53bf-91b9-f23d6e738373"
+        ],
+        "deliveryLogs": 12,
+        "mode": "actual service/router/repository and isolated Notification DB; no SMTP operation invoked"
+      }
+    },
+    {
+      "id": "INC-01",
+      "name": "Record an incident as the discipline source without manufacturing a complaint",
+      "status": "PASS",
+      "evidence": {
+        "id": "076615ff-0137-4787-9ffa-9506ebe6775d",
+        "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "kind": "REGULATION_VIOLATION",
+        "description": "Followup official incident 5259e61d-8875-4a9e-a343-993a62ca2e1e",
+        "evidence": "{\"note\":\"Incident evidence and identified participant\",\"teamId\":\"7a5796b7-377b-497f-bfbb-2c1813a53f3b\"}",
+        "reported_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "version": 1,
+        "resolved_at": null,
+        "created_at": "2026-12-02T16:29:04.980Z",
+        "notificationFailures": []
+      }
+    },
+    {
+      "id": "INC-02",
+      "name": "Source scope and version are checked before a disciplinary decision",
+      "status": "PASS",
+      "evidence": {
+        "source": "076615ff-0137-4787-9ffa-9506ebe6775d",
+        "target": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c"
+      }
+    },
+    {
+      "id": "INC-03",
+      "name": "Concurrent issue creates one sanction and one decision bound to the incident",
+      "status": "PASS",
+      "evidence": {
+        "administrativeCaseId": "076615ff-0137-4787-9ffa-9506ebe6775d",
+        "id": "252af905-cc12-4a05-bc37-d031df886861",
+        "complaintId": null,
+        "playerId": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+        "action": "Additional suspension from the official incident",
+        "additionalMatchesSuspended": 1,
+        "startDate": null,
+        "endDate": null,
+        "issuedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "issuedAt": "2026-12-02T16:29:05.313Z",
+        "notes": "Recorded factual findings and applicable regulation clause",
+        "suspensionId": "83e19d19-f29d-45e8-9ba7-6693ae6c00a0"
+      }
+    },
+    {
+      "id": "INC-04",
+      "name": "Conflicting administrative resolution cannot overwrite an issued disciplinary decision",
+      "status": "PASS",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Hồ sơ đã có quyết định kỷ luật. Xem lịch sử quyết định và trạng thái đồng bộ.",
+            "code": "INCIDENT_DISCIPLINE_DECISION_EXISTS"
+          }
+        }
+      }
+    },
+    {
+      "id": "INC-05",
+      "name": "Durable application closes source, retains sporting results and is safe after commit/retry",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "076615ff-0137-4787-9ffa-9506ebe6775d",
+        "version": 2,
+        "auditId": "9f92d552-107d-447b-a79d-7d704a5aba1a",
+        "resultUnchanged": true
+      }
+    },
+    {
+      "id": "INC-06",
+      "name": "Affected player receives the decision and sees their own effective sanction",
+      "status": "PASS",
+      "evidence": {
+        "email": "player469@sanco.test",
+        "suspensionId": "83e19d19-f29d-45e8-9ba7-6693ae6c00a0"
+      }
+    }
+  ]
+}

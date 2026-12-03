@@ -5,6 +5,7 @@ import { getPool as disciplinePool } from '../lib/db';
 import { AppError } from '../../lib/errors';
 import { cardPolicy, type CardPolicy } from '../../services/competitionPolicies';
 import { getEffectiveMatchRules } from '../../services/matchOperationRulesService';
+import { enqueueDisciplineWorkflow } from './disciplineWorkflowDelivery';
 type Row=Record<string,any>;
 export type PolicyCard={id:string;matchId:string;teamId:string;stage:string;phase:string;kind:string;date:string;sequence:number;actor:string;policy:CardPolicy};
 export type ProjectedBan={key:string;anchor:PolicyCard;type:'YELLOW_CARDS'|'RED_CARD';count:number;sourceIds:string[];served:string[]};
@@ -88,13 +89,16 @@ export async function reconcilePlayerDiscipline(tournamentId:string,playerId:str
   }
   const manual=(await c.query('SELECT * FROM suspensions WHERE player_id=$1 AND tournament_id=$2 AND projection_key IS NULL AND source_card_id IS NULL AND matches_suspended IS NOT NULL AND NOT manually_lifted',[playerId,tournamentId])).rows;
   for(const ban of manual){
-   const anchor=matches.find(m=>m.id===ban.match_id),start=anchor?.actual_started_at??anchor?.match_date??ban.start_date;
-   const served=fixtures.filter(f=>f.official&&f.fieldPlayed&&!f.playerRegistered&&f.id!==ban.match_id&&f.teamIds.includes(ban.team_id)&&f.date>new Date(start).toISOString()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,ban.matches_suspended).map(f=>f.id);
+   const anchor=matches.find(m=>m.id===ban.match_id),sourceStart=anchor?.actual_started_at??anchor?.match_date??ban.start_date;
+   const start=new Date(Math.max(new Date(sourceStart).getTime(),new Date(ban.start_date).getTime())).toISOString();
+   const served=fixtures.filter(f=>f.official&&f.fieldPlayed&&!f.playerRegistered&&f.id!==ban.match_id&&f.teamIds.includes(ban.team_id)&&(!ban.scope_stage||f.stage===ban.scope_stage)&&f.date>new Date(start).toISOString()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,ban.matches_suspended).map(f=>f.id);
    await c.query('UPDATE suspensions SET served_match_ids=$2,is_active=$3,status_reason=$4 WHERE id=$1',[ban.id,served,served.length<ban.matches_suspended,served.length>=ban.matches_suspended?'COMPLETED':'MATCHES_REMAINING']);
   }
-  const snapshot=(await c.query('SELECT projection_key,matches_suspended,served_match_ids,is_active,status_reason,source_event_ids,rule_snapshot FROM suspensions WHERE player_id=$1 AND tournament_id=$2 AND projection_key IS NOT NULL ORDER BY projection_key',[playerId,tournamentId])).rows;
+  const snapshot=(await c.query('SELECT id,projection_key,matches_suspended,served_match_ids,is_active,status_reason,source_event_ids,rule_snapshot,start_date,end_date FROM suspensions WHERE player_id=$1 AND tournament_id=$2 ORDER BY id',[playerId,tournamentId])).rows;
   const signature=createHash('sha256').update(JSON.stringify({events:active,snapshot})).digest('hex');
-  await c.query('INSERT INTO discipline_projection_history(tournament_id,player_id,source_signature,snapshot) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING',[tournamentId,playerId,signature,JSON.stringify(snapshot)]);
+  const changed=await c.query('INSERT INTO discipline_projection_history(tournament_id,player_id,source_signature,snapshot) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING RETURNING id',[tournamentId,playerId,signature,JSON.stringify(snapshot)]);
+  const anchor=source[source.length-1]??manual[0];
+  if(changed.rowCount&&anchor)await enqueueDisciplineWorkflow(c,`discipline-projection:${tournamentId}:${playerId}:${signature}`,{tournamentId,matchId:anchor.match_id,teamId:anchor.team_id,playerId,recordId:anchor.id,category:'DISCIPLINE_CHANGED',title:'Thông tin thẻ phạt và tư cách thi đấu đã cập nhật'});
   await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

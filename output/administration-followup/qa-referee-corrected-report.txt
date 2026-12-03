@@ -1,0 +1,162 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Trọng tài
+Chuyển vai trò đang có
+Trọng tài
+Khán giả
+Tổng quan
+TÁC NGHIỆP
+Lịch phân công
+Biên bản trận đấu
+TRA CỨU
+Giải đấu
+Lịch & kết quả
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PG
+Phạm Gia Đạt
+Thu gọn menu
+SÂN CỎ
+/
+Trọng tài
+/
+tác nghiệp
+Biên bản trận đấu
+19
+PG
+Phạm Gia Đạt
+Tổng quan
+/
+Biên bản trận đấu
+/
+Chi tiết biên bản
+HỒ SƠ TRẬN ĐẤU
+Chi tiết biên bản
+
+Phiên bản hiện tại 5
+
+Đã xác nhận
+Lần nộp biên bản
+Lần 1 · phiên bản 2 · 30/11/2026 00:07
+Lần 2 · phiên bản 4 · 03/12/2026 01:15
+Lần 3 · phiên bản 5 · 03/12/2026 02:15
+In / Lưu PDF
+SÂN CỎ · BIÊN BẢN TRẬN ĐẤU
+Biên bản · lần nộp 3 · phiên bản 5
+
+UEH Cúp Đoàn kết – Sân 11 · Vòng 1 · Trận 1
+
+Đã nộp: 03/12/2026 · 02:15
+UT
+UEH Tình nguyện
+0 – 0
+UN
+UEH Ngoại ngữ
+Hai hiệp chính
+0 – 0
+Giữa hiệp
+0 – 0
+Luân lưu · không cộng vào bàn thắng
+3 – 0
+Lịch dự kiến
+29/11/2026 · 10:52
+Bắt đầu thực tế
+Chưa ghi nhận
+Kết thúc thực tế
+Chưa ghi nhận
+Sân / địa điểm
+Sân kiểm thử chính thức C_KO · 11 người · TP. Hồ Chí Minh
+Khán giả
+456
+Thời tiết
+QA UI – thời tiết đã đối chiếu
+Tổ trọng tài và nhiệm vụ
+Phạm Gia Đạt · Trọng tài chính · Người xác nhận cuối
+Hoàng Gia Đạt · Trợ lý trọng tài 1
+Huỳnh Gia Đạt · Trợ lý trọng tài 2
+Phan Gia Đạt · Thư ký trận đấu
+Kết quả từng hiệp
+Hiệp đấu	Bàn thắng trong hiệp
+Hiệp một	0 – 0
+Hiệp hai	0 – 0
+Đội hình thi đấu
+UEH Tình nguyện
+Xuất phát · 11
+#4 · Hồ Hữu Bình
+#8 · Lý Hữu Bình
+#9 · Trương Hữu Bình
+#10 · Mai Hữu Bình
+#11 · Đoàn Hữu Bình
+#12 · Nguyễn Bảo Bình
+#13 · Trần Bảo Bình
+#14 · Lê Bảo Bình
+#16 · Hoàng Bảo Bình
+#18 · Phan Bảo Bình
+#91 · Đặng Hữu Bình · Thủ môn
+Dự bị · 7
+#2 · Bùi Hữu Bình
+#3 · Đỗ Hữu Bình
+#5 · Ngô Hữu Bình
+#6 · Dương Hữu Bình
+#7 · Đinh Hữu Bình
+#15 · Phạm Bảo Bình
+#17 · Huỳnh Bảo Bình
+UEH Ngoại ngữ
+Xuất phát · 11
+#2 · Hồ Nhật Bình
+#3 · Ngô Nhật Bình
+#4 · Dương Nhật Bình
+#5 · Đinh Nhật Bình
+#7 · Trương Nhật Bình
+#12 · Lê Hữu Bình
+#14 · Hoàng Hữu Bình
+#15 · Huỳnh Hữu Bình
+#17 · Vũ Hữu Bình
+#18 · Võ Hữu Bình
+#92 · Đỗ Nhật Bình · Thủ môn
+Dự bị · 7
+#6 · Lý Nhật Bình
+#8 · Mai Nhật Bình
+#9 · Đoàn Nhật Bình
+#10 · Nguyễn Hữu Bình
+#11 · Trần Hữu Bình
+#13 · Phạm Hữu Bình
+#16 · Phan Hữu Bình
+Diễn biến cuối trận · 0
+
+Không có diễn biến trong bản ghi này.
+
+Loạt luân lưu
+
+6 lượt đã ghi nhận · Tỷ số 3 – 0
+
+UEH Tình nguyện · Đặng Hữu Bình · Thành công
+UEH Ngoại ngữ · Đỗ Nhật Bình · Không thành công
+UEH Tình nguyện · Nguyễn Bảo Bình · Thành công
+UEH Ngoại ngữ · Vũ Hữu Bình · Không thành công
+UEH Tình nguyện · Lê Bảo Bình · Thành công
+UEH Ngoại ngữ · Hoàng Hữu Bình · Không thành công
+Ghi chú và báo cáo liên quan
+
+QA UI – ghi chú biên bản được đính chính qua BTC
+
+Lịch sử xử lý biên bản
+Đã xác nhận · phiên bản 3
+Phạm Gia Đạt · 30/11/2026 00:07
+
+Xác nhận theo thẩm quyền được giao.
+
+Đã xác nhận · phiên bản 4
+Người có thẩm quyền · 03/12/2026 01:15
+
+Đính chính 73efb5bf-ff5b-4012-b7f9-511da024e8a9: BTC verified the match-specific shirt evidence without altering the tournament roster
+
+Đã xác nhận · phiên bản 5
+Người có thẩm quyền · 03/12/2026 02:15
+
+Đính chính 0e6a04a5-3534-474d-b0c5-e58fccc357cf: QA UI: BTC đã kiểm tra thông tin trước/sau và căn cứ từ trọng tài chính.
+
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

@@ -1,5 +1,9 @@
 import {getEffectiveMatchRules,assertResultRulePolicy} from '../services/matchOperationRulesService';
 import {assertRecordedOutcome} from './matchOutcomeRepository';
+import {snapshotProfessionalCorrection,applyProfessionalCorrection} from './matchProfessionalCorrection';
+import {enqueueCorrectionWorkflow} from '../services/matchCaseWorkflow';
+import {appendCorrectedReportSnapshot} from './matchCorrectedReportSnapshot';
+import type {MatchCorrectionProposal} from '../models/match';
 import type {
   Match,
   MatchCreateInput,
@@ -432,6 +436,7 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
            NOW() AS clock_snapshot_at,
            COALESCE(clock.elapsed_seconds + CASE WHEN clock.is_running AND clock.started_at IS NOT NULL
              THEN GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() + CASE WHEN $1::boolean AND demo.enabled
+               AND ('*'=ANY($2::text[]) OR m.tournament_id::text=ANY($2::text[]))
                THEN demo.offset_milliseconds * INTERVAL '1 millisecond' ELSE INTERVAL '0' END - clock.started_at)))::INTEGER) ELSE 0 END, 0)::INTEGER AS elapsed_seconds,
            COALESCE(clock.is_running, FALSE) AS is_clock_running
     FROM matches m
@@ -445,7 +450,7 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
             AND EXISTS (SELECT 1 FROM match_bracket_slots slot WHERE slot.match_id=m.id))))
     GROUP BY m.id, clock.match_id, demo.match_id
     ORDER BY m.match_date ASC NULLS LAST, m.id
-  `, [["development", "test"].includes(config.nodeEnv)]);
+  `, [["development", "test"].includes(config.nodeEnv) && config.matchDemoModeEnabled, config.matchDemoTournamentIds]);
   return result.rows.map((row) => ({
     ...mapMatch(row), homeScore: row.home_score, awayScore: row.away_score,
     clockPhase: row.clock_phase, elapsedSeconds: row.elapsed_seconds,
@@ -1315,11 +1320,12 @@ export async function findResultCorrectionRequest(id: string): Promise<MatchResu
   return result.rows[0] ? mapResultCorrectionRequest(result.rows[0]) : null;
 }
 
-export async function listResultCorrectionRequests(tournamentId: string, status?: string): Promise<MatchResultCorrectionRequest[]> {
+export async function listResultCorrectionRequests(tournamentId: string, status?: string, matchId?: string, requestedBy?: string): Promise<MatchResultCorrectionRequest[]> {
   const result = await getPool().query(
     `SELECT ${correctionProjection} FROM match_result_correction_requests
      WHERE tournament_id=$1 AND ($2::text IS NULL OR status=$2)
-     ORDER BY created_at DESC`, [tournamentId, status ?? null],
+       AND ($3::uuid IS NULL OR match_id=$3) AND ($4::uuid IS NULL OR requested_by=$4)
+     ORDER BY created_at DESC`, [tournamentId, status ?? null, matchId ?? null, requestedBy ?? null],
   );
   return result.rows.map(mapResultCorrectionRequest);
 }
@@ -1461,7 +1467,7 @@ async function applyKnockoutCorrectionCascade(
 }
 
 export async function createResultCorrectionRequest(input: {
-  matchId: string; proposal: Omit<MatchResultCreateInput, "matchId">; reason: string; requestedBy: string;
+  matchId: string; proposal: MatchCorrectionProposal; reason: string; requestedBy: string;
 }): Promise<MatchResultCorrectionRequest> {
   const client = await getPool().connect();
   try {
@@ -1472,7 +1478,7 @@ export async function createResultCorrectionRequest(input: {
     }>("SELECT tournament_id,status,home_team_id,away_team_id,draw_version_id,group_id FROM matches WHERE id=$1 FOR UPDATE", [input.matchId]);
     const match = matchResult.rows[0];
     if (!match) throw new AppError(404, "Match not found", "MATCH_NOT_FOUND");
-    if (match.status !== "VERIFIED") throw new AppError(409, "Only a BTC-approved result can be corrected", "RESULT_NOT_APPROVED");
+    if (!['VERIFIED','LOCKED'].includes(match.status)) throw new AppError(409, "Only an approved result can be corrected", "RESULT_NOT_APPROVED");
     const currentResult = await client.query<{
       id: string; match_id: string; home_score: number; away_score: number; home_extra_time_score: number | null;
       away_extra_time_score: number | null; home_penalty_score: number | null; away_penalty_score: number | null;
@@ -1484,10 +1490,12 @@ export async function createResultCorrectionRequest(input: {
     const existingPending = await client.query("SELECT 1 FROM match_result_correction_requests WHERE match_id=$1 AND status='PENDING'", [input.matchId]);
     if (existingPending.rowCount) throw new AppError(409, "A correction request is already awaiting review", "CORRECTION_ALREADY_PENDING");
     const current = mapMatchResult(currentResult.rows[0]);
+    const professionalSnapshot=await snapshotProfessionalCorrection(client,input.matchId,input.proposal);
     const originalResult = {
       matchId: current.matchId, homeScore: current.homeScore, awayScore: current.awayScore,
       homeExtraTimeScore: current.homeExtraTimeScore, awayExtraTimeScore: current.awayExtraTimeScore,
       homePenaltyScore: current.homePenaltyScore, awayPenaltyScore: current.awayPenaltyScore, notes: current.notes,
+      ...professionalSnapshot,
     };
     const inserted = await client.query(
       `INSERT INTO match_result_correction_requests
@@ -1495,6 +1503,8 @@ export async function createResultCorrectionRequest(input: {
        VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6) RETURNING ${correctionProjection}`,
       [input.matchId, match.tournament_id, input.requestedBy, JSON.stringify(originalResult), JSON.stringify(input.proposal), input.reason.trim()],
     );
+    await enqueueCorrectionWorkflow(client,`correction-requested:${inserted.rows[0].id}`,{recordId:inserted.rows[0].id,matchId:input.matchId,tournamentId:match.tournament_id,reporterId:input.requestedBy,teamIds:[match.home_team_id,match.away_team_id].filter(Boolean),title:'Có yêu cầu đính chính trận cần BTC xem xét'});
+    await publishMatchUpdate(client,input.matchId,'match.correction.requested');
     await client.query("COMMIT");
     return mapResultCorrectionRequest(inserted.rows[0]);
   } catch (error) { await client.query("ROLLBACK"); throw error; }
@@ -1515,13 +1525,14 @@ export async function reviewResultCorrectionRequest(id: string, decision: "APPRO
       const currentResult = await client.query<any>("SELECT * FROM match_results WHERE match_id=$1 FOR UPDATE", [request.match_id]);
       const current = currentResult.rows[0];
       const original = request.original_result;
-      if (matchResult.rows[0]?.status !== "VERIFIED" || current?.status !== "APPROVED" ||
+      if (!['VERIFIED','LOCKED'].includes(matchResult.rows[0]?.status) || current?.status !== "APPROVED" ||
         current.home_score !== original.homeScore || current.away_score !== original.awayScore ||
         current.home_extra_time_score !== original.homeExtraTimeScore || current.away_extra_time_score !== original.awayExtraTimeScore ||
         current.home_penalty_score !== original.homePenaltyScore || current.away_penalty_score !== original.awayPenaltyScore) {
         throw new AppError(409, "The official result changed since this request was submitted", "RESULT_SNAPSHOT_CONFLICT");
       }
       const proposal = request.proposed_result;
+      await applyProfessionalCorrection(client,request,reviewerId,reviewReason);
       assertResultRulePolicy(await getEffectiveMatchRules(request.match_id,client),proposal,true);
       const proposedWinner = winnerForCorrection(matchResult.rows[0].home_team_id, matchResult.rows[0].away_team_id, proposal);
       const currentWinner = winnerForCorrection(
@@ -1532,11 +1543,11 @@ export async function reviewResultCorrectionRequest(id: string, decision: "APPRO
       const cascadeSnapshot = await applyKnockoutCorrectionCascade(client, request.match_id, proposedWinner, currentWinner);
       await client.query(
         `UPDATE match_results SET home_score=$2,away_score=$3,home_extra_time_score=$4,away_extra_time_score=$5,
-         home_penalty_score=$6,away_penalty_score=$7,notes=$8,recorded_by=$9,recorded_at=NOW(),result_origin='CORRECTION'
+         home_penalty_score=$6,away_penalty_score=$7,notes=$8,recorded_by=$9,recorded_at=NOW(),result_origin='CORRECTION',winner_team_id=$10
          WHERE match_id=$1`,
         [request.match_id, proposal.homeScore, proposal.awayScore, proposal.homeExtraTimeScore ?? null,
           proposal.awayExtraTimeScore ?? null, proposal.homePenaltyScore ?? null, proposal.awayPenaltyScore ?? null,
-          proposal.notes ?? null, reviewerId],
+          proposal.notes===undefined?current.notes:proposal.notes, reviewerId,proposedWinner],
       );
       await lockTournamentStandings(client, request.tournament_id);
       await recalculateStandings(client, request.tournament_id);
@@ -1548,12 +1559,16 @@ export async function reviewResultCorrectionRequest(id: string, decision: "APPRO
       );
       await publishMatchUpdate(client, request.match_id, "match.result.corrected");
       await client.query("UPDATE match_result_correction_requests SET cascade_snapshot=$2::jsonb WHERE id=$1", [id, JSON.stringify(cascadeSnapshot)]);
+      await appendCorrectedReportSnapshot(client,request,reviewerId,reviewReason);
     }
     const updated = await client.query(
       `UPDATE match_result_correction_requests SET status=$2,reviewed_by=$3,reviewed_at=NOW(),review_reason=$4
        WHERE id=$1 RETURNING ${correctionProjection}`,
       [id, decision, reviewerId, reviewReason.trim() || null],
     );
+    const sides=(await client.query('SELECT home_team_id,away_team_id FROM matches WHERE id=$1',[request.match_id])).rows[0];
+    await enqueueCorrectionWorkflow(client,`correction-reviewed:${id}`,{recordId:id,matchId:request.match_id,tournamentId:request.tournament_id,reporterId:request.requested_by,teamIds:[sides.home_team_id,sides.away_team_id].filter(Boolean),title:decision==='APPROVED'?'BTC đã chấp thuận đính chính trận':'BTC đã từ chối yêu cầu đính chính trận'});
+    await publishMatchUpdate(client,request.match_id,'match.correction.reviewed');
     await client.query("COMMIT");
     return mapResultCorrectionRequest(updated.rows[0]);
   } catch (error) { await client.query("ROLLBACK"); throw error; }

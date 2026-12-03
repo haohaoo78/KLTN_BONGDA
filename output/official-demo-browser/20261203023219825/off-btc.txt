@@ -1,0 +1,237 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+NM
+Nguyễn Minh Thành
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+8
+NM
+Nguyễn Minh Thành
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Mở đăng ký
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+TEST 02 – Nội bộ IUH: Vòng tròn hai lượt, xếp hạng và treo giò
+
+Khu vực tổ chức IUH, TP. Hồ Chí Minh
+·
+22/12/2026 — 10/1/2027
+
+1 / 8
+giai đoạn hoàn thành
+13% hoàn tất
+7
+Đội đăng ký
+8
+Tối đa đội
+5
+Tối thiểu đội
+Vòng tròn
+Thể thức thi đấu
+3/11/2026 – 22/12/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+2
+Xét duyệt & chốt danh sách
+Đang thực hiện
+🔒
+Bốc thăm & chia bảng
+Đang khóa
+🔒
+Sơ đồ thi đấu
+Đang khóa
+🔒
+Lập lịch thi đấu
+Đang khóa
+🔒
+Phân công trọng tài
+Đang khóa
+🔒
+Điều hành giải đấu
+Đang khóa
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+Bước Duyệt đội chưa sẵn sàng chốt danh sách: đăng ký vẫn đang mở; hãy đóng đăng ký trước. Còn 7 hồ sơ chưa có quyết định cuối. Vào mục Duyệt đội để xử lý hồ sơ. Khi còn suất, cần hoàn tất xét duyệt hàng chờ trước khi chốt; chỉ chốt dưới mức tối đa khi không còn hồ sơ chưa xử lý.
+
+CÔNG TÁC GIẢI ĐẤU
+Xét duyệt đăng ký đội
+Tải lại
+GIẢI ĐANG QUẢN LÝ
+TEST 02 – Nội bộ IUH: Vòng tròn hai lượt, xếp hạng và treo giò
+Trạng thái: Đang mở đăng ký
+Trường
+Tất cả trường
+Đại học Công nghiệp Thành phố Hồ Chí Minh
+Đội / đội trưởng
+Lọc hồ sơ
+Đặt lại
+Tất cả
+7
+Chờ duyệt
+7
+Chờ suất
+0
+Hồ sơ cần điều chỉnh
+0
+Đã duyệt
+0
+Cần bổ sung
+0
+Chờ đội giải trình
+0
+Từ chối
+0
+Thu hồi duyệt
+0
+Đã rút
+0
+Còn 8 / 8 suất chỉ tiêu
+Đại học Công nghiệp Thành phố Hồ Chí Minh
+
+Đã duyệt 0 · Chờ duyệt 7
+
+0 / ∞ đội đã duyệt
+
+#1
+
+Chờ duyệt
+IUH Cơ khí
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Cơ khí
+
+Gửi lúc 09:56:08 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Trần Đình Bình · Liên hệ: sancodemo.t01.captain@gmail.com / 0280000007
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chờ đến lượt
+
+#2
+
+Chờ duyệt
+IUH Công nghệ thông tin
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Công nghệ thông tin
+
+Gửi lúc 09:56:16 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Lê Đình Bình · Liên hệ: sancodemo.t02.captain@gmail.com / 0280000028
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+
+#3
+
+Chờ duyệt
+IUH Điện – Điện tử
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Điện – Điện tử
+
+Gửi lúc 09:56:22 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Phạm Đình Bình · Liên hệ: sancodemo.t03.captain@gmail.com / 0280000049
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+
+#4
+
+Chờ duyệt
+IUH Kinh tế
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Kinh tế
+
+Gửi lúc 09:56:29 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Hoàng Đình Bình · Liên hệ: sancodemo.t04.captain@gmail.com / 0280000070
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+
+#5
+
+Chờ duyệt
+IUH Ngoại ngữ
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Ngoại ngữ
+
+Gửi lúc 09:56:37 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Huỳnh Đình Bình · Liên hệ: sancodemo.t05.captain@gmail.com / 0280000091
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+
+#6
+
+Chờ duyệt
+IUH Xây dựng
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Xây dựng
+
+Gửi lúc 09:56:51 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Phan Đình Bình · Liên hệ: sancodemo.t06.captain@gmail.com / 0280000112
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+
+#7
+
+Chờ duyệt
+IUH Công nghệ hóa học
+
+Đại học Công nghiệp Thành phố Hồ Chí Minh · Công nghệ hóa học
+
+Gửi lúc 09:57:00 3/12/2026 · Đội hình gửi 18 · Đã xác nhận 18 cầu thủ
+
+Đại diện: Vũ Đình Bình · Liên hệ: sancodemo.t07.captain@gmail.com / 0280000133
+
+Đội trưởng đã nộp danh sách 18 cầu thủ với đủ xác nhận tham gia giải.
+
+Xem chi tiết yêu cầu
+Chưa đến lượt
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

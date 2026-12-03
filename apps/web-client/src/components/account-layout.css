@@ -131,6 +131,15 @@
 .public-tournament-tabs button { flex: 0 0 auto; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 4px; color: #676767; background: none; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .public-tournament-tabs button[aria-selected="true"] { color: var(--sc-action-text); background: #fff0e8; box-shadow: inset 0 -3px var(--sc-brand-orange); }
 .public-competition-tab[data-view="draw"] > .public-fixtures-section { display: none; }
+.public-competition-tab[data-view="groups"] > .public-fixtures-section { display: none; }
+.public-competition-tab[data-view="schedule"] > .public-competition-section { display: none; }
+.public-competition-tab > [hidden] { display: none !important; }
+.public-schedule-mode { display: flex; gap: 6px; margin: 0 0 16px; padding: 4px; width: fit-content; border: 1px solid var(--sc-border); border-radius: 8px; background: #f4f5f7; }
+.public-schedule-mode button { min-height: 36px; padding: 7px 14px; border: 0; border-radius: 6px; color: #555; background: transparent; font-weight: 650; }
+.public-schedule-mode button[aria-selected="true"] { color: #141414; background: #fff; box-shadow: 0 1px 3px #1414141a; }
+.public-fixture-toolbar input { min-width: 190px; padding: 9px 11px; border: 1px solid #d7e0da; border-radius: 9px; background: #fff; color: inherit; }
+.public-fixture-toolbar input:focus, .public-fixture-toolbar select:focus { outline: 2px solid #ff50004d; border-color: #ff5000; }
+.public-fixtures-section .step5-ws-match-groups { max-height: none; }
 .public-competition-tab[data-view="standings"] > .public-competition-section { display: none; }
 .public-competition-tab[data-view="standings"] :is(.public-fixture-toolbar, .public-fixture-rounds, .public-fixture-grid) { display: none; }
 .public-competition-tab[hidden] { display: none; }

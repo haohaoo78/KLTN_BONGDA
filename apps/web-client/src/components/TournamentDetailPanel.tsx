@@ -34,10 +34,10 @@ import { MatchOperationRulesSection } from "./MatchOperationRulesSection";
 import { API_BASE, NOTIFICATION_REALTIME_EVENT } from "../api/client";
 import { useMatchFeedInvalidation } from "../hooks/useMatchFeedInvalidation";
 import { PublicTournamentCompetitionPanel } from "./PublicTournamentCompetitionPanel";
-import { LiveMatchCenterPanel } from "./LiveMatchCenterPanel";
+import { PublicTournamentRecap } from "./PublicTournamentRecap";
 import { NavigationIcon } from "./AccountLayout";
 
-export type PublicTournamentTab = "overview" | "regulations" | "teams" | "draw" | "matches" | "standings";
+export type PublicTournamentTab = "overview" | "regulations" | "draw" | "groups" | "schedule" | "standings";
 
 type Props = {
   tournamentId: string;
@@ -266,7 +266,7 @@ export function TournamentDetailPanel({
     stream.onopen = () => { if (active) setLiveConnection("connected"); refresh(); };
     stream.onmessage = () => { refresh(); setRealtimeRevision((revision) => revision + 1); };
     stream.onerror = () => { if (active) setLiveConnection("reconnecting"); };
-    const fallback = window.setInterval(() => { refresh(); setRealtimeRevision((revision) => revision + 1); }, 15_000);
+    const fallback = window.setInterval(refresh, 15_000);
     return () => { active = false; stream.close(); window.clearInterval(fallback); };
   }, [tournamentId]);
 
@@ -403,7 +403,7 @@ export function TournamentDetailPanel({
         </div>
       </div>
       {publicView && !hidePublicNavigation ? <div className="public-tournament-tabs" role="tablist" aria-label="Nội dung giải đấu">{([
-        ["overview", "Tổng quan"], ["regulations", "Điều lệ"], ["teams", "Đội tham gia"], ["draw", "Bốc thăm"], ["matches", "Lịch & kết quả"], ["standings", tournament.competitionFormat === "KNOCKOUT" ? "Sơ đồ thi đấu" : tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? "BXH & Sơ đồ" : "Bảng xếp hạng"],
+        ["overview", "Tổng quan"], ["regulations", "Điều lệ"], ["draw", "Bốc thăm"], ["groups", "Bảng đấu"], ["schedule", "Sơ đồ & Lịch thi đấu"], ["standings", "BXH & Tổng kết"],
       ] as const).map(([id, label]) => <button type="button" role="tab" aria-selected={publicTab === id} tabIndex={publicTab === id ? 0 : -1} aria-controls={`tournament-tab-${id}`} key={id} onClick={() => setPublicTab(id)} onKeyDown={event => { const buttons = Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? []); const index = buttons.indexOf(event.currentTarget); const target = event.key === "ArrowRight" ? buttons[(index + 1) % buttons.length] : event.key === "ArrowLeft" ? buttons[(index + buttons.length - 1) % buttons.length] : event.key === "Home" ? buttons[0] : event.key === "End" ? buttons[buttons.length - 1] : null; if (target) { event.preventDefault(); target.focus(); target.click(); } }}>{label}</button>)}</div> : null}
       {tournament.description ? <p hidden={publicView && publicTab !== "overview"}>{tournament.description}</p> : null}
       {canManage && tournament.status !== "DRAFT" ? (
@@ -516,9 +516,10 @@ export function TournamentDetailPanel({
         ) : <p>Ban tổ chức chưa công bố bộ quy tắc chi tiết.</p>}
       </div>
 
-      <div className={publicView ? "public-competition-tab" : undefined} id={`tournament-tab-${publicTab === "standings" ? "standings" : "draw"}`} data-view={publicView ? publicTab : "all"} hidden={publicView && publicTab !== "draw" && publicTab !== "standings"}>
+      <div className={publicView ? "public-competition-tab" : undefined} id={`tournament-tab-${publicTab === "standings" ? "standings" : "draw"}`} data-view={publicView ? publicTab : "all"} hidden={publicView && !["draw", "groups", "schedule"].includes(publicTab)}>
       {publicView && publicTab === "standings" && !fixturesLoading && !fixturesError && !publicFixtures?.stages.length ? <p className="shared-empty-copy">{publishedDraw ? "Chưa có lịch hoặc kết quả chính thức để hiển thị." : "Sơ đồ thi đấu và bảng xếp hạng chưa được công bố."}</p> : null}
       {tournament ? <PublicTournamentCompetitionPanel
+        view={publicView ? publicTab === "draw" ? "draw" : publicTab === "groups" ? "groups" : publicTab === "schedule" ? "schedule" : "all" : "all"}
         tournament={tournament}
         draw={publishedDraw}
         drawLoading={drawLoading}
@@ -536,9 +537,19 @@ export function TournamentDetailPanel({
         onOpenMatch={onOpenMatch}
       /> : null}
       </div>
-      {publicView && publicTab === "matches" ? <div id="tournament-tab-matches"><LiveMatchCenterPanel tournaments={[tournament]} teamNames={drawTeamNames} returnPath={`${window.location.pathname}${window.location.search}`} onOpenMatch={onOpenMatch} /></div> : null}
+      {publicView && publicTab === "standings" ? <div id="tournament-tab-standings"><PublicTournamentRecap
+        tournament={tournament}
+        draw={publishedDraw}
+        fixtures={publicFixtures}
+        fixtureStandings={publicFixtureStandings}
+        teams={participatingTeams}
+        results={publicResults}
+        loading={drawLoading || fixturesLoading || publicFixtureStandingsLoading}
+        error={drawError || fixturesError || publicFixtureStandingsError || null}
+        onOpenMatch={onOpenMatch}
+      /></div> : null}
 
-      <div id="tournament-tab-teams" hidden={publicView && publicTab !== "teams"} className="tournament-detail-section">
+      <div id="tournament-tab-teams" hidden={publicView} className="tournament-detail-section">
         <h3>Đội tham gia đã được duyệt</h3>
         {participatingTeams.length ? <div className="tournament-public-team-grid">
           {participatingTeams.map((team) => <article className="tournament-public-team" key={team.id}>

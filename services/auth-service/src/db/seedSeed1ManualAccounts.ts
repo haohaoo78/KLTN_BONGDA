@@ -21,7 +21,13 @@ const demoAccounts = [
   { email: "dataset.btc01@football.local", seedKey: "dataset-btc-01" },
 ] as const;
 
+// Kept for historical source review; importing this module remains inert.
+function rejectRetiredLegacySeed(): void {
+  throw new Error("Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.");
+}
+
 async function main(): Promise<void> {
+  rejectRetiredLegacySeed();
   if (!(process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test")) throw new Error("Seed 1 demo credentials are restricted to development/test");
   const databaseUrl = process.env.ACCOUNT_DATABASE_URL;
   const password = process.env.SEED1_MANUAL_PASSWORD;

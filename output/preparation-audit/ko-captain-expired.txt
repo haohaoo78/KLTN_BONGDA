@@ -1,0 +1,205 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Đội trưởng
+Chuyển vai trò đang có
+Cầu thủ
+Đội trưởng
+Khán giả
+Tổng quan
+QUẢN LÝ ĐỘI
+Đội bóng của tôi
+Giải đấu của đội
+Lịch của đội
+Yêu cầu & hồ sơ
+KHÁM PHÁ
+Giải đấu
+Danh bạ đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Yêu cầu vai trò
+Thông báo
+Tài khoản của tôi
+NT
+Ngô Tuấn Bình
+Thu gọn menu
+SÂN CỎ
+/
+Đội trưởng
+/
+quản lý đội
+Lịch của đội
+42
+NT
+Ngô Tuấn Bình
+ĐỘI TRƯỞNG
+Lịch của đội
+
+Lịch và kết quả đã công bố của riêng các đội bạn quản lý.
+
+Đội cần xem
+Tất cả đội bạn quản lý
+UEH Kinh tế
+Giải của đội
+Tất cả giải liên quan
+UEH Cúp Đoàn kết – Sân 11
+
+Chỉ hiển thị lịch công khai của đội thuộc quyền quản lý.
+
+THEO DÕI MÙA GIẢI
+LỊCH & KẾT QUẢ ĐỘI TÔI
+
+Chỉ hiển thị các trận đã công bố có đội của bạn tham gia.
+
+● Dữ liệu trực tiếp đang kết nối
+Tải lại
+Tất cả
+Đang diễn ra
+Sắp diễn ra
+Đã kết thúc
+Hiện chưa có trận đấu đang diễn ra
+Khi trọng tài bắt đầu trận, tỷ số trực tiếp sẽ xuất hiện tại đây.
+Tìm giải, đội hoặc vòng
+Giải đấu
+Tất cả giải công khai
+UEH Cúp Đoàn kết – Sân 11
+Đội bóng
+Tất cả đội
+UEH Kinh tế
+UEH Công nghệ thông tin
+Ngày
+Bảng
+Vòng
+Xóa bộ lọc
+UEH Cúp Đoàn kết – Sân 11
+Thứ Hai, 30/11/2026
+10:52 30 thg 11, 2026
+UEH Cúp Đoàn kết – Sân 11 · Vòng 1 · Trận 2
+UEH Kinh tế
+ vs 
+UEH Công nghệ thông tin
+Sân kiểm thử chính thức C_KO · 11 người
+VS
+Sắp diễn ra
+Đang tải tình trạng chuẩn bị…
+Chuẩn bị đội hình
+Chuẩn bị đội hình trận
+×
+
+UEH Cúp Đoàn kết – Sân 11 · Vòng 1 · Trận 2
+
+Bản nháp
+U
+UEH Kinh tế
+VS
+U
+UEH Công nghệ thông tin
+10:52 30/11/2026 · Sân kiểm thử chính thức C_KO · 11 người
+Hạn gửi: 10:47 30/11/2026
+18
+Roster giải
+18
+Đủ điều kiện
+0/11
+Xuất phát
+0/7
+Dự bị
+Quy định áp dụng và thời hạn · Phiên bản 0
+Cầu thủ chưa xếp (18)
+Không đủ điều kiện: 0
+Thu gọn ▴
+Số áo	Họ tên	Vị trí	Phân bổ
+10	Lê Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+9	Trần Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+6	Mai Tuấn Bình	Hậu vệ	
+Xuất phát
+Dự bị
+
+8	Nguyễn Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+4	Lý Tuấn Bình	Hậu vệ	
+Xuất phát
+Dự bị
+
+2	Dương Tuấn Bình	Hậu vệ	
+Xuất phát
+Dự bị
+
+1	Ngô Tuấn Bình	Thủ môn	
+Xuất phát
+Dự bị
+
+7	Đoàn Tuấn Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+16	Võ Nhật Bình	Tiền đạo	
+Xuất phát
+Dự bị
+
+14	Phan Nhật Bình	Tiền đạo	
+Xuất phát
+Dự bị
+
+17	Đặng Nhật Bình	Tiền đạo	
+Xuất phát
+Dự bị
+
+3	Đinh Tuấn Bình	Hậu vệ	
+Xuất phát
+Dự bị
+
+12	Hoàng Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+11	Phạm Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+
+18	Bùi Nhật Bình	Tiền đạo	
+Xuất phát
+Dự bị
+
+15	Vũ Nhật Bình	Tiền đạo	
+Xuất phát
+Dự bị
+
+5	Trương Tuấn Bình	Hậu vệ	
+Xuất phát
+Dự bị
+
+13	Huỳnh Nhật Bình	Tiền vệ	
+Xuất phát
+Dự bị
+Đội hình xuất phát
+0/11
+Số áo	Họ tên cầu thủ	Vị trí	
+Thao tác
+
+Chưa chọn cầu thủ.
+
+Danh sách dự bị
+0/7
+Số áo	Họ tên cầu thủ	Vị trí	
+Thao tác
+
+Chưa chọn cầu thủ.
+
+Đã đến giờ thi đấu; không thể gửi lại đội hình.
+Xem 3 lỗi cần xử lý
+Lịch sử đội hình
+Tải lại bản đã lưu
+Lưu nháp
+Gửi đội hình
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

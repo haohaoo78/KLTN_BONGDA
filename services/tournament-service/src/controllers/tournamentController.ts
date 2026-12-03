@@ -426,8 +426,8 @@ export const tournamentController = {
         getOrganizationCounts(undefined, institutionId),
       ]);
       const details = await Promise.all(items.map((item) => getTournament(item.id)));
-      const options = details.map((tournament) => {
-        const now = Date.now();
+      const options = await Promise.all(details.map(async (tournament) => {
+        const now = (await tournamentNow(tournament.id)).getTime();
         const hasOpenPeriod = tournament.registrationPeriods?.some((period) => {
           const start = new Date(period.startDate).getTime();
           const end = new Date(period.endDate).getTime();
@@ -464,7 +464,7 @@ export const tournamentController = {
           registeredTeamsForInstitution: schoolCount,
           maxTeamsPerInstitution: schoolLimit,
         };
-      });
+      }));
       res.json({ options });
     } catch (err) {
       next(err);

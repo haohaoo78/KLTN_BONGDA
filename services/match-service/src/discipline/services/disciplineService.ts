@@ -13,6 +13,8 @@ import type {
   ComplaintAppealReviewInput,
 } from "../models/discipline";
 import { AppError } from "../lib/errors";
+import {manualDisciplineScope} from './manualDisciplineScope';
+import {getEffectiveMatchRules} from '../../services/matchOperationRulesService';
 import {
   listCards,
   createCard,
@@ -33,6 +35,7 @@ import {
   listComplaintAppeals,
   updateComplaintAppeal,
   countUnsuspendedYellowCards,
+  addComplaintSupplement,
 } from "../repositories/disciplineRepository";
 import { getPool as getMatchPool } from "../../lib/db";
 
@@ -80,8 +83,9 @@ export async function issueSuspension(input: SuspensionCreateInput, issuedBy: st
   return createSuspension(input, issuedBy);
 }
 
-export async function liftSuspension(id: string): Promise<Suspension> {
-  const suspension = await updateSuspension(id, false);
+export async function liftSuspension(id: string, actorId: string, reason: string): Promise<Suspension> {
+  if (typeof reason !== "string" || reason.trim().length < 10 || reason.length > 4000) throw new AppError(400,"Cần căn cứ và lý do gỡ án (10–4000 ký tự).","SUSPENSION_REVIEW_REASON_REQUIRED");
+  const suspension = await updateSuspension(id, false, actorId, reason.trim());
   if (!suspension) {
     throw new AppError(404, "Suspension not found", "SUSPENSION_NOT_FOUND");
   }
@@ -89,7 +93,8 @@ export async function liftSuspension(id: string): Promise<Suspension> {
 }
 
 export async function checkPlayerSuspension(playerId: string, tournamentId: string, matchId?: string, matchQuery?: Pick<import("pg").PoolClient,"query">): Promise<boolean> {
-  if(matchId){const target=(await (matchQuery??getMatchPool()).query('SELECT tournament_id FROM matches WHERE id=$1',[matchId])).rows[0];if(!target)throw new AppError(404,'Không tìm thấy trận.','MATCH_NOT_FOUND');if(target.tournament_id!==tournamentId)throw new AppError(409,'Trận không thuộc giải cần kiểm tra.','MATCH_TOURNAMENT_MISMATCH');}
+  const fixture=matchId?(await (matchQuery??getMatchPool()).query('SELECT tournament_id,home_team_id,away_team_id,stage FROM matches WHERE id=$1',[matchId])).rows[0]:null;
+  if(matchId){if(!fixture)throw new AppError(404,'Không tìm thấy trận.','MATCH_NOT_FOUND');if(fixture.tournament_id!==tournamentId)throw new AppError(409,'Trận không thuộc giải cần kiểm tra.','MATCH_TOURNAMENT_MISMATCH');}
   const {assertDisciplineSynchronized}=await import('./disciplineProjection');
   await assertDisciplineSynchronized(tournamentId,playerId,matchQuery??getMatchPool());
   const suspensions = await listSuspensions(tournamentId, playerId);
@@ -97,9 +102,10 @@ export async function checkPlayerSuspension(playerId: string, tournamentId: stri
   const now = targetDate?new Date(targetDate):new Date();
   for (const suspension of suspensions) {
     if (!suspension.isActive && suspension.statusReason !== "COMPLETED") continue;
+    if(fixture&&(![fixture.home_team_id,fixture.away_team_id].includes(suspension.teamId)||suspension.scopeStage&&fixture.stage!==suspension.scopeStage))continue;
     if (suspension.matchesSuspended !== null) {
       // Without a target fixture, report any unlifted match-count ban as active.
-      if (!matchId) { if(suspension.isActive)return true; continue; }
+      if (!matchId) { if(suspension.isActive && Date.parse(suspension.startDate)<=now.getTime())return true; continue; }
       const matchPool = matchQuery??getMatchPool();
       const targetResult = await matchPool.query<{
         match_date: string | null;
@@ -121,6 +127,7 @@ export async function checkPlayerSuspension(playerId: string, tournamentId: stri
         if(scope!==suspension.scopeStage)continue;
       }
       if (!target.match_date) throw new AppError(409,'Trận chưa có thời điểm để xác định phạm vi thi hành án.','DISCIPLINE_TARGET_TIME_UNDEFINED');
+      if (Date.parse(target.match_date) < Date.parse(suspension.startDate)) continue;
       const source=suspension.matchId?(await matchPool.query('SELECT COALESCE(c.actual_started_at,m.match_date) AS date FROM matches m LEFT JOIN match_clock_states c ON c.match_id=m.id WHERE m.id=$1',[suspension.matchId])).rows[0]?.date:null;
       if (Date.parse(target.match_date) <= Date.parse(source??suspension.startDate)) continue;
       if(suspension.projectionKey){
@@ -142,6 +149,7 @@ export async function checkPlayerSuspension(playerId: string, tournamentId: stri
            AND NOT EXISTS(SELECT 1 FROM lineups l WHERE l.match_id=played.id AND l.player_id=$7)
            AND ($8::text IS NULL OR played.stage=$8)
            AND played.match_date < $4::timestamptz
+           AND played.match_date >= $6::timestamptz
            AND played.match_date > COALESCE(
              (SELECT source.match_date FROM matches source WHERE source.id = $5),
              $6::timestamptz
@@ -170,6 +178,11 @@ export async function getComplaint(id: string): Promise<Complaint> {
 }
 
 export async function submitComplaint(input: ComplaintCreateInput): Promise<Complaint> {
+  if (typeof input.description !== "string" || input.description.trim().length < 5 || input.description.length > 4000
+    || typeof input.complaintType !== "string" || !input.complaintType.trim() || input.complaintType.length > 50
+    || input.evidence !== undefined && (typeof input.evidence !== "string" || input.evidence.length > 8000)) {
+    throw new AppError(400,"Kiểm tra loại khiếu nại, nội dung (5–4000 ký tự) và minh chứng.","COMPLAINT_INVALID");
+  }
   const { complaintDeadline } = await import('../../services/complaintDeadlineService');
   const deadline = await complaintDeadline(input.matchId);
   if (deadline.expired) throw new AppError(409,'Đã hết thời hạn khiếu nại theo điều lệ áp dụng.','COMPLAINT_WINDOW_CLOSED');
@@ -182,13 +195,16 @@ export async function submitComplaint(input: ComplaintCreateInput): Promise<Comp
 }
 
 export async function reviewComplaint(id: string, input: ComplaintUpdateInput, reviewedBy: string): Promise<Complaint> {
-  if (!input.decisionReason?.trim() || input.decisionReason.length > 4000) throw new AppError(400,'Mỗi quyết định phải có lý do và căn cứ.','DECISION_REASON_REQUIRED');
-  if (input.status === 'APPROVED' && !input.decision?.trim()) throw new AppError(400,'Cần kết luận giải quyết khiếu nại.','DECISION_REQUIRED');
-  if (!["UNDER_REVIEW", "APPROVED", "REJECTED", "CLOSED"].includes(input.status ?? "")) {
+  if (typeof input.decisionReason!=='string'||!input.decisionReason.trim() || input.decisionReason.length > 4000) throw new AppError(400,'Mỗi quyết định phải có lý do và căn cứ.','DECISION_REASON_REQUIRED');
+  if (input.status === 'APPROVED' && (typeof input.decision!=='string'||!input.decision.trim())) throw new AppError(400,'Cần kết luận giải quyết khiếu nại.','DECISION_REQUIRED');
+  if(input.status==='NEEDS_SUPPLEMENT')input.decision=undefined;
+  if(input.effect&&input.effect.type!=='NONE'&&!['APPROVED','REJECTED','CLOSED'].includes(input.status??''))throw new AppError(400,'Chỉ áp dụng biện pháp khi ban hành kết luận cuối.','COMPLAINT_EFFECT_NOT_FINAL');
+  if (input.expectedVersion!==undefined&&(!Number.isInteger(input.expectedVersion)||input.expectedVersion<1))throw new AppError(400,'Phiên bản hồ sơ không hợp lệ.','COMPLAINT_VERSION_INVALID');
+  if (!["UNDER_REVIEW", "NEEDS_SUPPLEMENT", "APPROVED", "REJECTED", "CLOSED"].includes(input.status ?? "")) {
     throw new AppError(400, "A valid complaint decision status is required", "INVALID_COMPLAINT_STATUS");
   }
   const current = await getComplaint(id);
-  if (current.status !== "PENDING" && current.status !== "UNDER_REVIEW") {
+  if (!["PENDING","UNDER_REVIEW","NEEDS_SUPPLEMENT"].includes(current.status)) {
     throw new AppError(409, "This complaint has already been decided", "COMPLAINT_ALREADY_DECIDED");
   }
   if (input.status === "REJECTED" && !input.decisionReason?.trim()) {
@@ -199,6 +215,12 @@ export async function reviewComplaint(id: string, input: ComplaintUpdateInput, r
     throw new AppError(404, "Complaint not found", "COMPLAINT_NOT_FOUND");
   }
   return updated;
+}
+
+export async function submitComplaintSupplement(id:string,actorId:string,input:{expectedVersion:number;description:string;evidence?:string}):Promise<Complaint>{
+ if(!Number.isInteger(input.expectedVersion)||input.expectedVersion<1||typeof input.description!=='string'||input.description.trim().length<5||input.description.length>4000
+   ||input.evidence!==undefined&&(typeof input.evidence!=='string'||input.evidence.length>8000))throw new AppError(400,'Nội dung bổ sung cần 5–4000 ký tự, minh chứng hợp lệ và phiên bản yêu cầu hiện tại.','COMPLAINT_SUPPLEMENT_INVALID');
+ return addComplaintSupplement(id,actorId,{...input,description:input.description.trim(),evidence:input.evidence?.trim()||undefined});
 }
 
 export async function getComplaintAppeal(id: string): Promise<ComplaintAppeal> {
@@ -216,6 +238,10 @@ export async function getComplaintAppeals(tournamentId: string, status?: string)
 }
 
 export async function submitComplaintAppeal(input: ComplaintAppealCreateInput): Promise<ComplaintAppeal> {
+  if(typeof input.description!=='string'||!input.description.trim()||input.description.length>4000
+    ||input.evidence!==undefined&&(typeof input.evidence!=='string'||input.evidence.length>8000)){
+    throw new AppError(400,'Nhập lý do kháng nghị (tối đa 4000 ký tự) và minh chứng tối đa 8000 ký tự.','APPEAL_INVALID');
+  }
   const current = await getComplaint(input.complaintId);
   if (!["APPROVED", "REJECTED", "CLOSED"].includes(current.status)) {
     throw new AppError(409, "Only a decided complaint can be appealed", "COMPLAINT_NOT_APPEALABLE");
@@ -254,27 +280,38 @@ export async function reviewComplaintAppeal(
 
 // Disciplinary Decisions
 export async function issueDisciplinaryDecision(input: DisciplinaryDecisionCreateInput, issuedBy: string): Promise<DisciplinaryDecision> {
-  if (!input.action.trim()) {
+  if (typeof input.action !== "string" || !input.action.trim() || input.action.length > 100) {
     throw new AppError(400, "Action is required", "INVALID_ACTION");
   }
   const hasMatchBan = input.additionalMatchesSuspended !== undefined;
   const hasDateBan = input.startDate !== undefined || input.endDate !== undefined;
+  if ((!input.complaintId&&!input.administrativeCaseId) || typeof input.notes !== "string" || input.notes.trim().length < 10 || input.notes.length > 4000) {
+    throw new AppError(400,"Quyết định phải gắn hồ sơ, lý do và điều khoản áp dụng (10–4000 ký tự).","DISCIPLINE_BASIS_REQUIRED");
+  }
+  if(input.complaintId&&input.administrativeCaseId)throw new AppError(400,'Chỉ chọn một hồ sơ căn cứ.','DISCIPLINE_SOURCE_AMBIGUOUS');
+  if (hasMatchBan && hasDateBan) throw new AppError(400,"Chọn án theo số trận hoặc theo khoảng thời gian.","SUSPENSION_DURATION_AMBIGUOUS");
   if (hasMatchBan && (!Number.isInteger(input.additionalMatchesSuspended) || (input.additionalMatchesSuspended ?? 0) < 1)) {
     throw new AppError(400, "additionalMatchesSuspended must be a positive integer", "INVALID_MATCH_SUSPENSION");
   }
-  if (hasDateBan && (!input.startDate || !input.endDate || Date.parse(input.startDate) >= Date.parse(input.endDate))) {
+  if (hasDateBan && (!input.startDate || !input.endDate || !Number.isFinite(Date.parse(input.startDate)) || !Number.isFinite(Date.parse(input.endDate)) || Date.parse(input.startDate) >= Date.parse(input.endDate))) {
     throw new AppError(400, "A valid startDate and endDate are required for a date-based suspension", "INVALID_DATES");
   }
-  if ((hasMatchBan || hasDateBan) && (!input.playerId || !input.complaintId)) {
+  if ((hasMatchBan || hasDateBan) && !input.playerId) {
     throw new AppError(400, "A player and complaint are required when a disciplinary decision creates a suspension", "SUSPENSION_TARGET_REQUIRED");
   }
+  if(input.administrativeCaseId){const {issueAdministrativeDisciplinaryDecision}=await import('./administrativeDisciplineService');return issueAdministrativeDisciplinaryDecision(input,issuedBy);}
 
+  const complaint = await getComplaint(input.complaintId!);
+  if (complaint.status !== "APPROVED") throw new AppError(409,"Cần kết luận chấp thuận hồ sơ trước khi ban hành biện pháp kỷ luật.","DISCIPLINE_COMPLAINT_NOT_APPROVED");
   let suspensionInput: SuspensionCreateInput | undefined;
+  if (input.playerId) {
+    const participant = await getMatchPool().query("SELECT 1 FROM lineups WHERE match_id=$1 AND player_id=$2",[complaint.matchId,input.playerId]);
+    if (!participant.rowCount) throw new AppError(409,"Cầu thủ không thuộc đội hình trận làm căn cứ.","DISCIPLINE_PLAYER_NOT_IN_MATCH");
+  }
   if (hasMatchBan || hasDateBan) {
-    const complaint = await getComplaint(input.complaintId!);
     const matchPool = getMatchPool();
-    const participant = await matchPool.query<{ team_id: string }>(
-      `SELECT team_id FROM lineups WHERE match_id = $1 AND player_id = $2 LIMIT 1`,
+    const participant = await matchPool.query<{ team_id: string;stage:string }>(
+      `SELECT l.team_id,m.stage FROM lineups l JOIN matches m ON m.id=l.match_id WHERE l.match_id = $1 AND l.player_id = $2 LIMIT 1`,
       [complaint.matchId, input.playerId],
     );
     if (!participant.rowCount) {
@@ -292,6 +329,7 @@ export async function issueDisciplinaryDecision(input: DisciplinaryDecisionCreat
       reason: input.action.trim(),
       matchId: complaint.matchId,
       matchesSuspended: input.additionalMatchesSuspended ?? null,
+      ...manualDisciplineScope(await getEffectiveMatchRules(complaint.matchId),participant.rows[0].stage),
     };
   }
 

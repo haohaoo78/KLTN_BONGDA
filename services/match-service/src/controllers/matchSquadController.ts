@@ -3,7 +3,7 @@ import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { assertCanSubmitComplaintForTeam,assertCanManageMatch } from "../scheduling/authorization";
 import { readOperationSchedule } from "../scheduling/repositories/matchOperationReadinessRepository";
 import { withRefereeOperation } from "../services/matchOperationReadinessService";
-import { readTeamSquad,saveSquad,preparation,reviewSquad,preparationIssue,organizerPreparation,checkFieldPlayer,respondToFieldRequest,reportQd11Evidence } from "../services/matchSquadService";
+import { readTeamSquad,saveSquad,preparation,reviewSquad,preparationIssue,organizerPreparation,checkFieldPlayer,respondToFieldRequest,reportQd11Evidence,requestLateSubmission } from "../services/matchSquadService";
 import { getPool } from "../lib/db";
 import { getTournamentScheduleSettings } from "../scheduling/services/schedulingService";
 import { getMatch } from "../services/matchService";
@@ -36,7 +36,7 @@ export const matchSquadController={
  legacyConfirm:wrap(async(req,res)=>{const{matchId,teamId}=req.params;await captain(req,matchId,teamId);await saveSquad(matchId,teamId,req.userId!,{entries:[],expectedRevision:req.body.expectedRevision,confirm:true});res.status(204).send();}),
  legacyDelete:wrap(async(req,res)=>{const{matchId,teamId}=req.params;await captain(req,matchId,teamId);await saveSquad(matchId,teamId,req.userId!,{entries:[],expectedRevision:req.body.expectedRevision});res.status(204).send();}),
  preparation:wrap(async(req,res)=>{await assertCanManageMatch(req,req.params.matchId,"READ");res.json({preparation:await preparation(req.params.matchId)});}),
- review:wrap(async(req,res)=>{if(!["APPROVE","REQUEST_CHANGES"].includes(req.body.action))throw new AppError(400,"Thao tác kiểm tra không hợp lệ.","SQUAD_INVALID");res.json(await withRefereeOperation(req,req.params.matchId,"FINALIZE",()=>reviewSquad(req.params.matchId,req.params.teamId,req.userId!,req.body.expectedRevision,req.body.action==="APPROVE",typeof req.body.note==="string"?req.body.note:"")));}),
+ review:wrap(async(req,res)=>{const{matchId,teamId}=req.params,note=typeof req.body.note==="string"?req.body.note:"";if(req.body.action==="REQUEST_LATE_SUBMISSION"){res.json(await withRefereeOperation(req,matchId,"FINALIZE",()=>requestLateSubmission(matchId,teamId,req.userId!,req.body.expectedRevision,note)));return;}if(!["APPROVE","REQUEST_CHANGES"].includes(req.body.action))throw new AppError(400,"Thao tác kiểm tra không hợp lệ.","SQUAD_INVALID");res.json(await withRefereeOperation(req,matchId,"FINALIZE",()=>reviewSquad(matchId,teamId,req.userId!,req.body.expectedRevision,req.body.action==="APPROVE",note)));}),
  fieldCheck:wrap(async(req,res)=>res.json(await withRefereeOperation(req,req.params.matchId,"FINALIZE",()=>checkFieldPlayer(req.params.matchId,req.params.teamId,req.params.playerId,req.userId!,req.body.status,req.body.reason)))),
  qd11:wrap(async(req,res)=>res.json(await withRefereeOperation(req,req.params.matchId,"FINALIZE",()=>reportQd11Evidence(req.params.matchId,req.params.teamId,req.userId!)))),
  reportIssue:wrap(async(req,res)=>res.status(201).json(await withRefereeOperation(req,req.params.matchId,"RECORD_EVENT",()=>preparationIssue(req.params.matchId,req.userId!,req.body)))),

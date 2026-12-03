@@ -54,6 +54,7 @@ export async function processMatchEventDisciplineOutbox(batchSize = 20): Promise
           await lease.query('SELECT pg_advisory_xact_lock(hashtextextended($1,9))',[tournamentId]);
           const {reconcileTournamentDiscipline}=await import('./disciplineProjection');await reconcileTournamentDiscipline(tournamentId);
           await pool.query('UPDATE match_event_discipline_outbox SET processed_at=NOW(),claimed_until=NULL,last_error=NULL WHERE id=$1',[event.id]);
+          const {revalidateDisciplineSquads}=await import('../../services/squadDisciplineRevalidation');await revalidateDisciplineSquads(tournamentId);
           continue;
         }
         const subject=(await lease.query('SELECT player_id,tournament_id FROM match_events e JOIN matches m ON m.id=e.match_id WHERE e.id=$1',[String(event.payload.eventId)])).rows[0];
@@ -89,11 +90,12 @@ export async function processMatchEventDisciplineOutbox(batchSize = 20): Promise
            WHERE id = $1`,
           [event.id],
         );
+        if(subject?.tournament_id){const {revalidateDisciplineSquads}=await import('../../services/squadDisciplineRevalidation');await revalidateDisciplineSquads(subject.tournament_id);}
       } catch (error) {
         const message = error instanceof Error ? error.message.slice(0, 1000) : "Unknown discipline sync error";
         await pool.query(
           `UPDATE match_event_discipline_outbox
-           SET claimed_until = NULL, last_error = $2,
+           SET processed_at = NULL, claimed_until = NULL, last_error = $2,
                available_at = NOW() + LEAST(300, POWER(2, LEAST(attempts, 8))) * INTERVAL '1 second'
            WHERE id = $1`,
           [event.id, message],

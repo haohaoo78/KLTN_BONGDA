@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-02T14:29:19.642Z",
+  "health": [
+    {
+      "port": 3003,
+      "status": 200
+    },
+    {
+      "port": 3005,
+      "status": 200
+    },
+    {
+      "port": 8080,
+      "status": 200
+    }
+  ],
+  "compiled": [
+    {
+      "file": "services/match-service/dist/discipline/services/disciplineService.js",
+      "sha256": "1f61cd4691582d0ab6b21caabc6606337d47f09566d774204f8dedd0818e8cc4"
+    },
+    {
+      "file": "services/match-service/dist/discipline/repositories/disciplineRepository.js",
+      "sha256": "0df4f1d0bcbb6e925b7893cccfa49b21c5a2a7cd26d4053675e8b811c848122f"
+    },
+    {
+      "file": "services/match-service/dist/discipline/services/disciplineWorkflowDelivery.js",
+      "sha256": "f6682ad4328469012abbb367fc629acd56bf2fed4b1852e54200a49aec826b16"
+    },
+    {
+      "file": "services/match-service/dist/services/tournamentDossierWorkspace.js",
+      "sha256": "f854c7f3e036f0df1e1c1726d9c666151f3b1d25399647e90242158dfe0695f1"
+    },
+    {
+      "file": "services/match-service/dist/db/disciplineWorkflowMigration.js",
+      "sha256": "d543a95378f8682ac17b772cc61938ad0341d9edb3518d5cc90c05fd79c833a2"
+    }
+  ],
+  "frontend": [
+    {
+      "asset": "/assets/index-CiAJPMlO.js",
+      "sha256": "991f59bfc7c75e90d1c0e8dd6de47bfc669aa75c40d96d233a61f56fe50aa03e"
+    },
+    {
+      "asset": "/assets/index-pxoHoaH-.css",
+      "sha256": "3a7b6f5881a8bf4d70049b4d2f4438c0377936e6827a515d14e54362eb661cd3"
+    }
+  ],
+  "migrations": [
+    {
+      "version": 2001,
+      "name": "audited-discipline-workflow-delivery"
+    },
+    {
+      "version": 2002,
+      "name": "freeze-disciplinary-decision-case-basis"
+    }
+  ]
+}

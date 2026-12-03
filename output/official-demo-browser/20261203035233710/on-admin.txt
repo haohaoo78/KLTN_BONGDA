@@ -1,0 +1,215 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Quản trị viên
+Chuyển vai trò đang có
+Quản trị viên
+Khán giả
+Tổng quan
+QUẢN TRỊ HỆ THỐNG
+Quản lý tài khoản
+Quản lý trường học
+Duyệt yêu cầu
+TRA CỨU
+Giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+NM
+Nguyễn Minh Quản
+Thu gọn menu
+SÂN CỎ
+/
+Quản trị viên
+/
+quản trị hệ thống
+Quản lý tài khoản
+NM
+Nguyễn Minh Quản
+QUẢN TRỊ VIÊN
+Quản lý tài khoản
+
+Tra cứu tài khoản, vai trò và trạng thái truy cập trong hệ thống.
+
+QUẢN TRỊ HỆ THỐNG
+Quản lý tài khoản
+524 tài khoản
++ Tạo tài khoản
+Tổng tài khoản
+524
+Đang hoạt động
+524
+Bị khóa
+0
+Chưa kích hoạt
+0
+Đã vô hiệu hóa
+0
+Tìm kiếm
+Vai trò
+Tất cả
+Quản trị viên
+Ban tổ chức
+Đội trưởng
+Cầu thủ
+Trọng tài
+Khán giả
+Trạng thái
+Tất cả
+Đang hoạt động
+Chưa kích hoạt
+Bị khóa
+Đã vô hiệu hóa
+Trường học
+Tất cả trường
+Trường Đại học Công Thương Thành phố Hồ Chí Minh
+Trường Đại học Công nghệ Kỹ thuật Thành phố Hồ Chí Minh
+Trường Đại học Công nghệ Thành phố Hồ Chí Minh (HUTECH)
+Trường Đại học Kinh tế - Tài chính Thành phố Hồ Chí Minh (UEF)
+Đại học Công nghiệp Thành phố Hồ Chí Minh
+Tạo từ ngày
+Đến ngày
+Không có bộ lọc đang áp dụng
+Lọc
+Đặt lại
+STT	TÀI KHOẢN	TRƯỜNG	VAI TRÒ	NGÀY TẠO ↓	TRẠNG THÁI	THAO TÁC
+1	
+LM
+Lê Minh Đạt
+sancodemo.viewer02@gmail.com
+	—	
+Khán giả
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+2	
+TM
+Trần Minh Đạt
+sancodemo.viewer01@gmail.com
+	—	
+Khán giả
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+3	
+ĐĐ
+Đỗ Đình Dũng
+sancodemo.referee12@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+4	
+BĐ
+Bùi Đình Dũng
+sancodemo.referee11@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+5	
+ĐĐ
+Đặng Đình Dũng
+sancodemo.referee10@gmail.com
+	—	
+Trọng tài
+Khán giả
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+6	
+VĐ
+Võ Đình Dũng
+sancodemo.referee09@gmail.com
+	—	
+Trọng tài
+Khán giả
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+7	
+VĐ
+Vũ Đình Dũng
+sancodemo.referee08@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+8	
+PĐ
+Phan Đình Dũng
+sancodemo.referee07@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+9	
+HĐ
+Huỳnh Đình Dũng
+sancodemo.referee06@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+
+10	
+HĐ
+Hoàng Đình Dũng
+sancodemo.referee05@gmail.com
+	—	
+Khán giả
+Trọng tài
+	3/12/2026	Đang hoạt động	
+Xem
+Sửa
+Khóa
+Vô hiệu hóa
+Hiển thị
+10
+20
+50
+mỗi trang
+Trước
+1/53
+Sau
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

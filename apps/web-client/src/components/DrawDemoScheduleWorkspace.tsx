@@ -2,6 +2,7 @@
 import { getDrawManagement, type DrawCandidate } from "../api/competition";
 import { useDialog } from "./DialogProvider";
 import { DrawDemoFixtureWorkspace } from "./DrawDemoFixtureWorkspace";
+import { useTournamentDemoCapability } from "../utils/useTournamentDemoCapability";
 import {
   demoDiagramSnapshotKey as legacyDiagramSnapshotKey, emptyDemoStep5State, flushDrawTestPersistence, commitScheduleTestState as legacyCommitScheduleState, acceptServerScheduleTestState, readDrawTestState as legacyReadDrawState, resetScheduleTestStateForDevelopment, resetDrawTestStep6, subscribeDrawTestState, writeDrawTestState as legacyWriteDrawState,
   ensureScheduleTestRevision, acknowledgeScheduleTestRevision,
@@ -98,7 +99,12 @@ function upgradeSetupProvenance(resources: DemoScheduleResources, defaults: Part
   };
 }
 
-export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, operatorName, onNotice, onGoToTournamentInfo, startDate, endDate, footballFormat = 7, competitionFormat = "ROUND_ROBIN", regulation, official }: Props) {
+export function DrawDemoScheduleWorkspace(props: Props) {
+  const allowed = useTournamentDemoCapability(props.tournamentId, !props.official);
+  return allowed ? <DrawDemoScheduleContent {...props} /> : null;
+}
+
+function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorName, onNotice, onGoToTournamentInfo, startDate, endDate, footballFormat = 7, competitionFormat = "ROUND_ROBIN", regulation, official }: Props) {
   const { confirm } = useDialog();
   const [state, setState] = useState(() => official?.state ?? legacyReadDrawState(tournamentId));
   const stateRef = useRef(state);
@@ -990,7 +996,7 @@ export function DrawDemoScheduleWorkspace({ mode, tournamentId, tournamentName, 
   }
 
   async function resetStep5() {
-    if (official || !import.meta.env.DEV || resettingSchedule) return;
+    if (official || resettingSchedule) return;
     if (!await confirm({ title: "Reset dữ liệu kiểm thử Bước 5?", description: "Backend sẽ xóa snapshot lịch của riêng giải này, gồm lịch nháp, phương án, trạng thái khóa/công bố và phân công trọng tài phụ thuộc trong môi trường development. Danh sách đội và sơ đồ Bước 4 được giữ nguyên.", confirmLabel: "Reset snapshot Bước 5", danger: true })) return;
     setResettingSchedule(true); setSaveError("");
     try {

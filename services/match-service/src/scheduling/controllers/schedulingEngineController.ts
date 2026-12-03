@@ -36,7 +36,7 @@ type EngineSnapshot = {
 };
 
 function assertSandboxEnabled(): void {
-  if (config.nodeEnv === "production" || !config.schedulingTestApiEnabled) {
+  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !config.matchDemoModeEnabled) {
     // Keep the development-only capability undiscoverable in production.
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
@@ -694,6 +694,7 @@ export const schedulingEngineController = {
 
   async validate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       await assertDiagramAuthority(snapshot.tournamentId, snapshot.diagramVersion, snapshot.fixtures);
@@ -713,6 +714,7 @@ export const schedulingEngineController = {
 
   async validateSimulation(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       if (!object(req.body) || typeof req.body.tournamentId !== "string" || typeof req.body.diagramVersion !== "string"
         || !Array.isArray(req.body.fixtures) || !Number.isSafeInteger(Number(req.body.expectedRevision))) {
         throw new AppError(400, "Simulation validation requires its tournament, diagram, fixtures and revision", "INVALID_SIMULATION_VALIDATION_REQUEST");
@@ -766,6 +768,7 @@ export const schedulingEngineController = {
 
   async resourceImpact(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       await assertDiagramAuthority(snapshot.tournamentId, snapshot.diagramVersion, snapshot.fixtures);
@@ -791,6 +794,7 @@ export const schedulingEngineController = {
 
   async setupAnalysis(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -809,6 +813,7 @@ export const schedulingEngineController = {
 
   async manualCandidates(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -828,6 +833,7 @@ export const schedulingEngineController = {
 
   async automaticPreview(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -899,6 +905,7 @@ export const schedulingEngineController = {
 
   async refereePreview(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
+      assertSandboxEnabled();
       if (!object(req.body) || typeof req.body.tournamentId !== "string" || typeof req.body.diagramVersion !== "string" || !object(req.body.input)) {
         throw new AppError(400, "Referee scheduling snapshot is incomplete", "INVALID_REFEREE_SNAPSHOT");
       }

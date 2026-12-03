@@ -1,0 +1,74 @@
+{
+  "at": "2026-12-02T18:34:55.986Z",
+  "databases": {
+    "match": "sfl_admin_followup_match_20261202_05",
+    "scheduling": "sfl_admin_followup_scheduling_20261202_05",
+    "discipline": "sfl_admin_followup_discipline_20261202_05",
+    "notification": "sfl_admin_followup_notification_20261202_05"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 14,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "SCOPE-01",
+      "name": "Date-based manual sanction freezes the published scope and effective interval",
+      "status": "PASS",
+      "evidence": {
+        "decisionId": "61890e4d-8ed7-4639-a9e5-c92c90790f06",
+        "suspensionId": "060676f3-08b0-4d95-9033-2c2e4d2331a3",
+        "scope": "TOURNAMENT",
+        "scopeStage": null,
+        "startDate": "2027-01-01T18:34:47.167Z",
+        "endDate": "2027-01-11T18:34:47.167Z"
+      }
+    },
+    {
+      "id": "SCOPE-02",
+      "name": "Player sees the future decision without being incorrectly marked suspended now",
+      "status": "PASS",
+      "evidence": {
+        "email": "player482@sanco.test",
+        "isSuspended": false,
+        "decisionId": "61890e4d-8ed7-4639-a9e5-c92c90790f06"
+      }
+    },
+    {
+      "id": "SCOPE-03",
+      "name": "A second active manual sanction is retained for review instead of silently compounded",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "c9c161e2-6f45-44be-a181-4b571fc06f1a",
+        "gate": "CONCURRENT_DISCIPLINE_REVIEW_REQUIRED",
+        "limitation": "Mixed manual/automatic concurrent service remains a documented guarded gap, not a completed orchestration"
+      }
+    },
+    {
+      "id": "SCOPE-04",
+      "name": "Complaint-based match-count measure also freezes the source scope",
+      "status": "PASS",
+      "evidence": {
+        "complaintId": "18481c59-2919-4dcc-8ff1-50e699a01554",
+        "suspensionId": "0dcf2cea-fe2f-464c-87e4-8627c70ac216",
+        "scope": "TOURNAMENT",
+        "clock": "QA dependency clock only; published rules unchanged"
+      }
+    },
+    {
+      "id": "SCOPE-05",
+      "name": "Final appeal can explicitly lift a related sanction and preserve the original decision",
+      "status": "PASS",
+      "evidence": {
+        "appealId": "bd19bc3e-0c4b-4703-9e3c-73691a342ed9",
+        "suspensionId": "0dcf2cea-fe2f-464c-87e4-8627c70ac216",
+        "effect": "LIFT_SUSPENSION"
+      }
+    }
+  ]
+}

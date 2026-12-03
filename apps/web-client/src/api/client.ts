@@ -43,6 +43,11 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   }
   if (code === "REGISTRATION_DECISION_SYNC_PENDING") return "Quyết định đang được đồng bộ. Hãy tải lại danh sách sau ít phút.";
   if (code === "REGISTRATION_ROSTER_REQUIRED") return "Đội chưa gửi roster cho giải nên chưa thể duyệt hồ sơ.";
+  if (code === "COMPLAINT_WINDOW_CLOSED") return "Đã hết thời hạn khiếu nại theo điều lệ áp dụng cho trận này.";
+  if (code === "APPEAL_WINDOW_CLOSED") return "Chưa có quyết định được công bố hoặc đã hết thời hạn kháng nghị theo điều lệ.";
+  if (code === "APPEAL_ALREADY_SUBMITTED") return "Hồ sơ đã có kháng nghị. Hãy tải lại để theo dõi quyết định của BTC.";
+  if (code === "COMPLAINT_ALREADY_DECIDED") return "BTC đã ban hành quyết định cho hồ sơ này. Hãy tải lại để xem kết quả.";
+  if ((code?.startsWith("COMPLAINT_") || code === "APPEAL_INVALID") && message) return message;
   // Keep the authoritative scheduling reason (fixture, lock, resource or constraint)
   // instead of labelling every business rejection as a stale-data conflict.
   if (code && (code.startsWith("SCHEDULE_") || code.startsWith("PUBLISHED_SCHEDULE_")

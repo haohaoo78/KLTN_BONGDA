@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "migrate": "node dist/db/migrate.js",
-    "seed:demo": "node dist/db/seedDemo.js",
+    "seed:demo": "node -e \"console.error('Legacy seed retired. Use scripts/demo-setup.ps1 as the only official reset/seed entrypoint. No operation was performed.'); process.exitCode=1\"",
     "lint": "echo \"lint: auth-service (placeholder)\"",
     "typecheck": "tsc --noEmit"
   },

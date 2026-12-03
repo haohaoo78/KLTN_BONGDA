@@ -5,7 +5,7 @@ param(
 )
 
 # Retired: fail before environment changes, Docker, migrations or data writes.
-throw "Legacy seed retired. Use scripts/test-seeds/Reset-OfficialSystemTestData.ps1 without -Execute to review the design; -Execute requires an intentional official development reset. No legacy seed was run."
+throw "Legacy seed retired. Use scripts/demo-setup.ps1; -PrepareOnly creates a backup for review. Reset requires exact project/run confirmation. No legacy seed was run."
 
 if ($Expanded1 -and $Seed -ne 1) { throw "Expanded1 is available only with Seed 1" }
 

@@ -1,0 +1,166 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PĐ
+Phan Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+57
+PĐ
+Phan Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+UEH Cúp Đoàn kết – Sân 11
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+4
+Đội đăng ký
+4
+Tối đa đội
+4
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 3 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 1 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+UEH Cúp Đoàn kết – Sân 11
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+3
+Tổng số trận
+2
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+1
+Kết quả chính thức
+5
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+5
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+1
+Lịch sử xử lý
+53
+BƯỚC 7 · HỒ SƠ GIẢI ĐẤU
+Yêu cầu đính chính
+
+Dữ liệu và thao tác chỉ thuộc giải đang chọn.
+
+Tải lại
+MÃ HỒ SƠ	TRẬN ĐẤU	NGƯỜI GỬI	KẾT QUẢ ĐỀ XUẤT	THỜI GIAN	TRẠNG THÁI	
+0e6a04a5	UEH Tình nguyện – UEH Ngoại ngữ	8e66c694	0–0 →
+0–0
+	02:15:00 3/12/2026	PENDING	Xem / xử lý
+73efb5bf	UEH Tình nguyện – UEH Ngoại ngữ	8e66c694	0–0 →
+0–0
+	01:15:25 3/12/2026	APPROVED	Xem / xử lý
+HỒ SƠ ĐÍNH CHÍNH
+Yêu cầu đính chính
+
+0e6a04a5-3534-474d-b0c5-e58fccc357cf
+
+×
+UEH Tình nguyện – UEH Ngoại ngữ · PENDING
+
+Kết quả: 0–0 → 0–0
+
+Đề xuất đính chính chuyên môn
+
+Đỗ Nhật Bình · Số áo 1 → 92 · Vị trí GK → GK
+
+Nội dung biên bản
+
+Ghi chú · Trước: Kiểm thử knockout hòa: 0–0 trong trận, UEH Tình nguyện thắng luân lưu 3–0 sau sáu lượt sút được ghi trên giao diện.
+
+Sau: QA UI – ghi chú biên bản được đính chính qua BTC
+
+Thời tiết · Trước: Chưa ghi nhận
+
+Sau: QA UI – thời tiết đã đối chiếu
+
+Khán giả · Trước: Chưa ghi nhận
+
+Sau: 456
+
+BTC xác nhận toàn bộ đề xuất trong hồ sơ. Hệ thống kiểm tra lại phiên bản, chuỗi thay người, thẻ phạt, tỷ số và ảnh hưởng BXH trước khi áp dụng.
+
+Dữ liệu đối chiếu đầy đủ
+
+QA UI: đối chiếu số áo và nội dung biên bản, đề nghị BTC xác nhận theo hồ sơ.
+
+Gửi lúc 02:15:00 3/12/2026 · người gửi 8e66c694
+Căn cứ xét duyệt
+Duyệt đính chính
+Từ chối
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

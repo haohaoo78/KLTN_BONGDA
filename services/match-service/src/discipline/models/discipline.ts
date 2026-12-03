@@ -49,6 +49,8 @@ export interface Suspension {
 }
 
 export interface SuspensionCreateInput {
+  scopeStage?:string|null;
+  ruleSnapshot?:unknown;
   playerId: string;
   tournamentId: string;
   teamId: string;
@@ -61,9 +63,11 @@ export interface SuspensionCreateInput {
   matchesSuspended?: number | null;
 }
 
-export type ComplaintStatus = "PENDING" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "CLOSED";
+export type ComplaintStatus = "PENDING" | "UNDER_REVIEW" | "NEEDS_SUPPLEMENT" | "APPROVED" | "REJECTED" | "CLOSED";
 
 export interface Complaint {
+  version: number;
+  reviewHistory: Array<{id:string;actorId:string;createdAt:string;before:Record<string,unknown>;after:Record<string,unknown>}>;
   id: string;
   matchId: string;
   tournamentId: string;
@@ -92,14 +96,18 @@ export interface ComplaintCreateInput {
 }
 
 export interface ComplaintUpdateInput {
+  expectedVersion?: number;
+  effect?:ComplaintDecisionEffect;
   status?: ComplaintStatus;
   decision?: string;
   decisionReason?: string;
 }
+export type ComplaintDecisionEffect={type:'NONE'|'LIFT_SUSPENSION'|'REPLACE_SUSPENSION';suspensionId?:string;remainingMatches?:number;startDate?:string;endDate?:string};
 
 export type ComplaintAppealStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export interface ComplaintAppeal {
+  finalDecision?:Record<string,unknown>|null;
   id: string;
   complaintId: string;
   submittedBy: string;
@@ -133,6 +141,9 @@ export interface ComplaintAppealReviewInput {
 }
 
 export interface DisciplinaryDecision {
+  matchId?:string|null;
+  teamId?:string|null;
+  administrativeCaseId?:string|null;
   id: string;
   complaintId: string | null;
   playerId: string | null;
@@ -148,6 +159,9 @@ export interface DisciplinaryDecision {
 
 export interface DisciplinaryDecisionCreateInput {
   complaintId?: string;
+  administrativeCaseId?:string;
+  expectedCaseVersion?:number;
+  teamId?:string;
   playerId?: string;
   action: string;
   additionalMatchesSuspended?: number;
@@ -155,3 +169,5 @@ export interface DisciplinaryDecisionCreateInput {
   endDate?: string;
   notes?: string;
 }
+
+export type AdministrativeDisciplineBasis={caseId:string;version:number;resolvedAt:unknown;tournamentId:string;matchId:string;teamId:string;submittedBy:string;snapshot:unknown;rules:unknown};

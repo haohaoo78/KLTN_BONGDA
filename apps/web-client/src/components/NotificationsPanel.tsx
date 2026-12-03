@@ -22,6 +22,10 @@ function notificationTime(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("vi-VN");
 }
+function relatedMatchPath(notification: AppNotification): string | null {
+  const id=notification.data?.matchId;
+  return typeof id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)?`/matches/${encodeURIComponent(id)}`:null;
+}
 
 export function NotificationBell({ userId, section, onViewAll, onOpenInvitation }: Props) {
   const dropdownId = useId();
@@ -106,6 +110,8 @@ export function NotificationBell({ userId, section, onViewAll, onOpenInvitation 
         onOpenInvitation(invitationId);
       } else {
         setOpen(false);
+        const path=relatedMatchPath(detail);
+        if(path)window.location.assign(path);
       }
     } catch (reason) {
       setError("Không mở được thông báo. Vui lòng thử lại.");
@@ -226,7 +232,7 @@ export function NotificationsPanel({ onOpenInvitation }: { onOpenInvitation: (in
         </div>
       ) : <div className="notification-empty">Không có thông báo phù hợp.</div>}
       <div className="notification-pagination"><span>{total} thông báo · Trang {currentPage}/{pageCount}</span><div><button className="text-button" type="button" disabled={currentPage <= 1} onClick={() => setApplied((current) => ({ ...current, offset: Math.max(0, (current.offset ?? 0) - 10) }))}>Trước</button><button className="text-button" type="button" disabled={currentPage >= pageCount} onClick={() => setApplied((current) => ({ ...current, offset: (current.offset ?? 0) + 10 }))}>Sau</button></div></div>
-      {detail ? <div className="notification-detail" role="dialog" aria-modal="true" aria-label="Chi tiết thông báo"><div className="panel-heading"><h3>{detail.title}</h3><button className="text-button" type="button" onClick={() => setDetail(null)}>Đóng</button></div><p>{detail.body}</p><small>{notificationTime(detail.createdAt)}</small>{detail.type === "TOURNAMENT_INVITATION" && detail.data?.status === undefined && typeof detail.data?.invitationId === "string" ? <div className="form-actions"><button className="primary-button" type="button" onClick={() => { const id = String(detail.data?.invitationId); setDetail(null); onOpenInvitation(id); }}>Mở lời mời và phản hồi ↗</button></div> : null}</div> : null}
+      {detail ? <div className="notification-detail" role="dialog" aria-modal="true" aria-label="Chi tiết thông báo"><div className="panel-heading"><h3>{detail.title}</h3><button className="text-button" type="button" onClick={() => setDetail(null)}>Đóng</button></div><p>{detail.body}</p>{relatedMatchPath(detail)?<a className="text-button" href={relatedMatchPath(detail)!}>Xem trận liên quan</a>:null}<small>{notificationTime(detail.createdAt)}</small>{detail.type === "TOURNAMENT_INVITATION" && detail.data?.status === undefined && typeof detail.data?.invitationId === "string" ? <div className="form-actions"><button className="primary-button" type="button" onClick={() => { const id = String(detail.data?.invitationId); setDetail(null); onOpenInvitation(id); }}>Mở lời mời và phản hồi ↗</button></div> : null}</div> : null}
     </section>
   );
 }

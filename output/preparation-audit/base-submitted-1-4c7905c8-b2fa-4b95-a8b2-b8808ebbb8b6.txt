@@ -1,0 +1,283 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Đội trưởng
+Chuyển vai trò đang có
+Cầu thủ
+Đội trưởng
+Khán giả
+Tổng quan
+QUẢN LÝ ĐỘI
+Đội bóng của tôi
+Giải đấu của đội
+Lịch của đội
+Yêu cầu & hồ sơ
+KHÁM PHÁ
+Giải đấu
+Danh bạ đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Yêu cầu vai trò
+Thông báo
+Tài khoản của tôi
+TĐ
+Trương Đình An
+Thu gọn menu
+SÂN CỎ
+/
+Đội trưởng
+/
+quản lý đội
+Lịch của đội
+44
+TĐ
+Trương Đình An
+ĐỘI TRƯỞNG
+Lịch của đội
+
+Lịch và kết quả đã công bố của riêng các đội bạn quản lý.
+
+Đội cần xem
+Tất cả đội bạn quản lý
+HUTECH Ngoại ngữ
+Giải của đội
+Tất cả giải liên quan
+HUTECH Campus League – Sân 7
+
+Chỉ hiển thị lịch công khai của đội thuộc quyền quản lý.
+
+THEO DÕI MÙA GIẢI
+LỊCH & KẾT QUẢ ĐỘI TÔI
+
+Chỉ hiển thị các trận đã công bố có đội của bạn tham gia.
+
+● Dữ liệu trực tiếp đang kết nối
+Tải lại
+Tất cả
+Đang diễn ra
+Sắp diễn ra
+Đã kết thúc
+Hiện chưa có trận đấu đang diễn ra
+Khi trọng tài bắt đầu trận, tỷ số trực tiếp sẽ xuất hiện tại đây.
+Tìm giải, đội hoặc vòng
+Giải đấu
+Tất cả giải công khai
+HUTECH Campus League – Sân 7
+Đội bóng
+Tất cả đội
+HUTECH Tình nguyện
+HUTECH Ngoại ngữ
+HUTECH Kinh tế
+HUTECH Điện - Điện tử
+Ngày
+Bảng
+Vòng
+Xóa bộ lọc
+HUTECH Campus League – Sân 7
+Thứ Hai, 30/11/2026
+10:51 30 thg 11, 2026
+HUTECH Campus League – Sân 7 · Bảng A · Lượt 1 · Vòng 1
+HUTECH Tình nguyện
+ vs 
+HUTECH Ngoại ngữ
+Sân kiểm thử chính thức C_RR · 7 người
+VS
+Sắp diễn ra
+Đang tải tình trạng chuẩn bị…
+Chuẩn bị đội hình
+Thứ Tư, 02/12/2026
+10:51 2 thg 12, 2026
+HUTECH Campus League – Sân 7 · Bảng A · Lượt 1 · Vòng 2
+HUTECH Ngoại ngữ
+ vs 
+HUTECH Kinh tế
+Sân kiểm thử chính thức C_RR · 7 người
+VS
+Sắp diễn ra
+Đang tải tình trạng chuẩn bị…
+Chuẩn bị đội hình
+Thứ Năm, 03/12/2026
+10:51 3 thg 12, 2026
+HUTECH Campus League – Sân 7 · Bảng A · Lượt 1 · Vòng 3
+HUTECH Điện - Điện tử
+ vs 
+HUTECH Ngoại ngữ
+Sân kiểm thử chính thức C_RR · 7 người
+VS
+Sắp diễn ra
+Đang tải tình trạng chuẩn bị…
+Chuẩn bị đội hình
+Chuẩn bị đội hình trận
+×
+
+HUTECH Campus League – Sân 7 · Bảng A · Lượt 1 · Vòng 3
+
+Đã gửi · chờ kiểm tra
+H
+HUTECH Điện - Điện tử
+VS
+H
+HUTECH Ngoại ngữ
+10:51 03/12/2026 · Sân kiểm thử chính thức C_RR · 7 người
+Hạn cập nhật: 10:46 03/12/2026
+18
+Roster giải
+18
+Đủ điều kiện
+7/7
+Xuất phát
+1/11
+Dự bị
+Quy định áp dụng và thời hạn · Phiên bản 1
+
+Đã gửi đội hình cho trọng tài kiểm tra.
+
+Cầu thủ chưa xếp (10)
+Không đủ điều kiện: 0
+Thu gọn ▴
+Số áo	Họ tên	Vị trí	Phân bổ
+3	Đoàn Đình An	Hậu vệ	
+Xuất phát
+Dự bị
+
+8	Hoàng Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+
+16	Hồ Xuân An	Tiền đạo	
+Xuất phát
+Dự bị
+
+6	Lê Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+
+7	Phạm Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+
+9	Huỳnh Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+
+4	Nguyễn Xuân An	Hậu vệ	
+Xuất phát
+Dự bị
+
+10	Phan Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+
+2	Mai Đình An	Hậu vệ	
+Xuất phát
+Dự bị
+
+13	Đặng Xuân An	Tiền vệ	
+Xuất phát
+Dự bị
+Đội hình xuất phát
+7/7
+Số áo	Họ tên cầu thủ	Vị trí	
+Thao tác
+
+	
+Trần Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Võ Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Dương Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Ngô Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Bùi Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Vũ Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+
+	
+Trương Đình An
+Thủ môn xuất phát
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+Danh sách dự bị
+1/11
+Số áo	Họ tên cầu thủ	Vị trí	
+Thao tác
+
+	
+Đỗ Xuân An
+	
+Chọn vị trí
+Thủ môn
+Hậu vệ
+Tiền vệ
+Tiền đạo
+	
+⋮
+Đội hình hợp lệ
+Thủ môn: Trương Đình An · Số 1
+Lịch sử đội hình
+Tải lại bản đã lưu
+Lưu nháp
+Đã gửi đội hình
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

@@ -28,7 +28,8 @@ import { FixtureDiagramPanel } from "./FixtureDiagramPanel";
 import { Step6RefereeWorkspace } from "./Step6RefereeWorkspace";
 import { TournamentDetailPanel } from "./TournamentDetailPanel";
 import { TournamentWorkflowPanel } from "./TournamentWorkflowPanel";
-import { RosterLockStep, TournamentWrapUpStep } from "./TournamentProgressSteps";
+import { RosterLockStep } from "./TournamentProgressSteps";
+import { TournamentWrapUpStep } from "./TournamentWrapUpStep";
 import { useDialog } from "./DialogProvider";
 import { OfficialScheduleWorkspace } from "./OfficialScheduleWorkspace";
 import { Modal } from "./Modal";
@@ -475,7 +476,7 @@ export function BtcTournamentWorkspace({
     const competitionFormatName = managedTournament.competitionFormat === "ROUND_ROBIN" ? "Vòng tròn"
       : managedTournament.competitionFormat === "KNOCKOUT" ? "Loại trực tiếp"
         : managedTournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? "Vòng bảng · loại trực tiếp" : "Chưa thiết lập thể thức";
-    return <div className="btc-managed-tournament">
+    return <div className={`btc-managed-tournament ${currentStep === 7 ? "btc-managed-tournament-step7" : ""}${currentStep === 8 ? " btc-managed-tournament-step8" : ""}`}>
       <div className="btc-managed-toolbar">
         <button type="button" className="text-button" onClick={() => { setManageTournamentId(""); const url = new URL(window.location.href); url.searchParams.delete("manageTournament"); window.history.replaceState({}, "", url); }}>← Quay lại Giải đấu của tôi</button>
         <span className="status-pill">{statusNames[managedTournament.status] ?? managedTournament.status}</span>
@@ -528,8 +529,8 @@ export function BtcTournamentWorkspace({
           {currentStep === 4 ? <FixtureDiagramPanel key={`step4-${managedTournament.id}`} tournaments={currentManaged} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onContinue={advanceToSchedulingStep} onOpenPublicView={() => onOpenSection(managedTournament.id, "matches")} /> : null}
           {currentStep === 5 ? <OfficialScheduleWorkspace key={`step5-official-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} competitionFormat={managedTournament.competitionFormat ?? "ROUND_ROBIN"} footballFormat={managedTournament.footballFormat ?? 7} startDate={managedTournament.startDate} endDate={managedTournament.endDate} regulation={managedTournament.rules ?? null} teamNames={teamNames} onNotice={onNotice} onPublished={markSchedulePublished} /> : null}
           {currentStep === 6 ? <Step6RefereeWorkspace key={`step6-referees-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} onNotice={noticeAndRefreshAssignments} onGoToSchedule={() => setCurrentStep(5)} /> : null}
-        {currentStep === 7 ? <MatchAdministrationWorkspace key={`step7-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} tournaments={currentManaged.map(t=>({id:t.id,name:t.name}))} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onTournamentStart={()=>changeTournamentStatus("IN_PROGRESS")} /> : null}
-        {currentStep === 8 ? <TournamentWrapUpStep tournament={managedTournament} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} /> : null}
+        {currentStep === 7 ? <MatchAdministrationWorkspace key={`step7-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onTournamentStart={()=>changeTournamentStatus("IN_PROGRESS")} /> : null}
+        {currentStep === 8 ? <TournamentWrapUpStep tournament={managedTournament} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} onGoToStep={(step) => void selectWorkflowStep(step)} /> : null}
         </> : null}
       </section>
     </div>;

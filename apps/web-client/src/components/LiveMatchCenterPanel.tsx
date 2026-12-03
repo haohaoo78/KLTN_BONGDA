@@ -1,4 +1,5 @@
-import { getSquad } from "../api/matchSquad";
+import { ScheduleMatchRow } from "./ScheduleMatchRow";
+import { getSquad, type SquadWorkspace } from "../api/matchSquad";
 import { ApiError } from "../api/client";
 import { MatchSquadEditor } from "./MatchSquadEditor";
 import { PublicMatchDetailView } from "./PublicMatchDetailView";
@@ -7,6 +8,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {clockElapsedMilliseconds,compareMatchEventTiming,eventTimeLabel} from "../../../../packages/shared/src/matchTiming";
 import { API_BASE } from "../api/client";
 import { groupPublicSchedule } from "./scheduleGroups";
+import { groupTeamSchedule, scheduleMatchMeta, teamJourney, teamLineupView, matchesLineupFilter, lineupLabels, type LineupFilter, type TeamScheduleMeta, type TeamLineupView } from "../utils/teamSchedulePresentation";
+import "./team-schedule.css";
 import {
   getLiveMatches,
   getPublicTournamentFixtures,
@@ -32,10 +35,10 @@ function teamName(teamId: string | null, names: Map<string, string>): string {
   if (!teamId) return "Chưa xác định";
   return names.get(teamId) ?? "Đang cập nhật thông tin đội";
 }
-function TeamIdentity({ id, names, logos }: { id: string | null; names: Map<string, string>; logos: Map<string, string | null> }) {
+function TeamIdentity({ id, names, logos, fallback = false }: { id: string | null; names: Map<string, string>; logos: Map<string, string | null>; fallback?: boolean }) {
   const name = teamName(id, names);
   const logo = id ? logos.get(id) : null;
-  return <span className="live-team-identity">{logo ? <img src={logo} alt="" loading="lazy" /> : null}<span>{name}</span></span>;
+  return <span className="live-team-identity">{logo ? <img src={logo} alt="" loading="lazy" /> : fallback ? <i className="captain-team-monogram" aria-hidden="true">{name.split(/\s+/).slice(0,2).map(word=>word[0]).join("")}</i> : null}<span>{name}</span></span>;
 }
 function statusText(status: string): string {
   const labels: Record<string, string> = {
@@ -108,6 +111,11 @@ export type PublicMatchCenterPreview = {
 export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNames: Map<string, string>; returnPath: string; captainTeamIds?: string[]; showSquadPreparation?: boolean; scopeTeamIds?: string[]; onOpenMatch?: (id: string) => void; renderPreview?: (view: PublicMatchCenterPreview) => ReactNode }) {
   const [squadTarget,setSquadTarget]=useState<{matchId:string;teamId:string}|null>(null);
   const [squadPreparation, setSquadPreparation] = useState<Map<string,string>>(new Map());
+  const [captainSquads,setCaptainSquads]=useState<Map<string,{data?:SquadWorkspace;received:number;error?:string}>>(new Map());
+  const [scheduleMetadata,setScheduleMetadata]=useState<Map<string,TeamScheduleMeta>>(new Map());
+  const [lineupFilter,setLineupFilter]=useState<LineupFilter>("");
+  const [stageFilter,setStageFilter]=useState("");
+  const [legFilter,setLegFilter]=useState("");
   const captainScopeKey = (props.captainTeamIds ?? []).join("|");
   const [matches, setMatches] = useState<Match[]>([]);
   const [live, setLive] = useState<LiveMatchSummary[]>([]);
@@ -141,30 +149,30 @@ export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNam
   const refreshTimer = useRef<number | null>(null);
   const feedRefreshTimer = useRef<number | null>(null);
   const detailRequest = useRef(0);
+  function canOpenSquad(matchId:string,teamId:string){
+    if(!props.showSquadPreparation)return true;
+    const label=squadPreparation.get(matchId+":"+teamId);
+    return Boolean(label)&&!["Đang tải tình trạng chuẩn bị…","Chưa phân công trọng tài · chưa thể lập đội hình","Chưa xác minh được tình trạng đội hình"].includes(label!);
+  }
 
   useEffect(() => {
     if (!props.showSquadPreparation || squadTarget) return;
     let active = true;
     const ids = captainScopeKey ? captainScopeKey.split("|") : [];
-    const targets = matches.filter(match=>["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status)).flatMap(match=>ids.filter(id=>id===match.homeTeamId||id===match.awayTeamId).map(id=>({matchId:match.id,teamId:id})));
-    setSquadPreparation(new Map(targets.map(target=>[target.matchId+":"+target.teamId,"Đang tải tình trạng chuẩn bị…"])));
+    const targets = matches.flatMap(match=>ids.filter(id=>id===match.homeTeamId||id===match.awayTeamId).map(id=>({matchId:match.id,teamId:id})));
+    setCaptainSquads(previous=>new Map(targets.map(target=>{const key=target.matchId+":"+target.teamId;return [key,previous.get(key)??{received:Date.now()}];})));
     Promise.all(targets.map(async target=>{
-      const label = await getSquad(target.matchId,target.teamId).then(({squad,schedule,rules,demoTime})=>{
-        const kickoff=Date.parse(schedule?.scheduledDate??"");
-        const now=Date.parse(demoTime?.effectiveNow??new Date().toISOString());
-        const preparing=Number.isFinite(kickoff)&&now>=kickoff-3*60000&&now<kickoff;
-        if(preparing&&squad.status==="CHANGES_REQUESTED"&&squad.submittedAt)return "Đã đến giờ chuẩn bị · trọng tài yêu cầu sửa và gửi lại";
-        if(preparing)return "Đã đến giờ chuẩn bị · trọng tài đang kiểm tra đội hình";
-        if(squad.status==="SUBMITTED")return squad.reviewedAt?"Trọng tài đã kiểm tra đội hình":"Đã gửi · chờ trọng tài kiểm tra";
-        if(squad.status==="CHANGES_REQUESTED")return "Trọng tài yêu cầu điều chỉnh đội hình";
-        const deadlines=[rules.rules.values.lineupSubmissionMinutes,rules.rules.values.lineupEditMinutes].filter((value):value is number=>typeof value==="number");
-        const deadline=deadlines.length&&Number.isFinite(kickoff)?` · Hạn gửi ${new Date(kickoff-Math.max(...deadlines)*60000).toLocaleString("vi-VN")}`:"";
-        return `Bản nháp · chưa gửi đội hình${deadline}`;
-      }).catch((reason: unknown)=>reason instanceof ApiError && reason.code==="SQUAD_REFEREE_ASSIGNMENT_REQUIRED" ? "Chưa phân công trọng tài · chưa thể lập đội hình" : "Chưa xác minh được tình trạng đội hình");
-      return [target.matchId+":"+target.teamId,label] as const;
-    })).then(rows=>{if(active)setSquadPreparation(new Map(rows));});
+      const key=target.matchId+":"+target.teamId;
+      const match=matches.find(match=>match.id===target.matchId);
+      const source=match?scheduleMetadata.get(match.tournamentId)?.fixtures.stages.flatMap(stage=>stage.matches).find(match=>match.id===target.matchId):undefined;
+      if(source&&source.homeTeamId!==target.teamId&&source.awayTeamId!==target.teamId)return [key,{data:undefined,received:Date.now(),error:"Chưa mở chuẩn bị · đội đã giành quyền tham gia; chờ xác định đủ hai đội và hoàn tất thông tin trận."}] as const;
+      try { const data=await getSquad(target.matchId,target.teamId);return [key,{data,received:Date.now(),error:undefined}] as const; }
+      catch(reason) {return [key,{data:undefined,received:Date.now(),error:reason instanceof ApiError && reason.code==="SQUAD_REFEREE_ASSIGNMENT_REQUIRED"?"Chưa phân công trọng tài · chưa thể lập đội hình":reason instanceof ApiError && reason.code==="SQUAD_TEAM_MISMATCH"?"Chưa mở chuẩn bị · đội đã được xác định trên sơ đồ; chờ BTC hoàn tất thông tin trận.":"Chưa xác minh được tình trạng đội hình. Tải lại để kiểm tra."}] as const;}
+    })).then(rows=>{if(active){setCaptainSquads(new Map<string,{data?:SquadWorkspace;received:number;error?:string}>(rows));setSquadPreparation(new Map(rows.map(([key,value])=>[key,value.data?teamLineupView(value.data,Date.parse(value.data.demoTime?.effectiveNow??new Date().toISOString())).label:value.error??"Đang tải tình trạng chuẩn bị…"])));}});
     return ()=>{active=false;};
-  }, [props.showSquadPreparation, captainScopeKey, matches, squadTarget]);
+  }, [props.showSquadPreparation, captainScopeKey, matches, scheduleMetadata, squadTarget]);
+
+  useEffect(()=>{if(!props.showSquadPreparation)return;setSearch("");setRoundFilter("");setStageFilter("");setLegFilter("");setLineupFilter("");setStatusFilter("ALL");},[captainScopeKey,props.tournaments,props.showSquadPreparation]);
 
   function openMatch(matchId: string) {
     if (props.onOpenMatch) { props.onOpenMatch(matchId); return; }
@@ -187,17 +195,25 @@ export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNam
     return () => { window.clearInterval(tick); window.removeEventListener("popstate", onPopState); };
   }, []);
 
+  async function loadTournamentSchedule(tournament: Tournament) {
+    const [fixtures, scheduleResult, teamResult, standings] = await Promise.all([
+      getPublicTournamentFixtures(tournament.id), getPublicTournamentSchedules(tournament.id), getPublishedTournamentTeams(tournament.id),
+      props.showSquadPreparation && tournament.competitionFormat!=="KNOCKOUT" ? getPublicFixtureGroupStandings(tournament.id).catch(()=>null) : Promise.resolve(null),
+    ]);
+    const schedules=new Map(scheduleResult.schedules.filter(item=>item.status==="PUBLISHED").map(item=>[item.matchId,item]));
+    const items=fixtures.stages.filter(stage=>stage.status==="PUBLISHED").flatMap(stage=>stage.matches.map(match=>{
+      const slot=props.showSquadPreparation?fixtures.bracket.find(slot=>slot.matchId===match.id):undefined;
+      return {...match,stage:match.stage??stage.stage,homeTeamId:match.homeTeamId??slot?.homeTeamId??null,awayTeamId:match.awayTeamId??slot?.awayTeamId??null};
+    })).filter(match=>(props.showSquadPreparation||schedules.has(match.id))
+      &&(props.scopeTeamIds===undefined||props.scopeTeamIds.includes(match.homeTeamId??"")||props.scopeTeamIds.includes(match.awayTeamId??"")))
+      .map(match=>({...match,matchDate:schedules.get(match.id)?.scheduledDate??null,venue:schedules.has(match.id)?match.venue||schedules.get(match.id)?.venueName||null:null}));
+    return {items,teams:teamResult.teams,metadata:{fixtures,standings},tournamentId:tournament.id};
+  }
+
   async function reloadMatches() {
     const visibleTournaments = props.tournaments.filter((tournament) => tournament.status !== "DRAFT");
-    const listResults = await Promise.allSettled(visibleTournaments.map(async (tournament) => {
-      const [fixtures, scheduleResult, teamResult] = await Promise.all([
-        getPublicTournamentFixtures(tournament.id), getPublicTournamentSchedules(tournament.id), getPublishedTournamentTeams(tournament.id),
-      ]);
-      const schedules = new Map(scheduleResult.schedules.filter((item) => item.status === "PUBLISHED").map((item) => [item.matchId, item]));
-      const fixturesOnly = fixtures.stages.flatMap((stage) => stage.matches).filter((match) => schedules.has(match.id)
-        && (props.scopeTeamIds === undefined || props.scopeTeamIds.includes(match.homeTeamId ?? "") || props.scopeTeamIds.includes(match.awayTeamId ?? "")));
-      return { items: fixturesOnly.map((match) => ({ ...match, matchDate: schedules.get(match.id)!.scheduledDate, venue: match.venue || schedules.get(match.id)!.venueName || null })), teams: teamResult.teams };
-    }));
+    const listResults = await Promise.allSettled(visibleTournaments.map(loadTournamentSchedule));
+    setScheduleMetadata(new Map(listResults.flatMap(result=>result.status==="fulfilled"?[[result.value.tournamentId,result.value.metadata] as const]:[])));
     setError(listResults.some(result => result.status === "rejected") ? "Một số lịch đã công bố chưa tải được. Vui lòng thử lại." : "");
     const all = listResults.flatMap((result) => result.status === "fulfilled" ? result.value.items : []);
     const teams = listResults.flatMap((result) => result.status === "fulfilled" ? result.value.teams : []);
@@ -223,19 +239,11 @@ export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNam
     let active = true;
     setLoading(true); setError("");
     Promise.all([
-      Promise.allSettled(props.tournaments.filter((tournament) => tournament.status !== "DRAFT").map(async (tournament) => {
-        const [fixtures, scheduleResult, teamResult] = await Promise.all([
-          getPublicTournamentFixtures(tournament.id), getPublicTournamentSchedules(tournament.id), getPublishedTournamentTeams(tournament.id),
-        ]);
-        const schedules = new Map(scheduleResult.schedules.filter((item) => item.status === "PUBLISHED").map((item) => [item.matchId, item]));
-        const items = fixtures.stages.flatMap((stage) => stage.matches).filter((match) => schedules.has(match.id)
-          && (props.scopeTeamIds === undefined || props.scopeTeamIds.includes(match.homeTeamId ?? "") || props.scopeTeamIds.includes(match.awayTeamId ?? "")))
-          .map((match) => ({ ...match, matchDate: schedules.get(match.id)!.scheduledDate, venue: match.venue || schedules.get(match.id)!.venueName || null }));
-        return { items, teams: teamResult.teams };
-      })),
+      Promise.allSettled(props.tournaments.filter(tournament=>tournament.status!=="DRAFT").map(loadTournamentSchedule)),
       getLiveMatches(),
     ]).then(([results, currentLive]) => {
       if (!active) return;
+      setScheduleMetadata(new Map(results.flatMap(result=>result.status==="fulfilled"?[[result.value.tournamentId,result.value.metadata] as const]:[])));
       const all = results.flatMap((result) => result.status === "fulfilled" ? result.value.items : []);
       const teams = results.flatMap((result) => result.status === "fulfilled" ? result.value.teams : []);
       setOfficialTeamNames(new Map(teams.map((team) => [team.id, team.name])));
@@ -348,6 +356,31 @@ export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNam
     return () => { active = false; };
   }, [selectedMatch?.id]);
 
+  const ownedTeam = props.captainTeamIds?.[0];
+  const currentTournament = props.tournaments[0];
+  const ownSquadView = (match: Match): TeamLineupView | undefined => {
+    const id=(props.captainTeamIds??[]).find(id=>id===match.homeTeamId||id===match.awayTeamId);
+    const row=captainSquads.get(`${match.id}:${id}`);
+    if(row?.data)return teamLineupView(row.data,Date.parse(row.data.demoTime?.effectiveNow??new Date(row.received).toISOString())+Math.max(0,clockNow-row.received));
+    if(row?.error?.startsWith("Chưa phân công")||row?.error?.startsWith("Chưa mở chuẩn bị"))return {key:"UNOPENED",label:lineupLabels.UNOPENED,action:"Chưa mở chuẩn bị",editable:false,invalidPlayers:[],warning:row.error};
+    return undefined;
+  };
+  const captainFiltered=matches.filter(match=>{
+    const meta=scheduleMatchMeta(match,tournamentById.get(match.tournamentId),scheduleMetadata.get(match.tournamentId));
+    const opponent=match.homeTeamId===ownedTeam?match.awayTeamId:match.homeTeamId;
+    const status=statusFilter==="ALL"||statusFilter==="LIVE"&&match.status==="IN_PROGRESS"||statusFilter==="UPCOMING"&&["SCHEDULED","LINEUP_CONFIRMED","UNSCHEDULED","POSTPONED"].includes(match.status)||statusFilter==="FINISHED"&&["FINISHED","VERIFIED","LOCKED"].includes(match.status);
+    return status&&matchesLineupFilter(ownSquadView(match),lineupFilter)&&(!stageFilter||meta.stage===stageFilter)&&(!legFilter||String(meta.leg)===legFilter)&&(!roundFilter||meta.round===roundFilter)&&(!search||teamName(opponent,identityNames).toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")));
+  });
+  const captainGroups=groupTeamSchedule(captainFiltered,tournamentById,scheduleMetadata);
+  const matchMetas=matches.map(match=>scheduleMatchMeta(match,tournamentById.get(match.tournamentId),scheduleMetadata.get(match.tournamentId)));
+  const nextMatch=matches.find(match=>["SCHEDULED","LINEUP_CONFIRMED","UNSCHEDULED"].includes(match.status));
+  const finishedCount=matches.filter(match=>["FINISHED","VERIFIED","LOCKED"].includes(match.status)).length;
+  const activeMatch=matches.find(match=>match.status==="IN_PROGRESS")??nextMatch??matches.at(-1);
+  const currentStage=activeMatch?scheduleMatchMeta(activeMatch,tournamentById.get(activeMatch.tournamentId),scheduleMetadata.get(activeMatch.tournamentId)):null;
+  const groupNames=[...new Set(matchMetas.map(meta=>meta.group).filter(Boolean))];
+  const preparationPending=matches.some(match=>{const row=captainSquads.get(`${match.id}:${ownedTeam}`);return !row?.data&&!row?.error;});
+  const resetCaptainFilters=()=>{setSearch("");setLineupFilter("");setStageFilter("");setLegFilter("");setRoundFilter("");setStatusFilter("ALL");};
+
   if (props.renderPreview) return <>{props.renderPreview({
     matches, live: liveById, results: approvedResults, pitchScores, teamNames: identityNames,
     teamLogos: identityLogos, loading, error, feedConnected: liveFeedConnected, clockNow,
@@ -358,16 +391,45 @@ export function LiveMatchCenterPanel(props: { tournaments: Tournament[]; teamNam
   })}</>;
 
   return <section className="live-match-center">
-    {!selectedId ? <>
+    {!selectedId && props.showSquadPreparation ? <div className="captain-schedule">
+      <header className="captain-schedule-overview">
+        <div className="captain-team-overview"><TeamIdentity fallback id={ownedTeam??null} names={identityNames} logos={identityLogos}/><p>{({ROUND_ROBIN:"Vòng tròn",KNOCKOUT:"Loại trực tiếp",GROUP_AND_KNOCKOUT:"Vòng bảng + loại trực tiếp"})[currentTournament?.competitionFormat??"ROUND_ROBIN"]}{groupNames.length?` · ${groupNames.join(", ")}`:""}{currentStage?` · Hiện tại: ${currentStage.stageLabel}`:""}<br/>{finishedCount}/{matches.length} trận đã hoàn thành{ownedTeam&&currentTournament?` · ${teamJourney(ownedTeam,currentTournament,matches,scheduleMetadata.get(currentTournament.id))}`:""}</p></div>
+        <div className="captain-sync"><small>{liveFeedConnected?"● Đang đồng bộ trực tiếp":"○ Đang kết nối lại"}</small><button type="button" className="button-secondary" disabled={loading} onClick={()=>{setLoading(true);void reloadMatches().catch(()=>setError("Chưa tải được lịch. Hãy thử lại.")).finally(()=>setLoading(false));}}>Tải lại</button></div>
+      </header>
+      <div className="captain-lineup-stats" aria-label="Lọc nhanh đội hình">{(["EMPTY","UPDATE","SUBMITTED"] as const).map(key=>{
+        const count=matches.filter(match=>ownSquadView(match)?.key===key).length;
+        return <button key={key} type="button" aria-pressed={lineupFilter===key} onClick={()=>setLineupFilter(lineupFilter===key?"":key)}><strong>{preparationPending?"…":count}</strong><span>{lineupLabels[key]}</span></button>;
+      })}</div>
+      <div className="captain-filter-heading"><div className="live-center-tabs" role="tablist" aria-label="Lọc trạng thái trận">{([["ALL","Tất cả"],["LIVE","Đang diễn ra"],["UPCOMING","Sắp diễn ra"],["FINISHED","Đã kết thúc"]] as const).map(([value,label])=><button key={value} type="button" role="tab" aria-selected={statusFilter===value} className={statusFilter===value?"active":""} onClick={()=>setStatusFilter(value)}>{label}</button>)}</div><label className="field">Trạng thái đội hình<select value={lineupFilter} onChange={event=>setLineupFilter(event.target.value as LineupFilter)}><option value="">Tất cả trạng thái đội hình</option>{Object.entries(lineupLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></div>
+      <div className="captain-extra-filters">
+        {new Set(matchMetas.map(meta=>meta.stage)).size>1?<label className="field">Giai đoạn<select value={stageFilter} onChange={event=>{setStageFilter(event.target.value);setLegFilter("");setRoundFilter("");}}><option value="">Tất cả giai đoạn</option><option value="GROUP">Vòng bảng</option><option value="KNOCKOUT">Vòng loại trực tiếp</option></select></label>:null}
+        {matchMetas.some(meta=>meta.leg!==null)?<label className="field">Lượt thi đấu<select value={legFilter} onChange={event=>setLegFilter(event.target.value)}><option value="">Tất cả lượt</option>{[...new Set(matchMetas.filter(meta=>!stageFilter||meta.stage===stageFilter).map(meta=>meta.leg).filter((leg):leg is number=>leg!==null))].sort((a,b)=>a-b).map(leg=><option key={leg} value={leg}>Lượt {leg}</option>)}</select></label>:null}
+        <label className="field">Vòng đấu<select value={roundFilter} onChange={event=>setRoundFilter(event.target.value)}><option value="">Tất cả vòng</option>{[...new Set(matchMetas.filter(meta=>!stageFilter||meta.stage===stageFilter).sort((a,b)=>a.roundNumber-b.roundNumber).map(meta=>meta.round))].map(round=><option key={round} value={round}>{round}</option>)}</select></label>
+        <label className="field captain-opponent-search">Tìm đối thủ<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Tên đội đối thủ"/></label><button type="button" className="text-button" onClick={resetCaptainFilters}>Đặt lại bộ lọc</button>
+      </div>
+      <div className="captain-result-count" role="status">{loading?"Đang tải lịch thi đấu…":`${captainFiltered.length}/${matches.length} trận phù hợp`}{preparationPending&&!loading?" · Đang kiểm tra đội hình…":""}</div>
+      {error?<p role="alert" className="inline-error">{error}</p>:null}
+      {!loading?captainGroups.map(group=><details key={group.key} className="captain-stage-group" open><summary><strong>{group.title}</strong><span>{group.matches.length} trận{group.matches.every(match=>["FINISHED","VERIFIED","LOCKED"].includes(match.status))?" · Đã hoàn thành":""}</span></summary>
+        {group.matches.map(match=>{
+          const meta=scheduleMatchMeta(match,tournamentById.get(match.tournamentId),scheduleMetadata.get(match.tournamentId));
+          const currentLive=liveById.get(match.id),approved=approvedResults.get(match.id),pitch=pitchScores.get(match.id);
+          const currentScore=currentLive?[currentLive.homeScore,currentLive.awayScore]:approved?[approved.homeScore+(approved.homeExtraTimeScore??0),approved.awayScore+(approved.awayExtraTimeScore??0)]:pitch?[pitch.home,pitch.away]:null;
+          const view=ownSquadView(match),ended=["FINISHED","VERIFIED","LOCKED","CANCELLED"].includes(match.status);
+          const row=captainSquads.get(`${match.id}:${ownedTeam}`);
+          return <ScheduleMatchRow key={match.id} match={match} round={meta.round} next={nextMatch?.id===match.id} ownedTeam={ownedTeam} teamNames={identityNames} teamLogos={identityLogos} homeSource={meta.homeSource} awaySource={meta.awaySource} score={currentScore} penalties={approved?.homePenaltyScore!=null&&approved.awayPenaltyScore!=null?[approved.homePenaltyScore,approved.awayPenaltyScore]:null} isLive={Boolean(currentLive)} onOpenMatch={openMatch} state={<><strong className={currentLive?"is-live":""}>{approved?"Kết quả chính thức":pitch?"Kết thúc · chờ công nhận":statusText(match.status)}</strong><span className={view?.key==="UPDATE"?"captain-warning":""}>{view?.label??(row?.error?"Chưa xác minh đội hình":"Đang kiểm tra đội hình…")}</span>{!ended?<>{view?.deadline!==undefined?<small>Hạn {row?.data?.squad.submittedAt?"cập nhật":"gửi"}: {formatKickoff(new Date(view.deadline).toISOString())}</small>:null}{view?.warning?<small className="captain-warning">{view.warning}</small>:null}{!view&&row?.error?<small className="captain-warning">{row.error}</small>:null}{view?.invalidPlayers.length?<details><summary>Xem cầu thủ không đủ điều kiện ({view.invalidPlayers.length})</summary><ul>{view.invalidPlayers.map((player,index)=><li key={index}><b>{player.name}</b> · {player.reasons.join("; ")}</li>)}</ul></details>:null}</>:null}</>} actions={<>{ended||match.status==="IN_PROGRESS"?<button type="button" className="button-secondary" onClick={()=>openMatch(match.id)}>{ended?"Xem kết quả":"Chi tiết trận"}</button>:<button type="button" className={view?.editable?"primary-button":"button-secondary"} disabled={!row?.data} onClick={()=>ownedTeam&&setSquadTarget({matchId:match.id,teamId:ownedTeam})}>{view?.action??"Chưa thể chuẩn bị"}</button>}</>}/>;
+        })}
+      </details>):null}
+      {!loading&&!captainFiltered.length?<p className="captain-empty">{matches.length?"Không có trận phù hợp. Hãy thay đổi hoặc đặt lại bộ lọc.":"Chưa có trận đã xác định đội tham gia trong sơ đồ chính thức."}</p>:null}
+    </div>:null}
+    {!selectedId && !props.showSquadPreparation ? <>
     <div className="live-center-heading"><div><span className="eyebrow">THEO DÕI MÙA GIẢI</span><h2>{props.scopeTeamIds !== undefined ? "LỊCH & KẾT QUẢ ĐỘI TÔI" : "LỊCH THI ĐẤU & KẾT QUẢ"}</h2><p>{props.scopeTeamIds !== undefined ? "Chỉ hiển thị các trận đã công bố có đội của bạn tham gia." : "Theo dõi lịch đã công bố và phân biệt kết quả trên sân với kết quả chính thức."}</p><span className={liveFeedConnected ? "live-feed-status connected" : "live-feed-status"}>{liveFeedConnected ? "● Dữ liệu trực tiếp đang kết nối" : "○ Đang kết nối dữ liệu trực tiếp…"}</span></div><button className="button button-secondary" type="button" disabled={loading} onClick={() => { setLoading(true); void reloadMatches().catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Không tải được lịch.")).finally(() => setLoading(false)); }}>Tải lại</button></div>
     <div className="live-center-tabs" role="tablist" aria-label="Lọc trạng thái trận">{([["ALL", "Tất cả"], ["LIVE", "Đang diễn ra"], ["UPCOMING", "Sắp diễn ra"], ["FINISHED", "Đã kết thúc"]] as const).map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={statusFilter === value} className={statusFilter === value ? "active" : ""} onClick={() => setStatusFilter(value)}>{label}</button>)}</div>
     {live.length ? <section className="live-now-section"><div className="panel-heading"><div><span className="live-now-indicator">● LIVE NOW</span><h3>Trận đang diễn ra</h3></div><span className="status-pill">{live.length} trận</span></div><div className="live-match-grid">{live.map((match) => { const tournament = tournamentById.get(match.tournamentId); const elapsed = match.elapsedSeconds + (match.isClockRunning && match.clockStartedAt ? Math.max(0, Math.floor((clockNow - new Date(match.clockSnapshotAt ?? match.clockStartedAt).getTime()) / 1000)) : 0); return <button className="live-match-card" type="button" key={match.id} onClick={() => openMatch(match.id)}><div className="live-match-card-meta"><span>{tournament?.name ?? "Giải đấu"}</span><b>LIVE</b></div><span className="live-match-round">{match.round || "Trận đấu"} · {phaseText(match.clockPhase)} · {Math.floor(elapsed / 60)}′</span><div className="live-match-score"><span><TeamIdentity id={match.homeTeamId} names={identityNames} logos={identityLogos} /></span><strong>{match.homeScore} : {match.awayScore}</strong><span><TeamIdentity id={match.awayTeamId} names={identityNames} logos={identityLogos} /></span></div><small>{match.venue || "Sân chưa cập nhật"} · Theo dõi trực tiếp ↗</small></button>; })}</div></section> : !loading && !error ? <div className="live-empty-banner"><b>Hiện chưa có trận đấu đang diễn ra</b><span>Khi trọng tài bắt đầu trận, tỷ số trực tiếp sẽ xuất hiện tại đây.</span></div> : null}
     <div className="live-match-filters"><label className="field">Tìm giải, đội hoặc vòng<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nhập tên cần tìm" /></label><label className="field">Giải đấu<select value={tournamentFilter} onChange={(event) => setTournamentFilter(event.target.value)}><option value="">Tất cả giải công khai</option>{props.tournaments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field">Đội bóng<select value={teamFilter} onChange={(event) => setTeamFilter(event.target.value)}><option value="">Tất cả đội</option>{teamOptions.map((id) => <option key={id} value={id}>{teamName(id, identityNames)}</option>)}</select></label><label className="field">Ngày<input type="date" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} /></label><label className="field">Bảng<input value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)} list="public-match-groups" placeholder="Tất cả bảng" /><datalist id="public-match-groups">{[...new Set(matches.map((match) => (match.round ?? "").split("·")[0].trim()).filter((value) => value.startsWith("Bảng")))].map((value) => <option key={value} value={value} />)}</datalist></label><label className="field">Vòng<input value={roundFilter} onChange={(event) => setRoundFilter(event.target.value)} list="public-match-rounds" placeholder="Tất cả vòng" /><datalist id="public-match-rounds">{[...new Set(matches.map((match) => match.round ?? "").filter(Boolean))].map((value) => <option key={value} value={value} />)}</datalist></label><button type="button" className="text-button" onClick={() => { setSearch(""); setTournamentFilter(""); setTeamFilter(""); setDateFilter(""); setGroupFilter(""); setRoundFilter(""); setStatusFilter("ALL"); }}>Xóa bộ lọc</button></div>
     {error ? <div className="inline-error" role="alert">{error}</div> : null}
-    {loading ? <div className="live-center-loading" aria-label="Đang tải lịch">Đang tải lịch thi đấu…</div> : filtered.length ? <div className="shared-schedule-groups">{scheduleGroups.map(group => <section className="shared-schedule-tournament" key={group.tournamentId}><h3>{tournamentById.get(group.tournamentId)?.name ?? "Giải đấu"}</h3>{group.days.map(day => <div className="shared-schedule-day" key={day.key}><h4>{day.label}</h4><div className="live-fixture-list">{day.matches.map((match) => { const currentLive = liveById.get(match.id); const tournament = tournamentById.get(match.tournamentId); const approved = approvedResults.get(match.id); const pitch=pitchScores.get(match.id); const currentScore = currentLive ? [currentLive.homeScore, currentLive.awayScore] as const : approved ? [approved.homeScore + (approved.homeExtraTimeScore ?? 0), approved.awayScore + (approved.awayExtraTimeScore ?? 0)] as const : pitch ? [pitch.home,pitch.away] as const : null; return <div className="squad-fixture-item" key={match.id}><button className="live-fixture-row" type="button" onClick={() => openMatch(match.id)}><time>{formatKickoff(match.matchDate)}</time><span className="live-fixture-event"><small>{tournament?.name ?? "Giải đấu"} · {match.round || "Vòng đấu"}</small><strong><TeamIdentity id={match.homeTeamId} names={identityNames} logos={identityLogos} /> <i>vs</i> <TeamIdentity id={match.awayTeamId} names={identityNames} logos={identityLogos} /></strong><small>{match.venue || "Chưa xếp sân"}</small></span><b className={currentLive ? "live-fixture-score is-live" : "live-fixture-score"}>{currentScore ? `${currentScore[0]} – ${currentScore[1]}` : match.status === "SCHEDULED" ? "VS" : statusText(match.status)}</b><span className={`status-pill status-${match.status.toLowerCase()}`}>{currentLive ? "Trực tiếp" : approved ? "Kết quả chính thức" : pitch ? "Kết thúc trên sân · chờ công nhận" : statusText(match.status)}</span></button>{["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status)?<div className="squad-fixture-actions">{(props.captainTeamIds??[]).filter(id=>id===match.homeTeamId||id===match.awayTeamId).map(id=><div className="squad-preparation-action" key={id}>{props.showSquadPreparation?<span className="squad-preparation-label">{squadPreparation.get(match.id+":"+id)??"Chưa tải tình trạng đội hình"}</span>:null}<button type="button" className="button-secondary" disabled={squadPreparation.get(match.id+":"+id)==="Chưa phân công trọng tài · chưa thể lập đội hình"} onClick={()=>setSquadTarget({matchId:match.id,teamId:id})}>{squadPreparation.get(match.id+":"+id)==="Chưa phân công trọng tài · chưa thể lập đội hình"?"Chưa được phân công trọng tài":"Chuẩn bị đội hình"}{(props.captainTeamIds?.length??0)>1?` · ${teamName(id,identityNames)}`:""}</button></div>)}</div>:null}</div>; })}</div></div>)}</section>)}</div> : error ? null : <div className="live-empty-banner"><b>Không có trận phù hợp</b><span>Hãy đổi trạng thái, ngày hoặc bộ lọc tìm kiếm.</span></div>}
+    {loading ? <div className="live-center-loading" aria-label="Đang tải lịch">Đang tải lịch thi đấu…</div> : filtered.length ? <div className="shared-schedule-groups">{scheduleGroups.map(group => <section className="shared-schedule-tournament" key={group.tournamentId}><h3>{tournamentById.get(group.tournamentId)?.name ?? "Giải đấu"}</h3>{group.days.map(day => <div className="shared-schedule-day" key={day.key}><h4>{day.label}</h4><div className="live-fixture-list">{day.matches.map((match) => { const currentLive = liveById.get(match.id); const tournament = tournamentById.get(match.tournamentId); const approved = approvedResults.get(match.id); const pitch=pitchScores.get(match.id); const currentScore = currentLive ? [currentLive.homeScore, currentLive.awayScore] as const : approved ? [approved.homeScore + (approved.homeExtraTimeScore ?? 0), approved.awayScore + (approved.awayExtraTimeScore ?? 0)] as const : pitch ? [pitch.home,pitch.away] as const : null; return <div className="squad-fixture-item" key={match.id}><button className="live-fixture-row" type="button" onClick={() => openMatch(match.id)}><time>{formatKickoff(match.matchDate)}</time><span className="live-fixture-event"><small>{tournament?.name ?? "Giải đấu"} · {match.round || "Vòng đấu"}</small><strong><TeamIdentity id={match.homeTeamId} names={identityNames} logos={identityLogos} /> <i>vs</i> <TeamIdentity id={match.awayTeamId} names={identityNames} logos={identityLogos} /></strong><small>{match.venue || "Chưa xếp sân"}</small></span><b className={currentLive ? "live-fixture-score is-live" : "live-fixture-score"}>{currentScore ? `${currentScore[0]} – ${currentScore[1]}` : match.status === "SCHEDULED" ? "VS" : statusText(match.status)}</b><span className={`status-pill status-${match.status.toLowerCase()}`}>{currentLive ? "Trực tiếp" : approved ? "Kết quả chính thức" : pitch ? "Kết thúc trên sân · chờ công nhận" : statusText(match.status)}</span></button>{["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status)?<div className="squad-fixture-actions">{(props.captainTeamIds??[]).filter(id=>id===match.homeTeamId||id===match.awayTeamId).map(id=><div className="squad-preparation-action" key={id}>{props.showSquadPreparation?<span className="squad-preparation-label">{squadPreparation.get(match.id+":"+id)??"Chưa tải tình trạng đội hình"}</span>:null}<button type="button" className="button-secondary" disabled={!canOpenSquad(match.id,id)} onClick={()=>setSquadTarget({matchId:match.id,teamId:id})}>{squadPreparation.get(match.id+":"+id)==="Chưa phân công trọng tài · chưa thể lập đội hình"?"Chưa được phân công trọng tài":"Chuẩn bị đội hình"}{(props.captainTeamIds?.length??0)>1?` · ${teamName(id,identityNames)}`:""}</button></div>)}</div>:null}</div>; })}</div></div>)}</section>)}</div> : error ? null : <div className="live-empty-banner"><b>Không có trận phù hợp</b><span>Hãy đổi trạng thái, ngày hoặc bộ lọc tìm kiếm.</span></div>}
     </> : null}
     {selectedId ? (selectedMatch ? <PublicMatchDetailView key={selectedId} match={selectedMatch} tournament={tournamentById.get(selectedMatch.tournamentId)??null} state={detail} teamNames={identityNames} teamLogos={identityLogos} players={publicPlayers} fixtures={detailFixtures} standings={detailStandings} connected={connected} loading={detailLoading} error={detailError} onBack={closeMatch} onRetry={()=>setDetailRetry(value=>value+1)} highlightEventId={highlightEventId}/>:<section className="live-match-detail-page"><button className="button button-secondary" type="button" onClick={closeMatch}>← Quay lại lịch</button><p role={detailError?'alert':'status'}>{detailError||'Đang tải thông tin trận đấu…'}</p></section>) : null}
     <Modal open={squadTarget!==null} className="squad-modal protected-workspace" title="Chuẩn bị đội hình trận" onClose={()=>setSquadTarget(null)}>{squadTarget?<MatchSquadEditor key={squadTarget.matchId+squadTarget.teamId} {...squadTarget}/>:null}</Modal>
   </section>;
 }
-

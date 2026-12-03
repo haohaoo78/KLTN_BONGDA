@@ -1,0 +1,31 @@
+{
+  "at": "2026-12-02T17:04:55.239Z",
+  "databases": {
+    "match": "sfl_admin_followup_match_20261202_03",
+    "scheduling": "sfl_admin_followup_scheduling_20261202_03",
+    "discipline": "sfl_admin_followup_discipline_20261202_03",
+    "notification": "sfl_admin_followup_notification_20261202_03"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 13,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "REF-01",
+      "name": "Assigned referee records an incident; outsiders and players cannot read or report",
+      "status": "FAIL",
+      "error": "The expression evaluated to a falsy value:\n\n  assert(context.assignment.capabilities.includes('RECORD_EVENT'))\n"
+    },
+    {
+      "id": "HARNESS",
+      "status": "FAIL",
+      "error": "Referee incident creation failed"
+    }
+  ]
+}

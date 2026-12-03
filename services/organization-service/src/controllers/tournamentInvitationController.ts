@@ -23,6 +23,7 @@ import {
   releasePlayerTournamentWithdrawalDecision,
 } from "../repositories/playerTournamentWithdrawalRepository";
 import { deleteTournamentRegistrationDraft, getTournamentRegistrationDraft, saveTournamentRegistrationDraft } from "../repositories/tournamentRegistrationDraftRepository";
+import { normalizeStartingGoalkeeper } from "../services/tournamentInvitationLineup";
 
 export const tournamentInvitationController = {
   async getDraft(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -72,7 +73,7 @@ export const tournamentInvitationController = {
           playerId: player.id,
           competitionRole: item.competitionRole,
           lineupRole: item.lineupRole,
-          isGoalkeeper: item.isGoalkeeper === true || item.position === "GK",
+          isGoalkeeper: normalizeStartingGoalkeeper({ lineupRole: item.lineupRole, position: item.position ?? player.position, isGoalkeeper: item.isGoalkeeper }),
           proposedJerseyNumber: item.proposedJerseyNumber ?? player.jerseyNumber ?? null,
           position: item.position ?? player.position ?? null,
         });
@@ -159,7 +160,7 @@ export const tournamentInvitationController = {
         }
         normalized.push({
           teamId, tournamentId, playerId: player.id, invitedBy: requireUserId(req),
-          competitionRole, lineupRole, isGoalkeeper: raw.isGoalkeeper === true || position === "GK",
+          competitionRole, lineupRole, isGoalkeeper: normalizeStartingGoalkeeper({ lineupRole, position, isGoalkeeper: raw.isGoalkeeper }),
           proposedJerseyNumber: jersey ?? player.jerseyNumber,
           positionSnapshot: typeof position === "string" ? position : null,
           message: typeof req.body.message === "string" ? req.body.message.trim().slice(0, 1000) : null,

@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-03T01:35:04.447Z",
+  "results": [
+    {
+      "id": "ACT-CAP-DISCIPLINE",
+      "name": "Captain reads own team sanctions and current decisions without internal evidence/account fields",
+      "status": "PASS",
+      "evidence": {
+        "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+        "sanctions": 8,
+        "decisions": 9
+      }
+    },
+    {
+      "id": "ACT-CAP-DISCIPLINE-SCOPE",
+      "name": "Omitting team scope or asking for the opposing team is forbidden",
+      "status": "PASS"
+    },
+    {
+      "id": "ACT-CAP-DISCIPLINE-UI",
+      "name": "Existing dossier area shows team discipline on desktop and mobile",
+      "status": "PASS"
+    }
+  ]
+}

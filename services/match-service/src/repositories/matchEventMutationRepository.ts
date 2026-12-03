@@ -1,4 +1,5 @@
 import {saveFinishedOutcome} from './matchOutcomeRepository';
+import type {PoolClient} from 'pg';
 import {createHash,randomUUID} from 'crypto';
 import {projectMatchPlayers,PLAYING_CLOCK_PHASES,compareMatchEventTiming,type MatchClockPhase} from '@sfl/shared';
 import {getPool} from '../lib/db';
@@ -15,7 +16,7 @@ export const mapEvent=(r:any):MatchEvent=>({id:r.id,matchId:r.match_id,teamId:r.
 const cardTypes=['YELLOW_CARD','SECOND_YELLOW_CARD','RED_CARD'];
 const eventTypes=['GOAL','PENALTY_GOAL','OWN_GOAL',...cardTypes,'SUBSTITUTION_OUT','SUBSTITUTION_IN','INJURY','PLAYER_LEAVE','PLAYER_RETURN','REPLACEMENT_IN','INCIDENT'];
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
-function validate(input:MatchEventCreateInput){
+export function validateMatchEventInput(input:MatchEventCreateInput){
  if(!eventTypes.includes(input.eventType))throw new AppError(400,'Loại sự kiện không được hỗ trợ.','INVALID_EVENT_TYPE');
  for(const [key,value] of Object.entries({matchId:input.matchId,teamId:input.teamId,playerId:input.playerId,relatedPlayerId:input.relatedPlayerId,operationId:input.operationId,opportunityId:input.opportunityId}))if(value!=null&&!uuid(value))throw new AppError(400,`Định danh ${key} không hợp lệ.`,'VALIDATION_ERROR');
  if(input.visibility!=null&&!['PUBLIC','CREW'].includes(input.visibility))throw new AppError(400,'Phạm vi hiển thị không hợp lệ.','VALIDATION_ERROR');
@@ -27,17 +28,18 @@ function validate(input:MatchEventCreateInput){
  if(input.supersedesId&&(!uuid(input.supersedesId)||typeof input.correctionReason!=='string'||input.correctionReason.trim().length<5||input.correctionReason.length>2000||!Number.isInteger(input.expectedRevision)||input.expectedRevision!<1))throw new AppError(400,'Đính chính cần phiên bản sự kiện và lý do từ 5 đến 2000 ký tự.','EVENT_CORRECTION_INVALID');
 }
 function assertChain(players:any[],events:MatchEvent[],rules:any){try{projectMatchPlayers(players,events,rules);}catch(e:any){throw new AppError(409,e.message,'EVENT_CHAIN_INVALID',{eventId:e.eventId});}}
-export async function writeMatchEvent(input:MatchEventCreateInput,actor:string):Promise<MatchEvent>{
- validate(input);const c=await getPool().connect();
- try{await c.query('BEGIN');const m=(await c.query('SELECT * FROM matches WHERE id=$1 FOR UPDATE',[input.matchId])).rows[0];if(!m)throw new AppError(404,'Không tìm thấy trận.','MATCH_NOT_FOUND');
+export async function writeMatchEvent(input:MatchEventCreateInput,actor:string,reviewed?:{client:PoolClient;requestId:string}):Promise<MatchEvent>{
+ validateMatchEventInput(input);const c=reviewed?.client??await getPool().connect();
+ try{if(!reviewed)await c.query('BEGIN');const m=(await c.query('SELECT * FROM matches WHERE id=$1 FOR UPDATE',[input.matchId])).rows[0];if(!m)throw new AppError(404,'Không tìm thấy trận.','MATCH_NOT_FOUND');
+ if(reviewed){const proposal=(await c.query("SELECT proposed_result FROM match_result_correction_requests WHERE id=$1 AND match_id=$2 AND status='PENDING'",[reviewed.requestId,input.matchId])).rows[0];if(!proposal?.proposed_result?.eventChanges?.some((change:any)=>change.eventId===input.supersedesId)||!['VERIFIED','LOCKED'].includes(m.status))throw new AppError(409,'Thiếu đề xuất đính chính chính thức đang xét duyệt.','PROFESSIONAL_CORRECTION_REQUIRED');}
  const requestHash=createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.entries({...input,operationId:undefined}).filter(([,v])=>v!==undefined).sort(([a],[b])=>a.localeCompare(b))))).digest('hex');
  if(input.operationId){const prior=(await c.query('SELECT * FROM match_events WHERE match_id=$1 AND operation_id=$2 ORDER BY event_sequence',[input.matchId,input.operationId])).rows;if(prior.length){if(prior[0].request_hash!==requestHash||prior[0].created_by!==actor)throw new AppError(409,'Mã thao tác đã dùng cho nội dung khác.','EVENT_IDEMPOTENCY_CONFLICT');await c.query('COMMIT');return mapEvent(prior[0]);}}
  const previous=input.supersedesId?(await c.query('SELECT * FROM match_events WHERE id=$1 AND match_id=$2 FOR UPDATE',[input.supersedesId,input.matchId])).rows[0]:null;
  if((await c.query('SELECT 1 FROM match_shootouts WHERE match_id=$1',[input.matchId])).rowCount&&(previous&&previous.phase!=='PENALTIES'||!['YELLOW_CARD','SECOND_YELLOW_CARD','RED_CARD','INJURY','INCIDENT'].includes(input.eventType)))throw new AppError(409,'Loạt luân lưu đã thiết lập; không đổi nguồn đội hình hoặc bàn thắng trước đó qua chỉnh sửa thông thường.','SHOOTOUT_SOURCE_LOCKED');
  if(input.supersedesId&&(!previous||previous.voided_at||previous.revision!==input.expectedRevision))throw new AppError(409,'Sự kiện đã được điều chỉnh trên thiết bị khác.','EVENT_VERSION_CONFLICT');
  const passive=cardTypes.includes(input.eventType)||['INJURY','INCIDENT'].includes(input.eventType),preReplacement=input.eventType==='REPLACEMENT_IN'&&m.status==='LINEUP_CONFIRMED';
- if(!(passive||previous?['LINEUP_CONFIRMED','IN_PROGRESS','FINISHED']:preReplacement?['LINEUP_CONFIRMED']:['IN_PROGRESS']).includes(m.status))throw new AppError(409,'Trạng thái trận không cho phép ghi sự kiện này.','MATCH_EVENT_LOCKED');
- if((await c.query("SELECT 1 FROM match_reports WHERE match_id=$1 AND status IN ('PENDING','APPROVED')",[input.matchId])).rowCount)throw new AppError(409,'Biên bản đã gửi; cần xử lý điều chỉnh đúng thẩm quyền.','MATCH_REPORT_LOCKED');
+ if(!reviewed&&!(passive||previous?['LINEUP_CONFIRMED','IN_PROGRESS','FINISHED']:preReplacement?['LINEUP_CONFIRMED']:['IN_PROGRESS']).includes(m.status))throw new AppError(409,'Trạng thái trận không cho phép ghi sự kiện này.','MATCH_EVENT_LOCKED');
+ if(!reviewed&&(await c.query("SELECT 1 FROM match_reports WHERE match_id=$1 AND status IN ('PENDING','APPROVED')",[input.matchId])).rowCount)throw new AppError(409,'Biên bản đã gửi; cần xử lý điều chỉnh đúng thẩm quyền.','MATCH_REPORT_LOCKED');
  if(![m.home_team_id,m.away_team_id].includes(input.teamId))throw new AppError(400,'Đội không thuộc trận.','INVALID_EVENT_TEAM');
  if(m.status==='LINEUP_CONFIRMED'&&passive){await c.query('INSERT INTO match_clock_states(match_id,timing_model_version) VALUES($1,1) ON CONFLICT(match_id) DO NOTHING',[input.matchId]);await c.query("UPDATE match_clock_states SET timing_model_version=1 WHERE match_id=$1 AND phase='NOT_STARTED' AND elapsed_seconds=0 AND actual_started_at IS NULL",[input.matchId]);}
  const clock=(await c.query<ClockRow>('SELECT * FROM match_clock_states WHERE match_id=$1 FOR UPDATE',[input.matchId])).rows[0];if(!clock)throw new AppError(409,'Chưa có đồng hồ chính thức.','MATCH_CLOCK_NOT_RUNNING');
@@ -66,7 +68,7 @@ export async function writeMatchEvent(input:MatchEventCreateInput,actor:string):
   timing=deriveMatchEventTiming(input,{...clock,elapsedSeconds:elapsed},rules);
  }
  const players=(await c.query('SELECT player_id AS "playerId",team_id AS "teamId",is_starting AS "isStarting" FROM lineups WHERE match_id=$1',[input.matchId])).rows;
- const fieldAvailability=await matchFieldAvailability(c,input.matchId,players);
+ const fieldAvailability=await matchFieldAvailability(c,input.matchId,players,Boolean(reviewed));
  if(rules.rules.lawCode==='FIFA_FUTSAL_2026_27'&&timing.phase==='NOT_STARTED'&&['YELLOW_CARD','SECOND_YELLOW_CARD'].includes(input.eventType))throw new AppError(409,'Futsal: cảnh cáo trước trận được ghi vào báo cáo/sự cố, không cộng thẻ vàng trong trận.','PREMATCH_CAUTION_IS_REPORT');
  if(!PLAYING_CLOCK_PHASES.includes(timing.phase)&&!passive&&!['SUBSTITUTION_OUT','REPLACEMENT_IN'].includes(input.eventType))throw new AppError(409,'Sự kiện thi đấu phải thuộc một hiệp hợp lệ.','EVENT_PHASE_INVALID');
  if(input.playerId&&!players.some(p=>p.playerId===input.playerId&&p.teamId===input.teamId))throw new AppError(400,'Cầu thủ ngoài đội hình trận của đội.','PLAYER_NOT_IN_LINEUP');
@@ -88,8 +90,8 @@ export async function writeMatchEvent(input:MatchEventCreateInput,actor:string):
  for(const r of removed){await c.query('UPDATE match_events SET voided_at=NOW(),voided_by=$2,void_reason=$3,revision=revision+1 WHERE id=$1',[r.id,actor,input.correctionReason]);await c.query("INSERT INTO match_event_history(event_id,match_id,action,event_snapshot,actor_id,reason) VALUES($1,$2,'VOIDED',$3::jsonb,$4,$5)",[r.id,input.matchId,JSON.stringify({...r,replacedBy:inserted.map(e=>e.id)}),actor,input.correctionReason]);if(cardTypes.includes(r.event_type))await c.query("INSERT INTO match_event_discipline_outbox(event_id,action,payload) VALUES($1,'VOID_CARD',$2::jsonb) ON CONFLICT(event_id,action) DO NOTHING",[r.id,JSON.stringify({eventId:r.id,actorId:actor,reason:input.correctionReason})]);}
  for(const event of inserted){await c.query("INSERT INTO match_event_history(event_id,match_id,action,event_snapshot,actor_id) VALUES($1,$2,'CREATED',$3::jsonb,$4)",[event.id,event.matchId,JSON.stringify(event),actor]);if(cardTypes.includes(event.eventType))await c.query("INSERT INTO match_event_discipline_outbox(event_id,action,payload) VALUES($1,'ISSUE_CARD',$2::jsonb) ON CONFLICT(event_id,action) DO NOTHING",[event.id,JSON.stringify({eventId:event.id,playerId:event.playerId,matchId:event.matchId,tournamentId:m.tournament_id,teamId:event.teamId,cardType:event.eventType==='RED_CARD'?'RED':'YELLOW',minute:event.minute,reason:event.description,issuedBy:actor})]);}
  if(m.status==='FINISHED'&&(await c.query('SELECT timing_model_version FROM match_clock_states WHERE match_id=$1',[input.matchId])).rows[0]?.timing_model_version===1)await saveFinishedOutcome(c,input.matchId,actor,new Date());
- await publishMatchUpdate(c,input.matchId,'match.event.created');await c.query('COMMIT');return inserted[0];
- }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ await publishMatchUpdate(c,input.matchId,'match.event.created');if(!reviewed)await c.query('COMMIT');return inserted[0];
+ }catch(e){if(!reviewed)await c.query('ROLLBACK');throw e;}finally{if(!reviewed)c.release();}
 }
 export async function voidRecordedEvent(id:string,actor:string,reason:string,expectedRevision?:number):Promise<boolean>{
  if(expectedRevision!=null&&(!Number.isInteger(expectedRevision)||expectedRevision<1))throw new AppError(400,'Phiên bản sự kiện không hợp lệ.','VALIDATION_ERROR');

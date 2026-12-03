@@ -26,7 +26,7 @@ import {
   decideMatchForfeit,
 } from "../services/matchService";
 import { findMatchResultByMatchId, getGroupStageFixtures, getRosterAdditionEligibility, isFixtureMatchPublic, listKnockoutBracket, listManagedKnockoutBracket, listManagedTournamentFixtures, listTournamentForfeitDecisions } from "../repositories/matchRepository";
-import { listLiveMatchSummaries } from "../repositories/matchRepository";
+import { listLiveMatchSummaries, listResultCorrectionRequests } from "../repositories/matchRepository";
 import { applyMatchClockAction, getMatchClock,getPublicMatchClockTimeline } from "../repositories/matchClockRepository";
 import { getMatchOperationReadiness, withRefereeOperation } from "../services/matchOperationReadinessService";
 import { getLineups, getMatchEvents,getPublicMatchEvents,getPublicMatchLineups } from "../services/lineupService";
@@ -45,8 +45,22 @@ import {
 import { createAdministrativeCase, administrativeContext, decideAdministrativeCase } from "../repositories/matchAdministrationRepository";
 import { tournamentOperationsWorkspace,tournamentOperationSummary,prepareTournamentCompletion,settleTournamentCompletion } from "../services/tournamentOperationsService";
 import { listMatchEvents } from "../repositories/lineupRepository";
+import { matchCaseRecords,supplementMatchCase } from "../services/matchCaseWorkflow";
 
 export const matchController = {
+  async listMatchResultCorrectionRequests(req:Request,res:Response,next:NextFunction){
+    try{
+      const actor=req as AuthenticatedRequest;
+      await assertCanManageMatch(actor,req.params.matchId,'READ');
+      const match=await getMatch(req.params.matchId);
+      // Referees follow their own dossiers; organizer access still requires ownership.
+      const requestedBy=actor.userRoles?.includes('BTC')?undefined:actor.userId;
+      if(!requestedBy&&!actor.userRoles?.includes('BTC'))throw new AppError(401,'Missing user authentication','UNAUTHENTICATED');
+      res.json({requests:await listResultCorrectionRequests(match.tournamentId,undefined,match.id,requestedBy)});
+    }catch(error){next(error);}
+  },
+  async listAdministrativeIncidents(req:Request,res:Response,next:NextFunction){try{await assertCanManageMatch(req as AuthenticatedRequest,req.params.matchId,'READ');res.json(await matchCaseRecords(req.params.matchId));}catch(error){next(error);}},
+  async supplementAdministrativeIncident(req:Request,res:Response,next:NextFunction){try{const actor=req as AuthenticatedRequest;await assertCanManageMatch(actor,req.params.matchId,'RECORD_EVENT');if(!actor.userId)throw new AppError(401,'Thiếu tài khoản.','UNAUTHENTICATED');res.json({supplement:await supplementMatchCase(req.params.matchId,req.params.caseId,actor.userId,req.body)});}catch(error){next(error);}},
   async getTournamentOperationsWorkspace(req: Request,res: Response,next: NextFunction){try{await assertCanManageTournament(req as AuthenticatedRequest,req.params.tournamentId);res.json(await tournamentOperationsWorkspace(req.params.tournamentId));}catch(e){next(e);}},
   async getTournamentOperationsSummary(req: Request,res: Response,next: NextFunction){try{await assertCanManageTournament(req as AuthenticatedRequest,req.params.tournamentId);res.json(await tournamentOperationSummary(req.params.tournamentId));}catch(e){next(e);}},
   async getTournamentOperationsReadiness(req: Request,res: Response,next: NextFunction){try{res.json(await tournamentOperationSummary(req.params.tournamentId));}catch(e){next(e);}},
@@ -603,6 +617,7 @@ export const matchController = {
         homePenaltyScore: req.body.homePenaltyScore,
         awayPenaltyScore: req.body.awayPenaltyScore,
         notes: typeof req.body.notes === "string" ? req.body.notes.trim() : undefined,
+        eventChanges:req.body.eventChanges,lineupChanges:req.body.lineupChanges,reportChanges:req.body.reportChanges,
       }, typeof req.body.reason === "string" ? req.body.reason : "", requestedBy);
       res.status(201).json({ request });
     } catch (err) { next(err); }

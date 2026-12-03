@@ -1,377 +1,250 @@
 "use strict";
-const fs=require("node:fs/promises"),path=require("node:path");
-const esc=x=>String(x??"CHƯA XÁC MINH").replace(/\|/g,"\\|").replace(/\r?\n/g," ");
-const table=(headers,rows)=>`| ${headers.join(" | ")} |\n| ${headers.map(()=>"---").join(" | ")} |\n${rows.map(r=>`| ${r.map(esc).join(" | ")} |`).join("\n")}\n`;
-function verificationSummary(state){
- const v=state.verification||{},a=v.runtimeAccess,checks=a?.accessChecks||[],issues=a?.unresolvedIssues||[];
- if(!a)return "## Kiểm tra truy cập ban đầu\n\nCHƯA XÁC MINH đăng nhập và quyền truy cập sau khi khôi phục cấu hình.\n\n";
- let text="## Kiểm tra truy cập ban đầu\n\n"+table(["Nội dung","Kết quả"],[
-  ["Đăng nhập bằng cookie thật",`${a.successfulLogins}/${a.testedAccounts} thành công; ${a.intentionallyBlockedLogins} bị chặn đúng thiết kế`],
-  ["Thời điểm kiểm tra toàn bộ đăng nhập",a.loginVerifiedAt||a.verifiedAt],
-  ["Kiểm tra API/phạm vi hiện tại",`${checks.filter(c=>c.passed).length}/${checks.length} đạt; ${issues.length} vấn đề cần xử lý riêng`],
-  ["Kiểm tra cập nhật",a.completedAt||a.verifiedAt],
-  ["Đã chạy E2E một giải", "Chưa. Không start clock, ghi sự kiện, biên bản hoặc kết quả."],
- ]);
- if(issues.length)text+="\n### Vấn đề backend còn tồn tại\n\n"+table(["Kiểm tra","Tài khoản / endpoint","Mong đợi","Thực tế"],issues.map(i=>[i.check,`${i.userKey}: ${i.endpoint}`,i.expectedStatuses.join("/"),`${i.actualStatus} ${i.code||""}`]))+"\nBTC ngoài phạm vi không nhận dữ liệu quản lý trong phép kiểm này, nhưng HTTP 502 không được tính là phản hồi phân quyền đúng. Source Match chỉ ánh xạ phản hồi 403 từ Tournament, còn nhánh 404 rơi vào lỗi upstream. Không sửa backend trong nhiệm vụ dữ liệu này. Endpoint chi tiết công khai đúng là `/matches/:id/live-state`; endpoint `/matches/:id` yêu cầu session. Phép kiểm gọi nhầm endpoint trước đây được giữ trong lịch sử, không tính là lỗi truy cập công khai hiện tại.\n";
- if(v.accountStateRepair)text+="\n### Chuẩn hóa tài khoản kiểm thử âm\n\nTài khoản viewer12 ban đầu có accountStatus=ACTIVE nhưng isActive=false. Đã sửa qua API quản trị hiện có sang LOCKED/isActive=false, đọc lại thành công và kiểm đăng nhập trả 401. Manifest đã thêm kiểm tra ngăn kết hợp cờ trái hợp đồng quản trị. Số lượng tài khoản, vai trò và 4 trường hợp bị chặn không đổi; không reset hoặc thay đổi backend.\n";
- const extra=v.additionalReadChecks?.observations||[];
- const scope=extra.filter(x=>x.actor);
- if(scope.length)text+="\n### Đối chiếu phạm vi danh bạ đội\n\n"+table(["Actor","Số đội ở protected list","Chi tiết đội ngoài phạm vi","Trường cần xem xét chính sách"],scope.map(x=>[x.actor,x.protectedListCount,x.foreignDetailStatus,x.protectedItemFields.filter(k=>["captainId","contactEmail","contactPhone"].includes(k)).join(", ")]))+"\nĐã tái hiện khác biệt giữa danh sách protected và chi tiết: Player/Viewer đọc danh sách rộng có thông tin đại diện/liên hệ, trong khi chi tiết đội khác trả 403. API public riêng đã rút gọn các trường đó. Dữ liệu ở đây đều giả lập; cần quyết định chính sách và xử lý riêng trước khi kết luận phạm vi chia sẻ là phù hợp.\n";
- const samples=extra.filter(x=>x.sample);
- if(samples.length)text+="\n### Điều kiện bắt đầu trận mẫu tại thời điểm đọc\n\n"+table(["Mẫu","Trạng thái","canPrepare","canStart","Giờ đã tới","Kết quả / sự kiện công khai"],samples.map(x=>[x.sample,x.status,x.readiness.canPrepare,x.readiness.canStart,x.readiness.kickoffReached,`${x.publicResult===null?"Chưa có kết quả": "Có kết quả"}; ${x.publicEvents} sự kiện`]))+`\nCó ${samples.filter(x=>x.readiness.canStart).length} mẫu đủ điều kiện bắt đầu tại thời điểm đọc; chưa gọi START_MATCH. Các mẫu chưa tới kickoff giữ nguyên điều kiện giờ thật, xem lịch ở bảng trận mẫu. Đội hình công khai vẫn trống ở thời điểm đọc; không suy ra tư cách đá chính/dự bị công khai chỉ từ roster hoặc lời mời.\n`;
- if(v.browserInitialChecks?.length)text+="\n### Giao diện chính thức đã mở\n\n"+table(["Actor / tài khoản","Màn hình","Bằng chứng quan sát","Thời điểm"],v.browserInitialChecks.map(x=>[`${x.actor}${x.account?" / "+x.account:""}`,x.url,x.observed+(x.note?" "+x.note:""),x.time]))+"\nĐây là kiểm tra đăng nhập, điều hướng và đọc dữ liệu ban đầu. Không có thao tác duyệt hồ sơ nhóm B/D, phân công trận dành riêng hoặc điều hành trận qua giao diện. Không chứng nhận toàn bộ tab/form/modal, responsive hay SMTP inbox từ những lần mở màn hình này.\n";
- if(v.finalHealth)text+="\n### Truy cập hệ thống sau khôi phục\n\n"+table(["Cổng","HTTP"],v.finalHealth.map(x=>[x.port,x.status]));
- if(v.csvValidation)text+="\n### Đối soát CSV\n\n"+table(["Kiểm tra","Giá trị"],Object.entries(v.csvValidation))+"\nCSV dùng UTF-8 và giữ định danh dạng văn bản. Không tạo workbook/formula hoặc tuyên bố đã kiểm tra giao diện Excel.\n";
- return text+"\n";
+const fs = require("node:fs/promises"), path = require("node:path");
+const UNKNOWN = "CHƯA XÁC MINH";
+const esc = value => String(value ?? UNKNOWN).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+const table = (headers, rows) => `| ${headers.map(esc).join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n${rows.map(row => `| ${row.map(esc).join(" | ")} |`).join("\n")}\n`;
+const status = value => value === true ? "ĐẠT" : value === false ? "CHƯA ĐẠT" : UNKNOWN;
+const position = value => ({ GK: "Thủ môn", DEF: "Hậu vệ", MID: "Tiền vệ", FWD: "Tiền đạo" }[value] ?? "—");
+const links = "[Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)";
+const verified = state => state.verification?.initial?.passed === true;
+function catalogNote(manifest) {
+  const school = manifest.institutions.find(item => item.key === "HCMUTE");
+  return `Khóa trường và tiền tố đội **HCMUTE** được giữ ổn định. Tên pháp lý hiện hành trong danh mục source là **${school.name}** (trước đây: Trường Đại học Sư phạm Kỹ thuật TP.HCM), theo [thông tin chính thức của trường](https://hcmute.edu.vn/Default.aspx?ArticleId=dc3789c0-eb58-4021-8855-aa69402241dd). HUIT dùng [website chính thức](https://huit.edu.vn/vi). Đây là đối chiếu danh mục nguồn; chưa chứng nhận bản ghi runtime nếu đối soát seed chưa đạt.\n`;
 }
-function modifiedFiles(){
- const modules=["automation-policy.cjs","competition.cjs","documents.cjs","identity.cjs","legacy-seed-disabled.cjs","main.cjs","manifest.cjs","registration.cjs","reset.cjs","runtime.cjs","verify.cjs","protected-fixtures.json"];
- const legacy=["Run-TestSeed.ps1","Add-ExpandedSeed1.ps1","Add-Seed1OverlapToCurrent.ps1","Seed-DrawWorkspaceDemo.ps1","Reset-DrawWorkspaceDemo.ps1","Reset-Seed1ReviewWorkflow.ps1","Reset-Seed1PlayerScenario.ps1"];
- const files=[".gitignore","package.json",...modules.map(x=>`scripts/system-test-data/${x}`),"scripts/test-seeds/Reset-OfficialSystemTestData.ps1",...legacy.map(x=>`scripts/test-seeds/${x}`),"docs/SYSTEM_TEST_DATA_DESIGN.md","docs/SYSTEM_TEST_GUIDE.md","docs/SYSTEM_TEST_DATA_VERIFICATION.md","docs/SYSTEM_TEST_ACCOUNTS.csv","docs/SYSTEM_TEST_PLAYERS.csv"];
- return "## File được bổ sung hoặc chỉnh sửa trong nhiệm vụ này\n\n"+files.map(x=>`- [${x}](${x.startsWith("docs/")?"./"+x.slice(5):"../"+x})`).join("\n")+"\n\nKhông chỉnh source UI, backend nghiệp vụ, schema, API, RBAC hoặc state machine. Bảy wrapper cũ dừng trước mọi thay đổi môi trường/Docker; thân script lịch sử được giữ lại. Các entrypoint seed cấp service/Compose opt-in vẫn còn như mã legacy, không được lệnh chính thức gọi và không tự chạy khi restart. Kiểm tra syntax Node và AST PowerShell đã đạt; không build lại toàn hệ thống vì không đổi ứng dụng.\n\n";
+const roundRobinLimitation = "Thiết kế TEST 02 là ROUND_ROBIN: cho phép hòa, không luân lưu và không hiệp phụ theo thể thức/quy tắc điều hành. Validation nền legacy vẫn yêu cầu knockoutDecisionMethod=PENALTIES_ONLY và extraTimeMinutes trong 1–60 ngay cả khi vòng tròn; các giá trị thô này không được dùng để phân định trận vòng tròn. Màn hình tóm tắt điều lệ hiện còn có thể hiển thị trường nền thô gây hiểu nhầm. Chưa sửa UI ngoài phạm vi; không âm thầm đổi điều lệ và không coi mô tả này là bằng chứng runtime đã đạt.\n";
+function banner(state) {
+  if (!verified(state)) return "**THIẾT KẾ / ĐANG KHỞI TẠO — CHƯA XÁC MINH dữ liệu thực tế.** Các bảng phân bổ là manifest mục tiêu, không phải bằng chứng seed hoặc đăng nhập thành công.\n";
+  const access = state.verification?.access;
+  return `**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy ${esc(state.runId)}. Đăng nhập thực tế: ${access ? `${esc(access.successful)}/${esc(access.total)}` : UNKNOWN}. Xem phạm vi và giới hạn trong báo cáo.\n`;
 }
-function displayTime(value){
- if(!value||!Number.isFinite(Date.parse(value)))return "CHƯA XÁC MINH";
- return `${new Intl.DateTimeFormat("vi-VN",{dateStyle:"short",timeStyle:"medium",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date(value))} (UTC+07:00; ${value})`;
+function membership(manifest, account, tournament) {
+  const team = manifest.teams.find(item => item.key === account.teamKey);
+  if (!team) return "Không áp dụng";
+  if (!tournament.teamKeys.includes(team.key)) return "Đội không tham gia";
+  if (account.roles.includes("TEAM_CAPTAIN")) return "Đại diện đội đã đăng ký";
+  return team.rosterKeys.includes(account.key) ? "Đã đăng ký" : "Chưa đăng ký";
 }
-function displayDate(value){const day=String(value||"").slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(day)?`${day.slice(8,10)}/${day.slice(5,7)}/${day.slice(0,4)} (${day})`:"CHƯA KHỞI TẠO";}
-function teamName(state,id){return Object.values(state.teams||{}).find(t=>t.id===id)?.name||id||"Chưa xác định đội";}
-function reservedMatch(manifest,state){
- const tournamentKey=state.manualRefereeTournamentKey;
- const tournament=manifest.tournaments.find(t=>t.key===tournamentKey);
- const matchId=state.manualRefereeMatchId;
- const assignment=Object.values(state.competitionProgress||{}).flatMap(p=>p.assignments||[]).find(m=>m.matchId===matchId);
- if(!matchId)return "CHƯA KHỞI TẠO. ID trận chỉ được ghi sau khi lịch C_RR được công bố thực tế.";
- return table(["Thông tin","Giá trị"],[
-  ["Giải",tournament?`${tournament.key} — ${tournament.name}`:tournamentKey],
-  ["Tournament ID",state.tournaments?.[tournamentKey]?.id],
-  ["Match ID",matchId],
-  ["Hai đội",assignment?`${teamName(state,assignment.homeTeamId)} — ${teamName(state,assignment.awayTeamId)}`:"CHƯA XÁC MINH"],
-  ["Home team ID",assignment?.homeTeamId],["Away team ID",assignment?.awayTeamId],
-  ["Giờ thi đấu",displayTime(assignment?.scheduledDate)],
-  ["Phân công tại thời điểm ghi nhận",assignment?.status||"CHƯA XÁC MINH"],
-  ["BTC",tournament?`${tournament.btcKey}@sanco.test`:"CHƯA XÁC MINH"],
- ]);
+const accountHeaders = ["Họ tên", "Email đăng nhập", "Vai trò", "Trường", "Đội", "Vị trí tự nhiên", "Số áo", "TEST 01", "TEST 02", "TEST 03", "TEST 04"];
+function accountRows(manifest, accounts) {
+  return accounts.map(account => [account.fullName, account.email, account.roles.join(", "), account.institutionKey ?? "—", account.teamKey ?? "—", position(account.position), account.jerseyNumber ? String(account.jerseyNumber).padStart(2, "0") : "—", ...manifest.tournaments.map(t => membership(manifest, account, t))]);
 }
-function sampleMatches(manifest,state){
- const samples=Object.entries(state.matchSamples||{});
- if(!samples.length)return "CHƯA KHỞI TẠO mẫu chuẩn bị trận. Không suy ra trạng thái sẵn sàng từ lịch hoặc roster.";
- return table(["Giải / trận","Hai đội","Giờ thi đấu","Tài khoản trọng tài chính","Chuẩn bị / giải","Đồng hồ"],samples.map(([key,sample])=>{
-  const assignment=(state.competitionProgress?.[key]?.assignments||[]).find(m=>m.matchId===sample.matchId);
-  const referee=state.accounts?.[sample.refereeKey]||manifest.accounts.find(a=>a.key===sample.refereeKey);
-  return [ `${key} — ${sample.matchId}`,assignment?`${teamName(state,assignment.homeTeamId)} — ${teamName(state,assignment.awayTeamId)}`:"CHƯA XÁC MINH",
-   displayTime(sample.scheduledDate||assignment?.scheduledDate),referee?.email||sample.refereeKey,
-   `${sample.confirmed?sample.matchStatus||"LINEUP_CONFIRMED (đã xác nhận qua API)":"CHƯA XÁC MINH"}; ${sample.operationsStarted?"BTC đã mở điều hành giải":"chưa ghi nhận BTC mở điều hành"}`,
-   "Chưa gọi START_MATCH trong bước tạo mẫu; không ghi sự kiện/kết quả" ];
- }));
+function finalAccounts(manifest) {
+  const definitions = [["BTC IUH", "btc"], ["Đội trưởng IUH Cơ khí", "t01.captain"], ["Đội trưởng IUH Ngoại ngữ", "t05.captain"], ["Cầu thủ bị treo giò", "t01.player08"], ["Trọng tài đề xuất", "referee08"], ["Viewer", "viewer01"]];
+  return table(["Vai trò demo chung kết", "Email"], definitions.map(([label, key]) => [label, manifest.accounts.find(a => a.key === key)?.email]));
 }
-function csvCell(value){let text=Array.isArray(value)?value.join(";"):String(value??"");if(/^[=+@-]/.test(text))text=`'${text}`;return `"${text.replace(/"/g,'""')}"`;}
-function csv(headers,rows){return "\uFEFF"+[headers,...rows].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";}
-function verifiedCsvExports(manifest,state){
- if(!String(state.finalStatus||"").startsWith("KHỞI TẠO HOÀN TẤT")||state.verification?.counts?.accounts!==960||state.verification?.counts?.players!==900)return [];
- const accounts=Object.values(state.accounts||{}).sort((a,b)=>a.key.localeCompare(b.key));
- const memberships=Object.entries(state.memberships||{}).sort(([a],[b])=>a.localeCompare(b));
- if(accounts.length!==960||memberships.length!==900)return [];
- const players=memberships.map(([key,p])=>{const a=state.accounts[key],t=Object.values(state.teams||{}).find(row=>row.id===p.teamId);return [key,p.userId,p.id,p.fullName||a?.fullName,a?.studentId,p.teamId,t?.name,t?.institutionKey,p.historical?"ĐÃ RỜI ĐỘI — có yêu cầu được duyệt":"ĐANG LÀ THÀNH VIÊN",p.jerseyNumber,p.position,p.isCaptain===true];});
- return [
-  {name:"SYSTEM_TEST_ACCOUNTS.csv",text:csv(["account_key","user_id","email","full_name","roles","institution_key","account_status","is_active","email_verified"],accounts.map(a=>[a.key,a.id,a.email,a.fullName,a.roles,a.institutionKey,a.accountStatus,a.isActive,a.emailVerified]))},
-  {name:"SYSTEM_TEST_PLAYERS.csv",text:csv(["account_key","user_id","player_id","full_name","student_id","team_id","team_name","institution_key","membership_status","jersey_number","position","is_captain"],players)},
- ];
+function qualifiedFinalists(manifest, state) {
+  let text = `## Cầu thủ đủ điều kiện dự kiến của hai đội chung kết\n\n${verified(state) ? "Danh sách đã nằm trong đối soát dữ liệu của lần chạy." : "CHƯA XÁC MINH runtime; đây là phân bổ mục tiêu."} Tư cách khi chuẩn bị trận vẫn do backend kiểm tra lại. Đội trưởng là tài khoản riêng, không nằm trong 18 cầu thủ. Số 07 (hậu vệ) và 15 (tiền vệ) vẫn thuộc CLB nhưng chưa đăng ký TEST 04.\n\n`;
+  for (const key of ["T01", "T05"]) {
+    const team = manifest.teams.find(item => item.key === key);
+    const roster = manifest.accounts.filter(a => team.rosterKeys.includes(a.key) && a.key !== "t01.player08");
+    text += `### ${key} – ${team.name} · ${roster.length} cầu thủ\n\n`;
+    text += table(["Số áo", "Họ tên", "Email", "Vị trí"], roster.map(a => [String(a.jerseyNumber).padStart(2, "0"), a.fullName, a.email, position(a.position)])) + "\n";
+  }
+  return text + "T01 số 08 – sancodemo.t01.player08@gmail.com – thuộc roster, thi đấu bán kết 1 và nhận thẻ đỏ trực tiếp. Án trận kế tiếp phải chặn lựa chọn ở chung kết; không xóa cầu thủ khỏi CLB/roster để giả án. T01 còn 17 và T05 còn 18 cầu thủ đăng ký có thể chọn theo manifest.\n\n";
 }
-function scenarioCoverage(manifest,state,baseline){
- const start=baseline.indexOf("## 15."),end=baseline.indexOf("## 16.",start);
- if(start<0||end<0)throw new Error("Cannot locate baseline section 15 for canonical scenario coverage");
- const cases=baseline.slice(start,end).split(/\r?\n/).filter(line=>/^\|\s*[A-Z]\d{2}\b/.test(line)).map(line=>{
-  const cells=line.split(/(?<!\\)\|/).slice(1,-1).map(cell=>cell.trim().replace(/\\\|/g,"|"));
-  return {id:cells[0].match(/^([A-Z]\d{2})\b/)[1],name:cells[0],prerequisite:cells[1]};
- });
- if(cases.length!==124||new Set(cases.map(row=>row.id)).size!==124)throw new Error(`Canonical business case inventory changed: expected 124 unique cases, found ${cases.length}`);
- const groupNames={A:"Tài khoản, xác thực và vai trò",I:"Trường học",T:"CLB và thành viên",R:"Hồ sơ, lời mời và roster",G:"Giải và điều lệ",D:"Bốc thăm, fixture và đội đi tiếp",S:"Lịch và nguồn lực",F:"Trọng tài và phân công",M:"Chuẩn bị và điều hành trận",K:"Kỷ luật, khiếu nại và kháng nghị",P:"Tra cứu và realtime",N:"Thông báo",E:"Tổng kết và kết thúc"};
- const ready=new Set("A04 A10 A11 A12 A13 A17 I02 I04 T01 T02 T04 T07 T08 T09 T10 T11 R01 R02 R06 R07 R08 R10 R11 R13 R14 R16 R24 G01 G05 G06 G07 G08 D01 D02 D04 D05 D06 S01 S03 S04 S07 S09 F02 F03 F04 F07 M01 M02 M04 M05 P01 N01".split(" "));
- const e2e=new Set("D07 M06 M07 M08 M09 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 K01 K02 K03 K04 K05 K07 P02 P03 E01 E02".split(" "));
- const limits=new Set("T03 T05 T12 R18 R22 S10 M20 K06".split(" "));
- const targets={A:"admin01; viewer01..12; tài khoản email thật mới khi cần SMTP",I:"admin01; 8 trường, 2 BTC mỗi trường",T:"captain32/team32; captain37/team37; player811..900 cùng trường",R:"B_RR/B_KO/B_HYBRID; A_OPEN và Captain/Player đúng đội",G:"BTC sở hữu A_OPEN/B/D; C là dữ liệu đã qua cấu hình",D:"BTC giải B/D cho thao tác mới; C cho tra cứu draw/fixture",S:"BTC C_RR/C_KO/C_HYBRID; Captain/Player xem lịch đúng phạm vi",F:"BTC C; referee01..07 và tài khoản trọng tài email thật mới",M:"Captain đúng đội, trọng tài có capability và BTC của giải D_E2E",K:"D_E2E; Captain đúng đội và BTC btc06",P:"Guest/viewer01; actor tra cứu cùng giải C/D",N:"viewer01 và tài khoản có thông báo; Admin/BTC đúng quyền",E:"D_E2E; BTC btc06 và tra cứu công khai"};
- const detail={
-  A01:"Dùng email thật mới; không tạo trước token hoặc thư xác minh.",A02:"Cần token còn hạn từ A01; tài khoản seed verified không chứng minh luồng này.",A03:"viewer11 chưa xác minh; để kiểm inbox phải dùng email thật và chờ cooldown 60 giây.",
-  A04:"960 tài khoản; 4 ca login âm viewer09..12. Chỉ xem là đã kiểm nếu runtimeAccess có kết quả.",A05:"Tạo phiên hợp lệ rồi logout/refresh; không sửa token trong database.",A06:"Cần email thật và token reset mới; seed không tạo token reset.",A07:"Dùng một tài khoản dành riêng, mật khẩu hiện tại đúng; thay đổi sẽ ảnh hưởng login về sau.",
-  A08:"Hồ sơ seed có dữ liệu; mutation cập nhật và lịch sử mới do người dùng thực hiện.",A09:"Cần hai email thật và mật khẩu hiện tại; không đổi email seed để giả xác minh.",A10:"4 đơn vai trò chờ xử lý; người dùng khác còn có thể xin role mình chưa có.",A11:"Sửa/rút đúng một đơn PENDING đang có; không thử cả hai trên cùng bản ghi đã kết thúc.",A12:"4 đơn PENDING và BTC đúng trường/Admin; quyết định mới dành cho người dùng.",A14:"Tạo staff mới bằng email thật; giữ điều kiện trường và quyền Admin.",A15:"Cần staff vừa được cấp cùng token thật; 12 referee seed active không là ca kích hoạt.",A16:"viewer09..12 có dữ liệu trạng thái; thao tác khóa/mở/vô hiệu hóa mới phải dùng tài khoản phù hợp.",A17:"24 Captain+Player và 3 Captain quản lý hai đội; mỗi user vẫn một membership active.",
-  I01:"8 trường đã tạo; sửa hoặc tạo trường mới là thao tác thủ công, không tạo thêm trường giả để đủ ca.",I02:"16 BTC, hai người mỗi trường; ca gỡ BTC active cuối cần chuẩn bị riêng, không phá fixture đang dùng.",I03:"8 trường đang ACTIVE; cần trường thử riêng hoặc ca đổi trạng thái có chủ đích.",I04:"Danh mục và liên kết hai BTC mỗi trường có sẵn; không có trường SUSPENDED được tạo thêm.",
-  T01:"Hai đơn CLB PENDING captain32/captain36 và 45 đơn đã duyệt.",T02:"BTC đúng trường xét hai đơn PENDING; Admin chỉ kiểm quyền xem, không cấp quyền duyệt thêm.",T03:"API tạo đội trực tiếp là nhánh legacy có khác biệt quy trình; seed tạo 45 đội qua duyệt CLB.",T04:"player109/team07+08, player235/team14+15, player343/team20+21; kiểm ownership từng đội.",T05:"Không có đội thiếu trường trong seed mới; cần fixture legacy tách biệt, không gỡ trường khỏi 45 đội.",T06:"Đội có 18/25 thành viên; thêm/sửa qua Captain đúng quyền, không nhầm với roster đã nộp.",T07:"90 cầu thủ đã rời đội hiện tự do; join PENDING player873→team32 có sẵn.",T08:"Ba đơn join PENDING/REJECTED/WITHDRAWN; muốn test transition mới chọn đơn còn PENDING hoặc gửi lại hợp lệ.",T09:"captain32 có join chờ; người dùng quyết định, không giả thêm lời mời membership bằng email.",T10:"90 đơn leave lịch sử APPROVED và một đơn leave PENDING ở team32; muốn hủy cần đơn còn PENDING.",T11:"Xét đơn leave PENDING đúng đội; tham gia roster đang hiệu lực có thể chặn, không ép duyệt.",T12:"Không xóa thành viên/đội để kiểm nhanh; cascade legacy và tham chiếu khác service cần kiểm riêng.",
-  R01:"Đội dự phòng team37 và 90 cầu thủ tự do còn dành cho luồng mới; trường và membership vẫn phải đúng.",R02:"team32 có bản nháp A_OPEN, mới 4 lời mời nên chưa đủ roster18 để nộp.",R03:"Gửi lời mời mới A_OPEN bằng Captain đúng đội; mail seed cũ FAILED do boundary, không giả đã đến inbox.",R04:"Lời mời team32 có CANCELLED và PENDING; remind/cancel mới tuân cooldown, expiry và quyền hiện có.",R05:"Có lời mời trong ứng dụng; kiểm mở email cần lời mời mới gửi tới email thật sau khi SMTP khôi phục.",R06:"720 lời mời chính ACCEPTED cùng claim tương ứng; nhận lời mời mới dùng ca PENDING còn hợp lệ.",R07:"Lời mời DECLINED ở team32 có sẵn; transition từ PENDING do người dùng kiểm.",R08:"Có yêu cầu rút xác nhận đang chờ ở team32; không đồng nghĩa đã rời CLB.",R09:"Captain team32 quyết định yêu cầu rút xác nhận PENDING; chưa có quyết định tự động cho ca này.",R10:"40 hồ sơ chính đã nộp; team37/A_OPEN dành cho thao tác nộp mới sau khi đủ18 xác nhận.",R11:"B có22 hồ sơ và D có4 hồ sơ PENDING; xem đúng FIFO và đội sở hữu.",R12:"C14 hồ sơ đã APPROVED; B/D vẫn PENDING để người dùng kiểm duyệt/reject, theo submission_sequence.",R13:"team36/A_OPEN có NEEDS_SUPPLEMENT cùng hạn bổ sung; yêu cầu mới chỉ khi kỳ đăng ký còn mở.",R14:"team36 bổ sung, team41 REJECTED được phép nộp lại; giữ đủ18 xác nhận và phiên bản hiện tại.",R15:"Chưa tạo hồ sơ quá hạn supplement/conflict; phải chờ hạn thật, không chỉnh timestamp để giả hết hạn.",R16:"team45/A_OPEN có WITHDRAWN; rút mới chọn hồ sơ PENDING thuộc đội và giữ lịch sử.",
-  R17:"B chưa APPROVED. Người dùng duyệt hồ sơ B trước lock rồi mới gửi/hủy yêu cầu rút; không dùng C đã draw.",R18:"B và C có minTeams=maxTeams: rút một đội sẽ không đủ min. Ca duyệt rút thành công cần giải mới có minTeams thấp hơn số đội approved; chỉ kiểm nhánh chặn trên fixture hiện tại.",R19:"C đã lock/draw nên không phải fixture approved-prelock. Duyệt B thủ công rồi mở/đáp approval-review trước lock.",R20:"Sau R19 ở B trước lock; REQUEST_SUPPLEMENT còn đòi kỳ đăng ký mở, REVOKE phải đúng gate.",R21:"Duyệt B trước lock rồi đề xuất đổi roster; cần lời mời ACCEPTED và phiên bản hiện hành, chưa có request tạo sẵn.",R22:"Mọi giải seed minPlayers=maxPlayersPerTeam=18: không thể thêm người thứ19. Cần giải mới roster linh hoạt qua luồng A, đủ nhóm/lịch công bố, một suất roster còn trống, cầu thủ hợp lệ và deadline; C chỉ đủ cho kiểm nhánh từ chối.",R23:"Cần request R21 hoặc R22 hợp lệ do người dùng tạo; BTC xét đúng base version, không có quyết định giả sẵn.",R24:"C đã có snapshot lock; B/D chưa khóa. Muốn thao tác mới phải đủ approved và chờ đóng đăng ký thật.",
-  G01:"8 giải đã tạo qua BTC sở hữu; tạo giải mới bằng BTC đúng trường, không dùng Admin.",G02:"Các giải hiện đã OPEN hoặc IN_PROGRESS; cần giải DRAFT mới để sửa cấu trúc.",G03:"Có ownership mỗi giải; thêm/gỡ BTC giải do manager đúng quyền thực hiện, không suy ra quyền từ cùng trường.",G04:"Có văn bản/phiên bản gốc; sửa nội dung draft hoặc version mới cần đúng trạng thái, không sửa snapshot published.",G05:"B/D/A kỳ đăng ký dài, C kỳ timestamp thật đã kết thúc; không xóa/đổi period để mở khóa sau seed.",G06:"C đóng bằng hết hạn/sweep; B/D/A vẫn mở. Đóng mới chờ hạn thật, không TEST_CLOSE.",G07:"8 bổ sung law đã publish; thay đổi mới cần version/reason và luật theo đúng sân.",G08:"C có binding cho18 fixture trước hoạt động; không apply lại lên trận đã LINEUP_CONFIRMED.",G09:"Cần giải DRAFT riêng chưa có dữ liệu phụ thuộc; không xóa8 giải để kiểm ca này.",
-  D01:"C có approved/lock snapshot; B/D cần duyệt và lock hợp lệ trước preview mới.",D02:"C draw đã công bố, không tạo lại draw để test; B/D là luồng người dùng/E2E kế tiếp.",D03:"Chưa tạo live draw session. Chọn giải B/D đã lock chưa draw và dùng giờ/sequence thật.",D04:"Tra cứu draw published C; không có live session/replay được tạo sẵn.",D05:"18 fixture C gồm nhánh hybrid chưa rõ đội; không sinh song song hoặc ghi đè C.",D06:"Fixture C đã validate/publish; B/D cần hoàn thành bước draw trước thao tác mới.",D07:"D_E2E sau đủ kết quả GROUP chính thức; không seed qualifier hoặc dùng live score chọn đội đi tiếp.",
-  S01:"3 sân official của C có sẵn; tạo/sửa sân mới dành cho BTC, không làm hỏng lịch C.",S02:"Nguồn lực C có khả dụng đã xác nhận; bảng venue_availability và ca blackout mới chưa được tạo riêng.",S03:"C có resources official; sau publish bị khóa. B/D dùng cấu hình mới khi đủ fixture.",S04:"18 lịch C được nhập qua endpoint official và validator; thao tác mới trên B/D, không ghi đè lịch đã publish.",S05:"Seed không chạy automatic-preview. Cần B/D có fixture published và resources hợp lệ để thử thuật toán.",S06:"Lịch C publish được bảo vệ; khóa/unlock và ca xung đột mới do người dùng kiểm, không giả đã chạy.",S07:"C đã publish đủ18 non-BYE; B/D còn các bước trước. Một trận manual vẫn có lịch published nhưng chưa crew.",S08:"C có lịch published; dời/hủy cần reason/gates và sẽ ảnh hưởng crew. Không tự thay lịch mẫu hay trận dành riêng.",S09:"C có lịch chung/đội/cá nhân/phân công; 900 Player không đồng nghĩa tất cả đều có lịch.",S10:"Không tạo test snapshot hoặc dùng engine test thay official; ngoài phạm vi bộ seed chính thức.",
-  F01:"Giữ trận manual C_RR không phân công. BTC thêm tài khoản email thật qua luồng có quyền để thử access/assignment mail.",F02:"7 referee được thêm vào đội ngũ C với chuyên môn thực; gửi lại access bằng email thật là thao tác mới.",F03:"C_RR 2 vị trí, C_KO4, C_HYBRID1; đúng một FINALIZE. referee02/04/05 chỉ RECORD_EVENT;06 MANAGE_REPORT.",F04:"Có draft nguồn của17 crew published; chưa kiểm automatic suggestion, không sửa draft đã publish.",F05:"17 crew đã publish qua API; seed mail FAILED có chủ đích. Publish email thật chỉ ở trận manual sau cấu hình đúng.",F06:"Chưa thay referee hoặc resend mail thật; dùng trận phù hợp chưa tác nghiệp, kiểm capability cũ/mới và lịch sử.",F07:"Lịch phân công C có dữ liệu; danh sách biên bản chưa có record vì chưa thi đấu.",
-  M01:"Có một sample mỗi giải C, hai squad SUBMITTED; các trận khác chưa chuẩn bị. Futsal chọn tối đa14 trong roster18.",M02:"Hai squad của mỗi sample đã được trọng tài chính review; người dùng kiểm yêu cầu sửa trên trận khác còn mở.",M03:"Không có preparation issue giả. Tạo sự cố mới qua referee và BTC đúng quyền, không phá sample đã ready.",M04:"Ba sample C đã LINEUP_CONFIRMED qua API; không đồng nghĩa clock đã start.",M05:"BTC đã mở3 giải C IN_PROGRESS; giải D vẫn PENDING và chưa mở điều hành.",M06:"C sample vẫn phải chờ kickoff thật; E2E D còn phải qua đăng ký/draw/lịch/crew/squad. Không bypass thời gian.",M07:"Cần START_MATCH hợp lệ, thời gian server và đủ nominal+added time; không có clock action/history seed.",M08:"Cần trận đang thi đấu và capability RECORD_EVENT; chưa có bàn/thẻ/sự cố tạo sẵn.",M09:"Cần lineup và chain event đúng eligibility/substitution quota; chưa có thay người giả.",M10:"Cần event đã ghi thật, EDIT_EVENT, reason/revision; không xóa lịch sử để làm sạch test.",M11:"Cần trận hòa đúng stage/decision; extra-time không được tạo bằng đổi PENALTIES_ONLY, shootout phải đúng luật.",M12:"Phải kết thúc đủ thời lượng/hiệp/shootout hợp lệ; chưa có trận FINISHED trong seed.",M13:"Cần FINISHED và outcome hợp lệ; thư ký06 chỉ có MANAGE_REPORT, không FINALIZE.",M14:"Cần biên bản/kết quả khớp snapshot và final authority; chưa có official result, không yêu cầu BTC duyệt lại thông thường.",M15:"Cần biên bản ngoại lệ requiresOrganizerReview; chưa tạo record chỉ để điền màn hình.",M16:"Cần kết quả VERIFIED chính thức và kiểm downstream ảnh hưởng; chưa có correction request.",M17:"Cần match trước trận và policy có công bố; quyết định forfeit chưa được tạo sẵn, không sửa score trực tiếp.",M18:"Cần hồ sơ sự cố, thẩm quyền/policy và trạng thái tương ứng; không tự seed postpone/replay/recognize.",M19:"Cần trận cụ thể và yêu cầu hoãn từ Admin theo quyền hiện có; chưa có pause request.",M20:"Không dùng demo-time để vượt kickoff, deadline hoặc thời lượng trong bộ official; nhánh này giữ ngoài phạm vi.",
-  K01:"Cần event thẻ chính thức và durable projection; chưa seed card/suspension từ dữ liệu không đầy đủ.",K02:"Cần án phạt từ K01 hoặc quyết định hợp lệ; không tạo/lift giả trên cầu thủ.",K03:"Cần trận kết thúc và anchor/deadline đúng rules; không sửa updated_at để mở cửa sổ.",K04:"Cần complaint thật đúng giải và BTC có quyền; chưa có hồ sơ khiếu nại seed.",K05:"Cần quyết định complaint đã công bố, đúng complainant và appeal window; chưa có appeal seed.",K06:"Baseline B03 ghi SOURCE gap routing complaint-appeals; cần xác minh riêng, không sửa backend trong seed và không bảo đảm happy path.",K07:"Cần hồ sơ/participant/căn cứ và thời hạn hợp lệ; không seed kỷ luật không nguồn.",
-  P01:"C có giải/đội/draw/fixture/lịch public; không công khai draft hoặc hồ sơ nội bộ. Result/report hiện trống có chủ đích.",P02:"Có thể xem bảng chưa có kết quả; populated standings/qualification cần official result, tie/lots cần kết quả và biên bản thật.",P03:"Có endpoint SSE nhưng thay đổi live/reconnect phải kiểm khi E2E tạo hoạt động; không coi trạng thái kết nối là xác minh dữ liệu live.",N01:"Thông báo trong ứng dụng phát sinh qua API thực; mail seed thất bại có chủ đích không đồng nghĩa không có notification.",N02:"Gửi notification mới là mutation thủ công; đúng scope Admin/BTC, không gửi hàng loạt chỉ để tăng số.",E01:"D_E2E cần đủ kết quả chính thức, phân hạng và winner; không suy ra vô địch từ thứ tự ID.",E02:"Cần tất cả blocker/fences/policy đã giải quyết; không PUT COMPLETED hoặc current_step để giả hoàn tất.",
- };
- const fixtureVerified=state.verification?.counts?.accounts===960&&state.verification?.counts?.players===900;
- const manualTarget=state.manualRefereeMatchId?`Trận email thật được bảo vệ: ${state.manualRefereeMatchId}.`:"Trận email thật chưa có ID; chưa được phân công tự động.";
- const sections=Object.entries(groupNames).map(([group,label])=>{
-  const rows=cases.filter(row=>row.id.startsWith(group)).map(row=>{
-   const status=limits.has(row.id)?"Giới hạn":e2e.has(row.id)?"E2E bước tiếp":ready.has(row.id)?"Tạo sẵn":"Phát sinh khi user manual";
-   let target=targets[group];
-   if(["M01","M02","M04","M05"].includes(row.id))target="Nhóm C cho ba mẫu đã tạo; D_E2E dành cho thao tác mới ở Prompt tiếp theo";
-   if(["R17","R19","R20","R21","R23"].includes(row.id))target="B trước lock: BTC sở hữu giải và Captain đúng hồ sơ; người dùng duyệt APPROVED trước";
-   if(row.id==="R22"||row.id==="R18")target="BTC tạo giải mới qua luồng A với hạn mức phù hợp; C/B chỉ kiểm nhánh chặn hiện tại";
-   if(["F01","F05","F06"].includes(row.id))target+="; "+manualTarget;
-   const prerequisite=detail[row.id]||row.prerequisite;
-   return [row.name,status,target,prerequisite];
-  });
-  return `### ${group}. ${label}\n\n${table(["Mã và tên ca trong baseline","Nhóm dữ liệu / thao tác","Tài khoản hoặc cohort","Điều kiện và giới hạn"],rows)}`;
- });
- return `Bảng sau ánh xạ **đúng 124 ca nghiệp vụ** của mục 15 trong [baseline](./SYSTEM_TEST_DATA_BASELINE.md), giữ nguyên tên ca. Đây là độ bao phủ dữ liệu và lối tiếp tục kiểm thử, không phải 124 ca đã chạy thành công. “Tạo sẵn” chỉ nói có dữ liệu hoặc trạng thái làm tiền đề; trong cùng một ca, nhánh âm, lỗi SMTP, validation, timeout và UI vẫn cần bằng chứng riêng. ${fixtureVerified?"Các số lượng danh tính đã qua đối soát của lần chạy; xem báo cáo kiểm tra để biết phạm vi API/runtime thực sự đã chạy.":"Lần chạy chưa đối soát xong bất biến: các dòng Tạo sẵn hiện là thiết kế mục tiêu, chưa chứng nhận record thực tế."}\n\n“Tạo sẵn” / “Phát sinh khi user manual” / “E2E bước tiếp” / “Giới hạn” phân loại cách dùng fixture, không thay trạng thái backend. Cột điều kiện ghi rõ khi cần tạo dữ liệu mới. Không tạo request, clock, event, kết quả, khiếu nại hoặc trạng thái giả để làm đủ checklist. Không có workflow email mời vào CLB riêng; 90 cầu thủ tự do dùng join/leave thật.\n\n${sections.join("\n")}\n\n**Các nhánh chưa có fixture hợp lệ:** R17–R21 cần người dùng duyệt B thành APPROVED trước lock; không chuyển C đã draw ngược lại. R22 không thể thêm người thứ 19 vào các giải seed có min=max18; phải tạo giải mới qua luồng A với quota roster linh hoạt, còn suất và đúng điều kiện sau lock. R18 duyệt rút thành công cũng cần minTeams thấp hơn approved count. Các ca rate/giới hạn tần suất và thư đến inbox thật phát sinh khi kiểm thủ công, không được suy ra đã đạt từ tài khoản seed.\n`;
+function accountsDocument(manifest, state) {
+  let text = `# Tài khoản bộ kiểm thử chính thức Sân Cỏ\n\n${banner(state)}\nMật khẩu chung: **123456789**. Tất cả Gmail là định danh giả lập, không được coi là hộp thư thuộc quyền sử dụng. Không gửi SMTP thật đến các địa chỉ này. Chỉ sử dụng trên môi trường phát triển riêng.\n\n${finalAccounts(manifest)}\n${links}\n\n${qualifiedFinalists(manifest, state)}`;
+  text += "## Phân bổ danh tính và giải\n\n" + table(["Nhóm", "Số tài khoản mục tiêu"], [["Admin", 1], ["BTC quản lý 5 trường", 5], ["Đội trưởng riêng", 24], ["Cầu thủ", 480], ["Trọng tài", 12], ["Viewer độc lập", 2], ["Tổng", 524]]) + "\n";
+  text += "Tài khoản nghiệp vụ còn có VIEWER theo mô hình hiện có; chỉ 2 tài khoản là VIEWER độc lập. Không cộng VIEWER lặp vào tổng. 24 đội trưởng không nằm trong 480 cầu thủ.\n\n";
+  text += table(["Giải", "Đội tham gia", "Hồ sơ / lượt cầu thủ"], manifest.tournaments.map(t => [t.key, t.teamKeys.join(", "), `${t.teamKeys.length} / ${t.teamKeys.length * 18}`])) + "\n";
+  text += "“Đã đăng ký” nghĩa là thuộc 18 cầu thủ của giải; “Chưa đăng ký” là số 07/15 ở đội có tham gia; “Đội không tham gia” là toàn đội chưa đăng ký giải. “Đại diện đội đã đăng ký” chỉ mô tả đội trưởng, không cộng vào roster. Những nhãn này chỉ được xác nhận runtime khi đầu tài liệu ghi đã đối soát.\n\n";
+  text += "## Admin, trọng tài và Viewer\n\n" + table(accountHeaders, accountRows(manifest, manifest.accounts.filter(a => a.roles.includes("ADMIN") || a.roles.includes("REFEREE") || a.roles.length === 1 && a.roles.includes("VIEWER")))) + "\n";
+  for (const school of manifest.institutions) {
+    text += `## ${school.key} – ${school.name}\n\n### BTC quản lý trường\n\n`;
+    text += table(accountHeaders, accountRows(manifest, manifest.accounts.filter(a => a.institutionKey === school.key && a.roles.includes("BTC")))) + "\n";
+    for (const team of manifest.teams.filter(t => t.institutionKey === school.key)) {
+      text += `### ${team.key} – ${team.name}\n\n20 thành viên cầu thủ hoạt động; 1 đội trưởng riêng. Mỗi giải có đội tham gia dùng 18 cầu thủ, giữ số 07 và 15 để kiểm thử bổ sung sau này.\n\n`;
+      text += table(accountHeaders, accountRows(manifest, manifest.accounts.filter(a => a.teamKey === team.key))) + "\n";
+    }
+  }
+  return text;
 }
-function protectedFixtures(manifest,state){
- if(!String(state.finalStatus||"").startsWith("KHỞI TẠO HOÀN TẤT")||state.verification?.counts?.accounts!==960||state.verification?.counts?.players!==900||!state.manualRefereeMatchId||!state.tournaments?.D_E2E?.id)return null;
- const key=state.manualRefereeTournamentKey;
- const manual=(state.competitionProgress?.[key]?.assignments||[]).find(row=>row.matchId===state.manualRefereeMatchId);
- return {schemaVersion:1,namespace:manifest.namespace,runId:state.runId,generatedAt:new Date().toISOString(),
-  purpose:"Phạm vi quy ước dành cho automation E2E tiếp theo; không phải khóa phân quyền backend.",
-  allowedTournamentKeys:["D_E2E"],allowedTournamentIds:[state.tournaments.D_E2E.id],
-  deniedMatchIds:[state.manualRefereeMatchId],
-  protectedMatches:[{matchId:state.manualRefereeMatchId,tournamentKey:key,tournamentId:state.tournaments[key]?.id,
-   homeTeamId:manual?.homeTeamId??null,awayTeamId:manual?.awayTeamId??null,scheduledDate:manual?.scheduledDate??null,
-   reason:"Dành cho người dùng thêm và phân công trọng tài email thật. Automation không tạo draft crew, assignment, publication hoặc tác nghiệp trận này."}],
-  e2eTarget:{key:"D_E2E",tournamentId:state.tournaments.D_E2E.id,status:state.tournaments.D_E2E.status,
-   startDate:state.tournaments.D_E2E.startDate,endDate:state.tournaments.D_E2E.endDate,
-   registrationPeriods:(state.tournaments.D_E2E.registrationPeriods||[]).map(period=>({startDate:period.startDate,endDate:period.endDate})),
-   requiredNextSteps:["Duyệt hồ sơ đúng FIFO","Chờ kỳ đăng ký thật kết thúc và sweep","Khóa roster và các bước chính thức còn lại"]},
-  automationRules:["Đọc tệp này trước mỗi automation; từ chối nếu run/ID không khớp dữ liệu hiện hành.","Chỉ mutation trong allowedTournamentIds; không mutation các giải A/B/C hoặc deniedMatchIds.","Không bỏ qua RBAC, ownership, deadline, clock, state machine, publication hoặc result authority.","Không coi tệp này là backend lock; người dùng vẫn thao tác theo quyền và quy trình hiện có."]};
-}
-async function failureHistory(root,state){
- let previous="";try{previous=await fs.readFile(path.join(root,"docs/SYSTEM_TEST_DATA_VERIFICATION.md"),"utf8");}catch(error){if(error.code!=="ENOENT")throw error;}
- if(!state.runId||!previous.includes(`Run ${state.runId}.`))previous="";
- const retained=previous.match(/<!-- OFFICIAL900_FAILURE_HISTORY_START -->\n([\s\S]*?)\n<!-- OFFICIAL900_FAILURE_HISTORY_END -->/)?.[1]||"";
- const legacy=previous.match(/\*\*Lỗi dừng:\*\*\s*([\s\S]*?)(?:\n\nStage hoàn thành:|\n\n## )/)?.[1]?.trim();
- const recorded=[...(Array.isArray(state.errorHistory)?state.errorHistory:[]),...(Array.isArray(state.recoveryHistory)?state.recoveryHistory:[])].map(item=>typeof item==="string"?item:item.message||item.error||item.reason||"").filter(Boolean).map(item=>`- Lịch sử trong state: ${esc(item)}`);
- const imageTrace=Object.keys(state.runtimeImageRecovery||{}).length?"- Sự cố image đã được ghi nhận: Docker không còn image gốc để tạo lại container; nguồn container và cặp image ID trước/sau được giữ trong bảng khôi phục. Đây là ngoại lệ có bằng chứng, không phải khôi phục nguyên vẹn mọi image ID.":"";
- const messages=[...new Set([...retained.split(/\r?\n/),legacy?`- Lỗi đã ghi nhận: ${esc(legacy)}`:"",...recorded,imageTrace,state.error?`- Lỗi đang lưu trong state: ${esc(state.error)}`:""].filter(Boolean))];
- return messages.length?`<!-- OFFICIAL900_FAILURE_HISTORY_START -->\n${messages.join("\n")}\n<!-- OFFICIAL900_FAILURE_HISTORY_END -->`:"Chưa có lỗi được ghi nhận trong báo cáo của lần chạy này.";
-}
-async function writeDocuments(root,manifest,state={}){
- const rel=p=>path.relative(path.join(root,"docs"),p).replace(/\\/g,"/");
- const run=state.runId||"Chưa chạy";const privatePath=state.runId?`.local-legacy-config/system-test-data/${state.runId}/credentials.json`:".local-legacy-config/system-test-data/<run-id>/credentials.json";
- const failureTrace=await failureHistory(root,state),csvExports=verifiedCsvExports(manifest,state);
- const coverage=scenarioCoverage(manifest,state,await fs.readFile(path.join(root,"docs/SYSTEM_TEST_DATA_BASELINE.md"),"utf8"));
- const protectedData=protectedFixtures(manifest,state);
- const csvLinks=csvExports.length?`Bản xuất đã đối soát từ state của lần chạy hoàn tất: [960 tài khoản](./SYSTEM_TEST_ACCOUNTS.csv) và [900 cầu thủ](./SYSTEM_TEST_PLAYERS.csv). Các tệp CSV không chứa mật khẩu, password hash, token hoặc cấu hình SMTP.`:"CSV thực tế chỉ được xuất sau khi lần chạy hoàn tất và các bất biến 960 tài khoản / 900 cầu thủ đã đạt; hiện chưa có bản xuất được chứng nhận cho lần chạy này.";
- const e2e=state.tournaments?.D_E2E;
- const e2ePeriod=[...(e2e?.registrationPeriods||[])].sort((a,b)=>Date.parse(b.endDate)-Date.parse(a.endDate))[0];
- const e2eAfterClosure=e2ePeriod?displayDate(new Date(Date.parse(e2ePeriod.endDate)+1+7*60*60_000).toISOString()):"CHƯA XÁC MINH";
- const e2eDates=table(["Mốc D_E2E","Dữ liệu đã tạo"],[["Tournament ID",e2e?.id],["Trạng thái",e2e?.status||"CHƯA KHỞI TẠO"],["Ngày bắt đầu giải",displayDate(e2e?.startDate)],["Ngày kết thúc giải",displayDate(e2e?.endDate)],["Kỳ đăng ký bắt đầu",displayTime(e2ePeriod?.startDate)],["Kỳ đăng ký kết thúc",displayTime(e2ePeriod?.endDate)]]);
- const design=`# SÂN CỎ — Thiết kế bộ dữ liệu kiểm thử chính thức 900 cầu thủ
+function guideDocument(manifest, state) {
+  return `# Hướng dẫn kiểm thử bộ chính thức Sân Cỏ
 
-Phiên bản ${manifest.namespace}. Run: ${run}. Thiết kế được ghi trước reset/seed; dữ liệu thực tế và mức xác minh nằm ở [báo cáo kiểm tra](./SYSTEM_TEST_DATA_VERIFICATION.md). Căn cứ: [baseline](./SYSTEM_TEST_DATA_BASELINE.md), [hiện trạng UI](./UI_UX_CURRENT_STATE_REPORT.md), [kiểm tra UI cuối](./UI_UX_FINAL_VERIFICATION.md) và source được liên kết ở cuối. Không sửa giao diện hay nghiệp vụ.
+${banner(state)}
+${links}
 
-## 1. Số lượng đã chốt trước chạy
+Website Docker mặc định: http://localhost:5173. Mật khẩu chung: **123456789**. Chọn đúng vai trò sau đăng nhập. Các kết quả sau là mong đợi khi thao tác, không phải các ca đã PASS. Không tạo giải thứ năm. Thao tác thủ công sẽ làm thay đổi bộ seed.
 
-${table(["Loại","Dự kiến","Diễn giải"],[
-["Trường",8,"4 đại học, 4 cao đẳng; 2 BTC/trường"],["Admin",2,"Tài khoản độc lập, không gán BTC"],["BTC",16,"Hai người/trường; giải có ownership riêng"],["CLB / đội",45,"Một entity teams; không tính thành 90 thực thể"],["Đội trưởng",42,"3 người quản lý 2 đội cùng trường"],["Cầu thủ độc lập",900,"900 users PLAYER và 900 players.user_id khác nhau"],["Captain kiêm Player",24,"Nằm trong 900; không cộng thêm 24 người"],["Thành viên active",810,"45 đội ×18; mỗi user chỉ một membership active"],["Cầu thủ sẵn sàng gia nhập mới",90,"Có lịch sử join/leave được duyệt; hiện không thuộc đội active"],["Trọng tài",12,"Role thật, profile/crew theo giải"],["Viewer thuần",12,"8 đăng nhập được; 2 tài khoản khóa, 1 vô hiệu hóa, 1 chưa xác minh email"],["Tổng tài khoản",960,"900+18 Captain thuần+16 BTC+2 Admin+12 Referee+12 Viewer"],["Đa vai trò nghiệp vụ",24,"Captain+Player; nếu tính VIEWER nền có 948 tài khoản nhiều role"],["Giải",8,"B:3, C:3, D:1, A:1"],["Hồ sơ luồng chính",40,"B22 PENDING +C14 APPROVED +D4 PENDING"],["Hồ sơ phụ",3,"A: NEEDS_SUPPLEMENT/REJECTED/WITHDRAWN"],["Roster luồng chính",720,"40×18; 720 xác nhận ACCEPTED riêng từng giải"],["Lời mời giải tổng",778,"720 chính+54 phụ+4 bản nháp; counts thực tế đối soát sau"],["Yêu cầu role chờ",4,"Chưa cấp thêm role để người dùng duyệt"],["Yêu cầu CLB",47,"45 được duyệt tạo đội, 2 chờ"],["Yêu cầu join",879,"876 approved (900 trừ24 Captain tự thêm hợp lệ), 3 ca phụ"],["Yêu cầu leave",91,"90 approved lịch sử +1 pending"],["Sân",3,"Một sân từng giải C, danh mục thật; thời gian không trùng"],["Fixture C",18,"RR4:6; KO4:3; hybrid6:9"],["Công bố crew",17,"Một trận RR dành cho phân công thủ công"],["Assignment rows dự kiến",31,"RR2 người, KO4 người, hybrid1 người; đối soát actual"],["Bảng/nhánh", "Theo draw chính thức", "C RR1 bảng; C hybrid2 bảng; KO và hybrid có nhánh chính thức"],["Đồng hồ đã chạy / event / report / result",0,"Chưa thi đấu. Có thể tồn tại record đồng hồ NOT_STARTED do GET chuẩn bị; không có hoạt động clock hoặc tỷ số/BXH giả"]])}
+## Điểm bắt đầu
 
-## 2. Phân bổ toàn bộ 900 người
+${table(["Giải", "Tài khoản / menu", "Trạng thái mục tiêu", "Việc người dùng thực hiện"], [
+  ["TEST 01", "sancodemo.btc@gmail.com → Giải đấu của tôi → Bước 2 – Xét duyệt & chốt danh sách", "14 PENDING; chưa bốc thăm/lịch/trận", "Duyệt/chốt 14 đội; chọn phương thức/hạt giống; sơ đồ 16 vị trí, 2 BYE, 14 trận gồm tranh hạng ba; luân lưu trực tiếp nếu hòa"],
+  ["TEST 02", "BTC IUH → Giải đấu của tôi → Bước 2", "7 PENDING của T01–T07; T08 chưa đăng ký", "Vòng tròn 2 lượt: 14 vòng, 42 trận; mỗi vòng 3 trận, 1 đội nghỉ; BXH và tích lũy thẻ"],
+  ["TEST 03", "BTC IUH → Giải đấu của tôi → Bước 2", "16 PENDING; chưa chọn phương thức/hạt giống/tách trường", "4 bảng × 4 đội; 2 đội đi tiếp/bảng; 24 trận bảng + 8 trận loại trực tiếp = 32"],
+  ["TEST 04", "BTC IUH → Giải đấu của tôi → Bước 6 – Phân công trọng tài", "7/8 trận chính thức; chung kết T01–T05 có lịch/sân, UNASSIGNED", "Tự phân công, chuẩn bị, điều hành chung kết và tổng kết; chưa có vô địch/á quân"],
+])}
+## TEST 01 – duyệt đội, BYE và luân lưu
 
-${table(["Trường","CLB","Active","Đã rời đội / tự do","Tổng Player"],manifest.institutions.map(s=>{let n=manifest.teams.filter(t=>t.institutionKey===s.key).length;return[s.name,n,n*18,n*2,n*20];}))}
+1. BTC IUH mở TEST 01, đối chiếu 14 hồ sơ đủ 18 xác nhận, duyệt theo hàng đợi. Dùng Demo hết đăng ký khi cần; chốt theo điều kiện thật, không yêu cầu đủ tối đa 16 đội.
+2. Bước 3 – Bốc thăm & chia bảng: chọn phương thức/hạt giống, lưu/xác nhận/công bố; Bước 4 kiểm 2 BYE và nguồn đội đi tiếp. BYE không tạo trận hoặc tỷ số giả.
+3. Bước 5–7: lập lịch đúng điều lệ, phân công/công bố trọng tài, hai đội gửi đội hình; trận hòa chuyển thẳng luân lưu, không có hiệp phụ. Kiểm cả tranh hạng ba và chung kết.
 
-B có 396 cầu thủ thuộc 22 đội; C có 252 cầu thủ thuộc 14 đội; D có 72 cầu thủ thuộc 4 đội. Phần còn lại gồm 90 thành viên của 5 đội dự phòng và 90 cầu thủ hiện tự do. Tổng cộng: 396 + 252 + 72 + 90 + 90 = 900 người.
+## TEST 02 – IUH, hai lượt và treo giò
 
-Trong nhóm dự phòng, 54 người có hồ sơ phụ. Một đội có 4 lời mời và bản nháp, một đội chưa có hồ sơ hay lời mời dự giải, để còn dữ liệu cho thao tác đăng ký mới. Lịch sử gia nhập/rời CLB, xác nhận lời mời dự giải và xác minh email là ba lớp dữ liệu riêng.
+1. sancodemo.t08.captain@gmail.com → Đội của tôi → đăng ký TEST 02: T08 còn có thể nộp hồ sơ mới trong hạn sau khi 18 cầu thủ xác nhận. Seed chưa tạo hồ sơ này.
+2. sancodemo.t09.captain@gmail.com (HUTECH) mở đăng ký TEST 02: backend phải từ chối vì ngoài IUH. BTC HUTECH không được quản lý/duyệt giải IUH.
+3. Nếu giữ 7 đội, BTC chốt/công bố vòng tròn hai lượt: mỗi đội 12 trận, tổng 42. Nếu thêm T08, số trận đổi theo thuật toán; không tiếp tục dùng kỳ vọng 42.
+4. Trọng tài đã phân công ghi bàn/thay người/thẻ trong trận thật; kiểm 3–1–0, tiêu chí đồng điểm, 2 thẻ vàng treo giò 1 trận và tư cách ở đội hình trận kế tiếp.
 
-## 3. Danh sách giải và điểm dừng
+## TEST 03 – hạt giống, tách trường và đội đi tiếp
 
-${table(["Khóa / giải","Nhóm","Thể thức / sân","Đội","BTC","Điểm dừng"],manifest.tournaments.map(t=>[`${t.key} — ${t.name}`,t.group,`${t.format} / ${t.footballFormat}`,t.teamKeys.length||"Mở mới",`${t.btcKey}@sanco.test`,t.group==="C"?"Lịch+crew công bố; có mẫu chuẩn bị, chưa clock/events/results":t.group==="A"?"OPEN; có nháp và hồ sơ phụ":"OPEN; hồ sơ chính PENDING, chưa duyệt/lock/draw"]))}
+1. BTC IUH duyệt 16 đội: T01–T04, T09–T12, T13–T16, T17–T20. Không thêm đội HCMUTE vào danh sách seed giải này.
+2. Bước 3: người dùng chọn phương thức, hạt giống, tách trường; seed không chọn trước. Xác nhận/công bố khi 4 bảng đều hợp lệ.
+3. Kiểm vòng bảng một lượt, 2 đội đi tiếp/bảng, hoàn tất kết quả để hệ thống xác định đội đi tiếp và nguồn ghép nhánh; không gán tay đội thắng vào nguồn trận.
 
-Mỗi roster có 18 người, đúng 5/7/11 cầu thủ xuất phát theo loại sân, trong đó đúng một thủ môn. Số áo 1–18 không trùng. Hạn mức thủ môn là 1; không tạo thủ môn dự bị vì ràng buộc hiện tại. Đội hình từng trận vẫn tuân theo số dự bị của bộ luật, nên roster 18 người không đồng nghĩa cả 18 người được đưa vào mọi đội hình futsal.
+## TEST 04 – tự hoàn thành chung kết
 
-Hybrid dùng 2 bảng, sức chứa khai báo tối thiểu 3 và 2 suất đi tiếp mỗi bảng. D có 4 đội được chia 2+2, là cấu hình source hiện cho phép. Giải thi đấu một lượt, không có trận tranh hạng ba; knockout dùng PENALTIES_ONLY. Điểm thắng/hòa/thua là 3/1/0; xử thua 3–0 chỉ qua đúng workflow có thẩm quyền.
+${finalAccounts(manifest)}
+1. BTC IUH mở TEST 04 → Bước 6, chọn T01 – IUH Cơ khí gặp T05 – IUH Ngoại ngữ. Chọn referee08–referee12 theo điều kiện thực tế, đủ vị trí/capability rồi công bố. Referee08 chưa có quyền điều hành trước khi được phân công và công bố.
+2. Hai đội trưởng t01.captain và t05.captain mở lịch đội → chung kết → chuẩn bị đội hình. T01 số 08 phải hiện án thẻ đỏ và bị khóa chọn. T01 còn 17, T05 còn 18 cầu thủ đăng ký theo manifest; số 07/15 chưa ở roster không được tự xuất hiện.
+3. Trọng tài mở nhiệm vụ, dùng Demo đến mốc mở đội hình/chuẩn bị/kickoff. Hai đội gửi đội hình, trọng tài kiểm tra và chọn Bắt đầu trận bằng thao tác chính thức. Demo không tự xác nhận hoặc bắt đầu trận.
+4. Điều hành 2 hiệp × 25 phút, nghỉ 10 phút; sự kiện chỉ dùng người thực sự trên sân. Hòa thì luân lưu trực tiếp. Gửi/xác nhận biên bản đúng thẩm quyền; hồ sơ chuyển BTC phải do BTC xử lý. Đóng các thời hạn/hồ sơ rồi kiểm Bước 8 – Tổng kết, vô địch/á quân/hạng ba.
+5. Viewer01 hoặc khách tra cứu TEST 04: kiểm lịch, kết quả, BXH, thống kê, nguồn trận chính thức. Lưu nháp không đồng nghĩa đã công khai.
 
-Thời lượng gốc giữ nguyên: sân 5 là 2×20 phút, sân 7 là 2×35 phút, sân 11 là 2×45 phút. Không rút phút hoặc dùng demo-time. Lịch bố trí một trận mỗi ngày với thời gian nghỉ tối thiểu 60 phút, trong khung giải 60 ngày. Nhánh knockout có thể chưa xác định đủ hai đội; công bố lịch không tự mở quyền tác nghiệp cho những trận này.
+## Hồ sơ hành chính và chuyên môn
 
-B, D và A có kỳ đăng ký còn hiệu lực để thực hiện thao tác mới. C dùng kỳ đăng ký theo timestamp thực: nộp đủ hồ sơ, chờ hết hạn, rồi để sweep hiện tại đóng đăng ký. Không gán trực tiếp REGISTRATION_CLOSED. Sau đó các API hiện có lần lượt duyệt FIFO, khóa roster, bốc thăm, sinh fixture, lập lịch và phân công trọng tài.
+${table(["Ca", "Tài khoản / menu / trận", "Thao tác", "Mong đợi"], [
+  ["Sự cố", "Trọng tài đã phân công → Điều hành chung kết TEST 04 → ghi nhận sự cố; BTC → Bước 7", "Lập hồ sơ có căn cứ, gửi; BTC ban hành xử lý", "Đúng quyền/trạng thái, giữ lịch sử; không tự sửa tỷ số khi chưa có quyết định hợp lệ"],
+  ["Kỷ luật", "BTC IUH → TEST 04 → Bước 7 / kỷ luật; captain T01 / player08 → lịch đội/cá nhân", "Đối chiếu nguồn thẻ đỏ bán kết 1 và án chung kết; xử lý hồ sơ mới phù hợp", "Nguồn thẻ/án/trận kế tiếp nhất quán, không tạo trùng án hoặc xóa lịch sử"],
+  ["Khiếu nại", "Captain T01/T05 → chung kết đã kết thúc → khiếu nại", "Gửi lý do/minh chứng trong 24 giờ từ ACTUAL_ENDED_AT; BTC xử lý", "Chặn quá hạn, sai đội, trùng; Demo hết hạn không tự quyết định nội dung"],
+  ["Kháng nghị", "Captain của đội có hồ sơ → quyết định khiếu nại chung kết", "Gửi sau khi quyết định được công bố, trong 24 giờ; BTC xử lý theo trình tự", "Giữ quyết định/hạn/tác động; không dùng 7 trận lịch sử đã hết hạn làm ca gửi mới"],
+  ["Đính chính", "Trọng tài có quyền / BTC IUH → hồ sơ biên bản chung kết", "Tạo yêu cầu có lý do/phạm vi hợp lệ, gửi và phê duyệt", "Không sửa lịch sử bất biến; dữ liệu công khai chỉ đổi sau khi áp dụng hợp lệ"],
+])}
+## Demo và email thật
 
-Chỉ C được chuẩn bị các trận mẫu. D dừng ở PENDING để dành cho lần kiểm thử E2E tiếp theo. Ngày bắt đầu, thời lượng trận và cửa sổ khiếu nại/kháng nghị 24 giờ vẫn được giữ; không cam kết hoàn tất toàn giải D trong một phiên ngắn.
+Chạy .\\scripts\\demo.ps1 off: nút/API giả lập tắt, nghiệp vụ dùng giờ thực, offset database vẫn được giữ. Chạy .\\scripts\\demo.ps1 on để hiện nút theo quyền. Hai lệnh không reset dữ liệu, đổi SMTP hay xóa volume. Tải lại trang sau khi frontend được recreate.
 
-## 4. Danh tính và trường
-
-Danh tính dùng họ tên giả lập, MSSV duy nhất và email miền .test. Hồ sơ có ngày sinh, khoa/ngành, niên khóa, vị trí, chân thuận, chiều cao, cân nặng và thông tin liên hệ giả. Không tạo tài khoản cho khách. Gia nhập CLB dùng yêu cầu gia nhập và quyết định của Captain hiện có; 24 Captain kiêm Player tự thêm hồ sơ cầu thủ bằng API đúng quyền sở hữu, không tạo lịch sử tự duyệt yêu cầu gia nhập.
-
-Giữ stable catalog codes và chuẩn hóa tên hiển thị theo nguồn trường: [IUH](https://iuh.edu.vn/vi/ve-chung-toi.html), [HUTECH](https://www.hutech.edu.vn), [UEF](https://www.uef.edu.vn), [UEH](https://ueh.edu.vn), [Cao Thắng](https://caothang.edu.vn), [HITC](https://tuyensinh.hitc.edu.vn/), [TDC](https://tdc.edu.vn), [HCMCT](https://www.hcmct.edu.vn). Code SFL-HCM-HITU là khóa catalog cũ; shortName hiển thị HITC theo nhận diện trang hiện tại. Không sửa file catalog/migration.
-
-## 5. Email, sao lưu và reset
-
-Preflight xác minh cổng chính thức 5173, đúng Compose project, môi trường development/test, đủ dung lượng, snapshot cấu hình/image riêng tư và không có writer ngoài phạm vi. Backup gồm toàn bộ PostgreSQL volume khi đã dừng, Redis volume, 8 custom dumps và globals. Kiểm tra checksum, nội dung archive và danh sách dump trước reset.
-
-Reset chỉ tác động 8 database chính thức và Redis DB 0; giữ nguyên migration ledger, DDL, khóa ngoại, CHECK, index và trigger. Các database QA ngoài phạm vi cùng toàn bộ volume được bảo toàn. Backup có dữ liệu nhạy cảm và nằm ngoài Git. Kết quả khôi phục image thực tế, gồm trường hợp phải đóng gói lại, được báo riêng trong tài liệu kiểm tra; không mặc định mọi image ID đều giữ nguyên.
-
-Trong lúc seed, Auth dùng NODE_ENV=test và EMAIL_VERIFICATION_REQUIRED=false; Notification dùng NODE_ENV=test và MAIL_DELIVERY_MODE=disabled, trên chính các cổng hiện có. Giá trị SMTP gốc được giữ trong snapshot riêng tư. Tài khoản seed có trạng thái xác minh/hoạt động rõ ràng và bcrypt cost 10, không tạo token hoặc gửi SMTP.
-
-Lời mời và phân công vẫn qua API cùng thông báo trong ứng dụng. Chế độ disabled trả lỗi rõ và ghi FAILED theo source, không giả thành SENT. Trước khi khôi phục SMTP phải kiểm tra không còn công việc email PENDING/uncertain, không có SMTP SENT và không tồn token reset/xác minh/kích hoạt. Nếu lần chạy dừng sau reset, writer được giữ tắt cho tới khi điều kiện khôi phục an toàn được xác minh.
-
-## 6. Thứ tự và trường hợp
-
-Thứ tự thực hiện: manifest và preflight → dừng writer → xác minh backup → reset theo allowlist → danh tính và ranh giới email → kích hoạt trường, duyệt CLB, membership và các hồ sơ phụ → hồ sơ B/D/A → kỳ đăng ký và hồ sơ C → hết hạn/sweep → duyệt, khóa, bốc thăm, fixture, quy tắc, lịch và trọng tài C → mẫu chuẩn bị → kiểm bất biến → làm sạch backlog → khôi phục runtime → kiểm đăng nhập, quyền và tra cứu công khai.
-
-Giai đoạn này không điều hành trận, tạo biên bản, công nhận kết quả, khiếu nại, kháng nghị hay đính chính. Các điều kiện đó phát sinh trong E2E. Những lỗi backend đã nêu tại mục 17 của baseline không được tự sửa để seed đi qua.
-
-Source: [manifest](../scripts/system-test-data/manifest.cjs), [runtime](../scripts/system-test-data/runtime.cjs), [identity](../scripts/system-test-data/identity.cjs), [registration](../scripts/system-test-data/registration.cjs), [competition](../scripts/system-test-data/competition.cjs), [reset/mail](../scripts/system-test-data/reset.cjs). Seed cũ chỉ chạy khi được gọi rõ ràng; lệnh thống nhất mới không gọi chúng lúc khởi động.
-
-## 7. Ánh xạ đủ 124 ca nghiệp vụ với bộ dữ liệu
-
-${coverage}
+Kiểm SMTP bằng địa chỉ nhận thật thuộc quyền sử dụng, qua luồng đăng ký/phân công mới phù hợp. Không dùng Gmail seed để thử gửi. Phân công cho referee08–referee12 vẫn tạo thông báo trong ứng dụng; email fixture được chặn có chủ đích với EMAIL_FIXTURE_RECIPIENT, không báo SENT giả. Muốn thử nhận thư, dùng tài khoản/email thật qua nghiệp vụ hiện có. Khôi phục cấu hình SMTP không chứng minh thư đã vào inbox.
 `;
- const chosen=["admin01","btc01","btc03","btc04","btc06","btc07","btc11","player001","player181","captain32","captain37","player182","player811","referee01","referee02","referee03","referee07","viewer01","viewer09","viewer10","viewer11","viewer12"];
- const guide=`# SÂN CỎ — Hướng dẫn bộ kiểm thử chính thức
-
-Run ${run}. [Thiết kế](./SYSTEM_TEST_DATA_DESIGN.md) · [Kết quả thực tế](./SYSTEM_TEST_DATA_VERIFICATION.md). Chỉ dùng http://localhost:5173, không frontend cổng khác.
-
-## Tài khoản và mật khẩu
-
-Mật khẩu riêng của bộ kiểm thử và danh sách đầy đủ 960 tài khoản nằm tại [credentials.json](../${privatePath}), trong thư mục đã được loại khỏi Git. Không đưa mật khẩu vào tài liệu commit. Email .test không nhận thư thật. Các tài khoản bị khóa, vô hiệu hóa hoặc chưa xác minh được tạo để kiểm tra thông báo từ chối đăng nhập.
-
-${csvLinks}
-
-${table(["Tài khoản","Vai trò","Phạm vi / mục đích"],chosen.map(k=>{const a=manifest.accounts.find(x=>x.key===k);return[a.email,a.roles.join(", "),`${a.institutionKey||"Toàn hệ thống"}; ${a.accountStatus}, active=${a.isActive}, verified=${a.emailVerified}`];}))}
-
-## Thứ tự kiểm thủ công
-
-1. Guest: xem giải, đội, lịch, BXH và chi tiết trận; không có menu cá nhân. Diễn biến, biên bản và kết quả chưa có dữ liệu vì chưa thi đấu.
-2. Admin admin01: quản lý 960 tài khoản, 8 trường và 4 yêu cầu vai trò; kiểm tra tìm kiếm, lọc, phân trang. Admin không được tổ chức giải. viewer01/02 có yêu cầu vai trò chờ xử lý để kiểm thủ công.
-3. BTC btc01/btc03/btc05: mở B_RR/B_KO/B_HYBRID, vào “Xét duyệt & chốt danh sách”. Tổng 22 hồ sơ PENDING, mỗi hồ sơ có 18 cầu thủ đã xác nhận. Các bước duyệt, khóa và bốc thăm dành cho người dùng thực hiện sau.
-4. Captain captain32: team32 có 4 lời mời ở A_OPEN với các trạng thái ACCEPTED/DECLINED/CANCELLED/PENDING, một yêu cầu rút lời mời đã chấp nhận và một yêu cầu rời CLB đang chờ. Team32 chưa đủ roster để nộp hồ sơ mới. captain37/team37 hoàn toàn chưa đăng ký giải. Nhóm player811..900 hiện tự do; chọn đội cùng trường khi thử gia nhập.
-5. Captain nhiều đội: player109 quản lý team07+08, player235 quản lý team14+15, player343 quản lý team20+21. Mỗi người vẫn chỉ có một membership active. Chuyển portal Player/Captain phải giữ đúng phạm vi; quyền quản lý hai đội không tạo membership thứ hai.
-6. Hồ sơ phụ A_OPEN: team36 NEEDS_SUPPLEMENT; team41 REJECTED và được phép nộp lại; team45 WITHDRAWN. Dùng riêng từng hồ sơ cho ca tương ứng. Muốn bắt đầu mới có thể chọn team37 hoặc thành viên/tài khoản mới đã được duyệt hợp lệ.
-7. Trọng tài: xem C_RR/C_KO/C_HYBRID, so sánh trợ lý/thư ký với trọng tài có FINALIZE. Tổ RR có 2 người, KO có 4 người, hybrid có 1 người. Một số nhánh còn WAITING entrant nên chưa được tác nghiệp; không đổi trạng thái để mở khóa.
-8. Email thật: đăng ký tài khoản mới qua màn đăng ký, nhận email và xác minh theo luồng hiện tại. Không sửa email seed .test để thử inbox. Yêu cầu Player/Captain được BTC đúng trường xét duyệt; vai trò trọng tài được cấp theo luồng Admin/BTC hiện có.
-
-## Giải Codex E2E và trận dành riêng
-
-**D_E2E — ${manifest.tournaments.find(t=>t.key==="D_E2E").name}**, do BTC btc06@sanco.test quản lý. Có 4 đội team19/20/21/31 và 72 xác nhận cầu thủ. Hồ sơ dừng ở PENDING; chưa thực hiện E2E.
-
-Lần kiểm thử tiếp theo bắt đầu từ BTC duyệt hồ sơ, rồi khóa roster, bốc thăm, sinh fixture, lập lịch, phân công trọng tài, chuẩn bị đội hình, điều hành đồng hồ, biên bản, kết quả/đội đi tiếp và kết thúc giải. Dự kiến có 5 trận sau khi sinh fixture. Giữ thời lượng 35 phút mỗi hiệp, deadline, thời gian server và cửa sổ 24 giờ; không dùng thay đổi đồng hồ để rút ngắn quy trình.
-
-${e2eDates}
-
-**Giới hạn thời gian đã biết:** có thể xét duyệt các hồ sơ PENDING hiện có, nhưng khóa roster phải chờ kỳ đăng ký thật kết thúc và sweep chuyển giải sang REGISTRATION_CLOSED. ${e2ePeriod?`Hạn kết thúc đang lưu là ${displayTime(e2ePeriod.endDate)}; ngày sớm nhất sau hạn đó là ${e2eAfterClosure}. Ngày bắt đầu khai báo của giải là ${displayDate(e2e.startDate)}.`:"Kỳ đăng ký chưa được khởi tạo nên chưa xác định được ngày sớm nhất có thể khóa."} Mốc ngày bắt đầu giải không bỏ qua điều kiện đóng đăng ký hoặc các bước chuẩn bị thực tế. Không gọi TEST_CLOSE, không sửa ngày giải/kỳ đăng ký để mở khóa.
-
-Lịch, giờ bắt đầu và tiến trình 5 trận phải nằm trong khoảng ngày đã công bố. Mỗi trận giữ 2×35 phút, thời gian nghỉ tối thiểu 60 phút và cửa sổ khiếu nại/kháng nghị 24 giờ theo điều lệ. Vì vậy chưa thể hứa chạy E2E toàn giải ngay trong ngày tạo dữ liệu hoặc trong một phiên liên tục ngắn.
-
-### Trận dành riêng cho kiểm thử email thật
-
-${reservedMatch(manifest,state)}
-
-Giữ nguyên ID trận trên trong mọi bước tự động: không tạo bản nháp tổ trọng tài, không phân công và không công bố phân công trước thao tác của người dùng. BTC của C_RR thêm trọng tài có email thật vào đội ngũ, khai báo chuyên môn sân 7 người và vị trí phù hợp, rồi phân công và công bố qua giao diện hiện có. Email kích hoạt tài khoản và email phân công là hai luồng riêng. Không có bước chấp nhận/từ chối phân công trong backend hiện tại.
-
-Tài khoản trọng tài referee08@sanco.test đến referee12@sanco.test chưa có phân công trong nhóm C, dành cho giải D_E2E ở Prompt tiếp theo. BTC vẫn phải thêm vào đội ngũ của giải, kiểm tra hồ sơ/capability và công bố phân công theo điều kiện thực tế.
-
-Automation E2E tiếp theo phải đọc manifest bảo vệ và gọi [assertE2EMutation](../scripts/system-test-data/automation-policy.cjs) trước mutation, với run ID và tournament ID đúng. Guard từ chối trận email thật, giải ngoài D_E2E và run cũ; đây là kiểm soát ở script, không thay RBAC backend.
-
-### Các trận mẫu đã chuẩn bị
-
-${sampleMatches(manifest,state)}
-
-Đây là ảnh chụp trạng thái từ phản hồi API đã lưu trong lần chạy, không phải cam kết rằng nút bắt đầu trận luôn mở. Đồng hồ vẫn kiểm tra giờ kickoff thực tế, trạng thái giải, hai đội hình và capability của tài khoản. Không thay đổi lịch, deadline hoặc thời gian mô phỏng để bỏ qua gate. Các trận còn lại giữ nguyên phần chuẩn bị chưa thực hiện; nhánh knockout chưa xác định đủ hai đội vẫn chưa được tác nghiệp.
-
-## CLB và giải cụ thể
-
-${table(["Khóa","CLB","Trường","Captain"],manifest.teams.map(t=>[t.key,t.name,manifest.institutions.find(i=>i.key===t.institutionKey).shortName,`${t.captainKey}@sanco.test`]))}
-
-${table(["Giải","ID thật","Trạng thái","BTC"],manifest.tournaments.map(t=>[`${t.key} — ${t.name}`,state.tournaments?.[t.key]?.id,state.tournaments?.[t.key]?.status||"CHƯA KHỞI TẠO",`${t.btcKey}@sanco.test`]))}
-
-## Màn hình có dữ liệu và chưa thể kết luận
-
-Sau khi seed và đối soát thành công, các màn có dữ liệu gồm tài khoản, trường, yêu cầu vai trò, CLB, membership, hồ sơ PENDING của B/D, 18 fixture và lịch C, tổ trọng tài, roster, hồ sơ đội/cầu thủ công khai, thông báo trong ứng dụng và lịch theo phạm vi tài khoản. Mẫu chuẩn bị trận chỉ được xác nhận khi API cùng các gate thực tế đã đạt và được ghi trong bảng trên.
-
-Chỉ phát sinh trong E2E: diễn biến, tỷ số trực tiếp, biên bản, kết quả chính thức, BXH/đội đi tiếp, khiếu nại, kháng nghị, đính chính, kỷ luật, vô địch và kết thúc giải. Trước khi có record, không tuyên bố đã kiểm giao diện có dữ liệu ở các nhánh này.
-
-Các phần dành cho người dùng kiểm thủ công gồm email thật, duyệt vai trò, CLB mới, gia nhập/rời đội, hồ sơ B, bản nháp A và trận dành riêng cho phân công trọng tài. Các giới hạn source vẫn giữ nguyên: chưa có email mời membership riêng hoặc trọng tài chấp nhận/từ chối phân công; chưa hoàn thiện KO hai lượt/aggregate, hybrid redraw và rút đội sau khi xác nhận draw. Không tự sửa các lỗi B01–B15 trong baseline.
-
-## Một lệnh reset/khởi tạo lại
-
-Chỉ chạy khi chủ đích xóa dữ liệu development chính thức: \`powershell -NoProfile -File scripts/test-seeds/Reset-OfficialSystemTestData.ps1 -Execute\`. Mỗi lần phải tạo backup mới và kiểm tra môi trường; phạm vi reset chỉ gồm 8 database chính thức. Không chạy lại sau khi lần hiện tại đã hoàn tất.
-
-Không có -Execute thì chỉ xuất thiết kế. -ResumeRun <run-id> tiếp tục phần chưa xong của một lần chạy, không reset lại. Không commit [thư mục private](../.local-legacy-config/) hoặc [backup official](../backups/official-system-test/).
-
-## Phạm vi được bảo vệ cho automation tiếp theo
-
-${protectedData?`Đã xuất [protected-fixtures.json](../scripts/system-test-data/protected-fixtures.json) từ ID thực tế và run ${run}.`:"Tệp protected-fixtures.json chỉ được xuất sau khi hoàn tất và đối soát dữ liệu, có đủ ID trận thủ công và D_E2E; hiện chưa chứng nhận tệp cho lần chạy này."}
-
-Trước mọi automation tiếp theo phải đọc tệp này, đối chiếu run/ID với dữ liệu hiện hành và chỉ cho phép mutation trong whitelist D_E2E. Từ chối tác động A/B/C hoặc trận email thật nằm trong deniedMatchIds. D_E2E vẫn phải tuân theo thời hạn đóng đăng ký thật và các bước nghiệp vụ còn lại. Đây là quy ước phạm vi cho công cụ kiểm thử, không bổ sung khóa hoặc quyền backend; người dùng vẫn thao tác theo quyền hiện có.
-
-## Danh mục 124 ca và cách tiếp tục kiểm thử
-
-${coverage}
-`;
- let verification=`# SÂN CỎ — Kết quả reset/khởi tạo dữ liệu chính thức
-
-Run ${run}. Cập nhật ${new Date().toISOString()}. Trạng thái: **${state.finalStatus||"THIẾT KẾ — CHƯA RESET/SEED"}**. Báo cáo phân biệt dữ liệu đã khởi tạo, kiểm tra API/SQL, kiểm tra giao diện và các nhánh E2E chưa chạy.
-
-## Sao lưu, reset và cấu hình
-
-${table(["Kiểm tra","Kết quả"],[["Preflight",state.resetSafety?.preflightComplete??"CHƯA XÁC MINH"],["Bộ backup hoàn chỉnh",state.resetSafety?.backupComplete??"CHƯA XÁC MINH"],["Reset 8 database chính thức",state.resetSafety?.resetComplete??"CHƯA XÁC MINH"],["Digest schema / migration",state.resetSafety?.schemaDigest||"CHƯA XÁC MINH"],["Số database ngoài phạm vi được giữ lại",state.resetSafety?.outsideOfficialDatabaseCount??"CHƯA XÁC MINH"],["Không còn backlog email chưa xác định",state.resetSafety?.mailDrained??"CHƯA XÁC MINH"],["Khôi phục cấu hình runtime",state.resetSafety?.runtimeConfigurationRestored??"CHƯA XÁC MINH"],["Toàn bộ biến môi trường khớp snapshot gốc",state.resetSafety?.originalRuntimeEnvironmentVerified??"CHƯA XÁC MINH"],["Image ID gốc được giữ nguyên cho mọi service",state.resetSafety?.originalRuntimeImagesVerified??"CHƯA XÁC MINH"],["Nguồn image thực tế đã đối soát theo hồ sơ khôi phục",state.resetSafety?.runtimeImageSourcesVerified??"CHƯA XÁC MINH"],["Ứng dụng chính thức đang chạy",state.resetSafety?.runtimeRunning??"CHƯA XÁC MINH"]])}
-
-${state.resetSafety?.backups?.length?table(["Tệp backup","Bytes","SHA256"],state.resetSafety.backups.map(b=>[b.file,b.bytes,b.sha256])):"Chưa chạy backup. Một archive hợp lệ không chứng minh đã thử khôi phục dữ liệu."}
-
-## Image runtime và quá trình khôi phục
-
-${Object.keys(state.runtimeImageRecovery||{}).length?`Có ${Object.keys(state.runtimeImageRecovery).length} service phải đóng gói lại image từ filesystem của container đã dừng, vì Docker không còn metadata image gốc. Đây là trường hợp khôi phục được ghi nhận riêng: không được mô tả là toàn bộ image ID vẫn giống ban đầu. Việc đối soát đầy đủ biến môi trường và việc xác minh nguồn image là hai kiểm tra độc lập với sự bằng nhau của image ID.
-
-${table(["Service","Image ID gốc","Image ID bảo toàn","Container nguồn","Lý do / bằng chứng"],Object.entries(state.runtimeImageRecovery).map(([name,r])=>[name,r.originalImageId,r.preservedImageId,r.sourceContainerId,`${r.reason||"CHƯA XÁC MINH"}${r.sourceFilesystemDigest?`; filesystem digest nguồn=${r.sourceFilesystemDigest}; digest bảo toàn=${r.preservedFilesystemDigest||"CHƯA XÁC MINH"}`:"; không có cặp filesystem digest độc lập trong state"}`]))}
-
-Các cờ kiểm tra trong bảng trên chỉ phản ánh bằng chứng đã lưu. Không có cặp filesystem digest thì không tự kết luận đã so sánh hash toàn bộ tệp ứng dụng. Không có thay đổi source nghiệp vụ nào được suy ra chỉ từ việc image đã được đóng gói lại.`:"Chưa ghi nhận image được đóng gói lại trong state của lần chạy này. Kết quả khôi phục chỉ được xác nhận khi các cờ runtime tương ứng đã có bằng chứng."}
-
-### Lịch sử lỗi và khôi phục
-
-${failureTrace}
-
-Lỗi của lần thử trước được giữ lại ở đây dù lần chạy tiếp tục thành công. Đọc trạng thái cuối, danh sách stage hoàn thành và các cờ khôi phục để phân biệt lỗi lịch sử với lỗi đang chặn. Kiểm tra archive/list/hash của backup chưa tương đương một lần thử restore.
-
-## Dự kiến và thực tế
-
-${table(["Chỉ tiêu","Dự kiến","Thực tế"],Object.entries(manifest.expected).map(([k,v])=>[k,v,state.verification?.counts?.[k]??"CHƯA XÁC MINH"]))}
-
-${verificationSummary(state)}
-
-Chi tiết bất biến, API, đăng nhập và phân quyền được lưu trong state riêng. Nội dung sau chỉ chứa kết quả kiểm tra, không bao gồm mật khẩu hoặc biến môi trường bí mật.
-
-<details>
-<summary>Xem kết quả kiểm tra chi tiết</summary>
-
-\`\`\`json
-${JSON.stringify(state.verification||{},null,2)}
-\`\`\`
-
-</details>
-
-## Trạng thái giải
-
-${table(["Khóa","Giải","ID","Trạng thái"],manifest.tournaments.map(t=>[t.key,t.name,state.tournaments?.[t.key]?.id,state.tournaments?.[t.key]?.status]))}
-
-## Trận dành riêng và các mẫu chuẩn bị
-
-${reservedMatch(manifest,state)}
-
-${sampleMatches(manifest,state)}
-
-Trận dành riêng phải tiếp tục không có crew cho đến khi người dùng kiểm thử email thật. Mẫu LINEUP_CONFIRMED chứng minh bước nộp/kiểm tra đội hình qua API; không chứng minh đã bắt đầu đồng hồ, diễn biến, công nhận kết quả hoặc hoàn tất giải.
-
-## Bản xuất tra cứu
-
-${csvLinks}
-
-## Bằng chứng và giới hạn
-
-${state.error?`**Lỗi còn lưu trong state:** ${esc(state.error)}
-
-`:""}Stage đã hoàn thành: ${(state.completedStages||[]).join(", ")||"Chưa có"}.
-
-Stage hoàn thành chỉ chứng nhận phần kiểm tra đã thực hiện. Email disabled ghi FAILED rõ ràng, không giả SMTP SENT; chưa kiểm thư đến inbox thật nếu không có bằng chứng riêng. Bước tạo mẫu chưa gọi đồng hồ, ghi sự kiện, biên bản hoặc công nhận kết quả, nên không chứng nhận E2E toàn giải hay giao diện BXH có kết quả.
-
-Kiểm tra API/SQL và đăng nhập không thay cho ảnh chụp hoặc kiểm tra trực quan. Các giới hạn SOURCE ở mục 17 của baseline vẫn giữ nguyên; chuẩn bị fixture không phải nghiệm thu mọi nhánh nghiệp vụ. Backup đã được kiểm archive/list/hash chưa tương đương thử restore. Các database QA ngoài 8 database chính thức không bị xóa và không thuộc dữ liệu seed mới. Không reset lại sau khi hoàn tất.
-
-${modifiedFiles()}
-`;
- await fs.mkdir(path.join(root,"docs"),{recursive:true});await Promise.all([fs.writeFile(path.join(root,"docs/SYSTEM_TEST_DATA_DESIGN.md"),design,"utf8"),fs.writeFile(path.join(root,"docs/SYSTEM_TEST_GUIDE.md"),guide,"utf8"),fs.writeFile(path.join(root,"docs/SYSTEM_TEST_DATA_VERIFICATION.md"),verification,"utf8"),...csvExports.map(item=>fs.writeFile(path.join(root,"docs",item.name),item.text,"utf8")),...(protectedData?[fs.writeFile(path.join(root,"scripts/system-test-data/protected-fixtures.json"),JSON.stringify(protectedData,null,2)+"\n","utf8")]:[])]);
 }
-module.exports={writeDocuments,scenarioCoverage,protectedFixtures};
+function seedGuide(manifest, state) {
+  return `# Khởi tạo bộ kiểm thử chính thức trên Docker
+
+${banner(state)}
+${links}
+
+## Ba lệnh chính thức
+
+Tại thư mục gốc repository trong PowerShell:
+
+~~~powershell
+.\\scripts\\demo-setup.ps1
+.\\scripts\\demo.ps1 on
+.\\scripts\\demo.ps1 off
+~~~
+
+[demo-setup.ps1](../scripts/demo-setup.ps1) là điểm vào duy nhất để reset/tạo lại bộ dữ liệu. Mặc định sao lưu và xác nhận rõ phạm vi trước reset. [demo.ps1](../scripts/demo.ps1) dùng chung [cơ chế Demo](../scripts/demo-control.cjs) với setup. Seed cũ đã thay thế không còn là cách khởi tạo chính thức.
+
+## Điều kiện môi trường
+
+Cài Node.js theo [package.json](../package.json), pnpm và Docker Desktop/Compose hỗ trợ các override hiện có; chạy pnpm install nếu chưa có dependency. Tạo .env từ [.env.example](../.env.example), giữ secret cục bộ, kiểm Docker hoạt động. Script suy ra gốc từ vị trí script và tìm executable qua PATH/cấu hình hệ thống; không cần ổ đĩa cá nhân, ID cũ, dump hoặc fixture ngoài repository.
+
+Máy mới chưa có SMTP thật vẫn seed được dưới boundary tắt email; cấu hình gốc trống được khôi phục đúng như trước. Luồng đăng ký/xác minh/reset sau seed cần SMTP provider thật. Không có Mailpit hay giả lập gửi thành công. Notification chặn đúng 524 địa chỉ fixture chính thức với EMAIL_FIXTURE_RECIPIENT trước khi tạo transport, kể cả khi thao tác phân công sau seed; địa chỉ Gmail thật ngoài bộ fixture vẫn dùng SMTP bình thường. Không dùng mật khẩu chung trên hệ thống công khai phục vụ người dùng thật.
+
+## Phạm vi và thứ tự
+
+1. Xác định đúng project/container của repository; khởi động hạ tầng/app cần thiết và áp dụng 5 migration jobs nếu thiếu. Từ chối production hoặc phạm vi không khớp. Không tạo project/database/service song song.
+2. Dừng writer để sao lưu nhất quán PostgreSQL/Redis, tám dump và globals cùng hash/manifest. Xác nhận reset đúng tám database và phiên Redis DB 0. Kiểm archive/catalog/hash không thay thế diễn tập restore.
+3. Giữ schema, migration ledger và volume; xóa dữ liệu nghiệp vụ, cache/session, offset và message trong phạm vi reset. Giữ database ngoài tám miền. Source hiện không có kho upload bền riêng ngoài volume khai báo; nếu triển khai thêm storage phải kiểm kê trước khi mở rộng reset.
+4. Lưu cấu hình runtime gốc riêng tư, bị Git bỏ qua. Trong seed, Notification dùng NODE_ENV=test và MAIL_DELIVERY_MODE=disabled trên chính stack hiện có. Frontend tạm dừng để tránh thao tác đăng ký chen vào bộ seed; API nghiệp vụ vẫn chạy trên Gateway hiện tại. Bulk fixture xác minh/kích hoạt rõ ràng, không tạo token gửi Gmail giả lập. Frontend được khởi động lại sau khi khôi phục runtime.
+5. Bootstrap Admin/danh mục; thiết lập đúng một BTC cho IUH, HUTECH, UEF, HUIT, HCMUTE và xác minh quyền trước khi tạo tài khoản thuộc trường, CLB, 480 cầu thủ. Danh mục nền có ${manifest.foundationInstitutions.length} trường, chỉ 5 trường dùng bộ dữ liệu; không thêm BTC cho các trường nền còn lại.
+6. Duy nhất BTC IUH công bố bốn giải. TEST 01–03 dùng API lời mời/xác nhận/nộp hồ sơ. TEST 04 nhập aggregate đăng ký lịch sử đầy đủ, tiếp tục duyệt/chốt/bốc thăm/lịch/trọng tài/thi đấu qua nghiệp vụ hiện hành.
+7. Đối soát; xử lý hết email seed khi còn disabled, kiểm không còn PENDING/uncertain hoặc SMTP SENT seed. Nhánh lỗi cũng ngăn message seed gửi về sau. Khôi phục chính xác SMTP/runtime gốc trong finally, không đánh dấu SENT giả.
+8. Dùng chung applyDemo build/recreate frontend, Tournament, Match và bật các flag hiện có, kiểm cấu hình thực tế/sức khỏe. Đăng nhập, quyền, on/off, rerun và khởi tạo rỗng chỉ ghi ĐẠT khi có bằng chứng riêng.
+
+${catalogNote(manifest)}
+
+## TEST 04 – dữ liệu lịch sử
+
+Mốc D: **${manifest.baseDate}**, múi giờ Asia/Ho_Chi_Minh. TEST 04: D−8…D+2; tứ kết D−6, bán kết D−4, hạng ba D−2, chung kết D+1. Mỗi nhánh có ít nhất 24 giờ hồi phục, tối đa 1 trận/đội/ngày. TEST 01 D+5…D+15, TEST 02 D+19…D+38, TEST 03 D+42…D+56; không chồng lấn.
+
+[registration.cjs](../scripts/system-test-data/registration.cjs) nhập aggregate lịch sử với kiểm trường/chủ đội/roster/đồng thuận/reservation/claim/kỳ đăng ký. [historical-replay.cjs](../scripts/system-test-data/historical-replay.cjs) chạy một tiến trình hữu hạn trong Match container chính thức, xác minh actor qua Auth và gọi controller chuẩn cho lịch, đội hình, điều kiện, clock, sự kiện, luân lưu, biên bản, kết quả. Chỉ thời gian miền của tiến trình replay đặt theo mốc lịch sử; không đổi đồng hồ hệ điều hành/PostgreSQL, server đang chạy hoặc offset Demo đã lưu.
+
+Audit/approval bằng NOW() giữ thời điểm nhập thật; không sửa lịch sử bất biến để giả đã nhập từ trước. Khiếu nại dùng ACTUAL_ENDED_AT, 24 giờ; 7 trận D−6/D−4/D−2 đóng hạn theo dữ liệu kết thúc thật, không rút ngắn điều lệ. Hai thủ môn #01/#02 có cờ isGoalkeeper nhất quán, một thủ môn xuất phát; mỗi hiệp giữ 25 phút. Sửa hẹp lỗi cờ thủ môn phải có kiểm thử, không nới validation để ép fixture. Chung kết phải giữ trống phân công/đội hình/sự kiện/biên bản/kết quả.
+
+${roundRobinLimitation}
+
+## Lỗi, khôi phục và chạy lại
+
+Snapshot môi trường chứa secret nằm trong thư mục cục bộ bị Git bỏ qua; không in rendered Compose, không commit/gửi chúng. Đây là override cho cùng project, không phải project hay hệ Demo mới. Khi lỗi vẫn khôi phục cấu hình và ngăn email seed flush; writer có thể được giữ dừng nếu kiểm an toàn chưa đạt. Đọc [báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md) trước khi tiếp tục.
+
+Mỗi lần chạy lại có backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.
+`;
+}
+function observedCount(counts, aliases) {
+  for (const key of aliases) if (counts[key] !== undefined) return counts[key];
+  return UNKNOWN;
+}
+function reportDocument(manifest, state) {
+  const v = state.verification ?? {}, s = state.resetSafety ?? {}, counts = v.initial?.counts ?? {};
+  const rows = [["Danh mục trường nền", manifest.foundationInstitutions.length, ["institutions", "foundationInstitutions"]], ["Trường sử dụng", 5, ["usedInstitutions", "activeInstitutions"]], ["Admin", 1, ["admins", "ADMIN"]], ["BTC", 5, ["btc", "BTC"]], ["Đội trưởng riêng", 24, ["captains", "TEAM_CAPTAIN"]], ["Cầu thủ", 480, ["players", "PLAYER"]], ["Trọng tài", 12, ["referees", "REFEREE"]], ["Viewer độc lập", 2, ["viewerOnly"]], ["Tài khoản", 524, ["accounts", "users"]], ["Đội bóng", 24, ["teams"]], ["Giải", 4, ["tournaments"]], ["Hồ sơ PENDING", 37, ["pendingRegistrations"]], ["Hồ sơ APPROVED", 8, ["approvedRegistrations"]], ["Lượt roster", 810, ["mainRosterRows", "rosterRows"]], ["Lời mời ACCEPTED", 810, ["acceptedInvitations"]], ["Trận TEST 04", 8, ["fixtures", "matches"]], ["Trận hoàn tất TEST 04", 7, ["completedMatches"]]];
+  let text = `# Báo cáo khởi tạo bộ kiểm thử chính thức Sân Cỏ\n\n${banner(state)}\n${links}\n\n`;
+  text += table(["Thuộc tính", "Giá trị"], [["Run", state.runId], ["Ngày D / múi giờ", `${manifest.baseDate} / ${manifest.timeZone}`], ["Trạng thái runner", state.finalStatus ?? "CHƯA CHẠY / ĐANG KHỞI TẠO"], ["Stage hiện tại", state.activeStage ?? "Chưa có"], ["Stage hoàn thành", (state.completedStages ?? []).join(", ") || "Chưa có"]]) + "\n";
+  if (state.error) text += `**Lỗi runner ghi:** ${esc(String(state.error).replace(/postgres(?:ql)?:\/\/\S+/gi, "[DATABASE_URL]").replace(/(SMTP_PASS(?:WORD)?|SESSION_SECRET|INTERNAL_API_KEY)\s*[=:]\s*\S+/gi, "$1=[REDACTED]"))}\n\n`;
+  text += "## Số lượng mục tiêu và quan sát\n\nCột Quan sát chỉ lấy từ verification.initial.counts, không lấy manifest để giả số database.\n\n";
+  text += table(["Nội dung", "Mục tiêu", "Quan sát"], rows.map(([label, target, aliases]) => [label, target, observedCount(counts, aliases)])) + "\n## Trạng thái giải\n\n";
+  const tours = v.initial?.tournaments;
+  const findTour = key => Array.isArray(tours) ? tours.find(t => t.key === key || t.tournamentKey === key || t.id === state.tournaments?.[key]?.id) : tours?.[key];
+  text += table(["Giải", "Mục tiêu", "Trạng thái quan sát", "Hồ sơ quan sát (PENDING / APPROVED)", "Roster quan sát", "Đội / lượt cầu thủ mục tiêu", "Ngày thi đấu"], manifest.tournaments.map(t => {
+    const actual = findTour(t.key), current = actual?.status ?? state.tournaments?.[t.key]?.status;
+    return [t.key, t.initialStatus + (t.key === "TEST04" ? "; 7/8 hoàn tất; chung kết UNASSIGNED" : "; PENDING; dừng Bước 2"), current ? current + (verified(state) ? " · đã đối soát" : " · CHƯA ĐỐI SOÁT") : UNKNOWN, actual ? `${esc(actual.registrations)} (${esc(actual.pending)} / ${esc(actual.approved)})` : UNKNOWN, actual?.roster ?? UNKNOWN, `${t.teamKeys.length} / ${t.teamKeys.length * 18}`, `${t.startDate} → ${t.endDate}`];
+  })) + "\nTEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/144. Đây là tổng mục tiêu, không thay cột quan sát.\n\n";
+  text += "## Bằng chứng thực hiện\n\n" + table(["Kiểm tra", "Kết quả", "Chi tiết"], [
+    ["Backup hoàn tất", status(s.backupComplete), Array.isArray(s.backups) ? `${s.backups.length} file có manifest/hash; chưa chứng nhận restore` : UNKNOWN],
+    ["Reset / giữ schema", status(s.resetComplete), s.schemaDigest ? "Lưu digest schema/migration; không công bố secret snapshot" : UNKNOWN],
+    ["Số lượng và bất biến", status(v.initial?.passed), v.initial?.verifiedAt ?? v.initial?.completedAt ?? UNKNOWN],
+    ["Kiểm thử mã nguồn liên quan", status(v.automatedTests?.passed), v.automatedTests ? `${v.automatedTests.tests} đạt; ${v.automatedTests.failed} lỗi; ${v.automatedTests.skipped} bỏ qua` : UNKNOWN],
+    ["Đăng nhập thật", v.access ? status(v.access.total === 524 && v.access.successful === 524) : UNKNOWN, v.access ? `${esc(v.access.successful)}/${esc(v.access.total)}` : UNKNOWN],
+    ["Phân quyền", status(v.permissions?.passed), v.permissions?.verifiedAt ?? v.permissions?.completedAt ?? UNKNOWN],
+    ["Không còn email seed queue/uncertain", status(s.mailDrained), "Không giả SENT; disabled không phải thư đã giao"],
+    ["Cấu hình runtime/SMTP gốc", status(s.originalRuntimeEnvironmentVerified), s.originalRuntimeEnvironmentVerified === true ? "Đã đối chiếu môi trường gốc; chưa chứng minh inbox" : UNKNOWN],
+    ["Chặn thư tới Gmail fixture sau seed", status(v.fixtureMail?.passed), v.fixtureMail?.passed === true ? "Đã kiểm compiled code trong Notification container: 524 địa chỉ, 4 luồng, 0 transport; môi trường SMTP giữ nguyên" : UNKNOWN],
+    ["Runtime đang chạy", status(s.runtimeRunning), UNKNOWN],
+    ["Kiểm tra bàn giao cuối", status(state.handoffVerification?.passed), state.handoffVerification?.passed === true ? `HTTP frontend ${state.handoffVerification.frontendHttpStatus}; ${state.handoffVerification.health.length} container đang chạy, healthcheck đạt nếu có` : UNKNOWN],
+    ["Demo on/off thực tế", status(v.demo?.passed), v.demo?.verifiedAt ?? v.demo?.completedAt ?? UNKNOWN],
+    ["Thao tác Demo dương tính TEST 01", status(v.demoPositive?.passed ?? v.rerun?.firstRuntimeChecks?.positiveDemoPassed), v.demoPositive?.passed === true || v.rerun?.firstRuntimeChecks?.positiveDemoPassed === true ? `Đóng đăng ký bằng API Demo hiện có, offset được lưu; bằng chứng lượt ${v.demoPositive ? state.runId : v.rerun.firstRunId}. Lượt reset cuối phục hồi trạng thái ban đầu.` : UNKNOWN],
+    ["Nút Demo trên trình duyệt của 7 actor, cả on/off", status(v.demoBrowser?.passed), v.demoBrowser?.passed === true ? `Ảnh và bằng chứng: output/official-demo-browser/${state.runId}/; không thao tác chung kết` : UNKNOWN],
+    ["Dữ liệu không đổi qua on/off", status(v.demo?.dataUnchanged), v.demo?.dataUnchanged === true ? "Fingerprint đối chiếu của runner" : UNKNOWN],
+    ["Chạy lại seed", status(v.rerun?.passed), v.rerun?.verifiedAt ?? v.rerun?.completedAt ?? UNKNOWN],
+    ["Demo on/off và thao tác thật ở lượt đầu", status(v.rerun?.firstRuntimeChecks ? v.rerun.firstRuntimeChecks.demoPassed && v.rerun.firstRuntimeChecks.dataUnchanged && v.rerun.firstRuntimeChecks.browserPassed && v.rerun.firstRuntimeChecks.positiveDemoPassed : undefined), v.rerun?.firstRunId ?? UNKNOWN],
+    ["Khởi tạo từ dữ liệu nghiệp vụ trống", status(v.emptyBootstrap?.passed), v.emptyBootstrap ? `${v.emptyBootstrap.verifiedAt ?? v.emptyBootstrap.completedAt ?? UNKNOWN}; schema/migration có sẵn, không phải volume mới` : UNKNOWN],
+    ["SMTP nhận thư thật", UNKNOWN, "Không gửi Gmail seed; cần inbox thật và bằng chứng riêng"],
+    ["Toàn bộ UI / E2E chung kết", UNKNOWN, "Chung kết chừa cho người dùng; API/build/healthcheck không chứng minh UI"],
+  ]) + "\n";
+  return text + `## Source chính đã cập nhật
+
+- Điểm vào PowerShell: [demo-setup.ps1](../scripts/demo-setup.ps1), [demo.ps1](../scripts/demo.ps1); cấu hình Demo chung: [demo-control.cjs](../scripts/demo-control.cjs).
+- Bộ dữ liệu và quy trình: [manifest.cjs](../scripts/system-test-data/manifest.cjs), [main.cjs](../scripts/system-test-data/main.cjs), [reset.cjs](../scripts/system-test-data/reset.cjs), [identity.cjs](../scripts/system-test-data/identity.cjs), [registration.cjs](../scripts/system-test-data/registration.cjs), [competition.cjs](../scripts/system-test-data/competition.cjs), [historical-replay.cjs](../scripts/system-test-data/historical-replay.cjs).
+- Đối soát: [verify.cjs](../scripts/system-test-data/verify.cjs), [calendar.cjs](../scripts/system-test-data/calendar.cjs), [verify-rerun.cjs](../scripts/system-test-data/verify-rerun.cjs), [validate-runtime.cjs](../scripts/system-test-data/validate-runtime.cjs), [verify-demo.cjs](../scripts/system-test-data/verify-demo.cjs), [demo-browser.cjs](../scripts/system-test-data/demo-browser.cjs).
+- Sửa hẹp thủ môn dự bị: [tournamentInvitationLineup.ts](../services/organization-service/src/services/tournamentInvitationLineup.ts) và controller hiện có. Chặn địa chỉ email fixture: [officialFixtureRecipient.ts](../services/notification-service/src/services/officialFixtureRecipient.ts), [emailDeliveryService.ts](../services/notification-service/src/services/emailDeliveryService.ts).
+- Tài liệu: [README](../README.md) và bốn tài liệu chính thức ở đầu báo cáo. Các điểm vào seed cũ đã được chặn trước thao tác dữ liệu; migration và seed nền tảng được giữ.
+
+## Dữ liệu lịch sử và giới hạn
+
+TEST 04 dùng aggregate đăng ký lịch sử đầy đủ, replay controller chuẩn trong Match container chính thức. Mốc thi đấu D−6/D−4/D−2; complaintAnchor=ACTUAL_ENDED_AT, 24 giờ. Audit/approval NOW() giữ thời điểm nhập thật, không viết lại lịch sử bất biến. T01 số 08 phải có thẻ đỏ bán kết 1 và án chung kết; hai thủ môn giữ cờ đúng, mỗi hiệp 25 phút.
+
+${catalogNote(manifest)}
+${roundRobinLimitation}
+
+Chung kết T01–T05 có lịch D+1/sân; mục tiêu chưa phân công, đội hình, kiểm trước trận, clock/sự kiện/tỷ số/biên bản/kết quả, chưa vô địch/á quân. T03 hạng ba sau kết quả chính thức. Chỉ khi đối soát initial đạt mới coi các bất biến này đã được quan sát.
+
+Backup được kiểm archive/catalog/hash không đồng nghĩa thử restore. SMTP gốc có thể trống trên máy mới; khôi phục đúng không chứng minh provider hay inbox. Kiểm tra chưa có state luôn giữ CHƯA XÁC MINH. Không kết luận production-ready từ seed, typecheck, build hoặc healthcheck.
+
+${state.handoffVerification?.sourceCommittedOrPushedByThisSession === false ? "Source hiện nằm trong workspace; phiên này chưa thực hiện commit/push GitHub. Chưa kiểm thử clone và khởi tạo trên một máy hoặc volume hoàn toàn mới." : ""}
+`;
+}
+async function writeDocuments(root, manifest, state = {}) {
+  if (manifest.accounts.length !== 524 || manifest.teams.length !== 24 || manifest.tournaments.length !== 4) throw Error("Official documentation requires the 524-account/24-team/4-tournament manifest");
+  const documents = {
+    "OFFICIAL_DEMO_ACCOUNTS.md": accountsDocument(manifest, state),
+    "OFFICIAL_DEMO_TEST_GUIDE.md": guideDocument(manifest, state),
+    "OFFICIAL_DEMO_SEED_GUIDE.md": seedGuide(manifest, state),
+    "OFFICIAL_DEMO_SEED_REPORT.md": reportDocument(manifest, state),
+  };
+  await fs.mkdir(path.join(root, "docs"), { recursive: true });
+  await Promise.all(Object.entries(documents).map(([name, text]) => fs.writeFile(path.join(root, "docs", name), text, "utf8")));
+  return { files: Object.keys(documents), accountCount: manifest.accounts.length, verified: verified(state) };
+}
+module.exports = { writeDocuments };

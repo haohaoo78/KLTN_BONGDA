@@ -1,0 +1,3 @@
+const fs=require('node:fs'),{spawnSync}=require('node:child_process'),file=fs.openSync('output/administration-followup/frontend-tests.log','w');
+const result=spawnSync(process.execPath,['--test',...['administrationReportExport','playerSchedulePresentation','teamSchedulePresentation','squadEditorValidation'].map(name=>'apps/web-client/scripts/'+name+'.test.mjs')],{windowsHide:true,stdio:['ignore',file,file]});fs.closeSync(file);
+const log=fs.readFileSync('output/administration-followup/frontend-tests.log','utf8');console.log(log.split('\n').filter(l=>/^not ok|^# (tests|pass|fail|skipped|duration)/.test(l)).join('\n'));process.exitCode=result.status??1;

@@ -11,7 +11,7 @@
 - Yêu cầu điều chỉnh tự tổng hợp áo số, tên, vấn đề, số người có mặt/đủ điều kiện, mức tối thiểu và hạn phản hồi. Đội trưởng có thể điều chỉnh và gửi lại, hoặc xác nhận giữ nguyên để khóa danh sách; lựa chọn giữ nguyên phân biệt đủ quân số với chờ cầu thủ.
 - Hết 15 phút theo QĐ11, trọng tài chỉ chuyển hồ sơ nếu dữ liệu điểm danh tại hạn đầy đủ và số cầu thủ hợp lệ dưới mức tối thiểu. Snapshot lưu thời gian, đội, phiên bản đội hình, số lượng và từng cầu thủ xuất phát cùng trạng thái, lý do, người/giờ kiểm tra.
 - Hồ sơ QĐ11 được đưa vào hàng đợi quyết định hành chính hiện có của Bước 7. Không tự xử thua; nếu BTC chọn FORFEIT, backend buộc đội bị xử lý trùng đội trong bằng chứng. Quyết định có audit sẽ đóng hồ sơ chuẩn bị liên kết trong cùng transaction.
-- Migration phần phản hồi đội trưởng dùng version 32 để không xung đột migration quản lý trận version 30; version 31 dành cho snapshot QĐ11.
+- Migrations phản hồi đội trưởng, điểm danh và snapshot QĐ11 lần lượt dùng version 32, 33 và 34. Version 31 đã dùng cho realtime outbox; version 29 cũng đã dùng cho canonical standings. Các migration mới phải được áp dụng sau khi sao lưu và xác nhận schema hiện tại.
 
 ## Kiểm tra
 

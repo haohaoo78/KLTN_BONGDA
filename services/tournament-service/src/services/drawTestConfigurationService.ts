@@ -21,7 +21,7 @@ export type DrawTestConfiguration = {
 };
 
 function assertDemoEnvironment(): void {
-  if (runtimeConfig.nodeEnv !== "development" && runtimeConfig.nodeEnv !== "test") {
+  if (!runtimeConfig.demoTimeEnabled || (runtimeConfig.nodeEnv !== "development" && runtimeConfig.nodeEnv !== "test")) {
     throw new AppError(404, "Draw test configuration is not available", "NOT_FOUND");
   }
 }

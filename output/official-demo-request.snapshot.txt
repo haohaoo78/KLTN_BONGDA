@@ -1,0 +1,914 @@
+# TẠO BỘ DỮ LIỆU KIỂM THỬ CHÍNH THỨC CHO HỆ THỐNG SÂN CỎ TRÊN DOCKER
+
+Sau khi hoàn thành các yêu cầu chỉnh sửa giao diện và nghiệp vụ trước đó, tiến hành reset toàn bộ dữ liệu hiện tại và tạo bộ dữ liệu kiểm thử chính thức theo các yêu cầu dưới đây.
+
+Đọc source code, database schema, migrations, Docker Compose, Dockerfile, điều lệ, cấu hình SMTP, cơ chế Demo và các script seed hiện có trước khi thực hiện.
+
+## 0. Bắt buộc tuân thủ thứ tự khởi tạo và quan hệ nghiệp vụ hiện có
+
+Trước khi reset, đọc source code, schema, migrations, service/API tạo trường, gán BTC, cấp tài khoản và phân quyền. Xác định chính xác quan hệ trường – BTC – tài khoản giữa các service. Không suy đoán tên bảng, trạng thái hoặc ID.
+
+Thứ tự bắt buộc sau reset:
+1. Khởi tạo dữ liệu nền tảng và Admin hợp lệ theo cơ chế bootstrap hiện tại.
+2. Tạo danh mục trường, bảo đảm 5 trường IUH, HUTECH, UEF, HUIT, HCMUTE tồn tại, có mã và trạng thái hợp lệ.
+3. Với từng trường trong 5 trường, thực hiện đúng nghiệp vụ thiết lập/gán BTC cho trường, bao gồm tạo tài khoản BTC tại đúng thời điểm mà quy trình hiện tại yêu cầu, liên kết tổ chức, trường, vai trò, quyền và trạng thái kích hoạt. Không tạo tài khoản đội trưởng/cầu thủ thuộc trường trước khi BTC của trường đã được thiết lập hợp lệ.
+4. Xác minh bằng API/service rằng từng trường đã có BTC hợp lệ và có thể tạo/gắn tài khoản thuộc trường. Nếu có quy trình phê duyệt hoặc xác nhận, hoàn tất theo nghiệp vụ hiện có.
+5. Tạo tài khoản thuộc trường, câu lạc bộ, đội trưởng, cầu thủ và quan hệ thành viên theo thứ tự phụ thuộc thực tế của hệ thống; không bỏ qua các bước cấp quyền hoặc phê duyệt bắt buộc. Trọng tài và Viewer chỉ gắn trường nếu mô hình hiện tại yêu cầu.
+6. Duy nhất BTC IUH tạo và công bố cả 4 giải; BTC các trường khác chỉ phục vụ quan hệ quản lý trường và các nghiệp vụ bắt buộc, không tạo thêm giải.
+7. Tạo hồ sơ đăng ký, lời mời, xác nhận cầu thủ, gửi hồ sơ và hoàn tất trạng thái từng giải đúng các mục bên dưới.
+
+Ưu tiên API/service nghiệp vụ hiện có. Nếu cần fixture trực tiếp, phải tái hiện đầy đủ quan hệ, quyền, trạng thái, sự kiện đồng bộ và các bất biến mà nghiệp vụ thật tạo ra; không bypass validation, không sửa schema hoặc phân quyền để seed thành công. Kiểm tra dữ liệu và khả năng thao tác của từng BTC trước khi chuyển sang tạo dữ liệu phụ thuộc. Nếu quan hệ thực tế khác giả định, giữ nguyên mô hình hiện có, ghi rõ khác biệt và không báo PASS khi chưa xác minh.
+
+## 1. Phạm vi thực hiện
+
+Chỉ sử dụng một hệ thống SÂN CỎ chính thức đang chạy bằng Docker Compose.
+
+Toàn bộ dữ liệu hiện tại đều là dữ liệu kiểm thử, không có dữ liệu người dùng thật cần giữ lại trên môi trường phát triển hiện tại.
+
+Không tạo thêm website, database song song, Docker Compose riêng, service riêng hoặc phiên bản Demo khác.
+
+Giữ nguyên kiến trúc, giao diện, nghiệp vụ, thuật toán và cấu hình hệ thống hiện tại.
+
+Chỉ thực hiện:
+
+- Reset toàn bộ dữ liệu.
+- Tạo bộ dữ liệu kiểm thử mới.
+- Chuẩn hóa một script tạo dữ liệu chính thức.
+- Hoàn thiện lệnh bật/tắt toàn bộ chức năng Demo trên Docker.
+- Kiểm tra dữ liệu và cung cấp tài khoản, hướng dẫn kiểm thử.
+
+## 2. Xóa sạch toàn bộ dữ liệu cũ
+
+Xác định chính xác Docker project, container và database mà hệ thống hiện tại đang sử dụng.
+
+Sao lưu và xác nhận phạm vi reset trước khi xóa.
+
+Xóa toàn bộ dữ liệu nghiệp vụ trong tất cả service, bao gồm:
+
+- Tài khoản, hồ sơ, phiên đăng nhập, quyền được cấp và yêu cầu vai trò.
+- Danh mục trường, BTC, câu lạc bộ, đội bóng, cầu thủ và trọng tài.
+- Giải đấu, điều lệ, hồ sơ đăng ký, lời mời và xác nhận tham gia.
+- Bốc thăm, chia bảng, sơ đồ, sân và lịch thi đấu.
+- Phân công trọng tài, đội hình, kiểm tra điều kiện trước trận.
+- Biên bản, sự kiện, kết quả, bảng xếp hạng.
+- Thẻ phạt, treo giò, quyết định kỷ luật.
+- Báo cáo, khiếu nại, kháng nghị, đính chính và lịch sử xử lý.
+- Thông báo, cache, dữ liệu giả lập thời gian, message tồn đọng và file upload thuộc phạm vi dữ liệu đã xóa.
+
+Không giữ lại bất kỳ tài khoản hoặc dữ liệu kiểm thử cũ nào.
+
+Giữ nguyên database schema, migrations, source code, Docker Compose, cấu hình SMTP, thông tin kết nối và bí mật hệ thống.
+
+Không xóa tùy tiện Docker volume hoặc dữ liệu ngoài phạm vi hệ thống.
+
+Không cho phép script vô tình reset database đang phục vụ người dùng thật.
+
+## 3. Script tạo dữ liệu và quản lý Demo trên Docker
+
+Cung cấp ba cách sử dụng chính thức trong PowerShell tại thư mục gốc dự án.
+
+### Reset và tạo toàn bộ dữ liệu kiểm thử
+
+`.\scripts\demo-setup.ps1`
+
+Mỗi lần chạy, script phải tự động:
+
+1. Xác định đúng Docker Compose project.
+2. Khởi động các container cần thiết nếu chưa chạy.
+3. Kiểm tra database và chạy migrations nếu cần.
+4. Sao lưu và xác nhận reset.
+5. Tạm ngừng gửi email.
+6. Xóa sạch dữ liệu cũ.
+7. Khởi tạo dữ liệu nền tảng, Admin, trường và BTC theo thứ tự bắt buộc ở Mục 0.
+8. Tạo các tài khoản còn lại, đội bóng, cầu thủ và 4 giải theo thứ tự phụ thuộc ở Mục 0.
+9. Đồng bộ dữ liệu giữa các service.
+10. Tự động bật toàn bộ chức năng Demo.
+11. Khôi phục SMTP.
+12. Kiểm tra dữ liệu và xuất danh sách tài khoản.
+
+Mỗi lần chạy lại phải đưa hệ thống về đúng trạng thái ban đầu của bộ dữ liệu kiểm thử, không tạo trùng dữ liệu.
+
+### Bật toàn bộ chức năng Demo
+
+`.\scripts\demo.ps1 on`
+
+### Tắt toàn bộ chức năng Demo
+
+`.\scripts\demo.ps1 off`
+
+Hai lệnh on/off chỉ quản lý toàn bộ nút Demo, API giả lập và cơ chế thời gian giả lập tương ứng.
+
+Không reset hoặc thay đổi dữ liệu nghiệp vụ khi bật/tắt Demo.
+
+### Yêu cầu áp dụng trực tiếp trong Docker
+
+Script phải tự động:
+
+- Cập nhật đúng cấu hình Demo của frontend, backend và các service liên quan.
+- Rebuild frontend nếu biến môi trường được sử dụng tại thời điểm build.
+- Recreate container nếu cần áp dụng biến môi trường runtime mới.
+- Restart các service cần thiết.
+- Chờ hệ thống hoạt động bình thường.
+- Xác minh cấu hình đã được áp dụng thực tế.
+
+Không chỉ thay đổi file .env trên máy host.
+
+Không chỉ restart container nếu cấu hình mới yêu cầu recreate.
+
+Khi bật Demo, tất cả nút Demo hiện có phải xuất hiện và hoạt động đúng quyền trên website đang chạy trong Docker.
+
+Khi tắt Demo, toàn bộ nút phải biến mất, backend từ chối API giả lập và sử dụng thời gian thực.
+
+Không xóa volume, không reset database, không thay đổi SMTP khi chỉ bật/tắt Demo.
+
+Script demo-setup.ps1 phải sử dụng chung cơ chế bật Demo này.
+
+Không tạo thêm các nút Demo ngoài phạm vi chức năng hiện có.
+
+## 4. Số lượng dữ liệu cần tạo
+
+| Dữ liệu | Số lượng |
+|---|---:|
+| Trường sử dụng trong bộ kiểm thử | 5 |
+| Đội bóng IUH | 8 |
+| Đội bóng HUTECH | 4 |
+| Đội bóng UEF | 4 |
+| Đội bóng HUIT | 4 |
+| Đội bóng HCMUTE | 4 |
+| Tổng đội bóng | 24 |
+| Admin | 1 |
+| BTC quản lý trường (5 trường, mỗi trường 1 BTC) | 5 |
+| BTC IUH đứng ra tổ chức cả 4 giải (nằm trong 5 BTC trên) | 1 |
+| Đội trưởng | 24 |
+| Cầu thủ | 480 |
+| Trọng tài | 12 |
+| Viewer | 2 |
+| Tổng tài khoản dự kiến | 524 |
+| Giải nội bộ IUH | 2 |
+| Giải liên trường | 2 |
+| Tổng giải đấu | 4 |
+
+Mỗi đội có 20 cầu thủ và một đội trưởng.
+
+Số lượng 524 tài khoản dự kiến gồm 1 Admin + 5 BTC + 24 đội trưởng + 480 cầu thủ + 12 trọng tài + 2 Viewer. Đội trưởng có tài khoản riêng, không tính vào 20 cầu thủ. Nếu mô hình thực tế yêu cầu thêm tài khoản nền tảng bắt buộc, báo cáo riêng và đối chiếu tổng thực tế, không tạo tài khoản thừa.
+
+Nếu mô hình hiện tại bắt buộc đội trưởng đồng thời là cầu thủ, sử dụng đúng mô hình hiện có, không tạo tài khoản trùng người và báo cáo số lượng thực tế.
+
+Khách không cần tài khoản.
+
+## 5. Danh mục trường và danh sách đội bóng
+
+Khởi tạo đầy đủ danh mục trường nền tảng theo dữ liệu hiện có của hệ thống. Hoàn tất tạo trường và gán BTC hợp lệ cho cả 5 trường sử dụng trong bộ kiểm thử theo Mục 0 trước khi tạo tài khoản thuộc trường.
+
+Sử dụng 5 trường để tạo đội bóng: IUH, HUTECH, UEF, HUIT và HCMUTE.
+
+Đối chiếu tên và mã trường chính thức trong danh mục hiện tại.
+
+Tạo đúng 24 đội bóng sau:
+
+| Mã đội | Tên đội | Trường |
+|---|---|---|
+| T01 | IUH Cơ khí | IUH |
+| T02 | IUH Công nghệ thông tin | IUH |
+| T03 | IUH Điện – Điện tử | IUH |
+| T04 | IUH Kinh tế | IUH |
+| T05 | IUH Ngoại ngữ | IUH |
+| T06 | IUH Xây dựng | IUH |
+| T07 | IUH Công nghệ hóa học | IUH |
+| T08 | IUH Tình nguyện | IUH |
+| T09 | HUTECH Công nghệ thông tin | HUTECH |
+| T10 | HUTECH Kỹ thuật | HUTECH |
+| T11 | HUTECH Kinh tế | HUTECH |
+| T12 | HUTECH Ngoại ngữ | HUTECH |
+| T13 | UEF Kinh tế | UEF |
+| T14 | UEF Ngoại ngữ | UEF |
+| T15 | UEF Công nghệ thông tin | UEF |
+| T16 | UEF Quản trị kinh doanh | UEF |
+| T17 | HUIT Công nghệ thực phẩm | HUIT |
+| T18 | HUIT Công nghệ thông tin | HUIT |
+| T19 | HUIT Kỹ thuật | HUIT |
+| T20 | HUIT Kinh tế | HUIT |
+| T21 | HCMUTE Cơ khí | HCMUTE |
+| T22 | HCMUTE Công nghệ thông tin | HCMUTE |
+| T23 | HCMUTE Điện – Điện tử | HCMUTE |
+| T24 | HCMUTE Kinh tế | HCMUTE |
+
+Các tên đội là dữ liệu giả lập phục vụ kiểm thử.
+
+Mỗi đội phải có:
+
+- Một đội trưởng hợp lệ.
+- 20 cầu thủ.
+- Trường trực thuộc chính xác.
+- Hồ sơ đội đầy đủ.
+- Logo hoặc ảnh mặc định có sẵn trong hệ thống.
+- Thành viên đã xác nhận tham gia câu lạc bộ.
+- Trạng thái hoạt động và đủ điều kiện đăng ký giải.
+
+Nếu hệ thống phân biệt câu lạc bộ và đội bóng, tạo đầy đủ quan hệ theo mô hình hiện có.
+
+## 6. Tạo 480 cầu thủ
+
+Mỗi đội có đúng 20 cầu thủ.
+
+| Vị trí | Số lượng mỗi đội | Số áo |
+|---|---:|---|
+| Thủ môn | 2 | 01–02 |
+| Hậu vệ | 6 | 03–08 |
+| Tiền vệ | 7 | 09–15 |
+| Tiền đạo | 5 | 16–20 |
+| Tổng | 20 | |
+
+Tổng toàn hệ thống:
+
+- 48 thủ môn.
+- 144 hậu vệ.
+- 168 tiền vệ.
+- 120 tiền đạo.
+
+Mỗi cầu thủ phải có đầy đủ họ tên tiếng Việt, email, ngày sinh, mã sinh viên, trường, vị trí, số áo, đội bóng và các thông tin bắt buộc theo hồ sơ hiện tại.
+
+Mã sinh viên và email không được trùng.
+
+Dữ liệu cá nhân phải là dữ liệu giả lập.
+
+Tất cả tài khoản đã kích hoạt, xác thực email và xác nhận tham gia câu lạc bộ.
+
+Tên, email, số áo và vị trí phải ổn định giữa các lần chạy seed.
+
+## 7. Danh sách cầu thủ đăng ký giải
+
+Mỗi đội có 20 cầu thủ nhưng chỉ đăng ký 18 cầu thủ vào mỗi giải.
+
+Cấu hình điều lệ:
+
+- Số cầu thủ tối thiểu trong hồ sơ: 14.
+- Số cầu thủ tối đa trong hồ sơ: 20.
+- Số cầu thủ thực tế đăng ký: 18.
+
+Danh sách 18 cầu thủ đăng ký gồm:
+
+- 2 thủ môn.
+- 5 hậu vệ.
+- 6 tiền vệ.
+- 5 tiền đạo.
+
+Hai cầu thủ không đăng ký giải:
+
+- Số 07 – Hậu vệ.
+- Số 15 – Tiền vệ.
+
+Hai cầu thủ này vẫn thuộc câu lạc bộ, phục vụ kiểm thử bổ sung cầu thủ sau này.
+
+Toàn bộ 18 cầu thủ trong mỗi hồ sơ phải đã xác nhận tham gia giải.
+
+Đội trưởng đã hoàn thành và gửi hồ sơ đến BTC.
+
+Không tạo hồ sơ thiếu xác nhận hoặc thiếu số lượng cầu thủ.
+
+Phân biệt rõ 20 thành viên câu lạc bộ, 18 cầu thủ đăng ký giải và danh sách thi đấu từng trận theo điều lệ.
+
+Nếu giới hạn 14–20 không phù hợp với validation hiện tại, sử dụng cấu hình hợp lệ gần nhất, ưu tiên giữ 18 cầu thủ đăng ký và báo cáo rõ thay đổi.
+
+Không sửa validation hoặc bỏ qua nghiệp vụ để seed thành công.
+
+## 8. Tài khoản đăng nhập
+
+Tất cả tài khoản kiểm thử:
+
+- Email có đuôi @gmail.com.
+- Mật khẩu chung: 123456789.
+- Đã xác thực email trong dữ liệu seed.
+- Đã kích hoạt.
+- Có đầy đủ hồ sơ.
+- Có đúng vai trò và quyền hạn.
+
+Mật khẩu phải được hash bằng cơ chế xác thực hiện tại.
+
+Quy ước email:
+
+| Vai trò | Email |
+|---|---|
+| Admin | sancodemo.admin@gmail.com |
+| BTC IUH | sancodemo.btc@gmail.com |
+| BTC HUTECH | sancodemo.btc.hutech@gmail.com |
+| BTC UEF | sancodemo.btc.uef@gmail.com |
+| BTC HUIT | sancodemo.btc.huit@gmail.com |
+| BTC HCMUTE | sancodemo.btc.hcmute@gmail.com |
+| Trọng tài | sancodemo.referee01@gmail.com đến referee12 |
+| Viewer | sancodemo.viewer01@gmail.com và viewer02 |
+| Đội trưởng | sancodemo.t01.captain@gmail.com đến t24.captain |
+| Cầu thủ | sancodemo.t01.player01@gmail.com đến t01.player20 |
+
+Áp dụng quy ước cầu thủ tương tự cho tất cả đội T02 đến T24.
+
+Email phải ổn định sau mỗi lần seed.
+
+Các email Gmail này là định danh kiểm thử, không giả định là hộp thư thật thuộc quyền sở hữu của người dùng.
+
+Không gửi email thật đến các địa chỉ giả lập này.
+
+Không sử dụng bộ tài khoản có mật khẩu chung trên môi trường công khai phục vụ người dùng thật.
+
+## 9. BTC quản lý trường và BTC tổ chức giải
+
+Tạo 5 tài khoản BTC, mỗi trường sử dụng trong bộ kiểm thử có đúng một BTC hợp lệ theo quy trình tạo trường rồi gán BTC của hệ thống. Không tạo BTC độc lập thiếu liên kết trường.
+
+| Trường | Tên giả lập BTC | Email |
+|---|---|---|
+| IUH | Nguyễn Minh Thành | sancodemo.btc@gmail.com |
+| HUTECH | Trần Minh Quân | sancodemo.btc.hutech@gmail.com |
+| UEF | Lê Hoàng Nam | sancodemo.btc.uef@gmail.com |
+| HUIT | Phạm Đức Huy | sancodemo.btc.huit@gmail.com |
+| HCMUTE | Võ Quốc Anh | sancodemo.btc.hcmute@gmail.com |
+
+Tất cả sử dụng mật khẩu chung của bộ seed, đầy đủ hồ sơ, trạng thái và quyền theo mô hình hiện tại. BTC từng trường phải được liên kết đúng trường và không được cấp quyền vượt phạm vi. Danh mục trường nền tảng ngoài 5 trường vẫn giữ theo nghiệp vụ hiện tại; chỉ tạo BTC bổ sung nếu quy trình hệ thống bắt buộc, ghi rõ trong báo cáo.
+
+Chỉ BTC IUH là đơn vị đứng ra tổ chức cả 4 giải. Bốn BTC còn lại không tạo giải. Thông tin BTC IUH:
+
+- Họ tên: Nguyễn Minh Thành.
+- Email: sancodemo.btc@gmail.com.
+- Mật khẩu: 123456789.
+- Trường trực thuộc: Trường Đại học Công nghiệp TP.HCM – IUH.
+- Đơn vị tổ chức: Ban tổ chức bóng đá sinh viên IUH.
+- Vai trò: Ban tổ chức.
+- Hồ sơ và quyền hạn: Đầy đủ, hợp lệ.
+
+Thông tin trên là dữ liệu giả lập.
+
+BTC phải có đầy đủ quyền tổ chức giải nội bộ IUH và giải liên trường theo nghiệp vụ hiện tại.
+
+Cả 4 giải đều thuộc cùng BTC IUH.
+
+Đối với giải nội bộ:
+
+- Chỉ đội bóng thuộc IUH được đăng ký.
+- Cầu thủ phải đáp ứng điều kiện sinh viên IUH theo điều lệ.
+
+Đối với giải liên trường:
+
+- Cho phép đội bóng thuộc các trường hợp lệ tham gia.
+- Không giới hạn chỉ đội IUH.
+- Áp dụng đúng giới hạn số đội mỗi trường.
+
+Không sửa hoặc bỏ qua phân quyền của BTC để tạo dữ liệu.
+
+## 10. Cấu hình điều lệ chung
+
+Cả 4 giải sử dụng bóng đá 7 người, dành cho sinh viên và không thu phí.
+
+| Nội dung | Giá trị kiểm thử |
+|---|---|
+| Loại bóng đá | 7 người |
+| Số cầu thủ xuất phát tối đa | 7 |
+| Số cầu thủ tối thiểu để bắt đầu trận | 4 |
+| Cầu thủ tối thiểu trong roster giải | 14 |
+| Cầu thủ tối đa trong roster giải | 20 |
+| Cầu thủ thực tế đăng ký | 18 |
+| Thời lượng mỗi hiệp | 25 phút |
+| Số hiệp chính | 2 |
+| Nghỉ giữa hiệp | 10 phút |
+| Chuẩn bị trước trận | 15 phút |
+| Thời gian chờ đủ cầu thủ | 15 phút |
+| Thời gian chuyển tiếp giữa hai trận | 15 phút |
+| Thời gian hồi phục tối thiểu | 24 giờ |
+| Số trận tối đa mỗi đội mỗi ngày | 1 |
+| Số sân dự kiến | 4 |
+| Khung giờ thi đấu | 07:00–18:00 |
+| Điểm thắng | 3 |
+| Điểm hòa | 1 |
+| Điểm thua | 0 |
+| Thẻ đỏ | Đội thi đấu thiếu người đến hết trận |
+
+Ưu tiên cấu hình tích lũy 2 thẻ vàng dẫn đến treo giò 1 trận nếu điều lệ và hệ thống hiện tại hỗ trợ.
+
+Tiêu chí xếp hạng, thay người, hai thẻ vàng trong cùng trận, thẻ đỏ, treo giò, khiếu nại, kháng nghị và xử lý đội không đủ cầu thủ phải sử dụng đúng nghiệp vụ đã hoàn thiện.
+
+Đối chiếu các giá trị trên với validation và điều lệ thực tế.
+
+Điền đầy đủ các trường bắt buộc còn lại của form tạo giải. Không để giá trị 0 hoặc trường trống bất hợp lệ.
+
+Không tự ý sửa thuật toán, điều lệ hoặc nghiệp vụ để tạo dữ liệu.
+
+## 11. TEST 01 – Giải liên trường: Loại trực tiếp, BYE và luân lưu
+
+Tên hiển thị:
+
+**TEST 01 – Liên trường IUH: Loại trực tiếp, BYE và luân lưu**
+
+Cấu hình:
+
+- BTC: BTC IUH.
+- Phạm vi: Liên trường.
+- Bóng đá: 7 người.
+- Thể thức: Loại trực tiếp.
+- Tối thiểu: 12 đội.
+- Tối đa: 16 đội.
+- Số đội tối đa mỗi trường: 4.
+- Có 14 đội gửi hồ sơ.
+- Mỗi hồ sơ có 18 cầu thủ đã xác nhận.
+- Tổng cộng 252 lượt đăng ký cầu thủ.
+- Có luân lưu trực tiếp.
+- Không có hiệp phụ.
+- Có tranh hạng ba.
+
+Danh sách đội đăng ký:
+
+- IUH: T01, T02, T03, T04.
+- HUTECH: T09, T10, T11.
+- UEF: T13, T14, T15.
+- HUIT: T17, T18.
+- HCMUTE: T21, T22.
+
+Tổng cộng 14 đội thuộc 5 trường.
+
+Trạng thái sau seed:
+
+- Giải và điều lệ đã công bố.
+- 14 hồ sơ đang chờ BTC duyệt.
+- Chưa duyệt đội nào.
+- Chưa chốt danh sách.
+- Chưa bốc thăm.
+- Chưa ghép nhánh.
+- Chưa lập lịch.
+- Chưa phân công trọng tài.
+- Chưa thi đấu.
+
+Người dùng bắt đầu tại Bước 2 – Duyệt đội.
+
+Khi duyệt đủ 14 đội, sơ đồ 16 vị trí có 2 BYE, tổng cộng 14 trận thực tế tính cả tranh hạng ba.
+
+Mục đích kiểm thử: giải liên trường, duyệt đội, giới hạn đội mỗi trường, chốt danh sách chưa đạt tối đa, hạt giống, bốc thăm, BYE, lập lịch, luân lưu và tranh hạng ba.
+
+## 12. TEST 02 – Giải nội bộ IUH: Vòng tròn hai lượt
+
+Tên hiển thị:
+
+**TEST 02 – Nội bộ IUH: Vòng tròn hai lượt, xếp hạng và treo giò**
+
+Cấu hình:
+
+- BTC: BTC IUH.
+- Phạm vi: Nội bộ IUH.
+- Chỉ đội và cầu thủ thuộc IUH đủ điều kiện đăng ký.
+- Bóng đá: 7 người.
+- Thể thức: Vòng tròn.
+- Tối thiểu: 5 đội.
+- Tối đa: 8 đội.
+- Có 7 đội gửi hồ sơ.
+- Mỗi đội đăng ký 18 cầu thủ.
+- Tổng cộng 126 lượt đăng ký cầu thủ.
+- Một bảng duy nhất.
+- Thi đấu hai lượt.
+- Thắng 3 điểm, hòa 1 điểm, thua 0 điểm.
+- Không có vòng loại trực tiếp.
+- Không có luân lưu.
+- Không có tranh hạng ba.
+- Đội đứng đầu BXH vô địch.
+
+Danh sách đội đăng ký: T01 đến T07.
+
+T08 – IUH Tình nguyện chưa đăng ký, phục vụ kiểm thử đăng ký đội mới khi còn thời hạn.
+
+Các đội ngoài IUH không đủ điều kiện đăng ký giải này.
+
+Trạng thái sau seed:
+
+- Giải và điều lệ đã công bố.
+- 7 hồ sơ đang chờ BTC duyệt.
+- Toàn bộ cầu thủ đã xác nhận.
+- Chưa duyệt đội nào.
+- Chưa chốt danh sách.
+- Chưa lập lịch.
+- Chưa phân công trọng tài.
+- Chưa thi đấu.
+
+Người dùng bắt đầu tại Bước 2 – Duyệt đội.
+
+Khi duyệt đủ 7 đội:
+
+- Mỗi đội thi đấu 12 trận.
+- Mỗi lượt có 7 vòng.
+- Hai lượt có 14 vòng.
+- Mỗi vòng có 3 trận và 1 đội nghỉ.
+- Tổng cộng 42 trận.
+
+Mục đích kiểm thử: giới hạn phạm vi nội bộ IUH, số đội lẻ, vòng nghỉ, lịch hai lượt, đồng điểm, xếp hạng, tích lũy thẻ vàng, treo giò và cập nhật đội hình trận tiếp theo.
+
+## 13. TEST 03 – Giải liên trường: Vòng bảng kết hợp loại trực tiếp
+
+Tên hiển thị:
+
+**TEST 03 – Liên trường IUH: Vòng bảng kết hợp loại trực tiếp**
+
+Cấu hình:
+
+- BTC: BTC IUH.
+- Phạm vi: Liên trường.
+- Bóng đá: 7 người.
+- Thể thức: Vòng bảng kết hợp loại trực tiếp.
+- Tối thiểu: 12 đội.
+- Tối đa: 16 đội.
+- Tối đa 4 đội mỗi trường.
+- Có 16 đội gửi hồ sơ.
+- Mỗi đội đăng ký 18 cầu thủ.
+- Tổng cộng 288 lượt đăng ký cầu thủ.
+- Dự kiến 4 bảng.
+- Vòng bảng thi đấu một lượt.
+- Mỗi bảng lấy 2 đội đi tiếp.
+- Có tứ kết, bán kết, tranh hạng ba và chung kết.
+- Luân lưu trực tiếp ở vòng loại trực tiếp nếu hòa.
+- Không có hiệp phụ.
+
+Danh sách đội đăng ký:
+
+- IUH: T01, T02, T03, T04.
+- HUTECH: T09, T10, T11, T12.
+- UEF: T13, T14, T15, T16.
+- HUIT: T17, T18, T19, T20.
+
+Tổng cộng 16 đội thuộc 4 trường, mỗi trường 4 đội.
+
+Cấu hình này phục vụ kiểm thử chia 4 bảng và tách các đội cùng trường.
+
+Trạng thái sau seed:
+
+- Giải và điều lệ đã công bố.
+- 16 hồ sơ đang chờ BTC duyệt.
+- Toàn bộ cầu thủ đã xác nhận.
+- Chưa duyệt đội nào.
+- Chưa chốt danh sách.
+- Chưa chia bảng.
+- Chưa chọn đội hạt giống.
+- Chưa lập lịch.
+- Chưa phân công trọng tài.
+- Chưa thi đấu.
+
+Không chọn trước phương thức bốc thăm, đội hạt giống hoặc ràng buộc phân bổ nếu nghiệp vụ quy định lựa chọn tại Bước 3.
+
+Người dùng bắt đầu tại Bước 2 – Duyệt đội.
+
+Khi duyệt đủ 16 đội:
+
+- 4 bảng, mỗi bảng 4 đội.
+- 24 trận vòng bảng.
+- 4 trận tứ kết.
+- 2 trận bán kết.
+- 1 trận tranh hạng ba.
+- 1 trận chung kết.
+- Tổng cộng 32 trận.
+
+Mục đích kiểm thử: duyệt đủ số đội tối đa, hạt giống, tách đội cùng trường, chia bảng, xếp hạng, xác định đội đi tiếp, ghép nhánh, cập nhật lịch của các actor và tổng kết giải.
+
+## 14. TEST 04 – Giải nội bộ IUH: Demo chung kết
+
+Tên hiển thị:
+
+**TEST 04 – Nội bộ IUH: Demo chung kết, phân công trọng tài và tổng kết**
+
+Cấu hình:
+
+- BTC: BTC IUH.
+- Phạm vi: Nội bộ IUH.
+- Bóng đá: 7 người.
+- Thể thức: Loại trực tiếp.
+- Tối thiểu: 5 đội.
+- Tối đa: 8 đội.
+- Đã duyệt đủ 8 đội IUH.
+- Danh sách đội: T01 đến T08.
+- Mỗi đội đăng ký 18 cầu thủ.
+- Tổng cộng 144 lượt đăng ký cầu thủ.
+- Có luân lưu trực tiếp.
+- Không có hiệp phụ.
+- Có tranh hạng ba.
+- Tổng cộng 8 trận.
+
+Tự động hoàn thành hợp lệ các nghiệp vụ từ tạo giải, đăng ký, duyệt đội, chốt danh sách, bốc thăm, sơ đồ, lập lịch, phân công trọng tài đến điều hành và công bố kết quả của 7 trận đầu.
+
+### Kết quả thi đấu cần tạo
+
+| Vòng | Đội A | Tỷ số | Đội B |
+|---|---|---|---|
+| Tứ kết 1 | T01 – IUH Cơ khí | 3–1 | T02 – IUH CNTT |
+| Tứ kết 2 | T03 – IUH Điện – Điện tử | 2–0 | T04 – IUH Kinh tế |
+| Tứ kết 3 | T05 – IUH Ngoại ngữ | 1–1, luân lưu 4–3 | T06 – IUH Xây dựng |
+| Tứ kết 4 | T07 – IUH Công nghệ hóa học | 2–1 | T08 – IUH Tình nguyện |
+| Bán kết 1 | T01 – IUH Cơ khí | 2–1 | T03 – IUH Điện – Điện tử |
+| Bán kết 2 | T05 – IUH Ngoại ngữ | 3–0 | T07 – IUH Công nghệ hóa học |
+| Tranh hạng ba | T03 – IUH Điện – Điện tử | 2–0 | T07 – IUH Công nghệ hóa học |
+| Chung kết | T01 – IUH Cơ khí | Chưa thi đấu | T05 – IUH Ngoại ngữ |
+
+Bố trí vị trí bốc thăm phù hợp với sơ đồ trên, không sửa thuật toán ghép nhánh.
+
+Hai đội chung kết:
+
+- IUH Cơ khí.
+- IUH Ngoại ngữ.
+
+Đội hạng ba: IUH Điện – Điện tử.
+
+Chưa xác định vô địch và á quân.
+
+### Dữ liệu của 7 trận đã hoàn thành
+
+Mỗi trận phải có:
+
+- Lịch, sân và trọng tài.
+- Hai đội đã gửi đội hình hợp lệ.
+- Kết quả kiểm tra trước trận.
+- Cầu thủ thực tế thi đấu.
+- Bàn thắng phù hợp tỷ số.
+- Sự kiện thay người và thẻ phạt hợp lệ.
+- Kết quả luân lưu đối với trận tứ kết 3.
+- Biên bản đã gửi.
+- Kết quả đã được BTC duyệt.
+- Đã hoàn tất thời hạn khiếu nại.
+- Kết quả chính thức.
+- Đội đi tiếp chính xác.
+
+Ưu tiên sử dụng API hoặc service nghiệp vụ hiện có.
+
+Nếu tạo fixture trực tiếp, dữ liệu phải nhất quán với kết quả của quy trình nghiệp vụ hợp lệ.
+
+Không chỉ insert tỷ số rồi gán trạng thái Finished.
+
+### Tạo tình huống cầu thủ bị treo giò
+
+Trong trận bán kết 1, cầu thủ sau nhận thẻ đỏ trực tiếp:
+
+`sancodemo.t01.player08@gmail.com`
+
+Cầu thủ phải thuộc roster giải, có trong đội hình bán kết và thực sự thi đấu trên sân tại thời điểm nhận thẻ.
+
+Án treo giò phải có hiệu lực đối với trận chung kết theo điều lệ.
+
+Đảm bảo:
+
+- Đội trưởng nhìn thấy lý do cầu thủ không đủ điều kiện.
+- Cầu thủ bị khóa lựa chọn trong form chuẩn bị đội hình chung kết.
+- Cầu thủ nhìn thấy án treo giò trên lịch cá nhân.
+- Trọng tài nhìn thấy đúng tình trạng cầu thủ.
+- IUH Cơ khí vẫn đủ cầu thủ hợp lệ để thi đấu.
+
+Tạo thêm thẻ vàng và sự kiện thay người hợp lệ ở các trận khác để có dữ liệu thống kê.
+
+### Phân công trọng tài
+
+Sử dụng referee01 đến referee07 cho 7 trận đã hoàn thành, đảm bảo đúng ràng buộc phân công.
+
+Giữ referee08 đến referee12 làm trọng tài có thể lựa chọn cho trận chung kết, nếu đủ điều kiện theo nghiệp vụ.
+
+### Trạng thái trận chung kết
+
+Bắt buộc chừa lại đúng một trận chung kết:
+
+- Đã xác định hai đội.
+- Đã công bố lịch và sân.
+- Chưa phân công trọng tài.
+- Hai đội chưa gửi đội hình.
+- Chưa kiểm tra điều kiện trước trận.
+- Chưa bắt đầu.
+- Chưa có sự kiện.
+- Chưa có tỷ số.
+- Chưa có biên bản.
+- Chưa có kết quả.
+- Chưa xác định vô địch.
+- Giải chưa kết thúc.
+
+Người dùng phải có thể tự phân công trọng tài, chuẩn bị đội hình, kiểm tra án treo giò và điều hành trận chung kết bằng các chức năng hiện có và nút Demo.
+
+Không tự động hoàn thành trận chung kết.
+
+## 15. Thời gian tổ chức và sân thi đấu
+
+Sử dụng ngày chạy seed làm mốc D theo múi giờ Asia/Ho_Chi_Minh.
+
+Không hardcode ngày tháng cố định.
+
+| Giải | Thời gian tổ chức dự kiến |
+|---|---|
+| TEST 04 | D-8 đến D+2 |
+| TEST 01 | D+5 đến D+15 |
+| TEST 02 | D+19 đến D+38 |
+| TEST 03 | D+42 đến D+56 |
+
+Trận chung kết TEST 04 dự kiến vào D+1.
+
+Sử dụng 4 sân dự kiến tại khu vực tổ chức của IUH:
+
+- Sân 1 – IUH.
+- Sân 2 – IUH.
+- Sân 3 – IUH.
+- Sân 4 – IUH.
+
+Đây là sân giả lập phục vụ kiểm thử.
+
+Tạo dữ liệu sân tại đúng bước và đúng phạm vi quản lý theo nghiệp vụ hiện có. Không thực hiện trước bước lập lịch của TEST 01, TEST 02 và TEST 03.
+
+Ba giải đầu phải có thời hạn đăng ký hợp lệ để BTC có thể duyệt hồ sơ ngay sau khi seed.
+
+Các lời mời, xác nhận cầu thủ và thời gian gửi hồ sơ phải nhất quán.
+
+Bốn giải không chồng lấn thời gian tổ chức.
+
+Đảm bảo lịch thi đấu đáp ứng thời gian nghỉ, hồi phục, số trận tối đa mỗi ngày, thời hạn xử lý biên bản và khiếu nại.
+
+Nếu cần kéo dài khoảng thời gian để đáp ứng điều lệ, điều chỉnh ngày tổ chức và bảo đảm không trùng lịch giữa các giải.
+
+Không thay đổi điều lệ để ép lịch.
+
+Không để thời gian giả lập của một giải ảnh hưởng sai trạng thái các giải khác.
+
+## 16. Tạm ngừng và khôi phục SMTP
+
+Trong quá trình reset và seed:
+
+- Lưu lại trạng thái SMTP ban đầu.
+- Tạm ngừng gửi email trực tiếp và email qua queue.
+- Vẫn tạo đầy đủ trạng thái xác nhận, lời mời và thông báo nội bộ.
+- Không gửi email hàng loạt đến các tài khoản giả lập.
+- Không để email seed tồn đọng rồi gửi sau khi bật SMTP.
+
+Sau khi hoàn thành hoặc xảy ra lỗi, tự động khôi phục trạng thái SMTP ban đầu và áp dụng cấu hình vào container liên quan nếu cần.
+
+Nếu SMTP ban đầu đang bật thì phải bật lại.
+
+Nếu máy mới chưa có cấu hình SMTP thật, bộ seed vẫn phải chạy được.
+
+Sau khi seed, người dùng có thể kiểm thử đăng ký tài khoản hoặc gửi thông báo phân công trọng tài bằng địa chỉ email thật thuộc quyền sử dụng của mình.
+
+Không gửi email thật đến các Gmail giả lập do seed tạo.
+
+## 17. Khả năng chạy trên máy khác
+
+Toàn bộ script, fixture và cấu hình mẫu cần thiết phải nằm trong repository GitHub.
+
+Khi thành viên khác clone hoặc pull source code về, sau khi đáp ứng điều kiện môi trường trong README, chỉ cần chạy:
+
+`.\scripts\demo-setup.ps1`
+
+Hệ thống phải tự tạo đầy đủ dữ liệu ngay cả khi database hoàn toàn trống.
+
+Không phụ thuộc vào:
+
+- Database của máy hiện tại.
+- Tài khoản đã tồn tại.
+- ID bản ghi cũ.
+- Đường dẫn tuyệt đối.
+- Ổ đĩa cá nhân.
+- Database dump.
+- File fixture chưa được commit.
+
+Tên giải, tên đội, email, vị trí, số áo và kịch bản kiểm thử phải ổn định.
+
+Không yêu cầu sao chép database giữa các máy.
+
+Không commit file .env chứa bí mật, SMTP credentials hoặc JWT secret.
+
+Chỉ duy trì một bộ seed kiểm thử chính thức. Ngừng sử dụng các bộ seed kiểm thử cũ bị thay thế, nhưng giữ nguyên migrations và seed nền tảng cần thiết.
+
+## 18. Cung cấp đầy đủ tài khoản kiểm thử
+
+Tạo file:
+
+`docs/OFFICIAL_DEMO_ACCOUNTS.md`
+
+Ghi rõ mật khẩu chung: 123456789.
+
+Liệt kê toàn bộ tài khoản Admin, BTC, Đội trưởng, Cầu thủ, Trọng tài và Viewer.
+
+Phân nhóm theo trường, đội bóng và giải đấu.
+
+Cung cấp đầy đủ email đăng nhập, họ tên, vai trò, trường, đội, vị trí, số áo và giải tham gia.
+
+Đánh dấu rõ cầu thủ đã đăng ký và chưa đăng ký từng giải.
+
+Không chỉ cung cấp một vài tài khoản đại diện.
+
+Đặt thông tin demo chung kết ở đầu tài liệu:
+
+| Vai trò | Email |
+|---|---|
+| BTC IUH | sancodemo.btc@gmail.com |
+| Đội trưởng IUH Cơ khí | sancodemo.t01.captain@gmail.com |
+| Đội trưởng IUH Ngoại ngữ | sancodemo.t05.captain@gmail.com |
+| Cầu thủ bị treo giò | sancodemo.t01.player08@gmail.com |
+| Trọng tài đề xuất | sancodemo.referee08@gmail.com |
+| Viewer | sancodemo.viewer01@gmail.com |
+
+Ghi rõ danh sách cầu thủ đủ điều kiện của hai đội chung kết.
+
+Kiểm tra tài khoản thực sự đăng nhập được, không để người dùng phải truy vấn database tìm tài khoản.
+
+## 19. Hướng dẫn kiểm thử
+
+Tạo file:
+
+`docs/OFFICIAL_DEMO_TEST_GUIDE.md`
+
+Hướng dẫn ngắn gọn từng giải:
+
+- TEST 01: Giải liên trường, duyệt đội, BYE, bốc thăm, ghép nhánh, luân lưu, tranh hạng ba.
+- TEST 02: Giải nội bộ, kiểm tra đội ngoài IUH không đủ điều kiện, vòng tròn hai lượt, xếp hạng, thẻ phạt và treo giò.
+- TEST 03: Giải liên trường, chia bảng, hạt giống, tách đội cùng trường, xác định đội đi tiếp.
+- TEST 04: Tự phân công trọng tài, chuẩn bị đội hình, kiểm tra treo giò, điều hành chung kết, gửi biên bản, duyệt kết quả và tổng kết.
+
+Bổ sung hướng dẫn kiểm thử báo cáo sự cố, xử lý kỷ luật, khiếu nại, kháng nghị và yêu cầu đính chính trên các trận phù hợp.
+
+Không tạo thêm giải thứ năm.
+
+Mỗi kịch bản phải ghi rõ tài khoản đăng nhập, menu, giải, trận, thao tác và kết quả mong đợi.
+
+## 20. Kiểm tra dữ liệu sau khi seed
+
+Kiểm tra trực tiếp hệ thống Docker đang chạy.
+
+Kết quả bắt buộc theo cấu hình đã yêu cầu:
+
+| Nội dung | Kết quả |
+|---|---:|
+| BTC quản lý 5 trường | 5 |
+| BTC thuộc IUH | 1 |
+| BTC thực sự tổ chức giải | 1 (IUH) |
+| Đội IUH | 8 |
+| Tổng đội bóng | 24 |
+| Cầu thủ | 480 |
+| Tài khoản dự kiến | 524 |
+| Trọng tài | 12 |
+| Giải nội bộ IUH | 2 |
+| Giải liên trường | 2 |
+| Hồ sơ chờ duyệt TEST 01 | 14 |
+| Hồ sơ chờ duyệt TEST 02 | 7 |
+| Hồ sơ chờ duyệt TEST 03 | 16 |
+| Tổng hồ sơ chờ duyệt | 37 |
+| Lượt đăng ký cầu thủ TEST 01 | 252 |
+| Lượt đăng ký cầu thủ TEST 02 | 126 |
+| Lượt đăng ký cầu thủ TEST 03 | 288 |
+| Lượt đăng ký cầu thủ TEST 04 | 144 |
+| Tổng lượt đăng ký cầu thủ | 810 |
+| Trận hoàn thành TEST 04 | 7/8 |
+
+Kiểm tra:
+
+- Không còn dữ liệu cũ.
+- Không có dữ liệu mồ côi hoặc trùng lặp.
+- Cả 5 trường đã được tạo và gán BTC hợp lệ trước khi tạo tài khoản thuộc trường; kiểm tra quan hệ trường, tổ chức, tài khoản, vai trò và quyền xuyên service.
+- Các BTC ngoài IUH có đúng phạm vi quản lý theo nghiệp vụ và không đứng tên tổ chức bất kỳ giải nào trong 4 giải.
+- Cả 4 giải cùng BTC IUH.
+- Giải nội bộ chỉ có đội IUH.
+- Giải liên trường có nhiều trường tham gia.
+- Mỗi hồ sơ đủ cầu thủ và đã xác nhận.
+- Không có cầu thủ thuộc nhiều đội trong cùng giải.
+- Bốn giải không trùng thời gian.
+- Chung kết TEST 04 đúng hai đội T01 và T05.
+- Chung kết chưa phân công trọng tài, chưa gửi đội hình.
+- Cầu thủ T01 player08 có án treo giò hợp lệ.
+- SMTP đã khôi phục.
+- Các vai trò đăng nhập được.
+
+Chạy thực tế hai lệnh bật/tắt Demo để xác nhận frontend và backend trong Docker đã nhận cấu hình.
+
+Kiểm tra on/off không thay đổi dữ liệu nghiệp vụ.
+
+Kiểm tra chạy lại seed và khả năng khởi tạo từ database trống.
+
+Không đánh dấu PASS nếu chưa kiểm tra thực tế.
+
+Sau khi kiểm tra, khôi phục đúng trạng thái ban đầu của bộ seed, bật toàn bộ nút Demo và để người dùng tự thao tác.
+
+## 21. Bàn giao và thực hiện
+
+Cập nhật README.md và tạo:
+
+- docs/OFFICIAL_DEMO_ACCOUNTS.md
+- docs/OFFICIAL_DEMO_TEST_GUIDE.md
+- docs/OFFICIAL_DEMO_SEED_GUIDE.md
+- docs/OFFICIAL_DEMO_SEED_REPORT.md
+
+Cung cấp đúng ba lệnh chính thức:
+
+**Reset dữ liệu, tạo bộ kiểm thử và bật Demo:**
+
+`.\scripts\demo-setup.ps1`
+
+**Bật toàn bộ chức năng Demo trong Docker:**
+
+`.\scripts\demo.ps1 on`
+
+**Tắt toàn bộ chức năng Demo trong Docker:**
+
+`.\scripts\demo.ps1 off`
+
+Có thể điều chỉnh tên script theo cấu trúc repository, nhưng phải cung cấp chính xác lệnh đã triển khai và chạy thành công.
+
+Sau khi hoàn thành script, trực tiếp thực hiện trên hệ thống Docker hiện tại sau khi sao lưu và xác nhận reset.
+
+Không chỉ tạo script rồi báo cáo hoàn thành.
+
+Báo cáo ngắn gọn số lượng dữ liệu thực tế, trạng thái từng giải, tài khoản, kết quả kiểm tra Docker, SMTP, Demo on/off và những vấn đề còn tồn tại.
+
+Nếu cấu hình nào không hợp lệ, báo cáo rõ giá trị cần điều chỉnh. Không âm thầm tạo dữ liệu sai nghiệp vụ.
+
+Không mở rộng phạm vi sang chỉnh sửa giao diện, xây dựng lại kiến trúc hoặc bổ sung chức năng không liên quan.
+
+Mục tiêu cuối cùng: một hệ thống Docker chính thức, 5 BTC quản lý 5 trường (chỉ BTC IUH tổ chức cả 4 giải), một bộ dữ liệu kiểm thử chuẩn gồm 2 giải nội bộ và 2 giải liên trường, có thể reset và tái tạo trên mọi máy sử dụng source code dự án.

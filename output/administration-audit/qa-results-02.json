@@ -1,0 +1,448 @@
+{
+  "at": "2026-12-02T13:37:55.525Z",
+  "databases": {
+    "match": "sfl_admin_audit_match_20261202_02",
+    "scheduling": "sfl_admin_audit_scheduling_20261202_02",
+    "discipline": "sfl_admin_audit_discipline_20261202_02"
+  },
+  "checks": [
+    {
+      "id": "M01",
+      "name": "Additive migration is repeatable and preserves all current sanctions",
+      "status": "PASS",
+      "evidence": {
+        "sanctions": 10,
+        "migration": 2001
+      }
+    },
+    {
+      "id": "H01",
+      "name": "Wrong organizer, player and spoofed headers cannot access managed dossiers",
+      "status": "PASS",
+      "evidence": {
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+        "managerEmail": "btc07@sanco.test",
+        "captainEmail": "player469@sanco.test"
+      }
+    },
+    {
+      "id": "D01-policy",
+      "name": "Positive in-window complaint creation",
+      "status": "BLOCKED",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Đã hết thời hạn khiếu nại theo điều lệ áp dụng.",
+            "code": "COMPLAINT_WINDOW_CLOSED"
+          }
+        }
+      }
+    },
+    {
+      "id": "D01",
+      "name": "Existing complaint deadline is enforced without changing the published rules",
+      "status": "PASS",
+      "evidence": {
+        "policyGate": {
+          "status": 409,
+          "body": {
+            "error": {
+              "message": "Đã hết thời hạn khiếu nại theo điều lệ áp dụng.",
+              "code": "COMPLAINT_WINDOW_CLOSED"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "D02",
+      "name": "Repeated complaint is rejected under row-serialized duplicate protection",
+      "status": "PASS",
+      "evidence": {
+        "id": "c69c50f0-d0a2-44ef-81ae-ade832605890",
+        "level": "repository/PostgreSQL"
+      }
+    },
+    {
+      "id": "D03",
+      "name": "Player cannot submit a complaint for a team",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "error": {
+            "message": "Insufficient permissions",
+            "code": "FORBIDDEN"
+          }
+        }
+      }
+    },
+    {
+      "id": "H02",
+      "name": "Another captain cannot submit for this team",
+      "status": "PASS",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "error": {
+            "message": "You do not represent this team",
+            "code": "FORBIDDEN"
+          }
+        }
+      }
+    },
+    {
+      "id": "D04",
+      "name": "Only owning BTC reviews, with reason and immutable history",
+      "status": "PASS",
+      "evidence": {
+        "id": "c69c50f0-d0a2-44ef-81ae-ade832605890"
+      }
+    },
+    {
+      "id": "C01",
+      "name": "Concurrent repeated decision creates exactly one decision and one sanction",
+      "status": "PASS",
+      "evidence": {
+        "id": "4fcce9b8-c086-4709-b98e-3c579a1438f1",
+        "complaintId": "c69c50f0-d0a2-44ef-81ae-ade832605890",
+        "playerId": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+        "action": "Additional match suspension",
+        "additionalMatchesSuspended": 1,
+        "startDate": null,
+        "endDate": null,
+        "issuedBy": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+        "issuedAt": "2026-12-02T13:37:50.331Z",
+        "notes": "Controlled QA: explicit administrative reason and applicable clause",
+        "suspensionId": "337559db-dea5-4c73-8312-a0f0ecb1f357"
+      }
+    },
+    {
+      "id": "C02",
+      "name": "A changed retry cannot silently add a second sanction",
+      "status": "PASS",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Đã có quyết định cho đối tượng trong hồ sơ. Không ban hành án thứ hai cho cùng sự việc.",
+            "code": "DISCIPLINE_DECISION_EXISTS"
+          }
+        }
+      }
+    },
+    {
+      "id": "C03",
+      "name": "Raw suspension creation cannot bypass case and decision history",
+      "status": "PASS",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "Ban hành án bổ sung qua quyết định kỷ luật có hồ sơ, lý do và căn cứ; không tạo án rời hồ sơ.",
+            "code": "DISCIPLINARY_DECISION_REQUIRED"
+          }
+        }
+      }
+    },
+    {
+      "id": "C04",
+      "name": "Suspension lift requires a reason, retains original dates and writes one audited review",
+      "status": "PASS",
+      "evidence": {
+        "before": {
+          "id": "337559db-dea5-4c73-8312-a0f0ecb1f357",
+          "player_id": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+          "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+          "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+          "type": "DISCIPLINARY",
+          "start_date": "2026-12-02T13:37:50.330Z",
+          "end_date": null,
+          "reason": "Additional match suspension",
+          "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+          "issued_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "issued_at": "2026-12-02T13:37:50.331Z",
+          "is_active": true,
+          "source_card_id": null,
+          "matches_suspended": 1,
+          "source_event_ids": null,
+          "scope_stage": null,
+          "status_reason": null,
+          "served_match_ids": [],
+          "rule_snapshot": null,
+          "projection_key": null,
+          "manually_lifted": false
+        },
+        "after": {
+          "id": "337559db-dea5-4c73-8312-a0f0ecb1f357",
+          "player_id": "7ceed7a9-81e8-40e1-b482-cf10f8f4d03c",
+          "tournament_id": "dba8817f-49e9-4208-857a-c225e5e49345",
+          "team_id": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+          "type": "DISCIPLINARY",
+          "start_date": "2026-12-02T13:37:50.330Z",
+          "end_date": null,
+          "reason": "Additional match suspension",
+          "match_id": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+          "issued_by": "dcb63c5c-d11f-53bf-91b9-f23d6e738373",
+          "issued_at": "2026-12-02T13:37:50.331Z",
+          "is_active": false,
+          "source_card_id": null,
+          "matches_suspended": 1,
+          "source_event_ids": null,
+          "scope_stage": null,
+          "status_reason": "MANUALLY_LIFTED",
+          "served_match_ids": [],
+          "rule_snapshot": null,
+          "projection_key": null,
+          "manually_lifted": true
+        }
+      }
+    },
+    {
+      "id": "C05",
+      "name": "Date-based ban honors its future effective date and rejects invalid target/dates",
+      "status": "PASS",
+      "evidence": {
+        "decisionId": "4e97bea0-39a7-488a-b8fa-d518192fbc92",
+        "isSuspended": false,
+        "ownPlayerEmail": "player469@sanco.test"
+      }
+    },
+    {
+      "id": "G01",
+      "name": "Decision and review histories reject destructive updates",
+      "status": "PASS",
+      "evidence": {
+        "decisionId": "4fcce9b8-c086-4709-b98e-3c579a1438f1"
+      }
+    },
+    {
+      "id": "E01",
+      "name": "Appeal retains initial decision when the existing workflow reopens the complaint",
+      "status": "PASS",
+      "evidence": {
+        "appealId": "1cd5abd0-2b91-489d-a421-5454498bfa7b",
+        "status": "UNDER_REVIEW",
+        "level": "existing API / repository; appeal authority remains a documented limitation"
+      }
+    },
+    {
+      "id": "E02",
+      "name": "Undecided complaint cannot be appealed, and suspension is never implicitly lifted",
+      "status": "PASS",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "error": {
+            "message": "The complaint decision has no review timestamp",
+            "code": "COMPLAINT_REVIEW_TIME_MISSING"
+          }
+        }
+      }
+    },
+    {
+      "id": "B01",
+      "name": "Repeated incident recording and an administrative decision preserve audit and outcome",
+      "status": "PASS",
+      "evidence": {
+        "caseId": "d9885bba-1274-4649-92bc-bf0123c13980",
+        "decisionId": "5a4af764-144c-46d1-8f2d-91c492873c24"
+      }
+    },
+    {
+      "id": "G03",
+      "name": "Unresolved fixtures and cases block completion; completed tournament retains official champion",
+      "status": "PASS",
+      "evidence": {
+        "blockers": [
+          {
+            "code": "MATCH_UNRESOLVED",
+            "message": "Trận chưa có kết quả chính thức hoặc quyết định giải quyết hợp lệ.",
+            "matchId": "98dcf0a7-95ef-477b-9bee-993f86eeaab6"
+          },
+          {
+            "code": "MATCH_INCIDENT_OPEN",
+            "message": "Còn hồ sơ sự cố hoặc yêu cầu hoãn chưa xử lý.",
+            "matchId": "98dcf0a7-95ef-477b-9bee-993f86eeaab6"
+          },
+          {
+            "code": "MATCH_UNRESOLVED",
+            "message": "Trận chưa có kết quả chính thức hoặc quyết định giải quyết hợp lệ.",
+            "matchId": "ce1260ae-85ff-448c-b38c-9a2891a7f915"
+          },
+          {
+            "code": "DISCIPLINE_DECISION_PENDING",
+            "message": "Quyết định kỷ luật đang chờ kiểm tra lại đội hình và đồng bộ."
+          },
+          {
+            "code": "OPEN_COMPLAINTS",
+            "message": "Còn khiếu nại/kháng nghị đang mở có ảnh hưởng theo điều lệ."
+          },
+          {
+            "code": "SYNCHRONIZATION_PENDING",
+            "message": "Đồng bộ lịch, thông báo hoặc kỷ luật chưa hoàn tất. Xem trạng thái giao nhận, không kết luận đã đồng bộ."
+          },
+          {
+            "code": "APPEAL_WINDOW_OPEN",
+            "message": "Điều lệ yêu cầu chờ hết hạn kháng nghị.",
+            "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56"
+          },
+          {
+            "code": "CHAMPION_UNRESOLVED",
+            "message": "Chưa xác định được đội vô địch từ BXH cuối hoặc trận chung kết có kết quả chính thức."
+          }
+        ],
+        "completedChampion": "7d249249-3498-4668-9de3-b7a11abdf098"
+      }
+    },
+    {
+      "id": "G02",
+      "name": "Unified queue/history/statistics reflect actual persisted records",
+      "status": "PASS",
+      "evidence": {
+        "queue": [
+          {
+            "id": "d4ec312c-5e8f-445c-a267-422a9e0dca18",
+            "kind": "COMPLAINT",
+            "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+            "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+            "playerId": null,
+            "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+            "createdAt": "2026-12-02T13:37:52.471Z",
+            "state": "PENDING",
+            "description": "Controlled isolated QA: undecided second case",
+            "evidence": "Read-only copy of the current match record; no official result changed",
+            "decision": null,
+            "basis": null,
+            "before": null,
+            "after": null,
+            "panel": "complaints"
+          },
+          {
+            "id": "c69c50f0-d0a2-44ef-81ae-ade832605890",
+            "kind": "COMPLAINT",
+            "matchId": "0b2d2ead-f3b4-4847-b6ca-be95a8b79c56",
+            "teamId": "7a5796b7-377b-497f-bfbb-2c1813a53f3b",
+            "playerId": null,
+            "submittedBy": "e5f1b898-9b87-5230-940d-6b42a0244562",
+            "createdAt": "2026-12-02T13:37:49.906Z",
+            "state": "UNDER_REVIEW",
+            "description": "Controlled isolated QA: review a documented regulation violation",
+            "evidence": "Read-only copy of the current match record; no official result changed",
+            "decision": null,
+            "basis": null,
+            "before": null,
+            "after": null,
+            "panel": "complaints"
+          },
+          {
+            "id": "fd175af9-60b5-413b-aef2-6f4c7a2c7ddf",
+            "kind": "ADMINISTRATIVE",
+            "matchId": "98dcf0a7-95ef-477b-9bee-993f86eeaab6",
+            "teamId": null,
+            "playerId": null,
+            "submittedBy": "8e66c694-b13e-5d07-b938-ecee2306bd71",
+            "createdAt": "2026-12-02T08:10:04.275Z",
+            "state": "PENDING",
+            "description": "Đội chưa nộp danh sách thi đấu hợp lệ khi đến giờ chính thức 03:52:00 30/11/2026. Cả hai đội đều chưa nộp; cần BTC xử lý theo điều lệ, không suy diễn đội thua. Ghi chú trọng tài: Kiểm thử E2E: cả hai đội chưa nộp danh sách, ghi nhận theo điều lệ; không tự chọn đội thua.",
+            "evidence": "{\"rule\":\"LINEUP_NOT_SUBMITTED\",\"teamId\":\"6b521aed-abff-474b-b458-bd51f186374f\",\"kickoff\":\"2026-11-30T03:52:00.000Z\",\"firstSubmissionDeadline\":\"2026-11-30T03:47:00.000Z\",\"reportedAt\":\"2026-12-02T08:10:04.282Z\",\"request\":null,\"squadRevision\":0,\"bothTeamsUnsubmitted\":true}",
+            "decision": null,
+            "basis": null,
+            "before": null,
+            "after": null,
+            "panel": "related"
+          }
+        ],
+        "historyCount": 8,
+        "statistics": {
+          "pendingDossiers": 3,
+          "handledRecords": 8,
+          "incidentReports": 2,
+          "complaints": 3,
+          "appeals": 1,
+          "corrections": 0,
+          "disciplinaryDecisions": 2,
+          "yellowCards": 0,
+          "redCards": 0,
+          "suspendedPlayers": 0,
+          "completedSanctions": 0
+        }
+      }
+    },
+    {
+      "id": "N01",
+      "name": "Failed notification remains durable and retryable, never reported as delivered",
+      "status": "PASS",
+      "evidence": [
+        {
+          "id": "1",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "2",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "3",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "5",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "4",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "10",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "6",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "7",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "8",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "9",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        },
+        {
+          "id": "11",
+          "attempts": 1,
+          "error_code": "DELIVERY_RETRY_REQUIRED",
+          "completed_at": null
+        }
+      ]
+    }
+  ]
+}

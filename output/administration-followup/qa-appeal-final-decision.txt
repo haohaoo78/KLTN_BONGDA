@@ -1,0 +1,188 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Ban tổ chức
+Chuyển vai trò đang có
+Ban tổ chức
+Khán giả
+Tổng quan
+KHÔNG GIAN QUẢN LÝ
+Giải đấu của tôi
+Duyệt yêu cầu
+KHÁM PHÁ
+Tất cả giải đấu
+Đội bóng
+Lịch & kết quả
+Bảng xếp hạng
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PĐ
+Phan Đình Dũng
+Thu gọn menu
+SÂN CỎ
+/
+Ban tổ chức
+/
+không gian quản lý
+Giải đấu của tôi
+56
+PĐ
+Phan Đình Dũng
+BAN TỔ CHỨC
+Giải đấu của tôi
+
+Các giải bạn tổ chức, hồ sơ đội và quy trình quản lý giải.
+
+← Quay lại Giải đấu của tôi
+Đang diễn ra
+KHÔNG GIAN ĐIỀU HÀNH GIẢI
+UEH Cúp Đoàn kết – Sân 11
+
+TP. Hồ Chí Minh
+·
+29/11/2026 — 28/1/2027
+
+6 / 8
+giai đoạn hoàn thành
+75% hoàn tất
+4
+Đội đăng ký
+4
+Tối đa đội
+4
+Tối thiểu đội
+Loại trực tiếp
+Thể thức thi đấu
+29/11/2026 – 29/11/2026
+Thời gian đăng ký
+✓
+Thông tin & điều lệ
+Hoàn thành
+✓
+Xét duyệt & chốt danh sách
+Hoàn thành
+✓
+Bốc thăm & chia bảng
+Hoàn thành
+✓
+Sơ đồ thi đấu
+Hoàn thành
+✓
+Lập lịch thi đấu
+Hoàn thành
+✓
+Phân công trọng tài
+Hoàn thành
+7
+Điều hành giải đấu
+1 chuẩn bị · 0 đang thi đấu
+🔒
+Tổng kết giải đấu
+Đang khóa
+
+0 chưa phân công · 0 bản nháp · 3 đã công bố · 0 cần kiểm tra · 1 đủ điều kiện chuẩn bị · 0 đang thi đấu · 1 đã kết thúc trận.
+
+BƯỚC 7 · ĐIỀU HÀNH GIẢI ĐẤU
+UEH Cúp Đoàn kết – Sân 11
+
+BTC theo dõi kết quả và xử lý hồ sơ; thao tác chuyên môn và đồng hồ trận thuộc trọng tài.
+
+Tải lại
+3
+Tổng số trận
+2
+Chưa diễn ra
+0
+Đang thi đấu
+0
+Kết thúc trên sân
+1
+Kết quả chính thức
+4
+Hồ sơ cần BTC xử lý
+Trận đấu
+Hồ sơ cần xử lý
+4
+Biên bản & kết quả
+Khiếu nại
+Kháng nghị
+Yêu cầu đính chính
+Lịch sử xử lý
+53
+BƯỚC 7 · HỒ SƠ GIẢI ĐẤU
+Kháng nghị
+
+Dữ liệu và thao tác chỉ thuộc giải đang chọn.
+
+Tải lại
+MÃ HỒ SƠ	TRẬN ĐẤU	NGƯỜI GỬI	NỘI DUNG	THỜI GIAN	TRẠNG THÁI	
+1b0cf4ea	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 181911df
+Request reconsideration with a documented additional ground
+	01:48:05 3/12/2026	REJECTED	Xem / xử lý
+1560acb5	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 361b7543
+Reconsider the administrative findings and remaining sanction
+	01:48:03 3/12/2026	APPROVED	Xem / xử lý
+bd19bc3e	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 18481c59
+QA request to reconsider the scoped sanction with additional grounds
+	01:34:55 3/12/2026	APPROVED	Xem / xử lý
+688ae5c0	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 4e6147ed
+QA request to reconsider the scoped sanction with additional grounds
+	01:28:59 3/12/2026	APPROVED	Xem / xử lý
+d0fbd864	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 00025e3a
+Request reconsideration with a documented additional ground
+	01:15:11 3/12/2026	REJECTED	Xem / xử lý
+ee199649	0b2d2ead	e5f1b898	
+Kháng nghị khiếu nại 627e29b7
+Reconsider the administrative findings and remaining sanction
+	01:15:10 3/12/2026	APPROVED	Xem / xử lý
+HỒ SƠ KHÁNG NGHỊ
+Kháng nghị
+
+1560acb5-31cd-457b-8263-b56c2c808568
+
+×
+
+Kháng nghị hồ sơ 361b7543 · APPROVED
+
+Reconsider the administrative findings and remaining sanction
+
+Quyết định ban đầu
+
+Documented complaint resolution after two supplements
+
+Án gốc: 1 trận.
+
+Quyết định cuối
+
+Revised finding: replace the remaining sanction as explicitly decided
+
+12:07:34 30/11/2026
+
+Đã thay thế án và giữ lại lịch sử án gốc.
+
+Sau điều chỉnh: còn 2 trận phải chấp hành.
+
+Chứng cứ: Further grounds from the same match
+
+Gửi lúc 01:48:03 3/12/2026 · người gửi e5f1b898
+
+Đã xử lý lúc 12:07:34 30/11/2026 · BTC accepts reconsideration; original decision remains recorded
+
+Demo thời gian
+Đang bật
+Thời gian giả lập
+03:41:01 3/12/2026
+Giờ thi đấu dự kiến
+10:52:00 29/11/2026
+Giai đoạn
+ENDED
+Mốc tiếp theo
+Trận đã bắt đầu · không còn mốc Demo trước trận
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

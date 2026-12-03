@@ -91,6 +91,24 @@ docker compose --profile apps up --build -d
 
 Luồng tài khoản: đăng ký → email xác minh → đăng nhập. Tính năng quên mật khẩu gửi liên kết có hạn một giờ; token xác minh và reset được hash khi lưu, chỉ sử dụng một lần.
 
+## Bộ kiểm thử chính thức Sân Cỏ
+
+Tại thư mục gốc trong PowerShell, dùng đúng ba lệnh:
+
+```powershell
+.\scripts\demo-setup.ps1
+.\scripts\demo.ps1 on
+.\scripts\demo.ps1 off
+```
+
+[demo-setup.ps1](./scripts/demo-setup.ps1) xác định stack phát triển chính thức, khởi động/migrate nếu cần, sao lưu và yêu cầu xác nhận trước khi reset dữ liệu. Bộ mục tiêu có 524 tài khoản, 24 đội, 480 cầu thủ và 4 giải; chỉ BTC IUH tổ chức giải. Mỗi lần chạy lại đưa dữ liệu về trạng thái đầu bộ kiểm thử. Các seed kiểm thử cũ đã được thay thế, không dùng để khởi tạo bộ này.
+
+[demo.ps1](./scripts/demo.ps1) bật/tắt các nút, API và thời gian Demo trên Docker, build/recreate các ứng dụng liên quan và kiểm cấu hình thực tế. Hai lệnh on/off không reset dữ liệu, thay SMTP hoặc xóa volume. Setup sử dụng cùng cơ chế bật Demo.
+
+Trong reset/seed, email trực tiếp và hàng đợi bị tạm ngừng; cấu hình SMTP gốc được khôi phục kể cả khi lỗi, email seed không được để flush sau đó. Gmail trong bộ dữ liệu là định danh giả lập, mật khẩu chung **123456789**, không phải inbox để kiểm gửi thật. Máy mới chưa có SMTP vẫn seed được; luồng đăng ký/xác minh/reset sau seed cần provider SMTP thật và địa chỉ nhận thuộc quyền sử dụng.
+
+Xem [toàn bộ tài khoản và hai đội chung kết](./docs/OFFICIAL_DEMO_ACCOUNTS.md), [hướng dẫn kiểm thử](./docs/OFFICIAL_DEMO_TEST_GUIDE.md), [hướng dẫn khởi tạo/khôi phục](./docs/OFFICIAL_DEMO_SEED_GUIDE.md) và [báo cáo bằng chứng thực tế](./docs/OFFICIAL_DEMO_SEED_REPORT.md). Tài liệu thiết kế ghi rõ CHƯA XÁC MINH cho bước chưa chạy; không coi typecheck/build/healthcheck là kiểm thử nghiệp vụ hoặc SMTP inbox.
+
 ## Chạy từng phần khi phát triển
 
 ```powershell

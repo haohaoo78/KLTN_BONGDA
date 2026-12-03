@@ -1,5 +1,7 @@
 # Demo Accounts and Testing Guide
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 This document describes the development-only demo accounts and testing data seeded into the current Docker stack. It is intended for local validation and demonstration only; it never overwrites real users and it is guarded to run only in `NODE_ENV=development`.
 
 **Current state:** section 11 documents the latest HCMC-specific account/catalog seed and supersedes the older sample-account counts in sections 2–10. Those sections describe the separate legacy general-purpose demo fixture, which remains in place and is not modified by the HCMC seed.

@@ -5,7 +5,7 @@ import { getTournament } from "./tournamentService";
 import { deleteDrawTestSnapshot, getDrawTestSnapshot, saveDrawTestSnapshot } from "../repositories/drawTestSnapshotRepository";
 
 function ensureTestEnvironment(): void {
-  if (config.nodeEnv === "production" || (config.nodeEnv !== "development" && config.nodeEnv !== "test")) {
+  if (!config.demoTimeEnabled || (config.nodeEnv !== "development" && config.nodeEnv !== "test")) {
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
 }

@@ -4,6 +4,7 @@ import nodemailer from "nodemailer";
 import addressparser from "nodemailer/lib/addressparser";
 import { AppError } from "../lib/errors";
 import { config } from "../config";
+import { isOfficialFixtureRecipient } from "./officialFixtureRecipient";
 
 export type AccountEmailType = "verification" | "password_reset" | "account_activation" | "email_change";
 export type TournamentInvitationEmailInput = {
@@ -55,9 +56,12 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
-function getMailConfiguration() {
+function getMailConfiguration(recipient: string) {
   if (config.mailDeliveryMode === "disabled") {
     throw new AppError(503, "Email delivery is disabled in the isolated test environment", "EMAIL_DELIVERY_DISABLED");
+  }
+  if (isOfficialFixtureRecipient(recipient)) {
+    throw new AppError(422, "Official fixture identifiers are not deliverable mailboxes; use an email address you control to test SMTP", "EMAIL_FIXTURE_RECIPIENT");
   }
   const missing = [
     ["SMTP_HOST", config.smtpHost],
@@ -232,7 +236,7 @@ export class EmailDeliveryService {
     let transport: ReturnType<typeof nodemailer.createTransport> | undefined;
     let started = false, accepted = false;
     try {
-      transport = nodemailer.createTransport(getMailConfiguration());
+      transport = nodemailer.createTransport(getMailConfiguration(input.email));
       const content = refereeAssignmentEmailContent(input);
       const from = getMailSender(); started = true;
       const result = await transport.sendMail({ from, to: input.email, ...content });
@@ -281,7 +285,7 @@ export class EmailDeliveryService {
     let transport: ReturnType<typeof nodemailer.createTransport> | undefined;
     let smtpAccepted = false;
     try {
-      const configuration = getMailConfiguration();
+      const configuration = getMailConfiguration(input.email);
       const link = new URL("/", config.clientUrl);
       const needsAccess = input.accessType !== "login";
       if (needsAccess) link.searchParams.set(input.accessType === "account_activation" ? "activate" : "verify", input.token!);
@@ -332,7 +336,7 @@ export class EmailDeliveryService {
     token: string,
     staffRole?: "BTC" | "REFEREE",
   ): Promise<void> {
-    const configuration = getMailConfiguration();
+    const configuration = getMailConfiguration(email);
     const content = createEmailContent(type, token, staffRole);
     const log = await this.pool.query<{ id: string }>(
       `INSERT INTO email_delivery_logs (recipient, message_type, status)
@@ -378,7 +382,7 @@ export class EmailDeliveryService {
   }
 
   async sendTournamentInvitationEmail(input: TournamentInvitationEmailInput): Promise<void> {
-    const configuration = getMailConfiguration();
+    const configuration = getMailConfiguration(input.email);
     const link = new URL("/player", config.clientUrl);
     link.searchParams.set("invitation", input.invitationId);
     const url = link.toString();

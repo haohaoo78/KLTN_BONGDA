@@ -1,0 +1,145 @@
+SÂN CỎ
+BÓNG ĐÁ SINH VIÊN
+KHÔNG GIAN
+Trọng tài
+Chuyển vai trò đang có
+Trọng tài
+Khán giả
+Tổng quan
+TÁC NGHIỆP
+Lịch phân công
+Biên bản trận đấu
+TRA CỨU
+Giải đấu
+Lịch & kết quả
+TÀI KHOẢN
+Thông báo
+Tài khoản của tôi
+PG
+Phạm Gia Đạt
+Thu gọn menu
+SÂN CỎ
+/
+Trọng tài
+/
+tác nghiệp
+Điều hành trận đấu
+4
+PG
+Phạm Gia Đạt
+Tổng quan
+/
+Lịch phân công
+/
+Chi tiết trận
+/
+Tác nghiệp trận đấu
+UEH Cúp Đoàn kết – Sân 11
+Điều hành trận đấu
+
+UEH Kinh tế — UEH Công nghệ thông tin · Vòng 1 · Trận 2
+
+Sắp diễn ra
+Trọng tài chính
+30/11/2026 · 10:52 · Sân kiểm thử chính thức C_KO · 11 người
+1
+Trước trận
+2
+Điều hành trận đấu
+3
+Sau trận
+Demo thời gian
+Chưa bật
+Thời gian giả lập
+15:10:07 2/12/2026
+Giờ thi đấu dự kiến
+10:52:00 30/11/2026
+Giai đoạn
+NOT_STARTED
+Mốc tiếp theo
+Đến giờ thi đấu · tiếp tục bằng thao tác chính thức
+Demo
+Đến mốc lập đội hình · Đã qua
+Demo
+Đến giờ chuẩn bị · Đã qua
+Demo
+Đến giờ thi đấu · Đã qua
+Chuẩn bị trận đấu
+Nhiệm vụ: Trọng tài chính
+✓ Hai đội thi đấu đã được xác định
+✓ Lịch thi đấu và phân công đã công bố
+○ Hai đội đã gửi và được trọng tài kiểm tra đội hình
+✓ Giờ thi đấu: 10:52 · 30/11/2026
+Bắt đầu trận
+Đã đến giờ thi đấu; danh sách đội hình khóa theo mốc thời gian.
+UK
+UEH Kinh tế
+0 xuất phát · 0 dự bị
+Đã hết hạn gửi đội hình
+Chưa có đội hình
+
+Đội trưởng cần gửi danh sách từ roster chính thức của giải.
+
+Đội chưa nộp danh sách khi đến giờ thi đấu. Không áp dụng đồng hồ chờ QĐ11; quyền nộp đã khóa.
+
+Đã ghi nhận · đang chờ BTC xử lý.
+
+Điều lệ riêng về xử thua do không nộp đội hình chưa được phê duyệt và công bố; QĐ11 không áp dụng.
+
+UC
+UEH Công nghệ thông tin
+0 xuất phát · 0 dự bị
+Đã hết hạn gửi đội hình
+Chưa có đội hình
+
+Đội trưởng cần gửi danh sách từ roster chính thức của giải.
+
+Đội chưa nộp danh sách khi đến giờ thi đấu. Không áp dụng đồng hồ chờ QĐ11; quyền nộp đã khóa.
+
+Ghi nhận và chuyển BTC theo điều lệ
+
+Điều lệ riêng về xử thua do không nộp đội hình chưa được phê duyệt và công bố; QĐ11 không áp dụng.
+
+Kiểm tra cầu thủ tại sân
+UEH Kinh tế
+UEH Công nghệ thông tin
+
+Đội chưa gửi đội hình. Không thể xác nhận đủ điều kiện hoặc yêu cầu điều chỉnh danh sách.
+
+Vấn đề trước trận
+Gửi yêu cầu xử lý (0 cầu thủ)
+
+Chưa ghi nhận vấn đề. Các điều kiện thực tế do trọng tài kiểm tra tại sân.
+
+Điều lệ áp dụng
+Phiên bản 1
+Bóng đá 11 người · IFAB 2026/27
+
+Điều lệ v1 · bổ sung 1 · bản áp dụng 1.
+
+Đồng hồ: Chạy liên tục · 45 phút/hiệp.
+
+Loại sân
+Bóng đá 11 người
+Thời lượng trận
+90 phút
+Thẻ vàng treo giò
+2 thẻ · nghỉ 1 trận
+Phân định hòa
+Luân lưu trực tiếp
+Tổ trọng tài
+4 người
+Đ
+Phạm Gia ĐạtBạn
+Trọng tài chính · Xác nhận kết quả cuối cùng
+Đ
+Hoàng Gia Đạt
+Trợ lý trọng tài 1
+Đ
+Huỳnh Gia Đạt
+Trợ lý trọng tài 2
+Đ
+Phan Gia Đạt
+Thư ký trận đấu
+STUDENT FOOTBALL LEAGUE · 2026
+Được xây dựng cho những người yêu bóng đá sinh viên.

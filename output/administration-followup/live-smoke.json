@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-02T19:44:30.999Z",
+  "mode": "Read-only live API/UI; no report, sanction, complaint or result submitted",
+  "checks": [
+    {
+      "name": "Live owned workspace reads new schema",
+      "status": "PASS",
+      "evidence": {
+        "tournamentId": "dba8817f-49e9-4208-857a-c225e5e49345",
+        "dossiers": 1
+      }
+    },
+    {
+      "name": "Live API conceals tournament outside manager scope",
+      "status": "PASS",
+      "evidence": {
+        "status": 404
+      }
+    },
+    {
+      "name": "Live assigned referee reads case list",
+      "status": "PASS",
+      "evidence": {
+        "cases": 0
+      }
+    },
+    {
+      "name": "Live referee report entry uses current data; form opened without submitting",
+      "status": "PASS"
+    },
+    {
+      "name": "Live BTC retains seven tabs and reads the real queue",
+      "status": "PASS",
+      "evidence": {
+        "tournamentId": "a0657589-7cb1-4851-80b0-a77dc47fa560",
+        "email": "btc01@sanco.test"
+      }
+    },
+    {
+      "name": "No API 5xx in observed live BTC navigation",
+      "status": "PASS"
+    }
+  ]
+}

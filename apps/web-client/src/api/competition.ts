@@ -357,12 +357,16 @@ export type PublicMatchResult=Pick<MatchResult,"id"|"matchId"|"homeScore"|"awayS
 export type MatchResultCorrectionRequest = {
   id: string; matchId: string; tournamentId: string; requestedBy: string;
   originalResult: { matchId: string; homeScore: number; awayScore: number; homeExtraTimeScore: number | null; awayExtraTimeScore: number | null; homePenaltyScore: number | null; awayPenaltyScore: number | null; notes: string | null };
-  proposedResult: { homeScore: number; awayScore: number; homeExtraTimeScore?: number; awayExtraTimeScore?: number; homePenaltyScore?: number; awayPenaltyScore?: number; notes?: string };
+  proposedResult: { homeScore: number; awayScore: number; homeExtraTimeScore?: number; awayExtraTimeScore?: number; homePenaltyScore?: number; awayPenaltyScore?: number; notes?: string;eventChanges?:MatchEventCorrection[];lineupChanges?:MatchLineupCorrection[];reportChanges?:MatchReportCorrection };
   reason: string; status: "PENDING" | "APPROVED" | "REJECTED"; reviewedBy: string | null;
     reviewedAt: string | null; reviewReason: string | null;
     cascadeSnapshot?: Array<{ matchId: string; previousHomeTeamId: string | null; previousAwayTeamId: string | null; nextHomeTeamId: string | null; nextAwayTeamId: string | null }>;
     createdAt: string;
 };
+
+export type MatchEventCorrection={eventId:string;expectedRevision:number;teamId:string;playerId?:string;eventType:MatchEvent['eventType'];relatedPlayerId?:string;description?:string};
+export type MatchLineupCorrection={lineupId:string;jerseyNumber:number;position:string};
+export type MatchReportCorrection={weather?:string;attendance?:number|null;notes?:string};
 
 export type MatchReport = {
   id: string;
@@ -494,6 +498,7 @@ export function getForfeitDecisions(tournamentId: string): Promise<{ decisions: 
 }
 
 export type ComplaintAppeal = {
+  finalDecision?:Record<string,unknown>|null;
   id: string; complaintId: string; submittedBy: string; description: string; evidence: string | null;
   status: "PENDING" | "APPROVED" | "REJECTED"; submittedAt: string; reviewedBy: string | null;
   reviewedAt: string | null; decisionReason: string | null;
@@ -501,9 +506,11 @@ export type ComplaintAppeal = {
 };
 
 export type TournamentComplaint = {
+  version:number;
+  reviewHistory:Array<{id:string;actorId:string;createdAt:string;before:Record<string,unknown>;after:Record<string,unknown>}>;
   id: string; matchId: string; tournamentId: string; teamId: string; submittedBy: string;
   complaintType: string; description: string; evidence: string | null;
-  status: "PENDING" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "CLOSED";
+  status: "PENDING" | "UNDER_REVIEW" | "NEEDS_SUPPLEMENT" | "APPROVED" | "REJECTED" | "CLOSED";
   submittedAt: string; reviewedBy: string | null; reviewedAt: string | null;
   decision: string | null; decisionReason: string | null;
 };
@@ -525,11 +532,16 @@ export function createTournamentComplaint(input: {
 }
 
 export function reviewTournamentComplaint(complaintId: string, input: {
-  status: "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "CLOSED"; decision?: string; decisionReason?: string;
+  status: "UNDER_REVIEW" | "NEEDS_SUPPLEMENT" | "APPROVED" | "REJECTED" | "CLOSED"; decision?: string; decisionReason?: string;expectedVersion?:number;effect?:ComplaintReviewEffect;
 }): Promise<{ complaint: TournamentComplaint }> {
   return apiFetch(`/complaints/${encodeURIComponent(complaintId)}/review`, {
     method: "PUT", body: JSON.stringify(input),
   });
+}
+export type ComplaintReviewEffect={type:'NONE'|'LIFT_SUSPENSION'|'REPLACE_SUSPENSION';suspensionId?:string;remainingMatches?:number;startDate?:string;endDate?:string};
+
+export function supplementTournamentComplaint(complaintId:string,input:{expectedVersion:number;description:string;evidence?:string}):Promise<{complaint:TournamentComplaint}>{
+ return apiFetch(`/complaints/${encodeURIComponent(complaintId)}/supplements`,{method:"POST",body:JSON.stringify(input)});
 }
 
 export function getComplaintAppeals(tournamentId: string, status?: ComplaintAppeal["status"]): Promise<{ appeals: ComplaintAppeal[] }> {
@@ -555,7 +567,7 @@ export function reviewComplaintAppeal(appealId: string, status: "APPROVED" | "RE
 
 export function createResultCorrectionRequest(matchId: string, input: {
   homeScore: number; awayScore: number; homeExtraTimeScore?: number; awayExtraTimeScore?: number;
-  homePenaltyScore?: number; awayPenaltyScore?: number; notes?: string; reason: string;
+  homePenaltyScore?: number; awayPenaltyScore?: number; notes?: string; reason: string;eventChanges?:MatchEventCorrection[];lineupChanges?:MatchLineupCorrection[];reportChanges?:MatchReportCorrection;
 }): Promise<{ request: MatchResultCorrectionRequest }> {
   return apiFetch(`/matches/${encodeURIComponent(matchId)}/result-correction-requests`, { method: "POST", body: JSON.stringify(input) });
 }
@@ -563,6 +575,10 @@ export function createResultCorrectionRequest(matchId: string, input: {
 export function getResultCorrectionRequests(tournamentId: string, status?: MatchResultCorrectionRequest["status"]): Promise<{ requests: MatchResultCorrectionRequest[] }> {
   const query = status ? `?status=${encodeURIComponent(status)}` : "";
   return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/result-correction-requests${query}`);
+}
+
+export function getMatchResultCorrectionRequests(matchId: string): Promise<{ requests: MatchResultCorrectionRequest[] }> {
+  return apiFetch(`/matches/${encodeURIComponent(matchId)}/result-correction-requests`);
 }
 
 export function reviewResultCorrectionRequest(id: string, decision: "APPROVED" | "REJECTED", reviewReason: string): Promise<{ request: MatchResultCorrectionRequest }> {
@@ -1029,7 +1045,9 @@ export function getMyPlayerTournamentWithdrawals() {
   return apiFetch<{ withdrawalRequests: PlayerTournamentWithdrawalRequest[] }>("/tournament-invitations/withdrawal-requests/my");
 }
 
-export function getMyTournamentSuspension(playerId: string, tournamentId: string, matchId?: string): Promise<{ isSuspended: boolean | null; reason?:string }> {
+export type PersonalSanction={id:string;teamId:string;matchId:string|null;type:string;reason:string|null;startDate:string;endDate:string|null;matchesSuspended:number|null;servedMatchIds:string[];statusReason:string|null;isActive:boolean;origin:string;remainingMatches:number|null};
+export type PersonalDisciplinaryDecision={id:string;action:string;notes:string|null;issuedAt:string;suspensionId:string|null};
+export function getMyTournamentSuspension(playerId: string, tournamentId: string, matchId?: string): Promise<{ isSuspended: boolean | null; reason?:string;sanctions?:PersonalSanction[];decisions?:PersonalDisciplinaryDecision[] }> {
   const query = matchId ? `?matchId=${encodeURIComponent(matchId)}` : "";
   return apiFetch(`/players/${encodeURIComponent(playerId)}/tournaments/${encodeURIComponent(tournamentId)}/suspension${query}`);
 }
@@ -1371,24 +1389,31 @@ export function getMatches(
 }
 
 export type TournamentOperationsMatch = {
- id:string;status:string;stage:"GROUP"|"KNOCKOUT"|null;round:string|null;roundNumber:number|null;leg:number|null;groupName:string|null;
+ id:string;status:string;stage:"GROUP"|"KNOCKOUT"|null;round:string|null;roundNumber:number|null;leg:number|null;groupName:string|null;homeSource:string|null;awaySource:string|null;
  matchDate:string|null;venue:string|null;venueLocation:string|null;homeTeamId:string|null;awayTeamId:string|null;
  homeTeam:{id:string;name:string;logoUrl:string|null}|null;awayTeam:{id:string;name:string;logoUrl:string|null}|null;
  homeScore:number|null;awayScore:number|null;homeExtraTimeScore:number|null;awayExtraTimeScore:number|null;homePenaltyScore:number|null;awayPenaltyScore:number|null;
+ winnerTeamId:string|null;
  resultStatus:string|null;reportStatus:string|null;fixturePublished:boolean;forfeit:boolean;resolved:boolean;missingReport:boolean;needsOrganizer:boolean;
- slotType:string|null;openCases:number;pendingPause:number;crew:Array<{position:string;fullName:string;isFinalAuthority:boolean}>;
+ report:{status:string;attendance:number|null;weather:string|null;notes:string|null;homeScoreAtHalfTime:number|null;awayScoreAtHalfTime:number|null;submittedAt:string|null;reviewNote:string|null}|null;
+ slotType:string|null;openCases:number;administrativeCases:MatchAdministrationCase[];preparationIssues:number;pendingPause:number;crew:Array<{position:string;fullName:string;isFinalAuthority:boolean}>;
  scheduleStatus:string|null;scheduleOperationStatus:string|null;hasLockedSchedule:boolean;
 };
 export type TournamentOperationsBlocker={code:string;message:string;matchId?:string};
 export type TournamentOperationsWorkspaceData={
  tournamentId:string;governance:{status:string;values:Record<string,unknown>;baseRegulationVersion:number|null;supplementId:string|null};
  stats:{total:number;notStarted:number;inProgress:number;fieldFinished:number;official:number;missingReports:number;needsOrganizer:number;resolved:number;byes:number};
- matches:TournamentOperationsMatch[];standings:Array<Record<string,unknown>>;championTeamId:string|null;blockers:TournamentOperationsBlocker[];canComplete:boolean;
+ matches:TournamentOperationsMatch[];standings:FixtureGroupStandings["groups"];championTeamId:string|null;blockers:TournamentOperationsBlocker[];canComplete:boolean;
+ administrativeHistory:MatchAdministrationDecision[];
+ dossiers:{queue:TournamentDossier[];history:TournamentDossier[];statistics:Record<string,number>;playerNames:Record<string,string>;
+  discipline:{suspensions:Array<{id:string;player_id:string;team_id:string;match_id:string|null;type:string;reason:string|null;matches_suspended:number|null;served_match_ids:string[];is_active:boolean;status_reason:string|null;start_date:string;end_date:string|null;projection_key:string|null}>;decisions:Array<Record<string,unknown>>};
+  delivery:Array<{id:number;attempts:number;error_code:string|null;completed_at:string|null}>};
  teams:Record<string,{id:string;name:string;logoUrl:string|null}>;
  disciplineFence:{request_id:string;state:string;prepared_at:string;completed_at:string|null}|null;
  open:{complaints:Array<Record<string,unknown>>;appeals:Array<Record<string,unknown>>;corrections:Array<Record<string,unknown>>;conflicts:Array<Record<string,unknown>>};
  synchronization:{pending:number;disciplinePending:number};fence:{request_id:string;state:string;prepared_at:string;completed_at:string|null}|null;
 };
+export type TournamentDossier={id:string;kind:string;matchId:string;teamId:string|null;playerId:string|null;submittedBy:string;createdAt:string|null;state:string;description:string;evidence:unknown;decision:string|null;basis:string|null;before:unknown;after:unknown;panel:string};
 export function getTournamentOperationsWorkspace(tournamentId:string):Promise<TournamentOperationsWorkspaceData>{
  return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/operations/manage`);
 }
@@ -1396,15 +1421,19 @@ export function getTournamentOperationsSummary(tournamentId:string):Promise<{sta
  return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/operations/summary`);
 }
 export type MatchAdministrationCase={id:string;match_id:string;kind:string;description:string;evidence:string|null;reported_by:string;version:number;resolved_at:string|null;created_at:string};
-export type MatchAdministrationDecision={id:string;match_id:string;case_id:string;revision:number;action:string;basis:string;reason:string;actor_id:string;before_snapshot:unknown;after_snapshot:unknown;rule_snapshot:unknown;created_at:string};
+export type MatchAdministrationDecision={id:string;match_id:string;case_id:string;case_kind?:string|null;case_description?:string;case_evidence?:string|null;revision:number;action:string;basis:string;reason:string;actor_id:string;before_snapshot:unknown;after_snapshot:unknown;rule_snapshot:unknown;created_at:string};
+export type MatchCaseSupplement={id:string;case_id:string;request_decision_id:string;request_version:number;actor_id:string;description:string;evidence:string|null;created_at:string};
+export type RefereeIncidentCase=MatchAdministrationCase&{decisions:MatchAdministrationDecision[];supplements:MatchCaseSupplement[];awaitingSupplement:boolean};
+export function getMatchIncidentCases(matchId:string):Promise<{cases:RefereeIncidentCase[]}>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administrative-cases`);}
+export function supplementMatchIncident(matchId:string,caseId:string,input:{expectedVersion:number;description:string;evidence?:string}):Promise<{supplement:MatchCaseSupplement}>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administrative-cases/${encodeURIComponent(caseId)}/supplements`,{method:'POST',body:JSON.stringify(input)});}
 export type MatchAdministrationWorkspaceData={
- match:Match;administration:{cases:MatchAdministrationCase[];decisions:MatchAdministrationDecision[];revision:number;clockVersion:number;actions:string[];policyMissing:{interruption:boolean;cancellation:boolean;recognition:boolean;forfeit:boolean};synchronization:{complete:boolean;pending:Array<{target:string;attempts:number;error_code:string|null}>}};
+ match:Match;administration:{cases:MatchAdministrationCase[];decisions:MatchAdministrationDecision[];supplements?:MatchCaseSupplement[];revision:number;clockVersion:number;actions:string[];policyMissing:{interruption:boolean;cancellation:boolean;recognition:boolean;forfeit:boolean;lineupNoShowForfeit:boolean};synchronization:{complete:boolean;pending:Array<{target:string;attempts:number;error_code:string|null}>}};
  lineups:Array<MatchLineup&{fullName:string}>;events:Array<MatchEvent&{playerName:string|null}>;result:MatchResult|null;report:MatchReport|null;clock:MatchClock;
  schedule:{schedule:RefereeSchedule;crew:Array<{refereeId:string;position:string;isFinalAuthority:boolean}>;publication:unknown}|null;
  teams:{home:{id:string;name:string;logoUrl:string|null}|null;away:{id:string;name:string;logoUrl:string|null}};
 };
 export function getMatchAdministrationWorkspace(matchId:string):Promise<MatchAdministrationWorkspaceData>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administration`);}
-export function createMatchAdministrativeCase(matchId:string,input:{kind:string;description:string;evidence?:string}):Promise<{case:MatchAdministrationCase}>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administrative-cases`,{method:"POST",body:JSON.stringify(input)});}
+export function createMatchAdministrativeCase(matchId:string,input:{kind:string;description:string;evidence?:string;teamId?:string;playerId?:string;occurredAt?:string;proposedAction?:string;note?:string}):Promise<{case:MatchAdministrationCase}>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administrative-cases`,{method:"POST",body:JSON.stringify(input)});}
 export function decideMatchAdministrativeCase(matchId:string,caseId:string,input:{requestId:string;expectedVersion:number;expectedMatchRevision:number;expectedClockVersion:number;action:string;basis:string;reason:string;forfeitingTeamId?:string}):Promise<{decision:MatchAdministrationDecision;alreadyApplied:boolean}>{return apiFetch(`/matches/${encodeURIComponent(matchId)}/administrative-cases/${encodeURIComponent(caseId)}/decisions`,{method:"POST",body:JSON.stringify(input)});}
 export function startTournamentOperations(tournamentId:string):Promise<{tournament:Tournament}>{return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/operations/start`,{method:"POST",body:"{}"});}
 export function completeTournamentOperations(tournamentId:string,requestId:string):Promise<{tournament:Tournament;completionSynchronization:"COMPLETE"|"PENDING";requestId:string}>{return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/operations/complete`,{method:"POST",body:JSON.stringify({requestId})});}

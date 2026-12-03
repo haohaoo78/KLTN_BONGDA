@@ -1,0 +1,14 @@
+.player-personal-overview{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.player-personal-overview>div>strong{font-size:18px}
+.player-personal-overview p{font-size:12px;line-height:1.7;color:#727985;margin:5px 0 0}
+.player-avatar-fallback{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;border-radius:50%;background:#fff1e9;color:#c44108;font-size:14px;font-weight:700;border:1px solid #f3dfd4}
+.player-suspension-notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;background:#fff6ed;border-left:3px solid #ff5000;color:#a34416;font-size:12px;line-height:1.7;margin:12px 0}
+.player-suspension-notice .text-button{margin-left:auto;font-size:12px}
+.player-personal-schedule .captain-match-action{flex-direction:column;gap:8px;align-items:stretch}
+.player-personal-schedule .captain-match-action .text-button{font-size:11px;padding:2px 4px;min-height:24px;background:transparent;border:0;color:#a74b23}
+.player-schedule-source-note{font-size:11px;line-height:1.8;color:#818894;margin:10px 0 0}
+.player-match-reason-modal{max-width:650px}
+.player-match-reason-modal .modal-content{font-size:14px;line-height:1.8}
+.player-match-reason-modal ul{padding-left:20px}
+.player-match-reason-modal small{color:#777f88}
+@media(max-width:700px){.player-personal-overview{gap:9px}.player-avatar-fallback{width:34px;height:34px;font-size:11px}.player-personal-overview>div>strong{font-size:16px}.player-personal-overview p{font-size:11px}.player-personal-schedule .captain-sync button{padding:7px}.player-personal-schedule .captain-schedule-overview{gap:8px}.player-personal-schedule .captain-match-action .text-button{font-size:12px}}

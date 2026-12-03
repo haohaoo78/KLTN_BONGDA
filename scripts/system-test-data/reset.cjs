@@ -320,9 +320,13 @@ async function preflight(ctx) {
   ctx.backupDir = prepareDirectory(ctx, ctx.backupDir);
   invariant(path.relative(ctx.root, ctx.privateDir).replace(/\\/g, "/").startsWith(".local-legacy-config/system-test-data/"),
     "Runtime secrets must be stored in the ignored private configuration directory");
-  const pg = await inspect(ctx, "sfl-postgres");
-  const redis = await inspect(ctx, "sfl-redis");
+  const pgId=(await docker(ctx,['compose','ps','-q','postgres'])).trim();
+  const redisId=(await docker(ctx,['compose','ps','-q','redis'])).trim();
+  invariant(pgId&&redisId,'The current Compose PostgreSQL/Redis must be running');
+  const pg = await inspect(ctx, pgId);
+  const redis = await inspect(ctx, redisId);
   const project = pg.Config.Labels?.["com.docker.compose.project"];
+  invariant(project==='student-football-league','Only the named local SÂN CỎ Compose project may be reset');
   invariant(project && redis.Config.Labels?.["com.docker.compose.project"] === project,
     "PostgreSQL and Redis are not from the same official Compose project");
   const ids = (await docker(ctx, ["ps", "-a", "--filter", `label=com.docker.compose.project=${project}`, "--format", "{{.ID}}"])).trim().split(/\s+/).filter(Boolean);
@@ -350,6 +354,17 @@ async function preflight(ctx) {
   for (const name of APPLICATIONS) {
     invariant(envMap(services[name]).NODE_ENV !== "production", "This reset tool is restricted to the official development stack");
   }
+  const clientUrl=new URL(envMap(services['auth-service']).CLIENT_URL);
+  invariant(['localhost','127.0.0.1','[::1]'].includes(clientUrl.hostname),'The shared-password fixture cannot reset a publicly addressed deployment');
+  const aliases=container=>new Set([container.Name.replace(/^\//,''),...Object.values(container.NetworkSettings.Networks??{}).flatMap(n=>n.Aliases??[])]);
+  const postgresAliases=aliases(pg),redisAliases=aliases(redis),postgresEnvironment=envMap(pg);
+  for(const [service,key,database]of [['auth-service','DATABASE_URL','sfl_auth'],['auth-service','ACCOUNT_DATABASE_URL','sfl_user'],['organization-service','DATABASE_URL','sfl_team'],['tournament-service','DATABASE_URL','sfl_tournament'],['match-service','DATABASE_URL','sfl_match'],['match-service','SCHEDULING_DATABASE_URL','sfl_scheduling'],['match-service','DISCIPLINE_DATABASE_URL','sfl_discipline'],['notification-service','DATABASE_URL','sfl_notification']]){
+    const connection=new URL(envMap(services[service])[key]);
+    invariant(postgresAliases.has(connection.hostname)&&(!connection.port||connection.port==='5432')&&connection.pathname==='/'+database,`${service} does not use the backed-up official ${database} database`);
+    invariant(decodeURIComponent(connection.username)===(postgresEnvironment.POSTGRES_USER||'postgres')&&decodeURIComponent(connection.password)===postgresEnvironment.POSTGRES_PASSWORD,'A service database credential differs from the backed-up local PostgreSQL');
+  }
+  const redisConnection=new URL(envMap(services['auth-service']).REDIS_URL);
+  invariant(redisAliases.has(redisConnection.hostname)&&redisConnection.pathname==='/0','Auth sessions are not in the backed-up local Redis DB 0');
   const labels = services["auth-service"].Config.Labels;
   const workingDirectory = labels["com.docker.compose.project.working_dir"];
   // Infrastructure may have been created before later opt-in overlays. Keep
@@ -417,7 +432,7 @@ async function preflight(ctx) {
   return { databaseCount: inventory.length, officialDatabaseCount: DATABASES.length, requiredBackupBytes: requiredBytes };
 }
 
-async function backupAndReset(ctx) {
+async function backupCurrentData(ctx) {
   requireSafety(ctx);
   invariant(!ctx.state.resetSafety.resetStarted, "Reset phase has already started for this run");
   const pg = snapshotService(ctx, "postgres");
@@ -474,6 +489,89 @@ async function backupAndReset(ctx) {
     schemaDigest: ctx.state.resetSafety.schemaDigest,
   });
   await ctx.save();
+  await startApplications(ctx);
+  ctx.state.resetSafety.applicationsStopped=false;
+  ctx.state.resetSafety.backupOnlyCompleted=true;
+  await ctx.save();
+  return {backupDir:ctx.backupDir,files:ctx.state.resetSafety.backups.length,project:ctx.state.runtimeSnapshot.project,databases:[...DATABASES]};
+}
+
+function resetConfirmationPhrase(ctx){return `RESET ${ctx.state.runtimeSnapshot.project} ${ctx.runId}`;}
+
+async function assertResetTarget(ctx){
+  for(const name of ['postgres','redis']){
+    const expected=snapshotService(ctx,name),id=(await docker(ctx,['compose','ps','-q',name])).trim();
+    invariant(id,'The backed-up infrastructure must be running');
+    const actual=await inspect(ctx,id);
+    invariant(actual.Id===expected.Id,`The ${name} container changed after backup; prepare a fresh backup before reset`);
+    invariant(actual.Config.Labels?.['com.docker.compose.project']===ctx.state.runtimeSnapshot.project,'Compose project changed after backup');
+    const mounts=value=>value.Mounts.map(m=>({type:m.Type,name:m.Name,source:m.Source,destination:m.Destination,rw:m.RW}));
+    invariant(digest(mounts(actual))===digest(mounts(expected)),'A data mount changed after backup');
+    invariant(digest(envMap(actual))===digest(envMap(expected)),'Infrastructure connection settings changed after backup');
+    if(name==='postgres')invariant(ctx.state.postgres?.containerId===expected.Id,'Database connection provenance differs from the backup');
+  }
+}
+
+/** Proves empty business data on the retained, already-migrated schemas. */
+async function verifyEmptyBusinessData(ctx) {
+  requireSafety(ctx);
+  const safety = ctx.state.resetSafety;
+  invariant(safety.resetStarted && DATABASES.every(db => safety.resetDatabases?.includes(db)),
+    "All eight business databases must be reset before checking the empty-data baseline");
+  safety.emptyBusinessDataVerified = false;
+  const proof = safety.emptyDataProof = {
+    verified: false, at: new Date().toISOString(), databases: [], redis: { database: 0, keys: null },
+    preserved: { schemas: true, migrations: true, volumes: true },
+  };
+  await ctx.save();
+  for (const db of DATABASES) {
+    const tables = safety.tables[db].filter(name => name !== "sfl_schema_migrations");
+    invariant(tables.length > 0 && new Set(tables).size === tables.length, `Invalid empty-data table allowlist for ${db}`);
+    const sql = tables.map((name, index) =>
+      `SELECT $${index + 1}::text AS table_name, COUNT(*)::text AS row_count FROM public.${quoteIdentifier(name)}`
+    ).join(" UNION ALL ");
+    const rows = (await ctx.sql(db, sql, tables)).rows;
+    invariant(rows.length === tables.length && new Set(rows.map(row => row.table_name)).size === tables.length,
+      `Empty-data count results are incomplete for ${db}`);
+    const tableCounts = Object.create(null);
+    for (const row of rows) {
+      const count = Number(row.row_count);
+      invariant(tables.includes(row.table_name) && Number.isSafeInteger(count) && count >= 0,
+        `Invalid business-table row count for ${db}`);
+      tableCounts[row.table_name] = count;
+    }
+    const nonEmptyBusinessTables = tables.filter(name => tableCounts[name] !== 0);
+    proof.databases.push({ database: db, businessTableCount: tables.length,
+      businessRows: Object.values(tableCounts).reduce((sum, count) => sum + count, 0), tableCounts, nonEmptyBusinessTables });
+  }
+  const redis = snapshotService(ctx, "redis");
+  const keys = Number((await docker(ctx, ["exec", redis.Id, "redis-cli", "-n", "0", "DBSIZE"])).trim());
+  invariant(Number.isSafeInteger(keys) && keys >= 0, "Redis DB 0 empty-data count is invalid");
+  proof.redis.keys = keys;
+  proof.verified = proof.databases.every(item => item.businessRows === 0 && item.nonEmptyBusinessTables.length === 0) && keys === 0;
+  safety.emptyBusinessDataVerified = proof.verified;
+  await ctx.save();
+  invariant(proof.verified, "Business tables or Redis DB 0 are not empty; refusing to start the bootstrap");
+  return proof;
+}
+
+async function resetData(ctx) {
+  requireSafety(ctx);
+  invariant(ctx.state.resetSafety.backupComplete,'A verified backup must exist before reset');
+  invariant(!ctx.state.resetSafety.resetStarted,'Reset already started for this run; never reset silently');
+  invariant(ctx.resetConfirmation===resetConfirmationPhrase(ctx),'Explicit confirmation for this exact project and backup run is required');
+  invariant(ctx.state.resetSafety.backups.length===DATABASES.length+3,'The backup set is incomplete');
+  for(const backup of ctx.state.resetSafety.backups){
+    invariant(backup.file===path.basename(backup.file),'Unsafe backup filename');
+    const file=path.join(ctx.backupDir,backup.file);
+    invariant(fs.existsSync(file)&&fs.statSync(file).size===backup.bytes,'A backup file is missing or changed');
+    invariant(await hashFile(file)===backup.sha256,'A backup digest no longer matches');
+  }
+  await assertResetTarget(ctx);
+  await stopApplications(ctx);ctx.state.resetSafety.applicationsStopped=true;
+  await closePools(ctx);await assertNoOtherWriters(ctx);await assertSchemaPreserved(ctx);
+  ctx.state.resetSafety.confirmedAt=new Date().toISOString();
+  const redis=snapshotService(ctx,'redis');
   // From this point, the backup set is complete and no app is allowed to run
   // until the orchestrator finishes seeding and verifies its invariants.
   ctx.state.resetSafety.resetStarted = true;
@@ -489,10 +587,13 @@ async function backupAndReset(ctx) {
   invariant((await docker(ctx, ["exec", redis.Id, "redis-cli", "-n", "0", "DBSIZE"])).trim() === "0",
     "Redis DB 0 was not cleared");
   await assertSchemaPreserved(ctx);
+  await verifyEmptyBusinessData(ctx);
   ctx.state.resetSafety.resetComplete = true;
   await ctx.save();
   ctx.log("Reset completed for the eight official databases and Redis DB 0; schema, migration ledgers and other databases were preserved.");
 }
+
+async function backupAndReset(ctx){if(!ctx.state.resetSafety?.backupComplete)await backupCurrentData(ctx);return resetData(ctx);}
 
 async function enterSeedMode(ctx) {
   requireSafety(ctx);
@@ -507,9 +608,16 @@ async function enterSeedMode(ctx) {
   for (const name of recreate) await assertContainerConfiguration(ctx, name, MAIL_SERVICES.includes(name));
   await startApplications(ctx);
   for (const name of APPLICATIONS) await assertContainerConfiguration(ctx, name, MAIL_SERVICES.includes(name));
+  // Seed calls the existing gateway API directly. Keep the existing frontend
+  // stopped until restoreRuntime so browser registrations cannot contaminate
+  // the exact fixture while verification/email suppression is in progress.
+  const frontend = await currentService(ctx, "web-client");
+  await docker(ctx, ["stop", "--time", "10", frontend.Id]);
+  invariant(!(await currentService(ctx, "web-client")).State.Running, "Frontend must remain paused during the exact seed");
+  ctx.state.resetSafety.frontendPausedDuringSeed = true;
   ctx.state.resetSafety.seedModeActive = true;
   await ctx.save();
-  ctx.log("Seed mode is active on the existing official ports; SMTP delivery is disabled and bulk accounts must still be explicitly verified.");
+  ctx.log("Seed APIs are active on the existing gateway; the frontend is paused and SMTP delivery is disabled. Bulk accounts must still be explicitly verified.");
 }
 
 async function mailCounts(ctx) {
@@ -651,4 +759,28 @@ async function restoreRuntime(ctx, { success = false } = {}) {
   return { restored: true, running: safety.runtimeRunning, repackagedRuntimeServices: recoveredServices };
 }
 
-module.exports = { preflight, backupAndReset, enterSeedMode, drainSeedMail, restoreRuntime };
+/** Failure-only cleanup: every row here was created AFTER the authorized full reset. */
+async function abortSeedMail(ctx){
+  requireSafety(ctx);
+  invariant(ctx.state.resetSafety.resetComplete&&ctx.state.resetSafety.seedModeActive,'Abort cleanup requires the isolated post-reset seed boundary');
+  await stopApplications(ctx);
+  await assertContainerConfiguration(ctx,'notification-service',true);
+  await assertContainerConfiguration(ctx,'auth-service',true);
+  const cancelled={};
+  // This outbox has no FAILED state. Delete only never-completed, seed-owned work;
+  // never claim a successful in-app delivery in order to suppress email.
+  cancelled.organization=(await ctx.sql('sfl_team',"DELETE FROM organization_notification_outbox WHERE state IN ('PENDING','PROCESSING') RETURNING id")).rowCount;
+  cancelled.assignments=(await ctx.sql('sfl_scheduling',"UPDATE referee_assignment_email_attempts SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status='PENDING' RETURNING id")).rowCount;
+  cancelled.messages=(await ctx.sql('sfl_scheduling',"UPDATE referee_assignment_messages SET notification_status='FAILED' WHERE notification_status='PENDING' RETURNING id")).rowCount;
+  cancelled.teamAccess=(await ctx.sql('sfl_scheduling',"UPDATE referee_team_access_emails SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status IN ('PENDING','SENDING') RETURNING id")).rowCount;
+  for(const table of ['referee_assignment_email_deliveries','referee_access_email_deliveries'])cancelled[table]=(await ctx.sql('sfl_notification',`UPDATE ${quoteIdentifier(table)} SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status='PENDING' RETURNING event_key`)).rowCount;
+  cancelled.accountAccess=(await ctx.sql('sfl_user',"UPDATE referee_account_access_deliveries SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status='PENDING' RETURNING event_key")).rowCount;
+  cancelled.tokens={};
+  for(const [database,table]of [['sfl_auth','email_verifications'],['sfl_user','staff_account_invites'],['sfl_user','password_resets'],['sfl_user','email_change_requests']])cancelled.tokens[table]=(await ctx.sql(database,`DELETE FROM ${quoteIdentifier(table)}`)).rowCount;
+  const counts=await mailCounts(ctx);assertNoSeedSmtp(counts);invariant(mailDrained(counts),'Aborted seed still contains deliverable mail');
+  ctx.state.resetSafety.mailAbortCleanup={at:new Date().toISOString(),cancelled,counts};
+  ctx.state.resetSafety.mailDrained=true;
+  await ctx.save();return cancelled;
+}
+
+module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime };

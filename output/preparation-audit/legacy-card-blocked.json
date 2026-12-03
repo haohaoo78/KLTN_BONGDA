@@ -1,0 +1,10 @@
+{
+  "evidenceOrigin": "Network response observed during the real referee UI red-card attempt; reproduced from the captured tool output, not a new API request",
+  "actor": "referee07@sanco.test",
+  "matchId": "81a95a3c-6b00-48a4-b970-5f7707c9425c",
+  "request": { "method": "POST", "url": "/api/match-events", "eventType": "RED_CARD", "playerName": "Dương Minh Bình" },
+  "response": { "status": 409, "body": { "error": { "message": "Cầu thủ xuất phát chưa được xác nhận có mặt hợp lệ tại sân.", "code": "EVENT_PLAYER_NOT_PRESENT" } } },
+  "uiScreenshot": "suspension-failure-referee.png",
+  "databaseEvidence": "database-after.json: no field-check records for this legacy match",
+  "conclusion": "BLOCKED for generating a new suspension across consecutive matches; attendance checks were not bypassed"
+}

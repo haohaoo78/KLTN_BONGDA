@@ -1,5 +1,7 @@
 # Bộ dữ liệu kiểm thử hai giải đấu
 
+> **ARCHIVED — Bộ dữ liệu cũ đã được thay thế.** Tài khoản, ID và lệnh bên dưới chỉ phục vụ tra cứu lịch sử. Các seed cũ đã bị khóa trước truy cập dữ liệu. Dùng [hướng dẫn seed chính thức](./OFFICIAL_DEMO_SEED_GUIDE.md), [tài khoản hiện hành](./OFFICIAL_DEMO_ACCOUNTS.md) và [hướng dẫn kiểm thử hiện hành](./OFFICIAL_DEMO_TEST_GUIDE.md).
+
 Cập nhật và kiểm tra qua API/Docker ngày 17/11/2026. Đây là dữ liệu development. Không dùng cho production.
 
 > Để tạo bộ dữ liệu riêng bắt đầu từ bước duyệt đội (8 hồ sơ IUH + 16 hồ sơ liên trường) mà không gửi email, xem mục **Bộ dữ liệu mới để bắt đầu từ bước BTC duyệt đội** trong [DEMO_MANUAL_TEST_GUIDE.md](./DEMO_MANUAL_TEST_GUIDE.md). Bộ dữ liệu cũ bên dưới vẫn được giữ nguyên.

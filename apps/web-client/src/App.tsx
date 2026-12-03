@@ -24,6 +24,7 @@ import {
   getMySchedules,
   getMyTeams,
   getMyManagedTeams,
+  getTournamentRegistrationOptions,
   getMyTournaments,
   getPublicTeams,
   getPublicTeamDetail,
@@ -44,6 +45,7 @@ import {
   type Team,
   type Tournament,
   type TournamentCreateInput,
+  type TournamentRegistrationOption,
 } from "./api/competition";
 import { getInstitutions, type Institution } from "./api/institutions";
 import { InstitutionManager } from "./components/InstitutionManager";
@@ -82,6 +84,7 @@ import "./components/account-layout.css";
 import { AccountSidebar, AccountHeader, NavigationIcon } from "./components/AccountLayout";
 import { ActorOverview } from "./components/ActorOverview";
 import { ActorTabs } from "./components/ActorWorkspaceParts";
+import { findEligibleRegistrationTeam } from "./utils/tournamentRegistrationEligibility";
 import { TeamSchedulePanel } from "./components/TeamSchedulePanel";
 import "./components/actor-workspaces.css";
 import { accountNavigation, canOpenSection, isKnownSection, primaryRole, roleForPath, roleLandingPaths, roleTitles, type Section } from "./components/accountNavigation";
@@ -227,6 +230,7 @@ function App() {
   const [publicTournamentTab, setPublicTournamentTab] = useState<"overview" | "standings">("overview");
   const [focusedInvitationId, setFocusedInvitationId] = useState(() => new URLSearchParams(window.location.search).get("invitation") ?? "");
   const [registerTournamentId, setRegisterTournamentId] = useState("");
+  const [registerTeamId, setRegisterTeamId] = useState("");
   const [myTeamManageTarget, setMyTeamManageTarget] = useState<{ teamId: string; tournamentId: string } | null>(null);
   const [matches, setMatches] = useState<Match[]>([]);
   const [standings, setStandings] = useState<Standing[]>([]);
@@ -1080,13 +1084,14 @@ function App() {
                 loading={loading}
                 selectedId={activeTournament?.id ?? ""}
                 institutions={institutions}
-                canRegister={Boolean(user?.roles.includes("TEAM_CAPTAIN"))}
+                canRegister={activeRole === "TEAM_CAPTAIN" && Boolean(user?.roles.includes("TEAM_CAPTAIN"))}
+                registrationTeams={managedTeams}
                 onSelect={(id) => {
                   setPublicTournamentTab("overview");
                   setSelectedTournamentId(id);
                   setShowTournamentDetails(true);
                 }}
-                onRegister={(id) => setRegisterTournamentId(id)}
+                onRegister={(id, teamId) => { setRegisterTeamId(teamId); setRegisterTournamentId(id); }}
                 onViewTournament={(id) => {
                   setPublicTournamentTab("overview");
                   setSelectedTournamentId(id);
@@ -1099,6 +1104,7 @@ function App() {
                     mode="captain"
                     assignedTournaments={noAssignedTournaments}
                     initialTournamentId={registerTournamentId}
+                    initialTeamId={registerTeamId}
                     onNotice={(message) => {
                       setNotice(message);
                       if (message.includes("Đã gửi hồ sơ đăng ký giải")) setRegisterTournamentId("");
@@ -1132,7 +1138,7 @@ function App() {
             <TeamSchedulePanel teams={managedTeams} tournaments={tournaments} teamNames={teamNames} scopeTeamId={actorTeamId} onOpenMatch={openPublicMatch} />
           ) : null}
           {["playerWorkspace", "playerSchedule"].includes(section) && user?.roles.includes("PLAYER") ? (
-            <PlayerParticipationWorkspace view={section === "playerSchedule" ? "schedule" : "tournaments"} tournaments={tournaments} institutions={institutions} teams={personalTeams} scopeTeamId={actorTeamId} focusInvitationId={section === "playerWorkspace" ? focusedInvitationId : ""} onOpenRequests={id => { setFocusedInvitationId(id); setPlayerRequestTab("invitations"); requestSectionChange("playerRequests"); }} onOpenMatch={openPublicMatch} />
+            <PlayerParticipationWorkspace playerName={profile?.fullName} view={section === "playerSchedule" ? "schedule" : "tournaments"} tournaments={tournaments} institutions={institutions} teams={personalTeams} scopeTeamId={actorTeamId} focusInvitationId={section === "playerWorkspace" ? focusedInvitationId : ""} onOpenRequests={id => { setFocusedInvitationId(id); setPlayerRequestTab("invitations"); requestSectionChange("playerRequests"); }} onOpenMatch={openPublicMatch} />
           ) : null}
           {section === "matches" ? (
             <>
@@ -1503,14 +1509,33 @@ function TournamentList(props: {
   selectedId: string;
   institutions: Institution[];
   canRegister: boolean;
+  registrationTeams: Team[];
   onSelect: (id: string) => void;
-  onRegister: (id: string) => void;
+  onRegister: (id: string, teamId: string) => void;
   onViewTournament: (id: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState("");
   const [institutionId, setInstitutionId] = useState("");
   const [status, setStatus] = useState("");
+  const [registrationOptions, setRegistrationOptions] = useState<Record<string, TournamentRegistrationOption[]>>({});
+  const [registrationOptionsLoading, setRegistrationOptionsLoading] = useState(false);
+  const [registrationOptionsError, setRegistrationOptionsError] = useState(false);
+  const registrationInstitutionKey = [...new Set(props.registrationTeams.map((team) => team.institutionId).filter(Boolean))].sort().join(",");
+  useEffect(() => {
+    let active = true;
+    setRegistrationOptions({});
+    setRegistrationOptionsError(false);
+    if (!props.canRegister || !registrationInstitutionKey) { setRegistrationOptionsLoading(false); return; }
+    setRegistrationOptionsLoading(true);
+    void Promise.all(registrationInstitutionKey.split(",").map(async (institutionId) => {
+      const { options } = await getTournamentRegistrationOptions(institutionId);
+      return [institutionId, options] as const;
+    })).then((entries) => { if (active) setRegistrationOptions(Object.fromEntries(entries)); })
+      .catch(() => { if (active) setRegistrationOptionsError(true); })
+      .finally(() => { if (active) setRegistrationOptionsLoading(false); });
+    return () => { active = false; };
+  }, [props.canRegister, registrationInstitutionKey, props.tournaments]);
   const filtered = props.tournaments.filter((tournament) => {
     const searchMatch = !search.trim() || tournament.name.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"));
     return searchMatch && (!scope || tournament.scope === scope) && (!status || tournament.status === status) && (!institutionId || tournament.organizingInstitutionId === institutionId);
@@ -1520,6 +1545,8 @@ function TournamentList(props: {
   return (
     <section className="tournament-browser">
       <div className="panel-heading"><div><span className="eyebrow">TRA CỨU VÀ THAM GIA</span><h2>Tất cả giải đấu</h2><p>Tìm giải theo thể thức, đơn vị tổ chức và trạng thái hiện tại.</p></div><span className="status-pill">{filtered.length} / {props.tournaments.length} giải</span></div>
+      {props.canRegister && registrationOptionsLoading ? <p className="muted" role="status">Đang kiểm tra phạm vi đăng ký cho các đội bạn điều hành…</p> : null}
+      {props.canRegister && registrationOptionsError ? <p className="form-error" role="alert">Chưa xác minh được điều kiện đăng ký. Vui lòng tải lại trang để thử lại.</p> : null}
       <div className="tournament-filters" aria-label="Bộ lọc giải đấu">
         <label className="field">Tìm theo tên<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nhập tên giải đấu" /></label>
         <label className="field">Loại giải<select value={scope} onChange={(event) => setScope(event.target.value)}><option value="">Tất cả loại giải</option><option value="SINGLE_INSTITUTION">Giải nội bộ trường</option><option value="INTER_SCHOOL">Giải liên trường</option></select></label>
@@ -1529,7 +1556,10 @@ function TournamentList(props: {
       {filtered.length ? <div className="tournament-grid">
         {filtered.map((tournament, index) => {
           const registrationOpen = isRegistrationPeriodOpen(tournament);
-          const actionLabel = registrationOpen && props.canRegister ? "Đăng ký tham gia" : tournament.status === "ROSTER_LOCKED" ? "Xem danh sách đội" : tournament.status === "PREPARING" ? "Xem bốc thăm & lịch" : tournament.status === "IN_PROGRESS" ? "Theo dõi giải đấu" : tournament.status === "COMPLETED" ? "Xem kết quả" : "Xem chi tiết giải";
+          const eligibleTeam = !registrationOptionsLoading && !registrationOptionsError && props.canRegister
+            ? findEligibleRegistrationTeam(tournament.id, props.registrationTeams, registrationOptions) : undefined;
+          const registrationAvailable = registrationOpen && Boolean(eligibleTeam);
+          const actionLabel = registrationAvailable ? "Đăng ký tham gia" : tournament.status === "ROSTER_LOCKED" ? "Xem danh sách đội" : tournament.status === "PREPARING" ? "Xem bốc thăm & lịch" : tournament.status === "IN_PROGRESS" ? "Theo dõi giải đấu" : tournament.status === "COMPLETED" ? "Xem kết quả" : "Xem chi tiết giải";
           const registrationPeriods = tournament.registrationPeriods ?? [];
   const now = Date.now() + (tournament.demoTimeOffsetMilliseconds ?? 0);
           const tournamentStatusLabel = tournament.status === "OPEN_REGISTRATION" && !registrationOpen
@@ -1549,7 +1579,7 @@ function TournamentList(props: {
                 <div className="tournament-card-meta"><span>⌖ {tournament.location || "Chưa cập nhật"}</span><span>♧ Tối đa {tournament.maxTeams} đội</span></div>
                 <div className="tournament-date">{formatDate(tournament.startDate)}{tournament.endDate ? ` — ${formatDate(tournament.endDate)}` : ""}</div>
               </button>
-              <button className={registrationOpen && props.canRegister ? "primary-button tournament-card-action" : "text-button tournament-card-action"} type="button" onClick={() => registrationOpen && props.canRegister ? props.onRegister(tournament.id) : props.onViewTournament(tournament.id)}>{actionLabel} <span>↗</span></button>
+              <button className={registrationAvailable ? "primary-button tournament-card-action" : "text-button tournament-card-action"} type="button" onClick={() => registrationAvailable && eligibleTeam ? props.onRegister(tournament.id, eligibleTeam.id) : props.onViewTournament(tournament.id)}>{actionLabel} <span>↗</span></button>
             </div>
           </article>;
         })}

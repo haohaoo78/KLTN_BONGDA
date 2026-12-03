@@ -5,7 +5,7 @@ import { AppError } from "../../lib/errors";
 import { getScheduleResourcePreset, saveScheduleResourcePreset } from "../repositories/resourcePresetRepository";
 
 function assertTestApiEnabled(): void {
-  if (config.nodeEnv === "production" || !config.schedulingTestApiEnabled) {
+  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !config.matchDemoModeEnabled) {
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
 }
