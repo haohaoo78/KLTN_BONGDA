@@ -2,7 +2,7 @@
 
 ## Prompt 3B và follow-up đội hình — local DEV/TEST
 
-Prompt 3B và follow-up đội hình đã được build/recreate cho Match Service và Web Client trên local DEV/TEST sau khi backup các Match databases. Migration Match 35 đã chạy. Đây không phải xác nhận production hoặc E2E toàn bộ; xem [báo cáo follow-up](./MATCH_LINEUP_DEADLINE_REPORT.md).
+Prompt 3B và follow-up đội hình đã được build/recreate cho Match Service và Web Client trên local DEV/TEST sau khi backup các Match databases. Migration Match 35 đã chạy. Đây không phải xác nhận production hoặc E2E toàn bộ; xem [báo cáo follow-up](./archive/MATCH_LINEUP_DEADLINE_REPORT.md).
 
 - Khu vực Demo trước trận có nút bật/tắt cho từng mốc: đội hình theo `lineupSubmissionMinutes`, chuẩn bị theo `lineupEditMinutes` (fallback về `lineupSubmissionMinutes`) và kickoff. Các nút chọn mốc trên cùng một đồng hồ Demo: bấm một mốc để tua tới thời điểm đó; bấm lại mốc đang bật để bỏ offset và trở về giờ thực. UI hiển thị giờ giả lập, lịch kickoff, phase và mốc kế tiếp.
 - Mốc QĐ11 +15 phút chỉ hiện cho đội đã cam kết `KEEP_WAIT`, đã được kiểm tra đủ cầu thủ xuất phát và vẫn dưới số tối thiểu. Mốc Demo chỉ chuyển đồng hồ; trọng tài vẫn phải lập hồ sơ QĐ11 và BTC vẫn phải ra quyết định riêng.
@@ -12,7 +12,7 @@ Prompt 3B và follow-up đội hình đã được build/recreate cho Match Serv
 
 **Cập nhật 01/12/2026 — công tắc từng mốc trước trận:** trọng tài có thể bật một mốc tương lai theo giờ thực, chuyển sang mốc khác, hoặc bấm lại mốc đang bật để bỏ offset và trở về giờ thực. Chỉ thời gian Demo thay đổi; không xóa lịch, đội hình, hồ sơ, diễn biến hay trạng thái trận. Hành động bị chặn sau khi trận bắt đầu. Match Service build, Web Client typecheck/build và 20/20 `demoMilestones.test.cjs` đạt; Docker match-service healthy và web-client trả HTTP 200. Compose cũng chạy các one-shot migration jobs; tất cả kết thúc mã 0, không có migration mới trong thay đổi này. Chưa kiểm thử thao tác UI bằng phiên đăng nhập trọng tài trong browser.
 
-**Cập nhật runtime sau follow-up:** Match Service và Web Client hiện trả HTTP 200. Trạng thái Demo của trận IUH Ngoại ngữ – IUH Công nghệ thông tin đang ở 13:20:52 ngày 07/12/2026, sau kickoff 12:14; đồng hồ trận vẫn `NOT_STARTED`. Không tua lùi hoặc tiến thêm mốc trên fixture này trong khi điều tra. Đội Ngoại ngữ đã có đội hình revision 2 được trọng tài kiểm tra; CNTT chưa nộp. Policy xử thua do không nộp đội hình chưa được công bố. Xem [báo cáo hạn đội hình](./MATCH_LINEUP_DEADLINE_REPORT.md).
+**Cập nhật runtime sau follow-up:** Match Service và Web Client hiện trả HTTP 200. Trạng thái Demo của trận IUH Ngoại ngữ – IUH Công nghệ thông tin đang ở 13:20:52 ngày 07/12/2026, sau kickoff 12:14; đồng hồ trận vẫn `NOT_STARTED`. Không tua lùi hoặc tiến thêm mốc trên fixture này trong khi điều tra. Đội Ngoại ngữ đã có đội hình revision 2 được trọng tài kiểm tra; CNTT chưa nộp. Policy xử thua do không nộp đội hình chưa được công bố. Xem [báo cáo hạn đội hình](./archive/MATCH_LINEUP_DEADLINE_REPORT.md).
 
 **Cập nhật 29/11/2026:** wildcard `*` đã được build/recreate cho Tournament và Match trên Docker chính thức. GET Demo trả `available=true` cho BTC06/D_E2E mới `c52e31d8-9641-41af-92f1-5e8e895c40e1`, BTC04/C_RR, BTC09/A_OPEN và trận được giao của referee01. Đây là kiểm tra API chỉ đọc; chưa kích hoạt mốc thời gian trên các giải/trận đó. Bảng kiểm thử bên dưới ghi nhận lần triển khai trước khi mở wildcard và trước khi dựng lại D_E2E, nên các ID/số lượng 4 đội ở đó là lịch sử.
 

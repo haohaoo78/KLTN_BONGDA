@@ -1,4 +1,0 @@
-Error: Timed out: (()=>{const b=[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==="Xem thành tích cá nhân")[0];return b&&!b.disabled})()
-    at wait (eval at <anonymous> (T:\DO AN\BONG DA\output\achievement-browser.cjs:5:25), <anonymous>:21:131)
-    at async Object.click (eval at <anonymous> (T:\DO AN\BONG DA\output\achievement-browser.cjs:5:25), <anonymous>:29:55)
-    at async T:\DO AN\BONG DA\output\achievement-browser.cjs:35:134

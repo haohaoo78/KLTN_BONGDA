@@ -19,8 +19,8 @@ Tổng quan kiến trúc hiện tại, cây source, API, database ownership và 
 Mapping service, bảng dữ liệu, API và lộ trình chuyển đổi an toàn: **[docs/REFACTOR_8_TO_5.md](./docs/REFACTOR_8_TO_5.md)**.
 API Gateway route ownership và tương thích endpoint: **[docs/API_ROUTING.md](./docs/API_ROUTING.md)**.
 Chi tiết tiến độ và kiến trúc hiện tại: **[docs/PROJECT_STATUS_OVERVIEW.md](./docs/PROJECT_STATUS_OVERVIEW.md)**.
-Kết quả audit và các cổng còn lại trước production: **[docs/PROJECT_AUDIT_AND_PLAN.md](./docs/PROJECT_AUDIT_AND_PLAN.md)**.
-Tài khoản demo development và ma trận kiểm tra quyền: **[docs/DEMO_ACCOUNTS_AND_TESTING.md](./docs/DEMO_ACCOUNTS_AND_TESTING.md)**.
+Kết quả audit và các cổng còn lại trước production: **[docs/PROJECT_AUDIT_AND_PLAN.md](./docs/archive/PROJECT_AUDIT_AND_PLAN.md)**.
+Tài khoản demo development và ma trận kiểm tra quyền: **[docs/DEMO_ACCOUNTS_AND_TESTING.md](./docs/archive/DEMO_ACCOUNTS_AND_TESTING.md)**.
 
 ### Các miền nghiệp vụ mục tiêu
 

@@ -116,9 +116,9 @@ async function applyLockedClockAction(matchId:string,action:MatchClockAction,exp
   if(phaseChanged&&PLAYING_CLOCK_PHASES.includes(next.phase))await c.query("INSERT INTO match_clock_periods(match_id,phase,started_at,real_started_at) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[matchId,next.phase,now,realNow]);
   const interruption=action==="PAUSE"?"CLOCK_STOP":action==="SUSPEND_PLAY"?"PLAY_SUSPENDED":null;
   const added=phaseChanged?0:action==="DECLARE_ADDED_TIME"?options.addedTimeSeconds!:row.added_time_seconds??0;
-  const saved=await c.query<ClockRow>(`UPDATE match_clock_states SET phase=$2,elapsed_seconds=$3,total_elapsed_seconds=$4,is_running=$5,started_at=$6,updated_by=$7,updated_at=$8,version=version+1,
+  const saved=await c.query<ClockRow>(`UPDATE match_clock_states SET phase=$2::text,elapsed_seconds=$3,total_elapsed_seconds=$4,is_running=$5,started_at=$6,updated_by=$7,updated_at=$8,version=version+1,
    phase_started_at=$9,actual_started_at=CASE WHEN $10 THEN $8 ELSE actual_started_at END,actual_ended_at=CASE WHEN $11 THEN $8 ELSE actual_ended_at END,
-   elapsed_milliseconds=$12,total_elapsed_milliseconds=$13,added_time_seconds=$14,interruption_kind=$15,interruption_reason=$16,added_time_declared_at=CASE WHEN phase<>$2 THEN NULL WHEN $18 THEN $8 ELSE added_time_declared_at END,timing_model_version=1
+   elapsed_milliseconds=$12,total_elapsed_milliseconds=$13,added_time_seconds=$14,interruption_kind=$15,interruption_reason=$16,added_time_declared_at=CASE WHEN phase::text<>$2::text THEN NULL WHEN $18 THEN $8 ELSE added_time_declared_at END,timing_model_version=1
    WHERE match_id=$1 AND version=$17 RETURNING *`,[matchId,next.phase,phaseChanged?0:time.elapsedSeconds,time.totalElapsedSeconds,next.isRunning,next.isRunning?now:null,actorId,now,phaseChanged?now:row.phase_started_at??null,action==="START_MATCH",next.phase==="ENDED",phaseChanged?0:time.elapsedMilliseconds,time.totalElapsedMilliseconds,added,interruption,interruption?(CLOCK_INTERRUPTION_REASONS.find(r=>r.code===options.reasonCode)?.label??options.reason?.trim()??null):null,expectedVersion,action==="DECLARE_ADDED_TIME"]);
   if(!saved.rowCount)throw new AppError(409,"Đồng hồ vừa thay đổi ở thiết bị khác.","CLOCK_VERSION_CONFLICT");
   await history(c,row,saved.rows[0],action,actorId,options.reason?.trim()||null);

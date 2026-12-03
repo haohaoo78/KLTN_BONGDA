@@ -180,7 +180,7 @@ Scheduling and Match have separate PostgreSQL databases. Scheduling triggers app
 
 Common UI pieces are `LiveMatchCenterPanel` and `PublicMatchDetailView`; the latter is opened from tournament detail and player workspace via the existing route. Public lineup data is deliberately not disclosed before the match begins. Historical result/review notes, referee crew-only events, raw clock audit fields and internal case content remain protected by their owning API.
 
-Verification and current limitations: [Prompt 11 report](./MATCH_OPERATION_PROMPT_11_REPORT.md). The isolated QA run exercised rollback, committed outbox dispatch and retry, ordered SSE replay, stream permission revocation, redacted global feed, and a 201-event replay gap. No official match was started or modified; simultaneous six-role observation of a real active match is still NOT TESTED.
+Verification and current limitations: [Prompt 11 report](./archive/MATCH_OPERATION_PROMPT_11_REPORT.md). The isolated QA run exercised rollback, committed outbox dispatch and retry, ordered SSE replay, stream permission revocation, redacted global feed, and a 201-event replay gap. No official match was started or modified; simultaneous six-role observation of a real active match is still NOT TESTED.
 
 Public `POST /api/auth/register` creates a VIEWER account only. After email verification, a user can submit `POST /api/users/me/role-applications` for PLAYER or TEAM_CAPTAIN and read their own applications at `GET /api/users/me/role-applications`. The owner can edit a PENDING application with `PATCH /api/users/me/role-applications/:id` or cancel it with `POST /api/users/me/role-applications/:id/withdraw`; ownership and PENDING status are checked transactionally, and canceled applications are retained as WITHDRAWN history. Edits keep the requested role fixed and revalidate the complete profile and ACTIVE school. TEAM_CAPTAIN applications collect representative type, faculty/department, team position, and proof/commitment; a representative student ID is optional, while PLAYER applications require student ID and student eligibility data. ADMIN/BTC may list applications with `GET /api/users/role-applications` and decide them with `PATCH /api/users/role-applications/:id`; approval adds the requested role in the same Auth database transaction as recording the decision. A new login is needed for the updated role set to be reflected in the current session.
 
@@ -280,7 +280,7 @@ New frontend actions send expectedVersion plus an actor-scoped operation UUID. R
 
 Approval updates report, result, Match status, existing standings/knockout propagation and durable Match realtime record in one Match transaction. Scheduling remains a separate database read under the existing operation lease; Tournament/Organization/Auth context is loaded through service APIs. PostgreSQL NOTIFY is delivered after commit. Migration 28 adds metadata and append-only report operation/history protection; historical submissions are never reconstructed from current lineups/events/crew.
 
-See [Prompt 8 report](./MATCH_OPERATION_PROMPT_08_REPORT.md) for QA, runtime hashes and limits. F09 standings-rule unification and detailed correction impacts are explicitly outside this change.
+See [Prompt 8 report](./archive/MATCH_OPERATION_PROMPT_08_REPORT.md) for QA, runtime hashes and limits. F09 standings-rule unification and detailed correction impacts are explicitly outside this change.
 
 ## Standings, official statistics and discipline (28/11/2026 — Prompt 9)
 
@@ -290,7 +290,7 @@ See [Prompt 8 report](./MATCH_OPERATION_PROMPT_08_REPORT.md) for QA, runtime has
 - Existing squad and personal suspension APIs return explicit uncertainty when discipline synchronization is pending; they cannot fall back to a fabricated eligible state.
 - Match 29 / Discipline 1004 add projection metadata and durable RECONCILE_RESULT jobs to the existing ISSUE_CARD/VOID_CARD outbox. Match and Discipline commit separately; worker retry and deterministic reconstruction provide recovery, without a transaction across databases or new message broker.
 
-See [Prompt 9 report](./MATCH_OPERATION_PROMPT_09_REPORT.md) for the 17 QA groups, backup/runtime evidence and unresolved BYE/REDRAW exceptions. Prompt 10 routes follow.
+See [Prompt 9 report](./archive/MATCH_OPERATION_PROMPT_09_REPORT.md) for the 17 QA groups, backup/runtime evidence and unresolved BYE/REDRAW exceptions. Prompt 10 routes follow.
 
 ## Prompt 10 — BTC match operations and tournament completion
 
@@ -304,7 +304,7 @@ See [Prompt 9 report](./MATCH_OPERATION_PROMPT_09_REPORT.md) for the 17 QA group
 | POST | `/tournaments/:id/operations/start` | Tournament, authenticated BTC manager | Start the tournament operations stage only when published rule explicitly says `BTC_CONFIRM` |
 | POST | `/tournaments/:id/operations/complete` | Tournament, authenticated BTC manager | Two-phase readiness/fence/status/settle workflow; returns `PENDING` when cross-service completion synchronization is incomplete |
 
-Internal Match endpoints for governance, summary/readiness, completion prepare/settle require the trusted internal key and are not public Gateway routes. Match owns `match_administrative_*`, completion fences and Match events; Scheduling owns `schedules.operation_status`; Discipline owns complaint/appeal deadlines/history/fence. No cross-database direct queries or shared transaction are introduced. See [Prompt 10 report](./MATCH_OPERATION_PROMPT_10_REPORT.md) for migrations and QA.
+Internal Match endpoints for governance, summary/readiness, completion prepare/settle require the trusted internal key and are not public Gateway routes. Match owns `match_administrative_*`, completion fences and Match events; Scheduling owns `schedules.operation_status`; Discipline owns complaint/appeal deadlines/history/fence. No cross-database direct queries or shared transaction are introduced. See [Prompt 10 report](./archive/MATCH_OPERATION_PROMPT_10_REPORT.md) for migrations and QA.
 
 
 ## Cập nhật tương thích Bước 7 – 02/12/2026
@@ -313,7 +313,7 @@ Không thêm route. GET operations/manage của BTC bổ sung dossiers (queue/hi
 
 POST /disciplinary-decisions bắt buộc hồ sơ đã chấp thuận, lý do/căn cứ và đối tượng đúng trận; payload lặp trả cùng quyết định, payload khác cho cùng sự việc bị 409. Án bổ sung mới khi còn án khác cần đối chiếu, không tự áp đồng thời. POST /suspensions giữ path nhưng trả 409 DISCIPLINARY_DECISION_REQUIRED để tránh tạo án rời hồ sơ. PUT /suspensions/:id/lift yêu cầu reason 10–4000 ký tự, lưu snapshot và outbox. GET cards chỉ trả fixture công khai và không trả issuedBy.
 
-[Phạm vi kiểm thử và giới hạn](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md), đặc biệt các ca kháng nghị/đính chính chưa hoàn chỉnh. Không coi phản hồi chấp thuận khiếu nại là tự động đổi tỷ số hoặc án.
+[Phạm vi kiểm thử và giới hạn](./archive/MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md), đặc biệt các ca kháng nghị/đính chính chưa hoàn chỉnh. Không coi phản hồi chấp thuận khiếu nại là tự động đổi tỷ số hoặc án.
 
 
 ### Step 7 follow-up 03/12/2026
@@ -327,7 +327,7 @@ POST /disciplinary-decisions bắt buộc hồ sơ đã chấp thuận, lý do/c
 - POST /disciplinary-decisions giữ route cũ, thêm administrativeCaseId/expectedCaseVersion/teamId làm nguồn thay cho complaintId khi xử lý báo cáo.
 - CSV/in dùng dữ liệu authorized hiện có, không thêm export service.
 
-Chi tiết và giới hạn: [báo cáo](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md#12-cập-nhật-tiếp-ngày-03122026--thẩm-quyền-btc-hiện-có).
+Chi tiết và giới hạn: [báo cáo](./archive/MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md#12-cập-nhật-tiếp-ngày-03122026--thẩm-quyền-btc-hiện-có).
 
 ### Tra cứu hồ sơ theo actor — 03/12/2026
 

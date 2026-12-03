@@ -133,6 +133,13 @@ function snapshotService(ctx, name) {
 }
 function effectiveImageId(ctx, name) {
   const original = snapshotService(ctx, name);
+  const update = ctx.state.runtimeCodeUpdates?.[name];
+  if (update) {
+    invariant(name === 'match-service' && update.originalImageId === original.Image &&
+      /^sha256:[a-f0-9]{64}$/.test(update.imageId ?? '') && update.runId === ctx.runId,
+    'Invalid recorded Match source rebuild');
+    return update.imageId;
+  }
   const recovery = ctx.state.runtimeImageRecovery?.[name];
   if (!recovery) return original.Image;
   invariant(recovery.originalImageId === original.Image && recovery.sourceContainerId === original.Id,
@@ -147,6 +154,7 @@ function effectiveImageId(ctx, name) {
   return recovery.preservedImageId;
 }
 function effectiveImageReference(ctx, name) {
+  if (ctx.state.runtimeCodeUpdates?.[name]) { effectiveImageId(ctx, name); return ctx.state.runtimeCodeUpdates[name].reference; }
   const recovery = ctx.state.runtimeImageRecovery?.[name];
   const imageId = effectiveImageId(ctx, name);
   if (recovery) return recovery.preservedImageReference || imageId;
@@ -155,7 +163,7 @@ function effectiveImageReference(ctx, name) {
   return pin?.reference || imageId;
 }
 function recreatedServices(ctx) {
-  const recovered = Object.keys(ctx.state.runtimeImageRecovery || {});
+  const recovered = [...new Set([...Object.keys(ctx.state.runtimeImageRecovery || {}), ...Object.keys(ctx.state.runtimeCodeUpdates || {})])];
   invariant(recovered.every((name) => APPLICATIONS.includes(name)),
     "Runtime image recovery may only recreate an explicitly recorded application service");
   return [...new Set([...MAIL_SERVICES, ...recovered])];
@@ -620,6 +628,36 @@ async function enterSeedMode(ctx) {
   ctx.log("Seed APIs are active on the existing gateway; the frontend is paused and SMTP delivery is disabled. Bulk accounts must still be explicitly verified.");
 }
 
+// Explicit recovery for a failed, already-reset seed. No migrations, reset,
+// infrastructure recreation, environment changes or API calls happen here.
+async function rebuildMatchForResume(ctx) {
+  requireSafety(ctx);
+  const safety = ctx.state.resetSafety;
+  invariant(safety.backupComplete && safety.resetComplete && safety.applicationsStopped && !safety.seedModeActive,
+    'Match rebuild requires a backed-up, fully reset run with application writers stopped');
+  invariant(!ctx.state.completedStages.includes('test04-history') && ctx.state.activeStage === 'test04-history',
+    'Match rebuild is only supported for the failed TEST04 history stage');
+  invariant(/^[A-Za-z0-9._-]+$/.test(ctx.runId), 'Invalid recovery run ID');
+  await assertResetTarget(ctx);
+  await assertSchemaPreserved(ctx);
+  for (const name of APPLICATIONS) invariant(!(await currentService(ctx, name)).State.Running,
+    `Stop ${name} before rebuilding a failed seed`);
+  const reference = `sfl/match-service:resume-${ctx.runId.toLowerCase()}`;
+  const file = path.join(ctx.privateDir, 'compose.match-rebuild.private.yml');
+  fs.writeFileSync(file, `services:\n  match-service:\n    image: ${JSON.stringify(reference)}\n`, {mode:0o600});
+  ctx.log('Building the current Match source for this resumed run; existing data and runtime environments are preserved.');
+  await docker(ctx, [...projectArgs(ctx, file), 'build', 'match-service'], {timeout:900000});
+  const images = JSON.parse(await docker(ctx, ['image', 'inspect', reference]));
+  invariant(images.length === 1 && /^sha256:[a-f0-9]{64}$/.test(images[0].Id), 'Match rebuild produced no verified local image');
+  const update = {runId:ctx.runId, originalImageId:snapshotService(ctx, 'match-service').Image,
+    imageId:images[0].Id, reference, builtAt:new Date().toISOString(), reason:'Explicit --rebuild-match recovery from current repository source'};
+  ctx.state.runtimeCodeUpdateHistory ??= [];
+  ctx.state.runtimeCodeUpdateHistory.push(update);
+  ctx.state.runtimeCodeUpdates ??= {};
+  ctx.state.runtimeCodeUpdates['match-service'] = update;
+  await ctx.save();
+}
+
 async function mailCounts(ctx) {
   const org = (await ctx.sql("sfl_team", `SELECT
     count(*) FILTER (WHERE state IN ('PENDING','PROCESSING'))::int AS pending,
@@ -737,7 +775,9 @@ async function restoreRuntime(ctx, { success = false } = {}) {
   safety.seedModeActive = false;
   safety.originalRuntimeEnvironmentVerified = true;
   const recoveredServices = Object.keys(ctx.state.runtimeImageRecovery || {});
-  safety.originalRuntimeImagesVerified = recoveredServices.length === 0;
+  const updatedServices = Object.keys(ctx.state.runtimeCodeUpdates || {});
+  safety.originalRuntimeImagesVerified = recoveredServices.length === 0 && updatedServices.length === 0;
+  safety.rebuiltRuntimeServices = updatedServices;
   safety.runtimeImageSourcesVerified = true;
   safety.repackagedRuntimeServices = recoveredServices;
   await ctx.save();
@@ -750,7 +790,9 @@ async function restoreRuntime(ctx, { success = false } = {}) {
     safety.runtimeRunning = false;
   }
   await ctx.save();
-  const imageDescription = recoveredServices.length
+  const imageDescription = updatedServices.length
+    ? 'Explicitly rebuilt Match image and preserved other runtime images with complete original environments'
+    : recoveredServices.length
     ? "Preserved container application files with recorded image repackaging and complete original environments"
     : "Original runtime images and complete environments";
   ctx.log(safety.runtimeRunning
@@ -783,4 +825,4 @@ async function abortSeedMail(ctx){
   await ctx.save();return cancelled;
 }
 
-module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime };
+module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, rebuildMatchForResume, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime };

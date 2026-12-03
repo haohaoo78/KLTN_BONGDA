@@ -1,9 +1,0 @@
-const fs=require('fs');const path='apps/web-client/src/components/referee/RefereePreparationPanel.tsx';let s=fs.readFileSync(path,'utf8');
-function replace(a,b){if(!s.includes(a))throw Error('Missing waiting anchor');s=s.replace(a,b);}
-replace('{waiting?now<waitDeadline?` Đội chưa đủ cầu thủ thực tế: còn ${Math.ceil((waitDeadline-now)/1000)} giây trong thời gian chờ QĐ11.`:" Đã hết thời gian chờ QĐ11; ghi nhận kiểm tra thực tế và chuyển BTC.":""}','');
-replace('const canApprove=s.valid','const allStartersChecked=players.filter(p=>p.isStarting).every(p=>s.fieldChecks?.some(check=>check.playerId===p.playerId));const waitingForTeam=now>=kickoff&&allStartersChecked&&typeof minimum==="number"&&progress.starters<minimum;const canApprove=s.valid');
-replace('return canReview&&preparationOpen?<div className="squad-preparation-controls"><button','return canReview&&preparationOpen?<div className="squad-preparation-controls">{waitingForTeam?<p role="status">{[context.home,context.away].find(team=>team.id===id)?.name}: {now<waitDeadline?`Còn ${Math.ceil((waitDeadline-now)/1000)} giây chờ QĐ11; ${progress.starters}/${minimum} cầu thủ xuất phát có mặt hợp lệ.`:"Đã hết giờ chờ; chuyển BTC xử lý theo dữ liệu kiểm tra thực tế."}</p>:null}<button');
-replace('now>=waitDeadline&&typeof minimum==="number"&&progress.unchecked===0&&progress.starters<minimum','waitingForTeam&&now>=waitDeadline&&progress.problems===0');
-for(const prefix of [' const activeSquad=',' const activePlayers=',' const invalidPlayerIds=',' const present=',' const checkedStarters=',' const waiting='])s=s.split('\n').filter(line=>!line.startsWith(prefix)).join('\n');
-replace('if(!approve){setRequest({teamId:id,revision:s.revision});','if(!approve){setError("");setRequest({teamId:id,revision:s.revision});');
-fs.writeFileSync(path,s);

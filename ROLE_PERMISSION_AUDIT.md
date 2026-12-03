@@ -353,7 +353,7 @@ Giới hạn còn lại: giao diện đại diện đội hiện có API gửi r
 - Đã có cấu hình API, kiểm soát backend và giao diện tương ứng. Sau triển khai, Tournament migration v6 và Organization migration v11 đã được xác nhận trong database; cả hai service, API Gateway và web-client đều chạy/healthy, các endpoint health trả HTTP 200.
 - Không có giải đang mở đăng ký để kiểm thử hai scope trên dữ liệu live. `DEMO_ACCOUNT_PASSWORD` chưa được cấu hình trong `.env`, nên lần kiểm tra này không thực hiện đăng nhập TEAM_CAPTAIN hoặc tạo/duyệt hồ sơ demo. Quota đồng thời và luồng duyệt/từ chối vẫn cần test end-to-end khi có dữ liệu/credential phù hợp.
 - Không reset database hoặc xóa volume; không tạo dữ liệu demo trong lần triển khai này. Typecheck/build/healthcheck và migration thành công không chứng minh đầy đủ nghiệp vụ.
-- Không tìm thấy tài liệu SRS riêng trong workspace; đã cập nhật [Usecase_da_chinh_sua_v2.md](./docs/Usecase_da_chinh_sua_v2.md) và [API_ROUTING.md](./docs/API_ROUTING.md). Cần hợp nhất nội dung vào SRS chính thức nếu nhóm có bản quản lý bên ngoài workspace.
+- Không tìm thấy tài liệu SRS riêng trong workspace; đã cập nhật [Usecase_da_chinh_sua_v2.md](./docs/archive/Usecase_da_chinh_sua_v2.md) và [API_ROUTING.md](./docs/API_ROUTING.md). Cần hợp nhất nội dung vào SRS chính thức nếu nhóm có bản quản lý bên ngoài workspace.
 
 ### Xác nhận live sau triển khai
 

@@ -20,7 +20,7 @@ Institution separation applies to group allocation, not the single knockout brac
 
 ## Draw workspace demo
 
-The isolated 32-team fixture and collapsible, development-only configuration panel are documented in [DRAW_WORKSPACE_DEMO.md](./DRAW_WORKSPACE_DEMO.md). The panel is mounted inside the real BTC Step 3 workspace and consumes the demo tournament's approved teams; there is no separate Sandbox route. Its configuration endpoint is restricted to the deterministic demo tournament, BTC ownership, and development/test environments. The existing real draw flow and published competition rules remain authoritative.
+The isolated 32-team fixture and collapsible, development-only configuration panel are documented in [DRAW_WORKSPACE_DEMO.md](./archive/DRAW_WORKSPACE_DEMO.md). The panel is mounted inside the real BTC Step 3 workspace and consumes the demo tournament's approved teams; there is no separate Sandbox route. Its configuration endpoint is restricted to the deterministic demo tournament, BTC ownership, and development/test environments. The existing real draw flow and published competition rules remain authoritative.
 
 ## Lifecycle and safety
 

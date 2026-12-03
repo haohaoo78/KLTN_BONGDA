@@ -114,6 +114,19 @@ test("a production backend or gateway runtime still blocks before environment or
   }
 });
 
+test("no-build mode keeps exact deployed images, including a resumed Match repair",async()=>{
+ const f=fixture();
+ try{
+  f.containers['match-service'].Image='sha256:repaired-match-image';
+  const images=Object.fromEntries(['tournament-service','match-service','web-client'].map(name=>[name,f.containers[name].Image]));
+  await applyDemo(f.root,true,{docker:f.docker,rebuild:false,verifyHttp:false,log(){}});
+  assert(!f.calls.some(args=>args.includes('build')),'must not compile twice');
+  for(const [name,image]of Object.entries(images))assert.equal(f.containers[name].Image,image,`${name} must retain its deployed image`);
+  assert.deepEqual(f.containers['notification-service'],f.before['notification-service']);
+  assert(!f.calls.some(args=>['exec','volume','down','rm'].includes(args[0])));
+ }finally{f.cleanup();}
+});
+
 test("partial Docker failure restores exact environment bytes and original target configurations", async () => {
   const f = fixture();
   try {

@@ -100,6 +100,31 @@ test("resetData rejects missing exact confirmation before backup reads, Docker, 
   noMutations(calls);
 });
 
+for (const [label, change, expected] of [
+  ['reset not completed', s => { s.resetComplete=false; }, /fully reset/],
+  ['writers running', s => { s.applicationsStopped=false; }, /writers stopped/],
+  ['seed mode active', s => { s.seedModeActive=true; }, /writers stopped/],
+]) {
+  test(`Match source rebuild rejects ${label} before Docker or SQL`, async () => {
+    const {ctx,calls}=context();
+    Object.assign(ctx.state.resetSafety,{resetComplete:true,applicationsStopped:true,seedModeActive:false});
+    ctx.state.completedStages=[];ctx.state.activeStage='test04-history';
+    change(ctx.state.resetSafety);
+    await assert.rejects(reset.rebuildMatchForResume(ctx),expected);
+    assert.equal(calls.docker.length,0);noMutations(calls);
+  });
+}
+test('Match rebuild refuses another stage and completed history without starting Docker',async()=>{
+  for(const completed of [false,true]){
+    const {ctx,calls}=context();
+    Object.assign(ctx.state.resetSafety,{resetComplete:true,applicationsStopped:true,seedModeActive:false});
+    ctx.state.activeStage=completed?'test04-history':'invariants';
+    ctx.state.completedStages=completed?['test04-history']:[];
+    await assert.rejects(reset.rebuildMatchForResume(ctx),/failed TEST04 history/);
+    assert.equal(calls.docker.length,0);noMutations(calls);
+  }
+});
+
 test("resetData rejects another run's confirmation without touching infrastructure", async () => {
   const { ctx, calls } = context();
   ctx.resetConfirmation = "RESET student-football-league another-run";

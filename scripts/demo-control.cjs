@@ -139,7 +139,11 @@ async function applyDemo(root, enabled, options = {}) {
   const expected = Object.fromEntries(TARGETS.map(name => [name, environment(snapshot[name])]));
   Object.assign(expected["tournament-service"], { DEMO_TIME_ENABLED: String(enabled), DEMO_TIME_TOURNAMENT_IDS: enabled ? "*" : "" });
   Object.assign(expected["match-service"], values(enabled));
-  const images = { "tournament-service": "sfl/tournament-service:local", "match-service": "sfl/match-service:local", "web-client": `${project}-web-client` };
+  // No-build callers must retain the deployed content, including a repaired
+  // image from a resumed seed, rather than switch to possibly stale local tags.
+  const images = options.rebuild === false
+    ? Object.fromEntries(TARGETS.map(name => [name, snapshot[name].Image]))
+    : { "tournament-service": "sfl/tournament-service:local", "match-service": "sfl/match-service:local", "web-client": `${project}-web-client` };
   const override = (filename, environments, references) => writePrivate(filename,
     `# PRIVATE runtime snapshot. Do not print or commit.\nservices:\n${TARGETS.map(name => `  ${name}:\n    image: ${JSON.stringify(references[name])}\n    pull_policy: never\n    environment: !override ${JSON.stringify(environments[name])}\n`).join("")}`);
   const appliedFile = override("compose.demo.private.yml", expected, images);
@@ -189,6 +193,7 @@ async function applyDemo(root, enabled, options = {}) {
     }, name);
     for (const name of TARGETS) {
       const item = await current(name);
+      if (options.rebuild === false) invariant(item.Image === snapshot[name].Image, `${name} image changed in no-build mode`);
       invariant(equal(environment(item), expected[name]), `${name} did not receive the exact requested environment`);
       invariant(equal(shape(item), shape(snapshot[name])), `${name} ports, mounts, command or networks changed`);
     }

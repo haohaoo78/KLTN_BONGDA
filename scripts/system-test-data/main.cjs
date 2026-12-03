@@ -6,6 +6,7 @@ const {applyDemo}=require('../demo-control.cjs');
 const argument=(args,name)=>{const i=args.indexOf(name);return i<0?undefined:args[i+1];};
 async function main(){
  const root=path.resolve(__dirname,'../..'),args=process.argv.slice(2),runId=argument(args,'--resume');
+ if(args.includes('--rebuild-match')&&(!runId||!args.includes('--execute')||args.includes('--prepare')||args.includes('--verify-only')))throw Error('--rebuild-match requires an executable resumed run');
  if(runId&&!/^[A-Za-z0-9._-]+$/.test(runId))throw Error('Invalid resume run');
  if(!args.includes('--execute')&&!args.includes('--prepare')&&!runId){const manifest=buildManifest(root);await writeDocuments(root,manifest);console.log(JSON.stringify({mode:'PLAN_ONLY',counts:manifest.expected,command:'.\\scripts\\demo-setup.ps1'}));return;}
  const ctx=await createContext(root,{runId,resume:Boolean(runId)});ctx.state.baseDate??=ctx.manifest.baseDate;
@@ -14,7 +15,9 @@ async function main(){
  const save=async()=>{await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);};
  const stage=async(key,fn)=>{if(ctx.state.completedStages.includes(key)){ctx.log('Giữ stage đã xác minh: '+key);return;}ctx.state.activeStage=key;ctx.log('Bắt đầu '+key);await save();await fn();ctx.state.completedStages.push(key);await save();};
  const completeRuntime=async()=>{
-  await stage('demo-on',()=>applyDemo(root,true,{docker:ctx.docker,log:ctx.log}));
+  // Setup already built/deployed the applications. Reuse those exact images;
+  // enabling runtime Demo flags requires no second compilation.
+  await stage('demo-on',()=>applyDemo(root,true,{docker:ctx.docker,log:ctx.log,rebuild:false}));
   ctx.clearSessions();const verify=require('./verify.cjs');await stage('access',()=>verify.verifyRuntimeAccess(ctx));if(verify.verifyPermissions)await stage('permissions',()=>verify.verifyPermissions(ctx));
   ctx.state.finalStatus='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC';delete ctx.state.error;await save();
  };
@@ -22,6 +25,7 @@ async function main(){
   try{await completeRuntime();}catch(error){ctx.state.error=error.message;ctx.state.finalStatus='DỮ LIỆU ĐÃ TẠO — KIỂM TRA CUỐI CÒN LỖI';process.exitCode=1;await save();}finally{await ctx.closePools();}return;
  }
  try{
+  if(args.includes('--rebuild-match'))await reset.rebuildMatchForResume(ctx);
   if(args.includes('--verify-only')){prepared=true;const verify=require('./verify.cjs');await verify.verifyInitialData(ctx);await verify.verifyRuntimeAccess(ctx);if(verify.verifyPermissions)await verify.verifyPermissions(ctx);await save();return;}
   if(ctx.state.finalStatus==='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC'){prepared=true;ctx.log('Run đã hoàn tất; không tự reset hoặc seed lại. Chạy lệnh chính thức không -ResumeRun để tạo lượt reset mới có backup/xác nhận.');return;}
   if(!ctx.state.resetSafety?.resetStarted){

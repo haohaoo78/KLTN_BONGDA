@@ -2,6 +2,8 @@ param(
   [switch]$PrepareOnly,
   [string]$ResumeRun = '',
   [string]$ConfirmReset = '',
+  [switch]$RebuildMatch,
+  [switch]$SkipBuild,
   [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -24,6 +26,8 @@ function Invoke-SetupDocker {
 }
 Push-Location $projectRoot
 try {
+  if ($RebuildMatch -and (-not $ResumeRun -or $PrepareOnly -or $VerifyOnly)) { throw '-RebuildMatch requires -ResumeRun and cannot be combined with -PrepareOnly or -VerifyOnly.' }
+  if ($SkipBuild -and ($ResumeRun -or $VerifyOnly -or $RebuildMatch)) { throw '-SkipBuild is for a new setup with existing local images. Resume already skips the initial build.' }
   if (-not (Test-Path -LiteralPath '.env')) { Copy-Item -LiteralPath '.env.example' -Destination '.env' }
   if (-not (Test-Path -LiteralPath 'services/auth-service/node_modules/pg')) {
     & corepack pnpm install --frozen-lockfile
@@ -37,9 +41,19 @@ try {
     $bootstrapFile = $bootstrapLine.Substring(17)
     $composeArguments = @('-f','docker-compose.yml')
     if ($bootstrapFile -ne 'NONE') { $composeArguments += @('-f',$bootstrapFile) }
-    Write-Host 'Checking Compose and building the five services, gateway and web...'
+    Write-Host 'Checking Compose configuration...'
     Invoke-SetupDocker -DockerArguments (@('compose') + $composeArguments + @('--profile','apps','config','--quiet'))
-    Invoke-SetupDocker -DockerArguments (@('compose') + $composeArguments + @('--profile','apps','build'))
+    if ($SkipBuild) {
+      Write-Host 'Reusing local images (-SkipBuild). Source changes will not be built.'
+      $requiredImages = & $dockerCommand.Source (@('compose') + $composeArguments + @('--profile','apps','config','--images'))
+      if ($LASTEXITCODE -ne 0) { throw 'Could not determine required local images.' }
+      foreach ($requiredImage in ($requiredImages | Sort-Object -Unique)) {
+        Invoke-SetupDocker -DockerArguments @('image','inspect',$requiredImage)
+      }
+    } else {
+      Write-Host 'Building the five services, gateway and web...'
+      Invoke-SetupDocker -DockerArguments (@('compose') + $composeArguments + @('--profile','apps','build'))
+    }
     Write-Host 'Starting PostgreSQL/Redis and waiting for health...'
     Invoke-SetupDocker -DockerArguments (@('compose') + $composeArguments + @('up','-d','--wait','postgres','redis'))
     foreach ($job in @('auth-migrate','organization-migrate','tournament-migrate','match-migrate','notification-migrate')) {
@@ -56,6 +70,7 @@ try {
   $arguments = @('scripts/system-test-data/main.cjs')
   if ($PrepareOnly) { $arguments += '--prepare' } elseif (-not $VerifyOnly) { $arguments += '--execute' }
   if ($ResumeRun) { $arguments += @('--resume',$ResumeRun) }
+  if ($RebuildMatch) { $arguments += '--rebuild-match' }
   if ($ConfirmReset) { $arguments += @('--confirm',$ConfirmReset) }
   if ($VerifyOnly) { $arguments += '--verify-only' }
   & $nodeCommand.Source @arguments

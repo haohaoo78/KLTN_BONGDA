@@ -1,2 +1,0 @@
-const {dbRead}=require('./preparation-audit.cjs');
-(async()=>{const rows=await dbRead('sfl_scheduling','SELECT s.match_id,a.referee_id,a.position,a.is_active FROM schedules s JOIN schedule_referee_assignments a ON a.schedule_id=s.id WHERE s.match_id=$1',['0b2d2ead-f3b4-4847-b6ca-be95a8b79c56']);for(const row of rows)row.user=(await dbRead('sfl_user','SELECT email FROM users WHERE id=$1',[row.referee_id]))[0];console.log(JSON.stringify(rows));})().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -2,7 +2,7 @@
 
 **Phiên bản:** 0.1 - Prompt 0, ngày 26/11/2026, múi giờ Asia/Ho_Chi_Minh (UTC+7).
 
-**Kiểm thử liên vai trò đội hình — 02/12/2026:** xem [báo cáo E2E chuẩn bị đội hình](./PRE_MATCH_LINEUP_E2E_TEST_REPORT.md) để phân biệt UI/API/DB, ca đã chạy và ca BLOCKED. Đã thao tác thật bằng Đội trưởng, Trọng tài, BTC: nháp/gửi/cập nhật, điểm danh, yêu cầu xử lý, nộp bổ sung, KEEP_SHORT/KEEP_WAIT, bắt đầu trận, QĐ11 và quyết định BTC đồng bộ 0–3/BXH. Không reset/seed hoặc đổi điều lệ.
+**Kiểm thử liên vai trò đội hình — 02/12/2026:** xem [báo cáo E2E chuẩn bị đội hình](./archive/PRE_MATCH_LINEUP_E2E_TEST_REPORT.md) để phân biệt UI/API/DB, ca đã chạy và ca BLOCKED. Đã thao tác thật bằng Đội trưởng, Trọng tài, BTC: nháp/gửi/cập nhật, điểm danh, yêu cầu xử lý, nộp bổ sung, KEEP_SHORT/KEEP_WAIT, bắt đầu trận, QĐ11 và quyết định BTC đồng bộ 0–3/BXH. Không reset/seed hoặc đổi điều lệ.
 
 - Sửa validation vị trí; bỏ kiểm tra tại sân của dòng đổi số áo/vị trí/phân bổ hoặc bị loại; cập nhật quyền/thời hạn trên form có thay đổi chưa lưu mà vẫn bảo vệ phiên bản gốc. Sửa lỗi SQL khi ghi lịch sử hết hạn bổ sung, giữ cam kết sau APPROVE và chỉ mở lại khóa qua yêu cầu hợp lệ của trọng tài trước kickoff. Lịch đội giữ trạng thái đã xác minh khi refresh, khóa trạng thái chưa xác minh và lấy mốc chuẩn bị từ điều lệ. Chữ hạn phản hồi/hồ sơ dùng UTC+7 độc lập TZ container.
 - Pipeline kỷ luật bổ sung vô hiệu hóa xác nhận và thông báo khi bản đã gửi có cầu thủ bị án mới, giữ snapshot lịch sử; đã unit test nhưng chưa nghiệm thu E2E phát sinh án mới xuyên hai trận. Trận cũ dùng thử thiếu fieldChecks nên API chặn `EVENT_PLAYER_NOT_PRESENT`; không thêm điểm danh giả hoặc nới gate. Những giới hạn này không được tính PASS.
@@ -18,21 +18,21 @@
 
 **Bổ sung Prompt 2 — 26/11/2026:** xem mục 14 và [MATCH_RULES_MATRIX.md](./MATCH_RULES_MATRIX.md). Các phần hiện trạng Prompt 0 dưới đây được giữ làm lịch sử; trạng thái triển khai mới được ghi riêng, không thay các quyết định nghiệp vụ chưa xác định bằng giả định.
 
-**Bổ sung Prompt 3 — 26/11/2026:** F01/F10 đã sửa và kiểm tra trên QA; xem mục 15 và [báo cáo Prompt 3](./MATCH_OPERATION_PROMPT_03_REPORT.md). Bản Docker chính thức 5173 đã cập nhật; chưa nghiệm thu E2E toàn bộ trận đấu.
+**Bổ sung Prompt 3 — 26/11/2026:** F01/F10 đã sửa và kiểm tra trên QA; xem mục 15 và [báo cáo Prompt 3](./archive/MATCH_OPERATION_PROMPT_03_REPORT.md). Bản Docker chính thức 5173 đã cập nhật; chưa nghiệm thu E2E toàn bộ trận đấu.
 
-**Bổ sung Prompt 4 — 26–27/11/2026:** đã triển khai đội hình theo trận và gate F02; xem mục 16, [ma trận quy tắc](./MATCH_RULES_MATRIX.md#9-bổ-sung-prompt-4--đội-hình-và-chuẩn-bị-trước-trận) và [báo cáo Prompt 4](./MATCH_OPERATION_PROMPT_04_REPORT.md). Nghiệp vụ ghi được kiểm thử trên bản sao PostgreSQL QA; không tạo đội hình hoặc bắt đầu trận tương lai trong database chính thức.
+**Bổ sung Prompt 4 — 26–27/11/2026:** đã triển khai đội hình theo trận và gate F02; xem mục 16, [ma trận quy tắc](./MATCH_RULES_MATRIX.md#9-bổ-sung-prompt-4--đội-hình-và-chuẩn-bị-trước-trận) và [báo cáo Prompt 4](./archive/MATCH_OPERATION_PROMPT_04_REPORT.md). Nghiệp vụ ghi được kiểm thử trên bản sao PostgreSQL QA; không tạo đội hình hoặc bắt đầu trận tương lai trong database chính thức.
 
-**Bổ sung Prompt 5 — 27/11/2026:** đã củng cố gate START/chuyển hiệp, clock theo phiên bản quy tắc, thời gian sự kiện theo pha và dừng clock khi hoãn/hủy trận. Xem mục 17 và [báo cáo Prompt 5](./MATCH_OPERATION_PROMPT_05_REPORT.md). Docker chính thức 5173 đã cập nhật, không bắt đầu trận người dùng; chưa nghiệm thu sự kiện/luân lưu/kết quả đầy đủ.
+**Bổ sung Prompt 5 — 27/11/2026:** đã củng cố gate START/chuyển hiệp, clock theo phiên bản quy tắc, thời gian sự kiện theo pha và dừng clock khi hoãn/hủy trận. Xem mục 17 và [báo cáo Prompt 5](./archive/MATCH_OPERATION_PROMPT_05_REPORT.md). Docker chính thức 5173 đã cập nhật, không bắt đầu trận người dùng; chưa nghiệm thu sự kiện/luân lưu/kết quả đầy đủ.
 
 **Trạng thái:** đã rà soát tài liệu, source hiện tại, schema/migrations, Docker và dữ liệu nghiệp vụ bằng truy vấn chỉ đọc. **Chưa nghiệm thu E2E luồng thi đấu.** Tài liệu này ghi nhận hiện trạng và các quyết định đã có; không tự phê duyệt các quy tắc còn thiếu.
 
-**Bổ sung Prompt 8 — 28/11/2026:** F07/F08 có transaction công nhận nguyên tử, retry/version, người chuẩn bị và final authority, snapshot lịch sử và in/PDF. Xem mục 21 và [báo cáo Prompt 8](./MATCH_OPERATION_PROMPT_08_REPORT.md). Các phát hiện ban đầu dưới đây là lịch sử; không đọc chúng thay cho kết quả/giới hạn cập nhật.
+**Bổ sung Prompt 8 — 28/11/2026:** F07/F08 có transaction công nhận nguyên tử, retry/version, người chuẩn bị và final authority, snapshot lịch sử và in/PDF. Xem mục 21 và [báo cáo Prompt 8](./archive/MATCH_OPERATION_PROMPT_08_REPORT.md). Các phát hiện ban đầu dưới đây là lịch sử; không đọc chúng thay cho kết quả/giới hạn cập nhật.
 
-**Bổ sung Prompt 1–3A — 01/12/2026:** đã nối điểm danh tại sân, phản hồi/khóa đội hình của đội trưởng và hồ sơ QĐ11 vào workflow trọng tài–BTC hiện có. Xem [báo cáo Prompt 1–3A](./MATCH_OPERATION_PROMPT_01_03A_REPORT.md). Build/typecheck và test mục tiêu đạt; chưa chạy migration hoặc nghiệm thu Docker/E2E.
+**Bổ sung Prompt 1–3A — 01/12/2026:** đã nối điểm danh tại sân, phản hồi/khóa đội hình của đội trưởng và hồ sơ QĐ11 vào workflow trọng tài–BTC hiện có. Xem [báo cáo Prompt 1–3A](./archive/MATCH_OPERATION_PROMPT_01_03A_REPORT.md). Build/typecheck và test mục tiêu đạt; chưa chạy migration hoặc nghiệm thu Docker/E2E.
 
-**Bổ sung Prompt 3B — local DEV/TEST:** behavior Demo trước trận cùng mốc QĐ11 và field-check được triển khai lại cùng Match/Web Client trong follow-up đội hình bên dưới. Xem [báo cáo Prompt 3B](./MATCH_OPERATION_PROMPT_3B_REPORT.md) để biết kết quả source trước lần triển khai này; không gán kết quả cũ thành E2E.
+**Bổ sung Prompt 3B — local DEV/TEST:** behavior Demo trước trận cùng mốc QĐ11 và field-check được triển khai lại cùng Match/Web Client trong follow-up đội hình bên dưới. Xem [báo cáo Prompt 3B](./archive/MATCH_OPERATION_PROMPT_3B_REPORT.md) để biết kết quả source trước lần triển khai này; không gán kết quả cũ thành E2E.
 
-**Bổ sung follow-up đội hình — local DEV/TEST:** tách hạn gửi lần đầu/hạn cập nhật, giữ nguyên phiên bản đã gửi khi lưu nháp, thêm quyền nộp bổ sung một lần theo yêu cầu trọng tài và hồ sơ không nộp đội hình tách biệt QĐ11. Đã backup các Match databases, chạy migration 35, build/recreate Match Service và Web Client. Build/typecheck và 38 test mục tiêu đạt. UI chỉ kiểm tra read-only trên fixture IUH; 20 ca E2E chưa chạy do Demo clock đã vượt kickoff và đội hình hiện tại không được ghi đè. Xem [báo cáo hạn đội hình](./MATCH_LINEUP_DEADLINE_REPORT.md).
+**Bổ sung follow-up đội hình — local DEV/TEST:** tách hạn gửi lần đầu/hạn cập nhật, giữ nguyên phiên bản đã gửi khi lưu nháp, thêm quyền nộp bổ sung một lần theo yêu cầu trọng tài và hồ sơ không nộp đội hình tách biệt QĐ11. Đã backup các Match databases, chạy migration 35, build/recreate Match Service và Web Client. Build/typecheck và 38 test mục tiêu đạt. UI chỉ kiểm tra read-only trên fixture IUH; 20 ca E2E chưa chạy do Demo clock đã vượt kickoff và đội hình hiện tại không được ghi đè. Xem [báo cáo hạn đội hình](./archive/MATCH_LINEUP_DEADLINE_REPORT.md).
 
 ## 1. Phạm vi, checkpoint và cách đọc bằng chứng
 
@@ -76,9 +76,9 @@ Một bài unit test, typecheck, build, HTTP health 200 hoặc một hàng datab
 
 Nguồn yêu cầu chính đã đối chiếu:
 
-- [Usecase_da_chinh_sua_v2.md](./Usecase_da_chinh_sua_v2.md): yêu cầu 3.1.2, UC 3.4.21-34, trạng thái 3.5, quy tắc 3.6, bổ sung 3.7 và các cập nhật sau.
-- [DOCX Use Case gốc](../Usecase_da_chinh_sua_v2.docx), [DOCX Use Case bổ sung](./Usecase_bo_sung_theo_quy_trinh_TO_DOI_MAU_DO%20%281%29.docx): đọc nội dung XML văn bản, đối chiếu các yêu cầu roster, trọng tài, kết quả, kỷ luật.
-- [Kiến trúc bản Markdown](./SFTMS_Kien_truc_tong_the_ban_gon_so_do_ro_rang.md), [DOCX kiến trúc](../SFTMS_Kien_truc_tong_the_ban_gon_so_do_ro_rang.docx), [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md), [README.md](../README.md), [AGENTS.md](../AGENTS.md), [ROLE_PERMISSION_AUDIT.md](../ROLE_PERMISSION_AUDIT.md).
+- [Usecase_da_chinh_sua_v2.md](./archive/Usecase_da_chinh_sua_v2.md): yêu cầu 3.1.2, UC 3.4.21-34, trạng thái 3.5, quy tắc 3.6, bổ sung 3.7 và các cập nhật sau.
+- [DOCX Use Case gốc](../Usecase_da_chinh_sua_v2.docx), [DOCX Use Case bổ sung](<./archive/Usecase_bo_sung_theo_quy_trinh_TO_DOI_MAU_DO (1).docx>): đọc nội dung XML văn bản, đối chiếu các yêu cầu roster, trọng tài, kết quả, kỷ luật.
+- [Kiến trúc bản Markdown](./archive/SFTMS_Kien_truc_tong_the_ban_gon_so_do_ro_rang.md), [DOCX kiến trúc](../SFTMS_Kien_truc_tong_the_ban_gon_so_do_ro_rang.docx), [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md), [README.md](../README.md), [AGENTS.md](../AGENTS.md), [ROLE_PERMISSION_AUDIT.md](../ROLE_PERMISSION_AUDIT.md).
 - [API_ROUTING.md](./API_ROUTING.md), [PROJECT_STATUS_OVERVIEW.md](./PROJECT_STATUS_OVERVIEW.md), [REFACTOR_8_TO_5.md](./REFACTOR_8_TO_5.md), [quyết định ownership](./DECISION_REGISTRATION_OWNERSHIP.md).
 - [Quy trình đăng ký/roster](./TOURNAMENT_TEAM_REGISTRATION_WORKFLOW.md), [rút đội](./TEAM_WITHDRAWAL_WORKFLOW.md), [draw](./DRAW_WORKFLOW.md), [lập lịch](./STEP5_SMART_SETUP.md).
 - Đã rà nội dung liên quan trong các tài liệu audit, tiến độ, test data và QA tại [step5-audit/](./step5-audit/), [step5-final/](./step5-final/), [system-architecture-audit/](./system-architecture-audit/) và các báo cáo ngày 11-25/11.
@@ -627,7 +627,7 @@ Prompt 0 dừng tại tài liệu này. Không thay đổi nghiệp vụ chưa x
 
 ## 14. Bổ sung triển khai Prompt 2 — nền quy tắc có phiên bản
 
-**Ngày:** 26/11/2026. Các mục 1–13 mô tả lần rà soát Prompt 0; không dùng số PASS cũ để nghiệm thu bản mới. Kết quả dưới đây tiếp nối [Prompt 1](./MATCH_OPERATION_PROMPT_01_REPORT.md).
+**Ngày:** 26/11/2026. Các mục 1–13 mô tả lần rà soát Prompt 0; không dùng số PASS cũ để nghiệm thu bản mới. Kết quả dưới đây tiếp nối [Prompt 1](./archive/MATCH_OPERATION_PROMPT_01_REPORT.md).
 
 ### 14.1. Cập nhật đối chiếu mục 2
 
@@ -689,7 +689,7 @@ Prompt 2 dừng ở nền quy tắc và phiên bản; chưa thực hiện các �
 
 ## 15. Bổ sung Prompt 3 — F01/F10 và mở tác nghiệp theo trận
 
-Các mục 1–13 giữ lại hiện trạng lịch sử Prompt 0; xem [báo cáo Prompt 3](./MATCH_OPERATION_PROMPT_03_REPORT.md) cho code, API, cơ chế khóa và bằng chứng mới.
+Các mục 1–13 giữ lại hiện trạng lịch sử Prompt 0; xem [báo cáo Prompt 3](./archive/MATCH_OPERATION_PROMPT_03_REPORT.md) cho code, API, cơ chế khóa và bằng chứng mới.
 
 - **F01: PASS trên API/PostgreSQL QA.** START_MATCH dùng Scheduling repository/pool đọc và khóa lịch/tổ công bố; Match repository/pool chỉ ghi trận/clock. Không có `schedules`/`schedule_referee_assignments` giả trong Match DB.
 - **Nhất quán:** giữ Scheduling parent row FOR SHARE qua Match commit; các đường ghi lịch/tổ dùng FOR UPDATE và kiểm tra lại trạng thái trận sau khóa. Hai transaction độc lập, không coi là transaction xuyên database hoặc two-phase commit. HTTP thay người đồng thời đã được quan sát chờ khóa, rồi bị chặn sau khi thao tác clock commit. Fault injection mất kết nối/failover vẫn NOT TESTED.
@@ -697,7 +697,7 @@ Các mục 1–13 giữ lại hiện trạng lịch sử Prompt 0; xem [báo cá
 - **Quyền:** BTC+REFEREE không vượt kiểm tra phân công/capability. Các endpoint clock/sẵn sàng/sự kiện/tỷ số/gửi biên bản/ghi thẻ dùng quyền chuyên môn và khóa Scheduling. Quyền xử lý ngoại lệ của BTC theo endpoint quản lý hiện có được giữ. Tài khoản đang hoạt động được xác minh qua Auth; không sửa session/RBAC hoặc cấp role để test.
 - **F02/F03:** thêm guard cơ bản cho đội hình trước khi sẵn sàng/bắt đầu và gọi guard kickoff trong đường clock thật. Không coi đây là hoàn thiện F02 hoặc toàn bộ F03–F04; không sửa trạng thái các trận cũ để vượt điều kiện.
 - **Kiểm thử:** 203 PASS/34 SKIP Match, 44 PASS/20 SKIP Tournament, 23 PASS frontend; 20 ca API/PostgreSQL QA PASS (16 đầy đủ, 2 đồng thời và 2 đọc tiến độ). Typecheck và production build PASS. QA dùng bốn database phục hồi riêng, account/Auth/Gateway thật, thời điểm kiểm thử chỉ được điều khiển trong tiến trình QA. Các bảng nghiệp vụ chính thức giữ nguyên hash qua QA và lần đọc runtime cuối.
-- **Runtime chính thức:** Auth, Match, Tournament và web đã build/cập nhật; 9 container runtime running, 8 healthcheck healthy; bundle HTTP trùng SHA-256 bản build cuối. API đọc đúng 12/15/31 trận của ba thể thức. Stepper BTC thực tế hiển thị 2/31 tổ đã công bố, chưa hoàn thành Bước 6, Bước 7 mở với 2 trận chuẩn bị, Bước 8 khóa. Trận tương lai không được START, trận cũ sẵn sàng nhưng đội hình trống cũng bị chặn. Chỉ kiểm tra DOM/gate trong trình duyệt, chưa nghiệm thu ảnh/toàn bộ tab hay E2E trận đấu. Bằng chứng trong [báo cáo](./MATCH_OPERATION_PROMPT_03_REPORT.md#bản-chạy-chính-thức).
+- **Runtime chính thức:** Auth, Match, Tournament và web đã build/cập nhật; 9 container runtime running, 8 healthcheck healthy; bundle HTTP trùng SHA-256 bản build cuối. API đọc đúng 12/15/31 trận của ba thể thức. Stepper BTC thực tế hiển thị 2/31 tổ đã công bố, chưa hoàn thành Bước 6, Bước 7 mở với 2 trận chuẩn bị, Bước 8 khóa. Trận tương lai không được START, trận cũ sẵn sàng nhưng đội hình trống cũng bị chặn. Chỉ kiểm tra DOM/gate trong trình duyệt, chưa nghiệm thu ảnh/toàn bộ tab hay E2E trận đấu. Bằng chứng trong [báo cáo](./archive/MATCH_OPERATION_PROMPT_03_REPORT.md#bản-chạy-chính-thức).
 - **Migration:** không có trong Prompt 3. Bảo toàn năm services, database ownership, SSE/PG NOTIFY, giao diện hiện tại, Bước 1–5, dev đăng ký, SMTP và môi trường đối chiếu.
 - **Checkpoint:** [trước](../output/match-operation-prompt-03/checkpoint-before/manifest.json), [sau](../output/match-operation-prompt-03/checkpoint-after/manifest.json); giữ HEAD và các thay đổi chưa commit. Không tạo Git commit gộp.
 
@@ -751,7 +751,7 @@ Trận `e45a599b-1377-4377-9016-3956cc4e0738` trên hệ thống chính thức v
 
 - **PASS:** 32 ca API/PostgreSQL QA trên database riêng, gồm roster thực, sai đội/giải/người, cầu thủ đã rút/ngoài roster/treo giò, trùng người/số áo, thiếu người/thủ môn, lưu/reload, hai client cùng revision, legacy API, gửi khác kiểm tra, yêu cầu điều chỉnh, ngoại lệ BTC, dữ liệu không nhất quán và START kiểm tra lại. [Kết quả từng ca](../output/match-operation-prompt-04/qa-api-003.json).
 - **PASS:** Match 215 test, frontend 27 test; Organization 5 test. Match 34 và Organization 14 bài opt-in **SKIP**. Unit kiểm tra profile 5/7/11, không dùng một số lượng cố định cho mọi giải.
-- **PASS:** typecheck toàn workspace, production build, Docker Organization/Match/frontend và migration 23. Bản chính thức chạy cổng 5173; bundle HTTP khớp bản build. Chi tiết container và kiểm tra trình duyệt trong [báo cáo Prompt 4](./MATCH_OPERATION_PROMPT_04_REPORT.md).
+- **PASS:** typecheck toàn workspace, production build, Docker Organization/Match/frontend và migration 23. Bản chính thức chạy cổng 5173; bundle HTTP khớp bản build. Chi tiết container và kiểm tra trình duyệt trong [báo cáo Prompt 4](./archive/MATCH_OPERATION_PROMPT_04_REPORT.md).
 - **PASS bảo toàn nội dung:** trong QA, năm database chính thức không đổi hash. Sau khởi chạy Organization, cơ chế reconciliation có sẵn cập nhật `updated_at` của 584 participation claims và 36 reservations. So sánh với bản phục hồi xác nhận đủ bản ghi và nội dung nghiệp vụ không đổi; không ghi PASS toàn bộ hash Tournament sau khởi chạy. Các bảng nghiệp vụ Match/Scheduling/Discipline/Team giữ nguyên; ba bảng mới chính thức vẫn trống.
 - Kiểm tra màn hình BTC có lưu lại vị trí đang xem: `current_step` từ 4 sang 7 và `updated_at` cho giải kết hợp. So sánh toàn dòng chỉ ra đúng hai trường này đổi; không thay cờ hoàn thành hoặc trạng thái nghiệp vụ. Xem [đối chiếu điều hướng](../output/match-operation-prompt-04/workflow-row-comparison.json).
 - **NOT TESTED:** gửi đội hình đầy đủ qua API cho profile 5/7, nhiều trình duyệt tương tác ghi cùng lúc, mất mạng/reconnect SSE, race thay roster giữa các service và toàn bộ trận đấu đến kết quả/BXH. Không bỏ SKIP hoặc suy ra PASS từ build.
@@ -762,7 +762,7 @@ Trận `e45a599b-1377-4377-9016-3956cc4e0738` trên hệ thống chính thức v
 
 ## 17. Bổ sung Prompt 5 — F03, F04 và phần clock của F14
 
-Ngày 27/11/2026, UTC+7. Giữ các mục trước làm lịch sử. Chi tiết source, API, kết quả và giới hạn ở [báo cáo Prompt 5](./MATCH_OPERATION_PROMPT_05_REPORT.md).
+Ngày 27/11/2026, UTC+7. Giữ các mục trước làm lịch sử. Chi tiết source, API, kết quả và giới hạn ở [báo cáo Prompt 5](./archive/MATCH_OPERATION_PROMPT_05_REPORT.md).
 
 ### 17.1. Gate và state machine
 
@@ -800,7 +800,7 @@ Migration Match **24** thêm metadata clock/event và `match_clock_action_histor
 
 ## 18. Prompt 6 — Sự kiện, thay người nguyên tử và nguồn thẻ
 
-Cập nhật 27/11/2026. [Báo cáo chi tiết](./MATCH_OPERATION_PROMPT_06_REPORT.md), [QA API/PostgreSQL](../output/match-operation-prompt-06/qa-api-005.json), [runtime chính thức](../output/match-operation-prompt-06/official-runtime-proof.json).
+Cập nhật 27/11/2026. [Báo cáo chi tiết](./archive/MATCH_OPERATION_PROMPT_06_REPORT.md), [QA API/PostgreSQL](../output/match-operation-prompt-06/qa-api-005.json), [runtime chính thức](../output/match-operation-prompt-06/official-runtime-proof.json).
 
 - **F05 đã sửa trong phạm vi kiểm thử:** một request thay người ghi OUT/IN nguyên tử, liên kết pair; projection cầu thủ trên sân, dự bị, thay ra, rời sân tạm thời và truất quyền. Kiểm tra số người/cơ hội thay, tái nhập và bộ luật ghim theo trận; không dùng một giới hạn cho cả 5/7/11.
 - Bàn thường, phản lưới, penalty trong hiệp được kiểm tra theo trạng thái tham gia. Vàng thứ hai khác đỏ trực tiếp. Thẻ khi tạm dừng/nghỉ không bị chặn chỉ vì clock không chạy. Futsal chỉ được áp dụng khi điều lệ chọn rõ; hỗ trợ trường hợp giảm quân/bổ sung tiêu chuẩn, chưa nghiệm thu mọi ngoại lệ lợi thế/DOGSO.
@@ -818,7 +818,7 @@ Cập nhật 27/11/2026. [Báo cáo chi tiết](./MATCH_OPERATION_PROMPT_06_REPO
 
 ## 19. Bổ sung Prompt 7 — F06, ngày 27/11/2026
 
-Phần này cập nhật trạng thái sau Prompt 6; nội dung rà soát lịch sử được giữ nguyên. Xem [báo cáo Prompt 7](./MATCH_OPERATION_PROMPT_07_REPORT.md) và [ma trận quy tắc](./MATCH_RULES_MATRIX.md).
+Phần này cập nhật trạng thái sau Prompt 6; nội dung rà soát lịch sử được giữ nguyên. Xem [báo cáo Prompt 7](./archive/MATCH_OPERATION_PROMPT_07_REPORT.md) và [ma trận quy tắc](./MATCH_RULES_MATRIX.md).
 
 - Đã triển khai nguồn từng lượt luân lưu tại Match, có phiên bản/idempotency/audit. Không dùng tổng penalty nhập tay làm căn cứ kết thúc trận.
 - Quyết định theo stage và nguồn điều lệ đã ghim. Nhánh ALLOW_DRAW kết thúc hòa; hai phương thức knockout hiện có được kiểm tra thứ tự, không tự dùng thời lượng ET còn dư.
@@ -830,7 +830,7 @@ Phần này cập nhật trạng thái sau Prompt 6; nội dung rà soát lịch
 
 ## 20. Demo Mode theo trận và kịch bản kiểm thử ngày 27 tháng 11 năm 2026
 
-- [Hướng dẫn thao tác theo tài khoản](./MATCH_DEMO_TEST_GUIDE.md) dùng trận HITU Club 14 – TDC Club 07 hiện có, roster 20 người mỗi đội và trọng tài được công bố. Tài khoản đã kiểm tra qua Auth thật.
+- [Hướng dẫn thao tác theo tài khoản](./archive/MATCH_DEMO_TEST_GUIDE.md) dùng trận HITU Club 14 – TDC Club 07 hiện có, roster 20 người mỗi đội và trọng tài được công bố. Tài khoản đã kiểm tra qua Auth thật.
 - Dữ liệu chính thức của trận vẫn chưa gửi đội hình; thiếu bản quy tắc điều hành được gắn và giải còn PREPARING. Nút khai mạc chưa render trong luồng BTC hiện tại; ghi nhận khoảng trống, chưa sửa thêm nghiệp vụ đó.
 - Bổ sung nguồn thời gian riêng từng trận `matchOperationNow`: áp dụng cho hạn đội hình, readiness, kickoff, clock và thời điểm sự kiện. Auth/session, SMTP, outbox, lease và audit vẫn dùng giờ thực. Các prompt tiếp theo phải giữ cùng nguồn thời gian khi xử lý thao tác phụ thuộc clock.
 - Demo Mode chỉ opt-in Development/Test, whitelist ID giải DEMO và người được phân công có FINALIZE. Production luôn từ chối. Các mốc chỉ tiến thời gian, không tự xác nhận đội hình, bắt đầu/kết thúc hiệp, công nhận kết quả hoặc sửa lịch. Trước khi tắt cấu hình toàn cục phải hoàn tất/tắt phiên, tránh đưa clock đang chạy về quá khứ.
@@ -839,7 +839,7 @@ Phần này cập nhật trạng thái sau Prompt 6; nội dung rà soát lịch
 
 ## 21. Prompt 8 — Biên bản và xác nhận kết quả F07/F08
 
-Ngày 28/11/2026. [Báo cáo triển khai và kiểm chứng](./MATCH_OPERATION_PROMPT_08_REPORT.md).
+Ngày 28/11/2026. [Báo cáo triển khai và kiểm chứng](./archive/MATCH_OPERATION_PROMPT_08_REPORT.md).
 
 - `MANAGE_REPORT` chuẩn bị/lưu nháp/gửi; `FINALIZE` cùng final authority xác nhận thường lệ. Người hỗ trợ gửi không tự chuyển BTC, người xác nhận chỉ có FINALIZE vẫn duyệt được bản nộp của người hỗ trợ. Một người đủ quyền không phải thêm người hoặc bước duyệt.
 - F07: khóa Match rồi report, operation receipt + expectedVersion, snapshot bản nộp; report APPROVED/result APPROVED/match VERIFIED/BXH/nguồn thắng và durable realtime event cùng Match transaction. Lỗi trước ghi result hoặc ở cuối publish rollback toàn bộ. Retry đã commit trả receipt; không phát SSE trước commit/nhân đôi kết quả.
@@ -855,7 +855,7 @@ Giữ toàn bộ giới hạn chi tiết trong báo cáo; dừng Prompt 8, khôn
 
 ## 22. Prompt 9 — BXH, đội đi tiếp, thống kê và kỷ luật F09/F12
 
-Ngày 28/11/2026. [Báo cáo và giới hạn nghiệm thu](./MATCH_OPERATION_PROMPT_09_REPORT.md), [QA API/PostgreSQL](../output/match-operation-prompt-09/qa-api-015.json).
+Ngày 28/11/2026. [Báo cáo và giới hạn nghiệm thu](./archive/MATCH_OPERATION_PROMPT_09_REPORT.md), [QA API/PostgreSQL](../output/match-operation-prompt-09/qa-api-015.json).
 
 - F09: dùng chung một phép tính thành tích/xếp hạng giữa standings lưu, hai API BXH và xác định đội đi tiếp. Đọc đúng phiên bản điều lệ, không 3/1/0 hoặc sort cố định; chỉ fixture công bố và kết quả APPROVED/VERIFIED–LOCKED. Hiệp phụ cộng một lần, penalty riêng.
 - HEAD_TO_HEAD có metric khai báo; chưa đủ các lượt đối đầu thì không vượt qua bằng tiêu chí sau. Fair-play phải có trọng số rõ. Thiếu policy trả thứ hạng chưa xác định, không tự đặt trọng số. Các trường bổ sung nằm trong cơ chế điều lệ có phiên bản hiện có.
@@ -873,7 +873,7 @@ Dừng Prompt 9; không tự triển khai Prompt 10. Giữ các mục rà soát 
 
 ## 23. Prompt 10 — Quản lý trận, ngoại lệ và kết thúc giải
 
-Cập nhật 28/11/2026. Chi tiết triển khai, APIs, kiểm thử và giới hạn ở [báo cáo Prompt 10](./MATCH_OPERATION_PROMPT_10_REPORT.md). Giữ layout Bước 1–6 và tích hợp Bước 7/8 trong workspace BTC hiện tại.
+Cập nhật 28/11/2026. Chi tiết triển khai, APIs, kiểm thử và giới hạn ở [báo cáo Prompt 10](./archive/MATCH_OPERATION_PROMPT_10_REPORT.md). Giữ layout Bước 1–6 và tích hợp Bước 7/8 trong workspace BTC hiện tại.
 
 - Bước 7 đọc fixture, lịch, kết quả, đội hình, diễn biến, tổ trọng tài, biên bản và hồ sơ sự cố từ API của service sở hữu dữ liệu. BTC xem trận trực tiếp, ghi/giải quyết ngoại lệ; không điều khiển clock hoặc ghi sự kiện chuyên môn thay trọng tài.
 - Hồ sơ sự cố lưu loại, mô tả, chứng cứ, người báo và phiên bản. Quyết định lưu `requestId`, revision hồ sơ/trận/clock, căn cứ, lý do, ảnh chụp trước/sau và lịch sử append-only. Retry cùng mã thao tác trả kết quả đã áp dụng.
@@ -889,7 +889,7 @@ Cập nhật 28/11/2026. Chi tiết triển khai, APIs, kiểm thử và giới 
 
 ## 24. Prompt 11 — Theo dõi công khai và SSE F15
 
-Cập nhật 28/11/2026. Chi tiết file, API, kiểm thử và giới hạn tại [báo cáo Prompt 11](./MATCH_OPERATION_PROMPT_11_REPORT.md).
+Cập nhật 28/11/2026. Chi tiết file, API, kiểm thử và giới hạn tại [báo cáo Prompt 11](./archive/MATCH_OPERATION_PROMPT_11_REPORT.md).
 
 - Lịch chung, lịch của đội trưởng, hồ sơ thi đấu cầu thủ và chi tiết giải dùng cùng đường dẫn chi tiết trận `/matches/:matchId`; trang chi tiết có các tab Tổng quan, Diễn biến, Đội hình, Thống kê và BXH/Sơ đồ. Các màn hình chỉ đọc cùng fixtures, kết quả, sự kiện và roster công khai do service sở hữu dữ liệu cung cấp.
 - `GET /matches/:matchId/live-state` chụp `realtimeCursor` trước khi lấy projection. Client đăng ký SSE với cursor đó; dữ liệu phát sinh trong lúc đọc snapshot được replay hoặc làm mới snapshot. Kết quả `APPROVED` là kết quả chính thức; `FINISHED` chưa được công nhận chỉ hiển thị tỷ số trên sân đã tính từ sự kiện công khai và nhãn chưa chính thức. Kết quả bị từ chối không bị nhầm thành đang chờ công nhận.
@@ -902,7 +902,7 @@ Cập nhật 28/11/2026. Chi tiết file, API, kiểm thử và giới hạn t�
 
 ## Rà soát điều hành và kỷ luật – 02/12/2026
 
-[Báo cáo kiểm thử và các phần chưa nghiệm thu](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md) là căn cứ cho lượt rà soát Bước 7 này. Giữ bảy tab, bổ sung read projection hồ sơ/lịch sử và section kỷ luật trong tab hiện có. Quyết định/gỡ án lưu audit, chống gửi lặp, outbox bền vững và kiểm tra lại đội hình. Discipline migration 2001/2002 chỉ bổ sung bảng/cột, không reset hay sửa điều lệ.
+[Báo cáo kiểm thử và các phần chưa nghiệm thu](./archive/MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md) là căn cứ cho lượt rà soát Bước 7 này. Giữ bảy tab, bổ sung read projection hồ sơ/lịch sử và section kỷ luật trong tab hiện có. Quyết định/gỡ án lưu audit, chống gửi lặp, outbox bền vững và kiểm tra lại đội hình. Discipline migration 2001/2002 chỉ bổ sung bảng/cột, không reset hay sửa điều lệ.
 
 Không xem các dòng BLOCKED trong báo cáo là đã hoàn thành. Khiếu nại bổ sung hai chiều, căn cứ incident cho án bổ sung, thẩm quyền kháng nghị, đính chính event sau khóa và phân loại ảnh hưởng lên tổng kết còn cần công việc tiếp theo.
 
@@ -911,4 +911,4 @@ Không xem các dòng BLOCKED trong báo cáo là đã hoàn thành. Khiếu n�
 
 BTC quản lý giải giải quyết kháng nghị theo quyền manager-access hiện có (người dùng đã xác nhận). Bổ sung hồ sơ hai chiều, nguồn báo cáo cho kỷ luật, kết luận cuối và effect án rõ ràng; không tự đình chỉ án khi nhận kháng nghị. Đính chính chuyên môn dùng đề xuất bất biến và duyệt có scope/version, append phiên bản biên bản mới; không mở ordinary event edits. Ban bổ sung đóng băng phạm vi từ điều lệ; ngày hiệu lực dùng luồng hiện có. Incident/correction delivery dùng outbox trong Match, notification service thật.
 
-Chưa có ngoại lệ sửa tự do sau COMPLETED, chưa điều phối hết án thủ công/tự động đồng thời, chưa phân loại xong mọi hồ sơ không ảnh hưởng để hoàn tất giải. [Báo cáo kiểm chứng và giới hạn](./MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md).
+Chưa có ngoại lệ sửa tự do sau COMPLETED, chưa điều phối hết án thủ công/tự động đồng thời, chưa phân loại xong mọi hồ sơ không ảnh hưởng để hoàn tất giải. [Báo cáo kiểm chứng và giới hạn](./archive/MATCH_ADMINISTRATION_DISCIPLINE_E2E_REPORT.md).

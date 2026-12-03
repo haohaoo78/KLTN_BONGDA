@@ -258,6 +258,6 @@ Job migration không phải service chạy liên tục. Auth runner áp dụng s
 
 - [API routing](./docs/API_ROUTING.md)
 - [Bản đồ refactor 8→5](./docs/REFACTOR_8_TO_5.md)
-- [Tài khoản demo và test](./docs/DEMO_ACCOUNTS_AND_TESTING.md)
-- [Use cases](./docs/Usecase_da_chinh_sua_v2.md)
-- [Audit và release gates](./docs/PROJECT_AUDIT_AND_PLAN.md)
+- [Tài khoản demo và test](./docs/archive/DEMO_ACCOUNTS_AND_TESTING.md)
+- [Use cases](./docs/archive/Usecase_da_chinh_sua_v2.md)
+- [Audit và release gates](./docs/archive/PROJECT_AUDIT_AND_PLAN.md)

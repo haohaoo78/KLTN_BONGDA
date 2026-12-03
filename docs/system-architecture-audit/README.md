@@ -8,7 +8,7 @@
 - [02_API_AND_DATA.md](./02_API_AND_DATA.md) – API, migration và luồng dữ liệu.
 - [03_TEST_RESULTS.md](./03_TEST_RESULTS.md) – build, unit/integration và giới hạn E2E.
 - [04_REMAINING_WORK.md](./04_REMAINING_WORK.md) – các phần chưa đạt hoặc cần xử lý tiếp.
-- [TEST_DATA_ARCHITECTURE.md](../TEST_DATA_ARCHITECTURE.md) – nguyên tắc snapshot test cập nhật.
+- [TEST_DATA_ARCHITECTURE.md](../archive/TEST_DATA_ARCHITECTURE.md) – nguyên tắc snapshot test cập nhật.
 
 ## Kết luận nhanh
 

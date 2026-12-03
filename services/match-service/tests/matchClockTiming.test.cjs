@@ -5,11 +5,20 @@ const {selectMatchLaw,resolveMatchOperationRules,periodTiming,eventTimeLabel,com
 const {assertClockTimingAction,transitionMatchClock}=require('../dist/services/matchClockWorkflow');
 const {clockAccrued,mapClock}=require('../dist/repositories/matchClockRepository');
 const {deriveMatchEventTiming}=require('../dist/services/matchEventTiming');
+const {readClockTiming}=require('../dist/repositories/matchClockTimingRepository');
 function rules(law='IFAB_2026_27',method='PENALTIES_ONLY',stage='KNOCKOUT'){
  const r=selectMatchLaw(law);Object.assign(r.values,{periodMinutes:law.includes('FUTSAL')?20:law.includes('VFF')?25:45,halfTimeMinutes:10,groupDrawPolicy:'ALLOW_DRAW'});
  return resolveMatchOperationRules({regulationVersion:1,footballFormat:law.includes('FUTSAL')?5:law.includes('VFF')?7:11,competitionFormat:'GROUP_AND_KNOCKOUT',rankingCriteria:[],rules:{matchDurationMinutes:Number(r.values.periodMinutes)*2,extraTimeMinutes:law.includes('VFF')?20:30,knockoutDecisionMethod:method}},{id:'v1',rules:r},stage);
 }
 const input=(changes={})=>({status:'IN_PROGRESS',phase:'FIRST_HALF',isRunning:true,elapsedSeconds:2700,addedTimeSeconds:0,interruption:null,rules:rules(),action:'END_PERIOD',options:{},score:{home:0,away:0},...changes});
+
+test('clock timing serializes database reads on a single transaction client',async()=>{
+ let active=false,calls=0;
+ const q={async query(){assert.equal(active,false,'no overlapping client.query calls');active=true;calls++;
+  await new Promise(resolve=>setImmediate(resolve));active=false;return {rows:[]};}};
+ const timing=await readClockTiming(q,'m',{phase:'FIRST_HALF',elapsedSeconds:10,totalElapsedSeconds:10},rules());
+ assert.equal(calls,2);assert.equal(timing.displayElapsedSeconds,10);
+});
 test('every clock action is constrained by the match lifecycle',()=>{
  for(const status of ['SCHEDULED','POSTPONED','CANCELLED','FINISHED','VERIFIED','LOCKED']) assert.throws(()=>assertClockTimingAction(input({status})),{code:'MATCH_CLOCK_STATE_INVALID'});
  assert.throws(()=>assertClockTimingAction(input({action:'START_MATCH'})),{code:'MATCH_CLOCK_STATE_INVALID'});

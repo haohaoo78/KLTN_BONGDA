@@ -1,6 +1,6 @@
 # Ma trận quy tắc điều hành trận đấu — Prompt 2
 
-Ngày kiểm tra: **26/11/2026 (UTC+7)**. Đọc cùng [baseline](./MATCH_OPERATION_BASELINE.md) và [báo cáo Prompt 1](./MATCH_OPERATION_PROMPT_01_REPORT.md). Đây là nền cấu hình và phiên bản, **không phải nghiệm thu toàn bộ luồng thi đấu**.
+Ngày kiểm tra: **26/11/2026 (UTC+7)**. Đọc cùng [baseline](./MATCH_OPERATION_BASELINE.md) và [báo cáo Prompt 1](./archive/MATCH_OPERATION_PROMPT_01_REPORT.md). Đây là nền cấu hình và phiên bản, **không phải nghiệm thu toàn bộ luồng thi đấu**.
 
 ## 1. Căn cứ và phạm vi
 
@@ -11,7 +11,7 @@ Ngày kiểm tra: **26/11/2026 (UTC+7)**. Đọc cùng [baseline](./MATCH_OPERAT
 | FUT26 | [FIFA Futsal 2026/27 do DFB lưu hành](https://assets.dfb.de/uploads/000/341/436/original_Futsal_Laws_of_the_Game_2026-2027_EN.pdf), [AFC](https://www.the-afc.com/en/about_afc/downloads.html) | Sách FIFA 199 trang, hiệu lực **22/10/2026**. Chỉ chọn khi giải xác định là futsal; số cầu thủ trên sân không tự xác định bộ luật. |
 | FIVE | [VFF — văn bản 5 người lịch sử](https://vff.org.vn/luat-van-ban/luat-bong-da-5-nguoi-do-uy-ban-the-duc-the-thao-ban-hanh/) | 480/QĐ-UBTDTT-TT.II, 13/06/1998. Chưa đủ căn cứ coi là phiên bản hiện hành cho mọi giải sân 5. Không tạo profile tự động từ văn bản này. |
 | REG | Điều lệ phiên bản gắn với draw chính thức của từng trận | Tournament sở hữu; Match lấy bằng API nội bộ, có thể đọc đúng draw đã lưu trữ, không đọc database Tournament. Điều lệ sinh viên khác chỉ là tham khảo theo baseline, không sao chép số liệu vào giải hiện tại. |
-| SW | [Use Case](./Usecase_da_chinh_sua_v2.md), baseline §9 | Các yêu cầu quản lý/phân quyền, không gắn nhãn luật IFAB/VFF cho quy tắc riêng của phần mềm. |
+| SW | [Use Case](./archive/Usecase_da_chinh_sua_v2.md), baseline §9 | Các yêu cầu quản lý/phân quyền, không gắn nhãn luật IFAB/VFF cho quy tắc riêng của phần mềm. |
 
 ## 2. Các giá trị đã công bố được bảo toàn
 
@@ -152,7 +152,7 @@ Truy cập hệ thống chính thức: [Tổng quan trọng tài](http://localho
 
 ## 9. Bổ sung Prompt 4 — đội hình và chuẩn bị trước trận
 
-Cập nhật 26–27/11/2026. Các kết quả ở mục 8 thuộc Prompt 2 được giữ làm lịch sử. Xem [báo cáo Prompt 4](./MATCH_OPERATION_PROMPT_04_REPORT.md) và [baseline mục 16](./MATCH_OPERATION_BASELINE.md#16-bổ-sung-prompt-4--đội-hình-theo-trận-và-f02).
+Cập nhật 26–27/11/2026. Các kết quả ở mục 8 thuộc Prompt 2 được giữ làm lịch sử. Xem [báo cáo Prompt 4](./archive/MATCH_OPERATION_PROMPT_04_REPORT.md) và [baseline mục 16](./MATCH_OPERATION_BASELINE.md#16-bổ-sung-prompt-4--đội-hình-theo-trận-và-f02).
 
 | Quy tắc / quyết định | Nguồn và giá trị áp dụng | Service sở hữu / sử dụng | Trạng thái |
 |---|---|---|---|
@@ -175,7 +175,7 @@ Backend sử dụng một đường ghi có transaction/revision cho cả bulk A
 
 ## 10. Bổ sung Prompt 5 — clock và thời gian theo pha
 
-Cập nhật 27/11/2026. Xem [báo cáo Prompt 5](./MATCH_OPERATION_PROMPT_05_REPORT.md) và [baseline mục 17](./MATCH_OPERATION_BASELINE.md#17-bổ-sung-prompt-5--f03-f04-và-phần-clock-của-f14). Không sửa điều lệ công bố của ba giải đang có.
+Cập nhật 27/11/2026. Xem [báo cáo Prompt 5](./archive/MATCH_OPERATION_PROMPT_05_REPORT.md) và [baseline mục 17](./MATCH_OPERATION_BASELINE.md#17-bổ-sung-prompt-5--f03-f04-và-phần-clock-của-f14). Không sửa điều lệ công bố của ba giải đang có.
 
 | Quy tắc | Căn cứ và giá trị áp dụng | Ownership / nghiệp vụ | Kiểm chứng |
 |---|---|---|---|
@@ -231,7 +231,7 @@ Nguồn đối chiếu lại: [IFAB Luật 7, phiên bản hiện hành](https:/
 | Chuyển trạng thái bắt đầu/kết thúc giải | `tournamentStartPolicy` and `tournamentCompletionPolicy` each require `BTC_CONFIRM` | Tournament owns transition and authorization; Match calculates completion blockers; Match/Discipline durable fences | Missing policy: reject without status mutation; do not infer first whistle vs BTC confirmation |
 | Trận được giải quyết / BYE / nhà vô địch | APPROVED result or audited official administrative decision; BYE is topology only | Match projections and official fixture graph | Hủy requires declared participation policy; BYE has no report/result; RR champion only from one-table final standings; other formats from recognized decisive final |
 
-Operational details and tests are in [Prompt 10 report](./MATCH_OPERATION_PROMPT_10_REPORT.md). New text policies are permissive only after publication; free-text typed by BTC in a decision is not itself a rule or authority.
+Operational details and tests are in [Prompt 10 report](./archive/MATCH_OPERATION_PROMPT_10_REPORT.md). New text policies are permissive only after publication; free-text typed by BTC in a decision is not itself a rule or authority.
 ## 12. Bổ sung Prompt 7 — Phân định và kết thúc thi đấu
 
 | Quy tắc | Căn cứ / giá trị | Sở hữu / sử dụng | Chưa xác định / giới hạn |
@@ -248,11 +248,11 @@ Operational details and tests are in [Prompt 10 report](./MATCH_OPERATION_PROMPT
 | Hợp đồng tỷ số | Hiệp chính + ET tăng thêm = tổng thi đấu; penalty riêng | Match result/live API/UI | Legacy thiếu pha không tự chuyển đổi |
 | FINISHED | Clock ENDED, actual end, kết quả PENDING; chưa công nhận | Match transaction, SSE sau commit | Xác nhận biên bản đầy đủ thuộc Prompt 8 |
 
-Nguồn xác minh lại ngày 27/11/2026: [IFAB Luật 10 2026/27](https://www.theifab.com/laws/latest/determining-the-outcome-of-a-match/), [VFF 433/2023, trang in 42–45](https://www.vietfootball.vn/public/tailieu/Lu%E1%BA%ADt%20thi%20%C4%91%E1%BA%A5u%20B%C3%B3ng%20%C4%91%C3%A1%207%20ng%C6%B0%E1%BB%9Di%20%28b%E1%BA%A3n%20in%20s%C3%A1ch%20final%29.pdf), [FIFA Futsal 2026/27, trang in 68–71](https://cdn4.sportngin.com/attachments/document/4be7-2198169/Futsal_Laws_of_the_Game_2026-2027_EN.pdf). Kết quả kiểm thử và giới hạn cụ thể xem [báo cáo Prompt 7](./MATCH_OPERATION_PROMPT_07_REPORT.md).
+Nguồn xác minh lại ngày 27/11/2026: [IFAB Luật 10 2026/27](https://www.theifab.com/laws/latest/determining-the-outcome-of-a-match/), [VFF 433/2023, trang in 42–45](https://www.vietfootball.vn/public/tailieu/Lu%E1%BA%ADt%20thi%20%C4%91%E1%BA%A5u%20B%C3%B3ng%20%C4%91%C3%A1%207%20ng%C6%B0%E1%BB%9Di%20%28b%E1%BA%A3n%20in%20s%C3%A1ch%20final%29.pdf), [FIFA Futsal 2026/27, trang in 68–71](https://cdn4.sportngin.com/attachments/document/4be7-2198169/Futsal_Laws_of_the_Game_2026-2027_EN.pdf). Kết quả kiểm thử và giới hạn cụ thể xem [báo cáo Prompt 7](./archive/MATCH_OPERATION_PROMPT_07_REPORT.md).
 
 ## 13. Bổ sung Prompt 9 — Xếp hạng và kỷ luật theo điều lệ
 
-Các quyết định dưới đây thuộc điều lệ/quy trình đã thống nhất, không suy ra một mức điểm hoặc mức án bắt buộc từ luật IFAB/VFF/FIFA. Không sửa điều lệ đã công bố để điền các ô còn thiếu. [Báo cáo Prompt 9](./MATCH_OPERATION_PROMPT_09_REPORT.md).
+Các quyết định dưới đây thuộc điều lệ/quy trình đã thống nhất, không suy ra một mức điểm hoặc mức án bắt buộc từ luật IFAB/VFF/FIFA. Không sửa điều lệ đã công bố để điền các ô còn thiếu. [Báo cáo Prompt 9](./archive/MATCH_OPERATION_PROMPT_09_REPORT.md).
 
 | Quy tắc | Nguồn và giá trị áp dụng | Ownership / sử dụng | Giới hạn |
 |---|---|---|---|

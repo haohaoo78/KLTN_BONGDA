@@ -23,7 +23,7 @@
 
 Use Case mục 6 yêu cầu kiểm tra trùng sân/đội/trọng tài, không chồng thời gian kể cả overlap một phần, nghỉ tối thiểu mặc định 30 phút (BTC có thể tăng, không giảm), ghi lý do và thông báo khi chỉnh sau công bố, và chỉ công bố khi kiểm tra bắt buộc đạt. Code audit Step 5 mô tả nghỉ mặc định của snapshot seed có thể khác (24 giờ) nên phải lấy giá trị từ điều lệ/thiết lập giải cụ thể; không coi default fixture là quy tắc hệ thống thống nhất.
 
-Nguồn: [Use Case mục 6](../Usecase_da_chinh_sua_v2.md), [audit scheduling logic](../step5-audit/03_SCHEDULING_LOGIC.md), [kiến trúc test data](../TEST_DATA_ARCHITECTURE.md).
+Nguồn: [Use Case mục 6](../archive/Usecase_da_chinh_sua_v2.md), [audit scheduling logic](../step5-audit/03_SCHEDULING_LOGIC.md), [kiến trúc test data](../archive/TEST_DATA_ARCHITECTURE.md).
 
 ## Mapping giao diện Prompt 9A và trạng thái runtime
 

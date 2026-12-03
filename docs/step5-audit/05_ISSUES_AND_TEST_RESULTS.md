@@ -99,10 +99,10 @@ Không có những dữ liệu trên trong lượt đọc được; **chưa kế
 
 ## 5. Tài liệu tham chiếu
 
-- [DRAW_WORKSPACE_DEMO.md](../DRAW_WORKSPACE_DEMO.md): mô tả nguồn lực, planner và QA từng mốc.
+- [DRAW_WORKSPACE_DEMO.md](../archive/DRAW_WORKSPACE_DEMO.md): mô tả nguồn lực, planner và QA từng mốc.
 - [PROJECT_STATUS_OVERVIEW.md](../PROJECT_STATUS_OVERVIEW.md): mục 5.46–5.49, 32 đội/119 fixtures và giới hạn nghiệm thu/tách bước.
 - [REFACTOR_8_TO_5.md](../REFACTOR_8_TO_5.md): ranh giới microservice, migration và dữ liệu.
-- [Usecase_da_chinh_sua_v2.md](../Usecase_da_chinh_sua_v2.md): Use Case hiện có, không phải đặc tả riêng Bước 5.
+- [Usecase_da_chinh_sua_v2.md](../archive/Usecase_da_chinh_sua_v2.md): Use Case hiện có, không phải đặc tả riêng Bước 5.
 
 ## Kết luận
 

@@ -166,11 +166,21 @@ Audit/approval bằng NOW() giữ thời điểm nhập thật; không sửa l�
 
 ${roundRobinLimitation}
 
+## Tốc độ chạy
+
+Khi source không đổi và image local đã build đầy đủ, chạy .\\scripts\\demo-setup.ps1 -SkipBuild để bỏ lượt build đầu. Thiếu image thì script dừng, không tự coi là đã build. Tùy chọn này vẫn tạo backup, yêu cầu xác nhận reset, chạy migration và toàn bộ kiểm tra dữ liệu/524 tài khoản/phân quyền. Không dùng nếu cần áp dụng source mới. Bước bật Demo cuối seed tự tái sử dụng đúng image đã triển khai, không build lần hai.
+
+Nếu chỉ sử dụng hệ thống đã seed xong thì không chạy lại demo-setup. Nếu run bị gián đoạn, dùng -ResumeRun để giữ các stage đã hoàn tất. Backup toàn volume vẫn được giữ vì có database ngoài phạm vi chính thức; không bỏ backup để đổi lấy tốc độ.
+
 ## Lỗi, khôi phục và chạy lại
 
 Snapshot môi trường chứa secret nằm trong thư mục cục bộ bị Git bỏ qua; không in rendered Compose, không commit/gửi chúng. Đây là override cho cùng project, không phải project hay hệ Demo mới. Khi lỗi vẫn khôi phục cấu hình và ngăn email seed flush; writer có thể được giữ dừng nếu kiểm an toàn chưa đạt. Đọc [báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md) trước khi tiếp tục.
 
-Mỗi lần chạy lại có backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.
+Nếu run dừng ở test04-history sau khi reset hoàn tất và writer đang dừng, tiếp tục bằng PowerShell: .\\scripts\\demo-setup.ps1 -ResumeRun "<run-id>" -RebuildMatch. Tùy chọn này build riêng Match từ source hiện tại, ghi lại image mới trong state, giữ nguyên môi trường và các image khác, không reset hoặc chạy migration. Các stage đã hoàn tất được giữ. Chỉ dùng -RebuildMatch cho lỗi tại stage này; các lỗi sau đó dùng -ResumeRun không kèm rebuild. Không sửa private state bằng tay.
+
+Để kiểm tra câu SQL đồng hồ mà không cập nhật dữ liệu: node scripts/system-test-data/check-clock-sql.cjs <run-id>. Script chỉ PREPARE câu truy vấn thật trên schema hiện có.
+
+Chạy mới không có -ResumeRun sẽ tạo backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khi được hỏi xác nhận, chỉ nhập RESET <project> <run-id>, không nhập phần hướng dẫn hoặc dấu >. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.
 `;
 }
 function observedCount(counts, aliases) {
@@ -200,6 +210,7 @@ function reportDocument(manifest, state) {
     ["Phân quyền", status(v.permissions?.passed), v.permissions?.verifiedAt ?? v.permissions?.completedAt ?? UNKNOWN],
     ["Không còn email seed queue/uncertain", status(s.mailDrained), "Không giả SENT; disabled không phải thư đã giao"],
     ["Cấu hình runtime/SMTP gốc", status(s.originalRuntimeEnvironmentVerified), s.originalRuntimeEnvironmentVerified === true ? "Đã đối chiếu môi trường gốc; chưa chứng minh inbox" : UNKNOWN],
+    ["Bản sửa source khi tiếp tục run", state.runtimeCodeUpdates?.['match-service'] ? "ĐÃ BUILD LẠI MATCH" : "Không có bản build phục hồi được ghi nhận", state.runtimeCodeUpdates?.['match-service'] ? `Image riêng theo run; build lúc ${state.runtimeCodeUpdates['match-service'].builtAt}; giữ môi trường gốc và các image còn lại, không reset thêm` : ""],
     ["Chặn thư tới Gmail fixture sau seed", status(v.fixtureMail?.passed), v.fixtureMail?.passed === true ? "Đã kiểm compiled code trong Notification container: 524 địa chỉ, 4 luồng, 0 transport; môi trường SMTP giữ nguyên" : UNKNOWN],
     ["Runtime đang chạy", status(s.runtimeRunning), UNKNOWN],
     ["Kiểm tra bàn giao cuối", status(state.handoffVerification?.passed), state.handoffVerification?.passed === true ? `HTTP frontend ${state.handoffVerification.frontendHttpStatus}; ${state.handoffVerification.health.length} container đang chạy, healthcheck đạt nếu có` : UNKNOWN],
@@ -244,7 +255,7 @@ async function writeDocuments(root, manifest, state = {}) {
     "OFFICIAL_DEMO_SEED_REPORT.md": reportDocument(manifest, state),
   };
   await fs.mkdir(path.join(root, "docs"), { recursive: true });
-  await Promise.all(Object.entries(documents).map(([name, text]) => fs.writeFile(path.join(root, "docs", name), text, "utf8")));
+  await Promise.all(Object.entries(documents).map(([name, text]) => fs.writeFile(path.join(root, "docs", name), text.trimEnd() + "\n", "utf8")));
   return { files: Object.keys(documents), accountCount: manifest.accounts.length, verified: verified(state) };
 }
 module.exports = { writeDocuments };

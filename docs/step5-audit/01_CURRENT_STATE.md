@@ -47,6 +47,6 @@ Chi tiết bố cục và ảnh chụp trạng thái bằng accessibility snapsh
 
 ## Mốc tài liệu và giới hạn đối chiếu
 
-Repository không có file SRS độc lập mang tên SRS; tài liệu yêu cầu chức năng gần nhất có [Usecase_da_chinh_sua_v2.md](../Usecase_da_chinh_sua_v2.md), cùng các tài liệu draw/scheduling và QA. Các prompt 1–8, 3B, 4B nguyên văn không được tìm thấy thành bộ tài liệu versioned trong `docs/`; vì vậy đối chiếu prompt cụ thể chỉ dựa vào yêu cầu được lưu trong hội thoại, trạng thái source và các ghi chú triển khai, không tuyên bố kiểm toán từng câu prompt được lưu trong repo.
+Repository không có file SRS độc lập mang tên SRS; tài liệu yêu cầu chức năng gần nhất có [Usecase_da_chinh_sua_v2.md](../archive/Usecase_da_chinh_sua_v2.md), cùng các tài liệu draw/scheduling và QA. Các prompt 1–8, 3B, 4B nguyên văn không được tìm thấy thành bộ tài liệu versioned trong `docs/`; vì vậy đối chiếu prompt cụ thể chỉ dựa vào yêu cầu được lưu trong hội thoại, trạng thái source và các ghi chú triển khai, không tuyên bố kiểm toán từng câu prompt được lưu trong repo.
 
-Các ghi nhận lịch sử hiện hữu ở [PROJECT_STATUS_OVERVIEW.md](../PROJECT_STATUS_OVERVIEW.md) mục 5.46–5.49 và [DRAW_WORKSPACE_DEMO.md](../DRAW_WORKSPACE_DEMO.md) phải đọc như các mốc theo ngày/origin. Báo cáo này ưu tiên source và trình duyệt tại ngày audit; không mặc nhiên coi kết quả cũ là trạng thái hiện tại.
+Các ghi nhận lịch sử hiện hữu ở [PROJECT_STATUS_OVERVIEW.md](../PROJECT_STATUS_OVERVIEW.md) mục 5.46–5.49 và [DRAW_WORKSPACE_DEMO.md](../archive/DRAW_WORKSPACE_DEMO.md) phải đọc như các mốc theo ngày/origin. Báo cáo này ưu tiên source và trình duyệt tại ngày audit; không mặc nhiên coi kết quả cũ là trạng thái hiện tại.

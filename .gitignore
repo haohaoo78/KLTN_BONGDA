@@ -13,3 +13,11 @@ coverage/
 *.tsbuildinfo
 backups/official-system-test/
 backups/demo-support/
+
+# Generated backups, QA artifacts and local shell/session caches
+/backups/
+/output/
+/backup-*.sql
+/.local-*.txt
+/cookies.txt
+/Microsoft/

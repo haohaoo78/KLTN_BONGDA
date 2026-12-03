@@ -1,1 +1,0 @@
-﻿const {login,api}=require('./preparation-audit.cjs');(async()=>{const c=await login('player469@sanco.test');const r=await api(c,'/matches/ce1260ae-85ff-448c-b38c-9a2891a7f915/squads/7a5796b7-377b-497f-bfbb-2c1813a53f3b');console.log(r.status,JSON.stringify(r.body));})().catch(e=>console.error(e.message));

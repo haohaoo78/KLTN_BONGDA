@@ -1,6 +1,6 @@
 # Khởi tạo bộ kiểm thử chính thức trên Docker
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203035233710. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**THIẾT KẾ / ĐANG KHỞI TẠO — CHƯA XÁC MINH dữ liệu thực tế.** Các bảng phân bổ là manifest mục tiêu, không phải bằng chứng seed hoặc đăng nhập thành công.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
@@ -51,4 +51,8 @@ Thiết kế TEST 02 là ROUND_ROBIN: cho phép hòa, không luân lưu và khô
 
 Snapshot môi trường chứa secret nằm trong thư mục cục bộ bị Git bỏ qua; không in rendered Compose, không commit/gửi chúng. Đây là override cho cùng project, không phải project hay hệ Demo mới. Khi lỗi vẫn khôi phục cấu hình và ngăn email seed flush; writer có thể được giữ dừng nếu kiểm an toàn chưa đạt. Đọc [báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md) trước khi tiếp tục.
 
-Mỗi lần chạy lại có backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.
+Nếu run dừng ở test04-history sau khi reset hoàn tất và writer đang dừng, tiếp tục bằng PowerShell: .\scripts\demo-setup.ps1 -ResumeRun "<run-id>" -RebuildMatch. Tùy chọn này build riêng Match từ source hiện tại, ghi lại image mới trong state, giữ nguyên môi trường và các image khác, không reset hoặc chạy migration. Các stage đã hoàn tất được giữ. Chỉ dùng -RebuildMatch cho lỗi tại stage này; các lỗi sau đó dùng -ResumeRun không kèm rebuild. Không sửa private state bằng tay.
+
+Để kiểm tra câu SQL đồng hồ mà không cập nhật dữ liệu: node scripts/system-test-data/check-clock-sql.cjs <run-id>. Script chỉ PREPARE câu truy vấn thật trên schema hiện có.
+
+Chạy mới không có -ResumeRun sẽ tạo backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khi được hỏi xác nhận, chỉ nhập RESET <project> <run-id>, không nhập phần hướng dẫn hoặc dấu >. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.

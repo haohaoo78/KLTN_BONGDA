@@ -111,7 +111,7 @@ Chưa đạt/không được tuyên bố production-ready:
 - Chưa tích hợp RabbitMQ, OpenAPI/Swagger hoặc JWT access token; Redis/session-cookie vẫn là auth hiện tại.
 - Cần tiếp tục kiểm tra authorization theo từng role và quyền sở hữu tài nguyên trên mọi route.
 
-Xem [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md), [REFACTOR_8_TO_5.md](./REFACTOR_8_TO_5.md), [API_ROUTING.md](./API_ROUTING.md) và [PROJECT_AUDIT_AND_PLAN.md](./PROJECT_AUDIT_AND_PLAN.md) để biết chi tiết.
+Xem [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md), [REFACTOR_8_TO_5.md](./REFACTOR_8_TO_5.md), [API_ROUTING.md](./API_ROUTING.md) và [PROJECT_AUDIT_AND_PLAN.md](./archive/PROJECT_AUDIT_AND_PLAN.md) để biết chi tiết.
 
 ## 5. Bản nháp và công bố sơ đồ trận (18/11/2026)
 
@@ -231,7 +231,7 @@ Các nội dung đỏ được đối chiếu với route/schema hiện có; nh�
 - **Đã triển khai trong source:** Organization migration v9 bổ sung audit fields cho yêu cầu gia nhập và bảng yêu cầu rời đội; có rút yêu cầu pending, yêu cầu không trùng, quyết định/reviewer/thời gian/lý do, chống tự duyệt. Thành viên vẫn còn trong đội cho tới khi rời được duyệt. Duyệt rời bị chặn nếu player còn trên roster của giải chưa COMPLETED/CANCELLED. BTC chỉ xem/can thiệp yêu cầu quá 3 ngày nếu có quyền trường và được phân công giải. Nhắc đại diện mỗi 3 ngày; không có tự động rời đội. Notification nội bộ được ghi vào inbox người nhận.
 - **Kiểm thử lượt này:** `pnpm run typecheck`, `pnpm run build`, Docker builds và Compose config đạt; Auth migration v6 và Organization migration v9 đã áp dụng thành công, additive, không reset DB/volume. Auth/Organization/Notification/Gateway/web health trả 200. Sáu role demo đăng nhập được; profile/profile-history/inbox trả 200. PLAYER đọc join/leave requests trả 200; TEAM_CAPTAIN đọc đội/yêu cầu rời đội của mình trả 200; VIEWER đọc leave API bị 403; BTC truy cập đội trường khác bị 403. Payload rời đội thiếu lý do trả 400; tự cấp role/sửa MSSV trả 403; email-change thiếu mật khẩu bị từ chối, mật khẩu sai trả 401, email hiện tại trả 409; token xác nhận sai trả 400. API trực tiếp sửa leftAt/xóa membership đang hoạt động trả 409. Browser đã render trang Tài khoản cho một session Viewer; không gửi mutation, không gửi email thử và chưa kiểm tra mọi dashboard trong lượt này.
 - **Giới hạn:** luồng email-change SMTP chưa được gửi thử; rule kiểm tra departure hiện dùng trạng thái giải và sự hiện diện trong roster, vì tournament API chưa có rule riêng về chuyển/rời đội. Lịch sử quyết định membership được lưu cùng request, không có audit append-only cho nhiều lần xét xử. Các UC liên quan tiếp tục là `PARTIAL` cho đến khi kiểm tra end-to-end bằng fixture an toàn.
-- **Chi tiết tài khoản, nguồn và lệnh chạy:** [DEMO_ACCOUNTS_AND_TESTING.md](./DEMO_ACCOUNTS_AND_TESTING.md). Seed mới dùng profile Compose riêng `hcm-demo`; chạy migration không reset database hoặc Docker volume. Các service được cập nhật healthy, frontend trả HTTP 200 và từng dashboard role hoạt động với tài khoản tương ứng.
+- **Chi tiết tài khoản, nguồn và lệnh chạy:** [DEMO_ACCOUNTS_AND_TESTING.md](./archive/DEMO_ACCOUNTS_AND_TESTING.md). Seed mới dùng profile Compose riêng `hcm-demo`; chạy migration không reset database hoặc Docker volume. Các service được cập nhật healthy, frontend trả HTTP 200 và từng dashboard role hoạt động với tài khoản tương ứng.
 
 ### 5.8 Tra cứu chi tiết giải và danh bạ CLB
 
@@ -541,7 +541,7 @@ Các nội dung đỏ được đối chiếu với route/schema hiện có; nh�
 - **Kiểm thử đã chạy:** web-client typecheck pass; production build pass (Vite cảnh báo chunk JS 1,039 kB vượt 500 kB); planner trọng tài tự động có 9/9 unit test pass. Browser smoke chỉ xác nhận trang và controls, không phải E2E nghiệp vụ.
 - **Chưa nghiệm thu:** 9 tổ hợp Bước 3–5, lập lịch thủ công/tự động và các ràng buộc nguồn lực, công bố lịch độc lập, công bố trọng tài, đồng bộ actor, xử lý sau khi lịch/nguồn lực đổi, quyền xem trọng tài, chuyển Bước 6 và các luồng đa tab/reset. Không tạo dữ liệu lịch/trọng tài giả để đánh dấu đạt.
 - Lượt nghiệm thu không gọi API mutation, không ghi database, không chạy migration/seed và không reset volume. Docker CLI không khả dụng trong shell; bản đang xem ở 5174 là dev preview, chưa xác nhận Docker runtime được rebuild.
-- Kết luận: **chưa đủ điều kiện xác nhận toàn bộ Bước 5**. Unit test, typecheck/build và browser smoke được báo riêng; các ca E2E ở trên vẫn NOT TESTED. Chi tiết nằm trong [DRAW_WORKSPACE_DEMO.md](./DRAW_WORKSPACE_DEMO.md).
+- Kết luận: **chưa đủ điều kiện xác nhận toàn bộ Bước 5**. Unit test, typecheck/build và browser smoke được báo riêng; các ca E2E ở trên vẫn NOT TESTED. Chi tiết nằm trong [DRAW_WORKSPACE_DEMO.md](./archive/DRAW_WORKSPACE_DEMO.md).
 
 ## 5.47 Tách Bước 5 lập lịch và Bước 6 trọng tài (22/11/2026)
 

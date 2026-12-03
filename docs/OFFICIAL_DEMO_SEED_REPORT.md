@@ -1,16 +1,16 @@
 # Báo cáo khởi tạo bộ kiểm thử chính thức Sân Cỏ
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203035233710. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**THIẾT KẾ / ĐANG KHỞI TẠO — CHƯA XÁC MINH dữ liệu thực tế.** Các bảng phân bổ là manifest mục tiêu, không phải bằng chứng seed hoặc đăng nhập thành công.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Run | 20261203035233710 |
+| Run | 20261203162011685 |
 | Ngày D / múi giờ | 2026-12-03 / Asia/Ho_Chi_Minh |
-| Trạng thái runner | HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC |
-| Stage hiện tại | permissions |
-| Stage hoàn thành | preflight, backup, reset, identities, organizations, tournaments, registrations, test04-history, invariants, mail-drain, demo-on, access, permissions |
+| Trạng thái runner | CHƯA CHẠY / ĐANG KHỞI TẠO |
+| Stage hiện tại | identities |
+| Stage hoàn thành | preflight, backup, reset |
 
 ## Số lượng mục tiêu và quan sát
 
@@ -18,32 +18,32 @@ Cột Quan sát chỉ lấy từ verification.initial.counts, không lấy manif
 
 | Nội dung | Mục tiêu | Quan sát |
 | --- | --- | --- |
-| Danh mục trường nền | 10 | 10 |
-| Trường sử dụng | 5 | 5 |
-| Admin | 1 | 1 |
-| BTC | 5 | 5 |
-| Đội trưởng riêng | 24 | 24 |
-| Cầu thủ | 480 | 480 |
-| Trọng tài | 12 | 12 |
-| Viewer độc lập | 2 | 2 |
-| Tài khoản | 524 | 524 |
-| Đội bóng | 24 | 24 |
-| Giải | 4 | 4 |
-| Hồ sơ PENDING | 37 | 37 |
-| Hồ sơ APPROVED | 8 | 8 |
-| Lượt roster | 810 | 810 |
-| Lời mời ACCEPTED | 810 | 810 |
-| Trận TEST 04 | 8 | 8 |
-| Trận hoàn tất TEST 04 | 7 | 7 |
+| Danh mục trường nền | 10 | CHƯA XÁC MINH |
+| Trường sử dụng | 5 | CHƯA XÁC MINH |
+| Admin | 1 | CHƯA XÁC MINH |
+| BTC | 5 | CHƯA XÁC MINH |
+| Đội trưởng riêng | 24 | CHƯA XÁC MINH |
+| Cầu thủ | 480 | CHƯA XÁC MINH |
+| Trọng tài | 12 | CHƯA XÁC MINH |
+| Viewer độc lập | 2 | CHƯA XÁC MINH |
+| Tài khoản | 524 | CHƯA XÁC MINH |
+| Đội bóng | 24 | CHƯA XÁC MINH |
+| Giải | 4 | CHƯA XÁC MINH |
+| Hồ sơ PENDING | 37 | CHƯA XÁC MINH |
+| Hồ sơ APPROVED | 8 | CHƯA XÁC MINH |
+| Lượt roster | 810 | CHƯA XÁC MINH |
+| Lời mời ACCEPTED | 810 | CHƯA XÁC MINH |
+| Trận TEST 04 | 8 | CHƯA XÁC MINH |
+| Trận hoàn tất TEST 04 | 7 | CHƯA XÁC MINH |
 
 ## Trạng thái giải
 
 | Giải | Mục tiêu | Trạng thái quan sát | Hồ sơ quan sát (PENDING / APPROVED) | Roster quan sát | Đội / lượt cầu thủ mục tiêu | Ngày thi đấu |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST01 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 14 (14 / 0) | 252 | 14 / 252 | 2026-12-08 → 2026-12-18 |
-| TEST02 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 7 (7 / 0) | 126 | 7 / 126 | 2026-12-22 → 2027-01-10 |
-| TEST03 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 16 (16 / 0) | 288 | 16 / 288 | 2027-01-14 → 2027-01-28 |
-| TEST04 | IN_PROGRESS; 7/8 hoàn tất; chung kết UNASSIGNED | IN_PROGRESS · đã đối soát | 8 (0 / 8) | 144 | 8 / 144 | 2026-11-25 → 2026-12-05 |
+| TEST01 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | CHƯA XÁC MINH | CHƯA XÁC MINH | CHƯA XÁC MINH | 14 / 252 | 2026-12-08 → 2026-12-18 |
+| TEST02 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | CHƯA XÁC MINH | CHƯA XÁC MINH | CHƯA XÁC MINH | 7 / 126 | 2026-12-22 → 2027-01-10 |
+| TEST03 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | CHƯA XÁC MINH | CHƯA XÁC MINH | CHƯA XÁC MINH | 16 / 288 | 2027-01-14 → 2027-01-28 |
+| TEST04 | IN_PROGRESS; 7/8 hoàn tất; chung kết UNASSIGNED | CHƯA XÁC MINH | CHƯA XÁC MINH | CHƯA XÁC MINH | 8 / 144 | 2026-11-25 → 2026-12-05 |
 
 TEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/144. Đây là tổng mục tiêu, không thay cột quan sát.
 
@@ -53,22 +53,23 @@ TEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/14
 | --- | --- | --- |
 | Backup hoàn tất | ĐẠT | 11 file có manifest/hash; chưa chứng nhận restore |
 | Reset / giữ schema | ĐẠT | Lưu digest schema/migration; không công bố secret snapshot |
-| Số lượng và bất biến | ĐẠT | 2026-12-03T04:40:11.128Z |
-| Kiểm thử mã nguồn liên quan | ĐẠT | 107 đạt; 0 lỗi; 0 bỏ qua |
-| Đăng nhập thật | ĐẠT | 524/524 |
-| Phân quyền | ĐẠT | 2026-12-03T04:46:55.384Z |
-| Không còn email seed queue/uncertain | ĐẠT | Không giả SENT; disabled không phải thư đã giao |
-| Cấu hình runtime/SMTP gốc | ĐẠT | Đã đối chiếu môi trường gốc; chưa chứng minh inbox |
-| Chặn thư tới Gmail fixture sau seed | ĐẠT | Đã kiểm compiled code trong Notification container: 524 địa chỉ, 4 luồng, 0 transport; môi trường SMTP giữ nguyên |
-| Runtime đang chạy | ĐẠT | CHƯA XÁC MINH |
-| Kiểm tra bàn giao cuối | ĐẠT | HTTP frontend 200; 9 container đang chạy, healthcheck đạt nếu có |
-| Demo on/off thực tế | ĐẠT | 2026-12-03T04:55:02.942Z |
-| Thao tác Demo dương tính TEST 01 | ĐẠT | Đóng đăng ký bằng API Demo hiện có, offset được lưu; bằng chứng lượt 20261203023219825. Lượt reset cuối phục hồi trạng thái ban đầu. |
-| Nút Demo trên trình duyệt của 7 actor, cả on/off | ĐẠT | Ảnh và bằng chứng: output/official-demo-browser/20261203035233710/; không thao tác chung kết |
-| Dữ liệu không đổi qua on/off | ĐẠT | Fingerprint đối chiếu của runner |
-| Chạy lại seed | ĐẠT | 2026-12-03T04:48:47.284Z |
-| Demo on/off và thao tác thật ở lượt đầu | ĐẠT | 20261203023219825 |
-| Khởi tạo từ dữ liệu nghiệp vụ trống | ĐẠT | 2026-12-03T04:48:47.284Z; schema/migration có sẵn, không phải volume mới |
+| Số lượng và bất biến | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Kiểm thử mã nguồn liên quan | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Đăng nhập thật | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Phân quyền | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Không còn email seed queue/uncertain | CHƯA XÁC MINH | Không giả SENT; disabled không phải thư đã giao |
+| Cấu hình runtime/SMTP gốc | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Bản sửa source khi tiếp tục run | Không có bản build phục hồi được ghi nhận |  |
+| Chặn thư tới Gmail fixture sau seed | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Runtime đang chạy | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Kiểm tra bàn giao cuối | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Demo on/off thực tế | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Thao tác Demo dương tính TEST 01 | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Nút Demo trên trình duyệt của 7 actor, cả on/off | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Dữ liệu không đổi qua on/off | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Chạy lại seed | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Demo on/off và thao tác thật ở lượt đầu | CHƯA XÁC MINH | CHƯA XÁC MINH |
+| Khởi tạo từ dữ liệu nghiệp vụ trống | CHƯA XÁC MINH | CHƯA XÁC MINH |
 | SMTP nhận thư thật | CHƯA XÁC MINH | Không gửi Gmail seed; cần inbox thật và bằng chứng riêng |
 | Toàn bộ UI / E2E chung kết | CHƯA XÁC MINH | Chung kết chừa cho người dùng; API/build/healthcheck không chứng minh UI |
 
@@ -92,5 +93,3 @@ Thiết kế TEST 02 là ROUND_ROBIN: cho phép hòa, không luân lưu và khô
 Chung kết T01–T05 có lịch D+1/sân; mục tiêu chưa phân công, đội hình, kiểm trước trận, clock/sự kiện/tỷ số/biên bản/kết quả, chưa vô địch/á quân. T03 hạng ba sau kết quả chính thức. Chỉ khi đối soát initial đạt mới coi các bất biến này đã được quan sát.
 
 Backup được kiểm archive/catalog/hash không đồng nghĩa thử restore. SMTP gốc có thể trống trên máy mới; khôi phục đúng không chứng minh provider hay inbox. Kiểm tra chưa có state luôn giữ CHƯA XÁC MINH. Không kết luận production-ready từ seed, typecheck, build hoặc healthcheck.
-
-Source hiện nằm trong workspace; phiên này chưa thực hiện commit/push GitHub. Chưa kiểm thử clone và khởi tạo trên một máy hoặc volume hoàn toàn mới.

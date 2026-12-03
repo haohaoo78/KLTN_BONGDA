@@ -19,7 +19,8 @@ async function invoke(controller,handler,actor,params={},body={}){
  assert(actor?.userId&&Array.isArray(actor.userRoles),"Verified actor required");let output,error,status=200;
  const req={...actor,params,body,query:{},headers:{},get:()=>undefined};
  const res={status(n){status=n;return this;},json(value){output=value;return this;},send(value){output=value;return this;},end(){return this;}};
- await controller[handler](req,res,e=>{error=e;});if(error)throw error;assert(status<400,`${handler}: HTTP${status}`);return output;
+ try{await controller[handler](req,res,e=>{error=e;});if(error)throw error;assert(status<400,`${handler}: HTTP${status}`);return output;}
+ catch(e){e.message=`${handler} [match=${params.matchId??body.matchId??"n/a"}; action=${body.action??"n/a"}]: ${e.message}`;throw e;}
 }
 async function verifiedActor(account,role){
  assert(/^sancodemo\.[a-z0-9.]+@gmail\.com$/.test(account?.email??""),"Only manifest Gmail identifiers are in scope");
@@ -102,7 +103,14 @@ async function replayMatch(command,spec,organizer){
  }
  const entries=(await pool.query("SELECT team_id,player_id,jersey_number,is_starting FROM lineups WHERE match_id=$1",[spec.matchId])).rows;
  const player=(teamId,shirt)=>{const p=entries.find(e=>e.team_id===teamId&&e.jersey_number===shirt);assert(p,`Lineup shirt${shirt} required`);return p.player_id;};
- async function act(action,time){at(time);const c=await clockRepo.getMatchClock(spec.matchId);return(await invoke(controller,"applyMatchClockAction",referee,params,{action,expectedVersion:c.version})).clock;}
+ async function act(action,time){at(time);let c=await clockRepo.getMatchClock(spec.matchId);
+  // The current clock requires an explicit declaration, including zero minutes.
+  // Historical fixtures contain no interruptions; do not bypass the domain guard.
+  if(action==="END_PERIOD"&&["FIRST_HALF","SECOND_HALF"].includes(c.phase)&&!c.addedTimeDeclaredAt){
+   const rules=await mod("services/matchOperationRulesService").getEffectiveMatchRules(spec.matchId);
+   if(rules.rules.values.addedTime==="REFEREE_ALLOWANCE")c=(await invoke(controller,"applyMatchClockAction",referee,params,{action:"DECLARE_ADDED_TIME",addedTimeSeconds:0,expectedVersion:c.version})).clock;
+  }
+  return(await invoke(controller,"applyMatchClockAction",referee,params,{action,expectedVersion:c.version})).clock;}
  async function event(step,teamId,shirt,type,time,extra={}){at(time);const c=await clockRepo.getMatchClock(spec.matchId);return invoke(lineup,"createMatchEvent",referee,{},
   {matchId:spec.matchId,teamId,playerId:player(teamId,shirt),eventType:type,operationId:uuid(`${spec.matchId}:${step}`),phase:c.phase,expectedClockVersion:c.version,...extra});}
  clock=await clockRepo.getMatchClock(spec.matchId);

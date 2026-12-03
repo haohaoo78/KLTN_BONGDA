@@ -2,7 +2,9 @@ import type {PoolClient} from "pg";
 import {periodTiming,clockBreakSeconds,summarizeClockInterruptions,type MatchClockInterruption,type MatchClockPeriod,type MatchClockState,type EffectiveMatchRules} from "@sfl/shared";
 type Query=Pick<PoolClient,"query">;
 export async function readClockTiming(q:Query,matchId:string,clock:MatchClockState,rules:EffectiveMatchRules,realNow=new Date()){
- const [stops,periods]=await Promise.all([q.query("SELECT * FROM match_clock_interruptions WHERE match_id=$1 ORDER BY real_started_at,id",[matchId]),q.query("SELECT * FROM match_clock_periods WHERE match_id=$1 ORDER BY started_at",[matchId])]);
+ // A transaction supplies one pg client; serialize queries on that connection.
+ const stops=await q.query("SELECT * FROM match_clock_interruptions WHERE match_id=$1 ORDER BY real_started_at,id",[matchId]);
+ const periods=await q.query("SELECT * FROM match_clock_periods WHERE match_id=$1 ORDER BY started_at",[matchId]);
  const iso=(v:Date|null)=>v?new Date(v).toISOString():null;
  const interruptions:MatchClockInterruption[]=stops.rows.map(r=>({id:r.id,phase:r.phase,reasonCode:r.reason_code,reason:r.reason,note:r.note,countsTowardsAddedTime:r.counts_towards_added_time,startedAt:iso(r.started_at)!,endedAt:iso(r.ended_at),realStartedAt:iso(r.real_started_at)!,realEndedAt:iso(r.real_ended_at),durationMilliseconds:r.real_ended_at?Number(r.duration_milliseconds):Math.max(0,realNow.getTime()-new Date(r.real_started_at).getTime())}));
  const recorded:MatchClockPeriod[]=periods.rows.map(r=>({phase:r.phase,startedAt:iso(r.started_at)!,endedAt:iso(r.ended_at),realStartedAt:iso(r.real_started_at),realEndedAt:iso(r.real_ended_at),elapsedMilliseconds:r.ended_at?Number(r.elapsed_milliseconds):clock.phase===r.phase?clock.elapsedMilliseconds??clock.elapsedSeconds*1000:Number(r.elapsed_milliseconds),addedTimeSeconds:r.added_time_seconds}));
