@@ -1,5 +1,6 @@
 "use strict";
 const fs = require("node:fs/promises"), path = require("node:path");
+const {writeDocumentFile}=require('./document-file.cjs');
 const UNKNOWN = "CHƯA XÁC MINH";
 const esc = value => String(value ?? UNKNOWN).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 const table = (headers, rows) => `| ${headers.map(esc).join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n${rows.map(row => `| ${row.map(esc).join(" | ")} |`).join("\n")}\n`;
@@ -255,7 +256,7 @@ async function writeDocuments(root, manifest, state = {}) {
     "OFFICIAL_DEMO_SEED_REPORT.md": reportDocument(manifest, state),
   };
   await fs.mkdir(path.join(root, "docs"), { recursive: true });
-  await Promise.all(Object.entries(documents).map(([name, text]) => fs.writeFile(path.join(root, "docs", name), text.trimEnd() + "\n", "utf8")));
+  for(const [name,text]of Object.entries(documents))await writeDocumentFile(path.join(root,'docs',name),text.trimEnd()+'\n');
   return { files: Object.keys(documents), accountCount: manifest.accounts.length, verified: verified(state) };
 }
 module.exports = { writeDocuments };

@@ -1,6 +1,6 @@
 # Tài khoản bộ kiểm thử chính thức Sân Cỏ
 
-**THIẾT KẾ / ĐANG KHỞI TẠO — CHƯA XÁC MINH dữ liệu thực tế.** Các bảng phân bổ là manifest mục tiêu, không phải bằng chứng seed hoặc đăng nhập thành công.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203162011685. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 Mật khẩu chung: **123456789**. Tất cả Gmail là định danh giả lập, không được coi là hộp thư thuộc quyền sử dụng. Không gửi SMTP thật đến các địa chỉ này. Chỉ sử dụng trên môi trường phát triển riêng.
 
@@ -17,7 +17,7 @@ Mật khẩu chung: **123456789**. Tất cả Gmail là định danh giả lập
 
 ## Cầu thủ đủ điều kiện dự kiến của hai đội chung kết
 
-CHƯA XÁC MINH runtime; đây là phân bổ mục tiêu. Tư cách khi chuẩn bị trận vẫn do backend kiểm tra lại. Đội trưởng là tài khoản riêng, không nằm trong 18 cầu thủ. Số 07 (hậu vệ) và 15 (tiền vệ) vẫn thuộc CLB nhưng chưa đăng ký TEST 04.
+Danh sách đã nằm trong đối soát dữ liệu của lần chạy. Tư cách khi chuẩn bị trận vẫn do backend kiểm tra lại. Đội trưởng là tài khoản riêng, không nằm trong 18 cầu thủ. Số 07 (hậu vệ) và 15 (tiền vệ) vẫn thuộc CLB nhưng chưa đăng ký TEST 04.
 
 ### T01 – IUH Cơ khí · 17 cầu thủ
 

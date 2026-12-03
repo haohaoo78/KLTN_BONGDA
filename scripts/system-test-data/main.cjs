@@ -12,7 +12,10 @@ async function main(){
  const ctx=await createContext(root,{runId,resume:Boolean(runId)});ctx.state.baseDate??=ctx.manifest.baseDate;
  ctx.manifest=buildManifest(root,{baseDate:ctx.state.baseDate});ctx.state.backupRelative=path.relative(root,ctx.backupDir).replaceAll('\\','/');let success=false,prepared=false;
  if(args.includes('--prepare')&&ctx.state.resetSafety?.resetStarted){await ctx.closePools();throw Error('PrepareOnly cannot resume an already-reset run. Use verification or explicit recovery; no seed action was performed.');}
- const save=async()=>{await ctx.save();await writeDocuments(root,ctx.manifest,ctx.state);};
+ // The private checkpoint is authoritative. A temporary lock on an exported
+ // guide must not abort an otherwise valid data stage or stop all applications.
+ const save=async()=>{await ctx.save();try{await writeDocuments(root,ctx.manifest,ctx.state);if(ctx.state.documentationError){delete ctx.state.documentationError;await ctx.save();}}
+  catch(error){ctx.state.documentationError={at:new Date().toISOString(),code:error.code??'DOCUMENT_WRITE_FAILED',message:error.message};await ctx.save();ctx.log('Cảnh báo: chưa cập nhật được tài liệu xuất; checkpoint dữ liệu đã lưu. '+(error.code??'DOCUMENT_WRITE_FAILED'));}};
  const stage=async(key,fn)=>{if(ctx.state.completedStages.includes(key)){ctx.log('Giữ stage đã xác minh: '+key);return;}ctx.state.activeStage=key;ctx.log('Bắt đầu '+key);await save();await fn();ctx.state.completedStages.push(key);await save();};
  const completeRuntime=async()=>{
   // Setup already built/deployed the applications. Reuse those exact images;

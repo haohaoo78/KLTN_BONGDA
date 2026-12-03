@@ -1,6 +1,6 @@
 # Khởi tạo bộ kiểm thử chính thức trên Docker
 
-**THIẾT KẾ / ĐANG KHỞI TẠO — CHƯA XÁC MINH dữ liệu thực tế.** Các bảng phân bổ là manifest mục tiêu, không phải bằng chứng seed hoặc đăng nhập thành công.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203162011685. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
@@ -46,6 +46,12 @@ Audit/approval bằng NOW() giữ thời điểm nhập thật; không sửa l�
 
 Thiết kế TEST 02 là ROUND_ROBIN: cho phép hòa, không luân lưu và không hiệp phụ theo thể thức/quy tắc điều hành. Validation nền legacy vẫn yêu cầu knockoutDecisionMethod=PENALTIES_ONLY và extraTimeMinutes trong 1–60 ngay cả khi vòng tròn; các giá trị thô này không được dùng để phân định trận vòng tròn. Màn hình tóm tắt điều lệ hiện còn có thể hiển thị trường nền thô gây hiểu nhầm. Chưa sửa UI ngoài phạm vi; không âm thầm đổi điều lệ và không coi mô tả này là bằng chứng runtime đã đạt.
 
+
+## Tốc độ chạy
+
+Khi source không đổi và image local đã build đầy đủ, chạy .\scripts\demo-setup.ps1 -SkipBuild để bỏ lượt build đầu. Thiếu image thì script dừng, không tự coi là đã build. Tùy chọn này vẫn tạo backup, yêu cầu xác nhận reset, chạy migration và toàn bộ kiểm tra dữ liệu/524 tài khoản/phân quyền. Không dùng nếu cần áp dụng source mới. Bước bật Demo cuối seed tự tái sử dụng đúng image đã triển khai, không build lần hai.
+
+Nếu chỉ sử dụng hệ thống đã seed xong thì không chạy lại demo-setup. Nếu run bị gián đoạn, dùng -ResumeRun để giữ các stage đã hoàn tất. Backup toàn volume vẫn được giữ vì có database ngoài phạm vi chính thức; không bỏ backup để đổi lấy tốc độ.
 
 ## Lỗi, khôi phục và chạy lại
 
