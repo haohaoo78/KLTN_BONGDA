@@ -2,17 +2,23 @@ import { config } from "../config";
 import { AppError } from "../lib/errors";
 
 export interface TournamentDisciplinePolicy {
-  complaintWindowHours: number;
-  forfeitPolicy: "ORGANIZER_DECISION" | "WALKOVER" | "NO_AUTOMATIC_RESULT";
-  forfeitWinnerScore: number;
-  forfeitLoserScore: number;
-  yellowCardsForSuspension: number;
-  suspensionMatches: number;
+  complaintWindowHours: number | null;
+  forfeitPolicy: "ORGANIZER_DECISION" | "WALKOVER" | "NO_AUTOMATIC_RESULT" | null;
+  forfeitWinnerScore: number | null;
+  forfeitLoserScore: number | null;
+  yellowCardsForSuspension: number | null;
+  suspensionMatches: number | null;
   publishedVersion: number;
   publishedAt: string | null;
 }
 
-export async function getTournamentDisciplinePolicy(tournamentId: string): Promise<TournamentDisciplinePolicy> {
+export async function getTournamentDisciplinePolicy(tournamentId: string, matchId?: string): Promise<TournamentDisciplinePolicy> {
+  if (matchId) {
+    const { getEffectiveMatchRules } = await import("./matchOperationRulesService");
+    const effective = await getEffectiveMatchRules(matchId);
+    if (!effective.base.regulationVersion || !effective.base.rules) throw new AppError(409, "Trận chưa có căn cứ điều lệ chính thức.", "MATCH_RULES_SOURCE_MISSING");
+    return validateDisciplinePolicy({ ...effective.base.rules, publishedVersion: effective.base.regulationVersion } as unknown as TournamentDisciplinePolicy);
+  }
   if (!config.internalApiKey) {
     throw new AppError(503, "Tournament policy access is not configured", "SERVICE_MISCONFIGURED");
   }
@@ -33,18 +39,16 @@ export async function getTournamentDisciplinePolicy(tournamentId: string): Promi
     throw new AppError(502, "Tournament rules could not be verified", "UPSTREAM_ERROR");
   }
   const body = await response.json() as { policy?: TournamentDisciplinePolicy };
-  const policy = body.policy;
-  if (!policy || !Number.isFinite(policy.complaintWindowHours) || policy.complaintWindowHours < 0
-    || !["ORGANIZER_DECISION", "WALKOVER", "NO_AUTOMATIC_RESULT"].includes(policy.forfeitPolicy)
-    || !Number.isInteger(policy.forfeitWinnerScore) || policy.forfeitWinnerScore < 0
-    || !Number.isInteger(policy.forfeitLoserScore) || policy.forfeitLoserScore < 0) {
-    throw new AppError(502, "Tournament returned an invalid discipline policy", "INVALID_UPSTREAM_POLICY");
-  }
-  if (!Number.isInteger(policy.yellowCardsForSuspension) || policy.yellowCardsForSuspension < 0
-    || !Number.isInteger(policy.suspensionMatches) || policy.suspensionMatches < 1) {
-    throw new AppError(502, "Tournament returned an invalid suspension policy", "INVALID_UPSTREAM_POLICY");
-  }
-  return policy;
+  return validateDisciplinePolicy(body.policy);
+}
+
+function validateDisciplinePolicy(policy: TournamentDisciplinePolicy | undefined): TournamentDisciplinePolicy {
+  if(!policy)throw new AppError(502,"Tournament policy is missing","INVALID_UPSTREAM_POLICY");
+  const normalized={...policy,complaintWindowHours:policy.complaintWindowHours??null,forfeitPolicy:policy.forfeitPolicy??null,forfeitWinnerScore:policy.forfeitWinnerScore??null,forfeitLoserScore:policy.forfeitLoserScore??null,yellowCardsForSuspension:policy.yellowCardsForSuspension??null,suspensionMatches:policy.suspensionMatches??null};
+  if(normalized.complaintWindowHours!==null&&(!Number.isFinite(normalized.complaintWindowHours)||normalized.complaintWindowHours<0))throw new AppError(502,"Complaint window is invalid","INVALID_UPSTREAM_POLICY");
+  if(normalized.forfeitPolicy!==null&&!["ORGANIZER_DECISION","WALKOVER","NO_AUTOMATIC_RESULT"].includes(normalized.forfeitPolicy))throw new AppError(502,"Forfeit policy is invalid","INVALID_UPSTREAM_POLICY");
+  for(const [value,label] of [[normalized.forfeitWinnerScore,"winner score"],[normalized.forfeitLoserScore,"loser score"],[normalized.yellowCardsForSuspension,"yellow threshold"],[normalized.suspensionMatches,"suspension matches"]] as const)if(value!==null&&(!Number.isInteger(value)||value<0))throw new AppError(502,"Tournament "+label+" is invalid","INVALID_UPSTREAM_POLICY");
+  return normalized;
 }
 
 export function complaintDeadlineExceeded(

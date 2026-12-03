@@ -1,39 +1,6 @@
+import type { MatchClockPhase,MatchClockState } from "@sfl/shared";
+export type { MatchClockPhase,MatchClockAction,MatchClockState,MatchClockActionOptions } from "@sfl/shared";
 export type MatchStatus = "UNSCHEDULED" | "SCHEDULED" | "LINEUP_CONFIRMED" | "IN_PROGRESS" | "FINISHED" | "VERIFIED" | "LOCKED" | "CANCELLED" | "POSTPONED";
-
-export type MatchClockPhase =
-  | "NOT_STARTED"
-  | "FIRST_HALF"
-  | "HALF_TIME"
-  | "SECOND_HALF"
-  | "REGULATION_COMPLETE"
-  | "EXTRA_TIME_FIRST_HALF"
-  | "EXTRA_TIME_HALF_TIME"
-  | "EXTRA_TIME_SECOND_HALF"
-  | "EXTRA_TIME_COMPLETE"
-  | "PENALTIES"
-  | "ENDED";
-
-export type MatchClockAction =
-  | "START_MATCH"
-  | "PAUSE"
-  | "RESUME"
-  | "END_PERIOD"
-  | "START_NEXT_PERIOD"
-  | "START_EXTRA_TIME"
-  | "START_PENALTIES"
-  | "END_MATCH";
-
-export interface MatchClockState {
-  matchId: string;
-  phase: MatchClockPhase;
-  elapsedSeconds: number;
-  totalElapsedSeconds: number;
-  isRunning: boolean;
-  startedAt: string | null;
-  updatedBy: string | null;
-  updatedAt: string;
-  version: number;
-}
 
 export interface Match {
   id: string;
@@ -154,9 +121,14 @@ export interface LineupCreateInput {
   isStarting?: boolean;
 }
 
-export type MatchEventType = "GOAL" | "YELLOW_CARD" | "RED_CARD" | "SUBSTITUTION_IN" | "SUBSTITUTION_OUT" | "OWN_GOAL" | "PENALTY_GOAL";
+export type MatchEventType = "GOAL" | "YELLOW_CARD" | "SECOND_YELLOW_CARD" | "RED_CARD" | "SUBSTITUTION_IN" | "SUBSTITUTION_OUT" | "OWN_GOAL" | "PENALTY_GOAL" | "INJURY" | "PLAYER_LEAVE" | "REPLACEMENT_IN" | "PLAYER_RETURN" | "INCIDENT";
 
 export interface MatchEvent {
+  operationId?:string|null;substitutionId?:string|null;relatedPlayerId?:string|null;opportunityId?:string|null;revision?:number;visibility?:'PUBLIC'|'CREW';supersedesEventId?:string|null;
+  phase?:MatchClockPhase|null;
+  periodElapsedSeconds?:number|null;
+  addedTimeSeconds?:number|null;
+  eventSequence?:string|null;
   id: string;
   matchId: string;
   teamId: string;
@@ -172,6 +144,10 @@ export interface MatchEvent {
 }
 
 export interface MatchEventCreateInput {
+  operationId?:string;relatedPlayerId?:string;opportunityId?:string;visibility?:'PUBLIC'|'CREW';supersedesId?:string;correctionReason?:string;expectedRevision?:number;
+  phase?:MatchClockPhase;
+  periodElapsedSeconds?:number;
+  expectedClockVersion?:number;
   matchId: string;
   teamId: string;
   playerId?: string;
@@ -186,9 +162,14 @@ export interface MatchEventVoidInput {
   reason: string;
 }
 
-export type MatchReportStatus = "PENDING" | "APPROVED" | "REJECTED" | "REVISION_REQUIRED";
+export type MatchReportStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED" | "REVISION_REQUIRED";
 
 export interface MatchReportSubmissionSnapshot {
+  version?: number;
+  context?: Record<string, unknown>;
+  report?: { attendance: number | null; weather: string | null; notes: string | null; submittedBy: string; requiresOrganizerReview: boolean; homeScoreAtHalfTime: number | null; awayScoreAtHalfTime: number | null };
+  periods?: Array<Record<string, unknown>>;
+  shootout?: unknown;
   submittedAt: string;
   result: {
     homeScore: number;
@@ -198,8 +179,8 @@ export interface MatchReportSubmissionSnapshot {
     homePenaltyScore: number | null;
     awayPenaltyScore: number | null;
   } | null;
-  lineups: Array<Pick<Lineup, "teamId" | "playerId" | "position" | "jerseyNumber" | "isStarting" | "confirmedBy" | "confirmedAt">>;
-  events: Array<Pick<MatchEvent, "teamId" | "playerId" | "eventType" | "minute" | "description" | "createdBy" | "createdAt">>;
+  lineups: Array<Pick<Lineup, "teamId" | "playerId" | "position" | "jerseyNumber" | "isStarting" | "confirmedBy" | "confirmedAt"> & {fullName?:string|null}>;
+  events: Array<Pick<MatchEvent, "teamId" | "playerId" | "eventType" | "minute" | "description" | "createdBy" | "createdAt" | "phase" | "periodElapsedSeconds" | "addedTimeSeconds" | "eventSequence" | "visibility"> & {id?:string;playerName?:string|null;relatedPlayerId?:string|null;substitutionId?:string|null}>;
   clock: Pick<MatchClockState, "phase" | "elapsedSeconds" | "totalElapsedSeconds" | "updatedAt"> | null;
 }
 
@@ -221,6 +202,10 @@ export interface MatchReport {
   status: MatchReportStatus;
   reviewNote: string | null;
   submissionSnapshots: MatchReportSubmissionSnapshot[];
+  version: number;
+  requiresOrganizerReview: boolean;
+  draft: { attendance: number | null; weather: string | null; notes: string | null; requiresOrganizerReview?:boolean } | null;
+  reviewHistory: Array<{ id: string; status: string; reviewNote: string | null; reviewedBy: string; reviewedAt: string; reportVersion: number | null }>;
 }
 
 export interface MatchReportCreateInput {
@@ -234,15 +219,26 @@ export interface MatchReportCreateInput {
   weather?: string;
   notes?: string;
   requiresOrganizerReview?: boolean;
+  action?: "SAVE_DRAFT" | "SUBMIT";
+  expectedVersion?: number;
+  operationId?: string;
 }
 
 export interface MatchReportUpdateInput {
   status?: MatchReportStatus;
   verifiedBy?: string;
   reviewNote?: string | null;
+  expectedVersion?: number;
+  operationId?: string;
 }
 
 export interface Standing {
+  teamName?: string;
+  teamLogoUrl?: string | null;
+  groupId?: string;
+  groupRank?: number;
+  rankingIssue?: string | null;
+  complete?: boolean;
   id: string;
   tournamentId: string;
   teamId: string;

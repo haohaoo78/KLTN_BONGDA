@@ -6,8 +6,11 @@ import { requireRole } from "../middleware/requireRole";
 import { requireTournamentManager } from "../middleware/requireTournamentManager";
 import { requireTournamentVisibility } from "../middleware/requireTournamentVisibility";
 import { drawWorkflowController } from "../controllers/drawWorkflowController";
+import { matchOperationRulesController } from "../controllers/matchOperationRulesController";
+import { tournamentDemoTimeController } from "../controllers/tournamentDemoTimeController";
 
 const router: ExpressRouter = Router();
+router.get('/internal/tournaments/:tournamentId/operation-governance',requireTrustedGateway,matchOperationRulesController.governance);
 
 // Public routes
 router.get("/tournaments", optionalGatewayUser, tournamentController.listTournaments);
@@ -19,6 +22,7 @@ router.get(
 );
 router.get("/tournaments/:id", optionalGatewayUser, tournamentController.getTournamentById);
 router.get("/tournaments/:id/approved-teams", optionalGatewayUser, tournamentController.listPublishedTournamentTeams);
+router.get("/tournaments/:tournamentId/regulation-operation-rules", optionalGatewayUser, requireTournamentVisibility, matchOperationRulesController.list);
 router.get("/seasons", seasonController.listSeasons);
 router.get(
   "/tournaments/:tournamentId/regulation-versions",
@@ -138,6 +142,7 @@ router.get(
 );
 
 // Protected routes
+router.get("/internal/tournaments/:tournamentId/match-rules-source", requireTrustedGateway, matchOperationRulesController.source);
 router.use(requireGatewayUser);
 router.get(
   "/internal/tournaments/:tournamentId/manager-access",
@@ -154,6 +159,8 @@ router.post(
 );
 
 router.use("/tournaments/:tournamentId", requireTournamentManager);
+router.get("/tournaments/:tournamentId/demo-time", requireRole("BTC"), tournamentDemoTimeController.get);
+router.post("/tournaments/:tournamentId/demo-time", requireRole("BTC"), tournamentDemoTimeController.change);
 router.use("/registration-periods/:id", requireTournamentManager);
 router.use("/regulations/:id", requireTournamentManager);
 router.use("/regulation-versions/:id", requireTournamentManager);
@@ -248,6 +255,8 @@ router.put("/tournaments/:id", requireTournamentManager, tournamentController.up
 router.put("/tournaments/:tournamentId/rules/minimum-rest", requireTournamentManager, tournamentController.amendMinimumRestRule);
 router.get("/tournaments/:id/workflow-state", requireTournamentManager, tournamentController.getWorkflowState);
 router.put("/tournaments/:id/workflow-state", requireTournamentManager, tournamentController.updateWorkflowStep);
+router.post("/tournaments/:id/operations/start", requireGatewayUser, requireRole("BTC"), requireTournamentManager, tournamentController.startTournamentOperations);
+router.post("/tournaments/:id/operations/complete", requireGatewayUser, requireRole("BTC"), requireTournamentManager, tournamentController.completeTournamentOperations);
 router.delete("/tournaments/:id", requireTournamentManager, tournamentController.deleteTournament);
 
 // Registration periods
@@ -270,6 +279,8 @@ router.delete("/regulations/:id", tournamentController.deleteRegulation);
 
 // Seasons
 // Regulation versions
+router.post("/tournaments/:tournamentId/regulation-operation-rules", matchOperationRulesController.create);
+router.post("/tournaments/:tournamentId/regulation-operation-rules/:revision/publish", matchOperationRulesController.publish);
 router.post("/tournaments/:tournamentId/regulation-versions", requireTournamentManager, seasonController.createRegulationVersion);
 
 // Groups

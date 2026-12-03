@@ -1,3 +1,4 @@
+import { TournamentDemoTimeButton } from "./TournamentDemoTimeButton";
 import { useEffect, useMemo, useState } from "react";
 import {
   getTournament,
@@ -7,22 +8,21 @@ import {
   getTournamentRegistrations,
   getTournamentWithdrawalRequests,
   getTournamentRegistrationReviewSummary,
-  getRegistrationControlAvailability,
-  controlRegistrationForTest,
   getDrawManagement,
   getManagedTournamentFixtures,
   getAllMatches,
   getManagedTournamentSchedules,
-  getMatchReport,
-  getMatchResult,
+  getTournamentOperationsSummary,
   updateTournament,
+  startTournamentOperations,
+  completeTournamentOperations,
   type Tournament,
   type TournamentCreateInput,
 } from "../api/competition";
 import type { Institution } from "../api/institutions";
 import { NOTIFICATION_REALTIME_EVENT } from "../api/client";
 import { TournamentCreateForm } from "./TournamentCreateForm";
-import { MatchOperationsPanel } from "./MatchOperationsPanel";
+import { MatchAdministrationWorkspace } from "./MatchAdministrationWorkspace";
 import { DrawWorkflowPanel } from "./DrawWorkflowPanel";
 import { FixtureDiagramPanel } from "./FixtureDiagramPanel";
 import { Step6RefereeWorkspace } from "./Step6RefereeWorkspace";
@@ -31,11 +31,17 @@ import { TournamentWorkflowPanel } from "./TournamentWorkflowPanel";
 import { RosterLockStep, TournamentWrapUpStep } from "./TournamentProgressSteps";
 import { useDialog } from "./DialogProvider";
 import { OfficialScheduleWorkspace } from "./OfficialScheduleWorkspace";
+import { Modal } from "./Modal";
+import { NavigationIcon } from "./AccountLayout";
+import { getTournamentOperationReadiness } from "../api/matchOperationReadiness";
+import type { TournamentOperationReadiness } from "@sfl/shared";
 
 type AssignedTournament = { id: string; name: string; status: string; competitionFormat?: Tournament["competitionFormat"] };
 type Tab = "current" | "mine";
 
 type Props = {
+  view?: Tab;
+  onOpenMatch?: (matchId: string) => void;
   assignedTournaments: AssignedTournament[];
   institutions: Institution[];
   userInstitutionId: string | null;
@@ -85,7 +91,7 @@ function maximumStepForStatus(status: string): number {
   return 1;
 }
 
-function visibleWorkflowStep(step: number): number {
+export function visibleWorkflowStep(step: number): number {
   if (step <= 1) return 1;
   if (step <= 3) return 2; // Legacy workflow position 3 is intentionally hidden.
   if (step === 4) return 3;
@@ -113,6 +119,7 @@ async function getCompletedWorkflowSteps(tournament: Tournament): Promise<{
   pendingApplicationCount: number;
   pendingWithdrawalCount: number;
   pendingApprovalReviewCount: number;
+  operationReadiness: TournamentOperationReadiness;
 }> {
   const [registrationResult, withdrawalResult, reviewSummary] = await Promise.all([
     getTournamentRegistrations(tournament.id),
@@ -134,17 +141,10 @@ async function getCompletedWorkflowSteps(tournament: Tournament): Promise<{
   const step5 = matchResult.items.length > 0 && latestDrawStages.length > 0 && latestDrawStages.every((stage) => stage.status === "PUBLISHED")
     && matchResult.items.every((item) => scheduledMatchIds.has(item.id))
     && publishedSchedules.length >= matchResult.items.length;
-  const step6 = matchResult.items.length > 0 && matchResult.items.every((match) => {
-    const schedule = publishedSchedules.find((item) => item.matchId === match.id);
-    return Boolean(schedule?.refereeId);
-  });
-  const approvedReports = await Promise.all(matchResult.items.map(async (match) => {
-    try {
-      const [{ result }, { report }] = await Promise.all([getMatchResult(match.id), getMatchReport(match.id)]);
-      return result?.status === "APPROVED" && report?.status === "APPROVED" && ["VERIFIED", "LOCKED"].includes(match.status);
-    } catch { return false; }
-  }));
-  const step7 = matchResult.items.length > 0 && approvedReports.every(Boolean);
+  const { readiness: operationReadiness } = await getTournamentOperationReadiness(tournament.id);
+  const step6 = operationReadiness.allAssignmentsPublished;
+  const operations=await getTournamentOperationsSummary(tournament.id);
+  const step7 = operations.stats.total > 0 && operations.stats.resolved===operations.stats.total && operations.stats.needsOrganizer===0 && operations.synchronization.pending===0 && operations.synchronization.disciplinePending===0;
   const step8 = tournament.status === "COMPLETED";
   return {
     completed: [step1, step2, step3, step4, step5, step6, step7, step8],
@@ -152,10 +152,13 @@ async function getCompletedWorkflowSteps(tournament: Tournament): Promise<{
     pendingApplicationCount,
     pendingWithdrawalCount: withdrawalResult.withdrawalRequests.filter((item) => item.status === "PENDING" || item.status === "PROCESSING").length,
     pendingApprovalReviewCount: reviewSummary.pendingApprovalReviewCount,
+    operationReadiness,
   };
 }
 
 export function BtcTournamentWorkspace({
+  view,
+  onOpenMatch,
   assignedTournaments,
   institutions,
   userInstitutionId,
@@ -166,7 +169,8 @@ export function BtcTournamentWorkspace({
   operatorName,
   onOpenSection,
 }: Props) {
-  const [tab, setTab] = useState<Tab>("mine");
+  const [internalTab, setTab] = useState<Tab>("mine");
+  const tab = view ?? internalTab;
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [scope, setScope] = useState<Tournament["scope"] | "">("");
@@ -191,6 +195,7 @@ export function BtcTournamentWorkspace({
   const [currentStep, setCurrentStep] = useState(1);
   const [workflowLoading, setWorkflowLoading] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<boolean[]>(Array(8).fill(false));
+  const [operationReadiness, setOperationReadiness] = useState<TournamentOperationReadiness | null>(null);
   const [maxUnlockedStep, setMaxUnlockedStep] = useState(1);
   const [workflowRevision, setWorkflowRevision] = useState(0);
   const [workflowLoadedTournamentId, setWorkflowLoadedTournamentId] = useState("");
@@ -199,6 +204,11 @@ export function BtcTournamentWorkspace({
   const [workflowBlockers, setWorkflowBlockers] = useState({ pendingApplications: 0, pendingWithdrawals: 0, pendingApprovalReviews: 0 });
 
   const managedTournament = managedTournaments.find((item) => item.id === manageTournamentId) ?? null;
+
+  useEffect(() => {
+    if (view === "current") { setManageTournamentId(""); setCreateOpen(false); }
+    if (view === "mine") setManageTournamentId(new URLSearchParams(window.location.search).get("manageTournament") ?? "");
+  }, [view]);
 
   useEffect(() => {
     const refresh = () => setWorkflowRevision((revision) => revision + 1);
@@ -319,16 +329,19 @@ export function BtcTournamentWorkspace({
   useEffect(() => {
     if (!manageTournamentId || !managedTournament) return;
     let active = true;
-    setWorkflowLoadedTournamentId("");
+    // Refresh progress in place for the same tournament. Unmounting an already
+    // loaded step would discard its selected match, tab and in-progress form.
+    setWorkflowLoadedTournamentId((loadedId) => loadedId === manageTournamentId ? loadedId : "");
     setWorkflowLoading(true);
     setManagedError(null);
     Promise.all([getTournamentWorkflowState(manageTournamentId), getCompletedWorkflowSteps(managedTournament)])
       .then(async ([{ workflow }, completion]) => {
         if (!active) return;
         const workflowCompletion = [...completion.completed];
-        const prerequisiteMaximum = !workflowCompletion[2] ? 3 : !workflowCompletion[3] ? 4 : !workflowCompletion[4] ? 5 : managedTournament.status === "COMPLETED" && workflowCompletion[6] ? 8 : 7;
+          const prerequisiteMaximum = !workflowCompletion[2] ? 3 : !workflowCompletion[3] ? 4 : workflowCompletion[6] ? 8 : completion.operationReadiness.canOpenOperations ? 7 : !workflowCompletion[4] ? 5 : 6;
         const maxUnlocked = Math.min(maximumStepForStatus(managedTournament.status), prerequisiteMaximum);
         setCompletedSteps(workflowCompletion);
+        setOperationReadiness(completion.operationReadiness);
         setRegistrationCount(completion.registrationCount);
         setWorkflowBlockers({
           pendingApplications: completion.pendingApplicationCount,
@@ -358,9 +371,23 @@ export function BtcTournamentWorkspace({
     setWorkflowRevision((revision) => revision + 1);
   }
 
+  function noticeAndRefreshAssignments(message: string) {
+    onNotice(message);
+    if (!manageTournamentId) return;
+    void getTournamentOperationReadiness(manageTournamentId).then(({ readiness }) => {
+      setOperationReadiness(readiness);
+      setCompletedSteps(current => current.map((value, index) => index === 5 ? readiness.allAssignmentsPublished : value));
+      setMaxUnlockedStep(current => readiness.canOpenOperations ? Math.max(current, 7) : Math.min(current, 6));
+    }).catch(error => setManagedError(error instanceof Error ? error.message : "Không tải được trạng thái phân công."));
+  }
+
   async function changeTournamentStatus(status: string) {
     if (!managedTournament) return;
-    const { tournament } = await updateTournament(managedTournament.id, { status });
+    const { tournament } = status === "IN_PROGRESS"
+      ? await startTournamentOperations(managedTournament.id)
+      : status === "COMPLETED"
+        ? await completeTournamentOperations(managedTournament.id,crypto.randomUUID())
+        : await updateTournament(managedTournament.id, { status });
     setManagedTournaments((items) => items.map((item) => item.id === tournament.id ? tournament : item));
   }
 
@@ -438,7 +465,7 @@ export function BtcTournamentWorkspace({
     { number: 7, workflowStep: 7, completionIndex: 6, icon: "▣", title: "Điều hành giải đấu" },
     { number: 8, workflowStep: 8, completionIndex: 7, icon: "★", title: "Tổng kết giải đấu" },
   ];
-  if (manageTournamentId && managedTournament) {
+  if (tab === "mine" && manageTournamentId && managedTournament) {
     const workflowReady = workflowLoadedTournamentId === manageTournamentId;
     const currentManaged = [{ id: managedTournament.id, name: managedTournament.name, status: managedTournament.status, competitionFormat: managedTournament.competitionFormat, rules: managedTournament.rules }];
     const completedThrough = workflowSteps.filter((step) => completedSteps[step.completionIndex] ?? false).length;
@@ -459,11 +486,11 @@ export function BtcTournamentWorkspace({
           <div className="btc-overview-completion"><strong>{completedThrough}<span> / 8</span></strong><span>giai đoạn hoàn thành</span><div className="btc-workflow-progress" role="progressbar" aria-label="Tiến độ quy trình" aria-valuemin={0} aria-valuemax={8} aria-valuenow={completedThrough}><span style={{ width: `${completedThrough * (100 / 8)}%` }} /></div><small>{Math.round(completedThrough * (100 / 8))}% hoàn tất</small></div>
         </header>
         <div className="btc-overview-facts" aria-label="Thông tin giải đấu">
-          <div><span aria-hidden="true">♧</span><strong>{registrationCount}</strong><small>Đội đăng ký</small></div>
-          <div><span aria-hidden="true">↗</span><strong>{managedTournament.maxTeams}</strong><small>Tối đa đội</small></div>
-          <div><span aria-hidden="true">⌖</span><strong>{managedTournament.minTeams ?? 2}</strong><small>Tối thiểu đội</small></div>
-          <div><span aria-hidden="true">⚽</span><strong>{competitionFormatName}</strong><small>Thể thức thi đấu</small></div>
-          {registrationStart || registrationEnd ? <div><span aria-hidden="true">◷</span><strong>{registrationStart ? new Date(registrationStart).toLocaleDateString("vi-VN") : "—"} – {registrationEnd ? new Date(registrationEnd).toLocaleDateString("vi-VN") : "—"}</strong><small>Thời gian đăng ký</small></div> : null}
+          <div><span aria-hidden="true"><NavigationIcon name="teams" /></span><strong>{registrationCount}</strong><small>Đội đăng ký</small></div>
+          <div><span aria-hidden="true"><NavigationIcon name="teams" /></span><strong>{managedTournament.maxTeams}</strong><small>Tối đa đội</small></div>
+          <div><span aria-hidden="true"><NavigationIcon name="teams" /></span><strong>{managedTournament.minTeams ?? 2}</strong><small>Tối thiểu đội</small></div>
+          <div><span aria-hidden="true"><NavigationIcon name="trophy" /></span><strong>{competitionFormatName}</strong><small>Thể thức thi đấu</small></div>
+          {registrationStart || registrationEnd ? <div><span aria-hidden="true"><NavigationIcon name="calendar" /></span><strong>{registrationStart ? new Date(registrationStart).toLocaleDateString("vi-VN") : "—"} – {registrationEnd ? new Date(registrationEnd).toLocaleDateString("vi-VN") : "—"}</strong><small>Thời gian đăng ký</small></div> : null}
         </div>
         <nav className="btc-workflow-stepper" aria-label="Quy trình quản lý giải đấu">
           {workflowSteps.map((step, index) => {
@@ -473,11 +500,14 @@ export function BtcTournamentWorkspace({
             const lastUnlockedNumber = workflowSteps.filter((item) => item.workflowStep <= maxUnlockedStep).at(-1)?.number ?? 1;
             const destinationStep = step.workflowStep;
             return <button key={step.workflowStep} type="button" className={`btc-workflow-step ${active ? "active" : ""} ${complete ? "complete" : ""} ${locked ? "locked" : ""}`} disabled={locked || workflowLoading} title={locked ? `Đang khóa: hoàn tất bước ${lastUnlockedNumber} trước` : step.title} aria-current={active ? "step" : undefined} onClick={() => void selectWorkflowStep(destinationStep)}>
-              <span className="btc-workflow-step-icon">{locked ? "🔒" : complete ? "✓" : step.number}</span><strong>{step.title}</strong><small>{locked ? "Đang khóa" : complete ? "Hoàn thành" : active ? "Đang thực hiện" : "Chưa hoàn thành"}</small>
+              <span className="btc-workflow-step-icon">{locked ? "🔒" : complete ? "✓" : step.number}</span><strong>{step.title}</strong><small>{locked ? "Đang khóa" : complete ? "Hoàn thành" : step.number === 6 && operationReadiness ? `Đã công bố ${operationReadiness.stats.published}/${operationReadiness.stats.total}` : step.number === 7 && operationReadiness ? `${operationReadiness.stats.ready} chuẩn bị · ${operationReadiness.stats.inProgress} đang thi đấu` : active ? "Đang thực hiện" : "Chưa hoàn thành"}</small>
               {index < workflowSteps.length - 1 ? <i className="btc-workflow-connector" aria-hidden="true" /> : null}
             </button>;
           })}
         </nav>
+        {workflowReady && operationReadiness && (currentStep === 6 || currentStep === 7) ? <p className="message-banner message-info" role="status">
+          {operationReadiness.stats.unassigned} chưa phân công · {operationReadiness.stats.draft} bản nháp · {operationReadiness.stats.published} đã công bố · {operationReadiness.stats.needsReview} cần kiểm tra · {operationReadiness.stats.ready} đủ điều kiện chuẩn bị · {operationReadiness.stats.inProgress} đang thi đấu · {operationReadiness.stats.finished} đã kết thúc trận.
+        </p> : null}
         {workflowLoading ? <p className="muted">Đang tải hoặc lưu bước hiện tại…</p> : null}
         {managedError ? <p className="form-error" role="alert">{managedError}</p> : null}
         {workflowReady && ["OPEN_REGISTRATION", "REGISTRATION_CLOSED"].includes(managedTournament.status) && !completedSteps[1] ? <p className="message-banner message-info" role="status">
@@ -492,13 +522,13 @@ export function BtcTournamentWorkspace({
       <section className="btc-workflow-content" aria-live="polite">
         {!workflowReady ? <p className={managedError ? "form-error" : "loading-state"} role={managedError ? "alert" : "status"}>{managedError ? `Không tải được dữ liệu quy trình: ${managedError}` : "Đang xác minh quyền và tải tiến độ của giải này…"}</p> : null}
         {workflowReady ? <>
-        {currentStep === 1 ? <><WorkflowStatusAction tournament={managedTournament} targetStatus="OPEN_REGISTRATION" label="Công bố giải và mở đăng ký" disabled={managedTournament.status !== "DRAFT"} onStatusChange={changeTournamentStatus} onNotice={noticeAndRefreshWorkflow} /><TournamentDetailPanel key={`step1-${managedTournament.id}`} tournamentId={managedTournament.id} institutions={institutions} canManage onNotice={noticeAndRefreshWorkflow} onClose={() => setManageTournamentId("")} /></> : null}
+        {currentStep === 1 ? <><TournamentDemoTimeButton tournamentId={managedTournament.id} action="REGISTRATION_OPEN" revision={managedTournament.status} onChanged={() => noticeAndRefreshWorkflow("Đã đến mốc nhận đăng ký. Dùng nút công bố giải nếu giải còn là bản nháp.")} /><WorkflowStatusAction tournament={managedTournament} targetStatus="OPEN_REGISTRATION" label="Công bố giải và mở đăng ký" disabled={managedTournament.status !== "DRAFT"} onStatusChange={changeTournamentStatus} onNotice={noticeAndRefreshWorkflow} /><TournamentDetailPanel key={`step1-${managedTournament.id}`} tournamentId={managedTournament.id} institutions={institutions} canManage onNotice={noticeAndRefreshWorkflow} onClose={() => setManageTournamentId("")} /></> : null}
         {currentStep === 2 ? <><RegistrationControlTest tournament={managedTournament} onTournamentChange={(tournament) => setManagedTournaments((items) => items.map((item) => item.id === tournament.id ? tournament : item))} onNotice={noticeAndRefreshWorkflow} /><TournamentWorkflowPanel key={`step2-${managedTournament.id}`} mode="btc" assignedTournaments={currentManaged} onNotice={noticeAndRefreshWorkflow} onViewApprovedRoster={() => setApprovedRosterOpen(true)} /><RosterLockStep tournament={managedTournament} open={approvedRosterOpen} onClose={() => setApprovedRosterOpen(false)} teamNames={teamNames} pendingWorkflowRequestCount={workflowBlockers.pendingWithdrawals + workflowBlockers.pendingApprovalReviews} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} /></> : null}
           {currentStep === 3 ? <DrawWorkflowPanel key={`step3-${managedTournament.id}`} tournaments={[managedTournament]} onNotice={noticeAndRefreshWorkflow} onContinue={() => void selectWorkflowStep(4)} onLivePublished={openFixturesAfterLiveDraw} /> : null}
           {currentStep === 4 ? <FixtureDiagramPanel key={`step4-${managedTournament.id}`} tournaments={currentManaged} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onContinue={advanceToSchedulingStep} onOpenPublicView={() => onOpenSection(managedTournament.id, "matches")} /> : null}
           {currentStep === 5 ? <OfficialScheduleWorkspace key={`step5-official-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} competitionFormat={managedTournament.competitionFormat ?? "ROUND_ROBIN"} footballFormat={managedTournament.footballFormat ?? 7} startDate={managedTournament.startDate} endDate={managedTournament.endDate} regulation={managedTournament.rules ?? null} teamNames={teamNames} onNotice={onNotice} onPublished={markSchedulePublished} /> : null}
-          {currentStep === 6 ? <Step6RefereeWorkspace key={`step6-referees-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} onNotice={onNotice} onGoToSchedule={() => setCurrentStep(5)} /> : null}
-        {currentStep === 7 ? <MatchOperationsPanel key={`step7-${managedTournament.id}`} mode="btc" tournaments={currentManaged} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} /> : null}
+          {currentStep === 6 ? <Step6RefereeWorkspace key={`step6-referees-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} onNotice={noticeAndRefreshAssignments} onGoToSchedule={() => setCurrentStep(5)} /> : null}
+        {currentStep === 7 ? <MatchAdministrationWorkspace key={`step7-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} tournaments={currentManaged.map(t=>({id:t.id,name:t.name}))} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onTournamentStart={()=>changeTournamentStatus("IN_PROGRESS")} /> : null}
         {currentStep === 8 ? <TournamentWrapUpStep tournament={managedTournament} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} /> : null}
         </> : null}
       </section>
@@ -528,7 +558,7 @@ export function BtcTournamentWorkspace({
           {tab === "mine" ? <button type="button" className="primary-button" onClick={() => setCreateOpen((open) => !open)}>＋ Tạo giải đấu</button> : null}
         </div>
 
-        <div className="btc-tournament-tabs" role="tablist" aria-label="Danh sách giải đấu">
+        {!view ? <div className="btc-tournament-tabs" role="tablist" aria-label="Danh sách giải đấu">
           <button
             type="button"
             role="tab"
@@ -547,7 +577,7 @@ export function BtcTournamentWorkspace({
           >
             Giải đấu của tôi
           </button>
-        </div>
+        </div> : null}
 
         <div className="btc-tournament-filters">
           <label>
@@ -640,17 +670,19 @@ export function BtcTournamentWorkspace({
               </div>
             ) : null}
             {selectedCurrent ? (
-              <TournamentDetailPanel
+              <Modal open title="Chi tiết giải đấu" eyebrow="TRA CỨU GIẢI ĐẤU" className="public-tournament-modal shared-screen" onClose={() => setSelectedCurrentId("")}><TournamentDetailPanel
+                publicTabs
+                onOpenMatch={onOpenMatch}
                 key={`current-${selectedCurrent.id}`}
                 tournamentId={selectedCurrent.id}
                 institutions={institutions}
                 onClose={() => setSelectedCurrentId("")}
-              />
+              /></Modal>
             ) : null}
           </>
         ) : (
           <>
-            <p className="btc-tournament-hint">Danh sách các giải bạn được giao tổ chức. Chọn “Quản lý giải đấu” để mở quy trình riêng của giải đó.</p>
+            <p className="btc-tournament-hint">Các giải bạn tổ chức hoặc được phân công quản lý. Chọn “Quản lý giải đấu” để mở không gian của giải.</p>
             {managedError ? <p className="form-error" role="alert">{managedError}</p> : null}
             {managedLoading ? <p className="muted">Đang tải các giải được phân công…</p> : filteredManaged.length ? (
               <div className="btc-tournament-list">
@@ -680,47 +712,7 @@ function RegistrationControlTest(props: {
   onTournamentChange: (tournament: Tournament) => void;
   onNotice: (message: string) => void;
 }) {
-  const { confirm } = useDialog();
-  const [availability, setAvailability] = useState<{ enabled: boolean; canClose: boolean; canReopen: boolean } | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    setAvailability(null);
-    void getRegistrationControlAvailability(props.tournament.id)
-      .then((result) => { if (active) setAvailability(result); })
-      .catch(() => { if (active) setAvailability({ enabled: false, canClose: false, canReopen: false }); });
-    return () => { active = false; };
-  }, [props.tournament.id, props.tournament.status]);
-  if (!availability?.enabled) return null;
-  const action = availability.canClose ? "TEST_CLOSE" : availability.canReopen ? "TEST_REOPEN" : null;
-  if (!action) return null;
-  async function submit() {
-    const isClosing = action === "TEST_CLOSE";
-    const confirmed = await confirm({
-      title: isClosing ? "Đóng nhận đăng ký để kiểm thử?" : "Mở lại nhận đăng ký để kiểm thử?",
-      description: isClosing
-        ? "Việc đóng đăng ký sẽ ngừng tiếp nhận hồ sơ mới và khóa chức năng bổ sung hồ sơ. Các hồ sơ chưa hoàn thành bổ sung sẽ tự động bị từ chối. BTC vẫn có thể tiếp tục phê duyệt hoặc từ chối những hồ sơ đã hoàn thiện. Thời hạn gốc không thay đổi."
-        : "Chỉ mở lại trong thời hạn đăng ký thật và trước khi chốt danh sách. Các quyết định đã ghi nhận không bị thay đổi.",
-      confirmLabel: isClosing ? "Đóng đăng ký (Test)" : "Mở lại đăng ký (Test)",
-      danger: isClosing,
-    });
-    if (!confirmed) return;
-    setSaving(true); setError(null);
-    try {
-      const { tournament } = await controlRegistrationForTest(props.tournament.id, action!);
-      props.onTournamentChange(tournament);
-      props.onNotice(action === "TEST_CLOSE" ? "Đã đóng nhận đăng ký sớm để kiểm thử." : "Đã mở lại nhận đăng ký để kiểm thử.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Không cập nhật được trạng thái nhận đăng ký."); }
-    finally { setSaving(false); }
-  }
-  return <section className="panel data-panel workflow-phase-panel">
-    <div className="panel-heading"><div><span className="eyebrow">CÔNG CỤ KIỂM THỬ</span><h2>Điều khiển thời hạn đăng ký</h2><p>Chỉ khả dụng ở DEV/TEST. Hồ sơ và lịch sử xét duyệt được giữ nguyên.</p></div></div>
-    {error ? <p className="form-error" role="alert">{error}</p> : null}
-    <button type="button" className="secondary-button" disabled={saving} onClick={() => void submit()}>
-      {saving ? "Đang cập nhật…" : action === "TEST_CLOSE" ? "Đóng đăng ký (Test)" : "Mở lại đăng ký (Test)"}
-    </button>
-  </section>;
+  return <div className="button-row"><TournamentDemoTimeButton tournamentId={props.tournament.id} action="REGISTRATION_OPEN" revision={props.tournament.status} onChanged={() => props.onNotice("Đã đến mốc nhận đăng ký. Tiếp tục thao tác nghiệp vụ hiện có.")} /><TournamentDemoTimeButton tournamentId={props.tournament.id} action="REGISTRATION_CLOSE" revision={props.tournament.status} onChanged={() => props.onNotice("Đã hết hạn đăng ký. BTC tiếp tục xét duyệt hồ sơ và chốt danh sách theo điều kiện hiện có.")} /></div>;
 }
 
 function WorkflowStatusAction(props: {

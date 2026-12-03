@@ -1,0 +1,68 @@
+{
+  "missingLinks": [],
+  "suites": {
+    "after-audit.json": {
+      "checks": 100,
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "verification.json": {
+      "checks": 29,
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "after-states.json": {
+      "checks": 7,
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "after-details.json": {
+      "checks": 11,
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "permissions-verification.json": {
+      "checks": 6,
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "scope-verification.json": {
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "docker-final-verification.json": {
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    },
+    "build-verification.json": {
+      "failures": 0,
+      "errors": 0,
+      "writes": 0
+    }
+  },
+  "actors": [
+    "GUEST",
+    "ADMIN",
+    "BTC",
+    "TEAM_CAPTAIN",
+    "PLAYER",
+    "REFEREE",
+    "VIEWER"
+  ],
+  "publicTournaments": 5,
+  "officialFixtures": 0,
+  "officialSchedules": 0,
+  "sourceFilesChanged": [
+    "apps/web-client/src/App.tsx",
+    "apps/web-client/src/components/account-layout.css",
+    "apps/web-client/src/components/ActorOverview.tsx",
+    "apps/web-client/src/components/PublicTournamentCompetitionPanel.tsx"
+  ]
+}

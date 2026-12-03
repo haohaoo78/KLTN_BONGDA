@@ -1,0 +1,11 @@
+{
+  "checks": [
+    "Captain request failure is separate from empty data, retry restores real rows",
+    "Captain detail distinguishes roster failure from a missing roster and retries",
+    "Personal team schedule retries the existing related-competition API",
+    "Player participation error does not fabricate empty data or statistics; retry restores invitations",
+    "Personal tabs support keyboard and mobile detail stays within the viewport"
+  ],
+  "errors": [],
+  "writes": []
+}

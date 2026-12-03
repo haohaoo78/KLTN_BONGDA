@@ -333,10 +333,9 @@ export async function buildAutomaticSchedulePlan(args: {
   }
 
   await search(0, configuration.objectives.map(() => 0), true);
-  if (foundComplete && !timedOut && now() < deadline && exploredNodes < maximumNodes) {
-    working = { ...baseEntries };
-    await search(0);
-  }
+  // The organizer needs a complete valid fixture list as soon as one exists.
+  // Continuing a combinatorial optimization pass after that kept the UI
+  // waiting until the runtime budget expired, even for a 15/15 plan.
   const scheduledFixtureIds = selected.filter((fixture) => Boolean(best[fixture.id]?.scheduledAt)).map((fixture) => fixture.id);
   const missing = selected.filter((fixture) => !best[fixture.id]?.scheduledAt).map((fixture) => {
     const sourceIds = [fixture.homeSource, fixture.awaySource].map(sourceFixtureId).filter((id): id is string => Boolean(id));

@@ -1,0 +1,24 @@
+{
+  "checkedAt": "2026-11-28T23:50:47.232Z",
+  "base": "http://localhost:5173",
+  "rootStatus": 200,
+  "assets": [
+    {
+      "path": "/assets/index-tOVk7Ss_.js",
+      "status": 200,
+      "bytes": 1604479,
+      "sha256": "781891df440042168124cfb26c31f6e761fae1aa5d5990f98be3580661cd28be"
+    },
+    {
+      "path": "/assets/index-VStavbMK.css",
+      "status": 200,
+      "bytes": 570326,
+      "sha256": "a5492a8fafde7889753b7230d47ee7e7a6b3f8f505e9f2fa08e06a99a97566e4"
+    }
+  ],
+  "finalFixMarkers": {
+    "publicPlayerModal": true,
+    "approvedTeamLabel": true,
+    "playerMetric": true
+  }
+}

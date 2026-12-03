@@ -1,0 +1,171 @@
+/* Prompt 3: private, explicitly opted-in screens only. Protected BTC/referee
+   workflows retain their own controls, colors and layout. */
+.actor-workspace { color: var(--sc-text); font-family: var(--sc-font); }
+.actor-workspace [hidden] { display: none !important; }
+.actor-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 22px; padding: 0; border-bottom: 1px solid var(--sc-border); }
+.actor-tabs > button { position: relative; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 4px 4px 0 0; color: #626262; background: transparent; box-shadow: none; font: 600 14px/1.5 var(--sc-font); }
+.actor-tabs > button:hover { color: #242424; background: #f4f5f7; }
+.actor-tabs > button[aria-selected="true"] { color: #242424; background: #fff3ed; }
+.actor-tabs > button[aria-selected="true"]::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 3px; background: #ff5000; content: ""; }
+.actor-tabs > button:focus-visible { outline: 2px solid #bc3900; outline-offset: -2px; }
+.actor-filter-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 0 0 22px; padding: 16px; border: 1px solid var(--sc-border); border-radius: 6px; background: #f8f9fa; }
+.actor-filter-bar .field { flex: 1 1 180px; min-width: 0; margin: 0; }
+.actor-filter-bar > p { flex: 1 1 240px; margin: 0; color: #676767; font-size: 13px; }
+.actor-filter-bar :is(select, input) { width: 100%; }
+.actor-context-note { color: #676767; font-size: 13px; line-height: 1.65; }
+.actor-team-header { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; padding-bottom: 22px; }
+.actor-team-header > div { flex: 1 1 280px; min-width: 0; }
+.actor-team-header h2 { margin: 3px 0 7px; font-size: 26px; line-height: 1.3; }
+.actor-team-header p { margin: 0 0 10px; color: #626262; font-size: 14px; }
+.actor-team-header > .field { flex: 0 1 280px; width: 100%; }
+.actor-team-crest { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 76px; height: 76px; border: 1px solid var(--sc-border); border-radius: 6px; color: #a8390a; background: #fff3ed; }
+.actor-team-crest img { width: 62px; height: 62px; object-fit: contain; }
+.actor-team-crest svg { width: 36px; height: 36px; }
+.actor-team-overview h3, .actor-team-shortcut h3 { margin-top: 0; font-size: 20px; }
+.actor-team-shortcut { padding: 8px 0 20px; }
+.actor-fact-strip { display: flex; flex-wrap: wrap; gap: 24px; margin: 16px 0; padding: 18px 0; border-top: 1px solid var(--sc-border); border-bottom: 1px solid var(--sc-border); }
+.actor-fact-strip > span { display: grid; gap: 5px; color: #676767; font-size: 13px; }
+.actor-fact-strip strong { color: #242424; font-size: 24px; line-height: 1.3; }
+.actor-workspace .actor-team-workspace .player-row { align-items: center; padding: 14px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; box-shadow: none; }
+.actor-workspace .actor-team-workspace .player-row-main { min-width: 160px; }
+.actor-workspace .actor-team-workspace .player-row strong { font-size: 15px; }
+.actor-workspace .actor-team-workspace .team-overview { padding: 16px; border-radius: 6px; background: #f8f9fa; }
+.actor-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; margin: 20px 0; }
+.actor-details > div { padding: 14px 0; border-bottom: 1px solid var(--sc-border); }
+.actor-details dt { margin-bottom: 6px; color: #676767; font-size: 13px; }
+.actor-details dd { margin: 0; color: #242424; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.actor-workspace .my-tournament-list { gap: 0; }
+.actor-workspace .my-tournament-row { align-items: start; gap: 18px; padding: 22px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; background: #fff; box-shadow: none; }
+.actor-workspace .my-tournament-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 4px; color: #b33800; background: #fff3ed; }
+.actor-workspace .my-tournament-copy { min-width: 0; }
+.actor-workspace .my-tournament-copy h3 { font-size: 18px; line-height: 1.4; }
+.actor-workspace .my-tournament-row > .button-row { flex-wrap: wrap; justify-content: end; max-width: 240px; }
+.actor-workspace .my-team-competition-summary { grid-column: 2 / -1; margin: 0; padding: 12px 14px; border-radius: 4px; background: #f4f5f7; font-size: 13px; }
+.actor-workspace .my-tournament-facts { gap: 0 18px; margin: 20px 0; }
+.actor-workspace .my-tournament-facts > div { padding: 14px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; background: transparent; }
+.actor-workspace .my-tournament-facts strong { font-size: 14px; overflow-wrap: anywhere; }
+.actor-detail-modal { width: min(1120px, calc(100vw - 40px)); max-width: 1120px; border-radius: 8px; }
+.actor-detail-modal .modal-header { border-bottom: 1px solid var(--sc-border); color: #242424; background: #fff; }
+.actor-detail-modal .modal-header h2 { font-size: 23px; }
+.actor-detail-modal .modal-content { padding: 24px; }
+.actor-detail-modal :is(.button-secondary, .primary-button, .text-button):not(.protected-workspace *) { border-radius: 4px; box-shadow: none; font-family: var(--sc-font); font-size: 14px; }
+.actor-detail-modal .primary-button:not(.protected-workspace *) { color: #141414; background: #ff5000; }
+.participation-progress { margin: 18px 0 22px; }
+.actor-next-action { padding: 18px; border-left: 3px solid #ff5000; border-radius: 0 4px 4px 0; background: #fff3ed; }
+.actor-next-action > strong { font-size: 17px; }
+.actor-next-action p { margin: 6px 0; font-size: 14px; line-height: 1.6; }
+.actor-next-action small { color: #626262; font-size: 13px; }
+.participation-progress > dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0; margin: 18px 0; border-top: 1px solid var(--sc-border); border-bottom: 1px solid var(--sc-border); }
+.participation-progress > dl > div { padding: 14px 12px; }
+.participation-progress dt { margin-bottom: 6px; color: #676767; font-size: 12px; }
+.participation-progress dd { margin: 0; color: #242424; font-size: 13px; font-weight: 650; line-height: 1.5; }
+.actor-history ol, .actor-history-list { margin: 0; padding: 0; list-style: none; }
+.actor-history li, .actor-history-list li { display: grid; gap: 5px; padding: 14px 0; border-bottom: 1px solid var(--sc-border); }
+.actor-history time, .actor-history-list time { color: #676767; font-size: 13px; }
+.actor-workspace .actor-member-requests { display: grid; gap: 20px; }
+.actor-workspace .actor-member-requests > :is(.data-panel, .panel) { padding: 0; border: 0; background: transparent; }
+.actor-club-apply { margin: 0 0 24px; padding: 16px; border: 1px solid var(--sc-border); border-radius: 6px; background: #f8f9fa; }
+.actor-club-apply .panel-heading { margin: 0; }
+.actor-club-apply form { margin-top: 20px; }
+.actor-workspace .player-competition-list { display: grid; gap: 0; }
+.actor-workspace .actor-participation-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; box-shadow: none; }
+.actor-participation-row > div { flex: 1; min-width: 0; }
+.actor-participation-row h3 { margin: 9px 0 5px; font-size: 18px; line-height: 1.4; }
+.actor-participation-row p { margin: 5px 0; color: #626262; }
+.actor-participation-row small { display: block; color: #676767; font-size: 13px; line-height: 1.5; }
+.actor-schedule-tournament { padding: 18px 0; border-bottom: 1px solid var(--sc-border); }
+.actor-schedule-tournament > header { padding: 12px 16px; border-left: 3px solid #ff5000; background: #f4f5f7; }
+.actor-schedule-tournament h3 { margin: 0; font-size: 17px; }
+.actor-schedule-team { margin: 15px 0 8px; font-size: 14px; font-weight: 650; }
+.actor-fixture-day h4 { margin: 12px 0 0; padding: 10px 0; color: #626262; font-size: 13px; font-weight: 600; text-transform: capitalize; }
+.actor-workspace .player-fixture-list { gap: 0; }
+.actor-workspace .player-fixture-list > article { display: grid; grid-template-columns: 85px minmax(0, 1fr) minmax(200px, .8fr); gap: 16px; padding: 14px 0; border: 0; border-top: 1px solid var(--sc-border); border-radius: 0; background: #fff; }
+.actor-workspace .player-fixture-list > article > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.actor-workspace .player-fixture-list strong { font-size: 15px; }
+.actor-workspace .player-fixture-list :is(span, small) { font-size: 13px; line-height: 1.5; }
+.actor-workspace .player-fixture-list .status-pill { justify-self: start; white-space: normal; }
+.actor-workspace .squad-preparation-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 10px; }
+.actor-workspace .squad-preparation-label { color: #626262; font-size: 13px; }
+.actor-workspace .account-management .account-filter-panel { padding: 16px; border: 1px solid var(--sc-border); border-radius: 6px; background: #f8f9fa; box-shadow: none; }
+.actor-workspace .account-management .account-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.actor-workspace .account-management .account-stats-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--sc-border); border-radius: 6px; background: #fff; }
+.actor-workspace .account-management .stat-card { padding: 16px; border: 0; border-right: 1px solid var(--sc-border); border-radius: 0; background: transparent; box-shadow: none; }
+.actor-workspace .account-management .stat-card:last-child { border-right: 0; }
+.actor-workspace .account-management .stat-card strong { color: #242424; font-size: 26px; }
+.actor-workspace .account-management .stat-card span { color: #626262; font-size: 13px; }
+.actor-workspace :is(.account-table, .institution-table) { border-collapse: collapse; font-size: 14px; }
+.actor-workspace :is(.account-table, .institution-table) th { padding: 13px 14px; border-bottom: 1px solid #d9dbe0; color: #555; background: #f4f5f7; font-size: 12px; font-weight: 700; }
+.actor-workspace :is(.account-table, .institution-table) td { padding: 14px; border-bottom: 1px solid var(--sc-border); vertical-align: middle; }
+.actor-workspace :is(.account-table, .institution-table) tr:hover td { background: #fafafa; }
+.actor-workspace .institution-manager .institution-avatar { border-radius: 5px; color: #a23400; background: #fff3ed; }
+.actor-workspace .institution-manager .institution-status { border-radius: 4px; }
+.actor-workspace .institution-manager .institution-table-actions { gap: 8px; }
+.actor-workspace .institution-manager .table-action-button { min-height: 36px; border-radius: 4px; font-size: 12px; box-shadow: none; }
+.actor-workspace .institution-manager .table-action-button.is-active { border-color: #ff5000; color: #a23400; background: #fff3ed; }
+.actor-workspace .institution-manager .institution-table tr.is-selected td { background: #fff8f4; }
+.actor-workspace .institution-detail-content .institution-row { padding: 14px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; box-shadow: none; }
+/* Assignment grouping is scoped to the existing referee list only. */
+.referee-portal .rf-assignment-group th { padding: 13px 16px; border-top: 1px solid #dedfe3; border-bottom: 1px solid #dedfe3; border-left: 3px solid #ff5000; color: #242424; background: #f4f5f7; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.referee-portal .rf-assignment-group small { display: inline; margin-left: 12px; color: #676767; font-weight: 500; }
+/* BTC outer identity only; the stepper and all eight operational steps are excluded. */
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-header { border-radius: 6px 6px 0 0; color: #fff; background: #141414; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-header :is(h1, strong) { color: #fff; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-header :is(p, small, .eyebrow) { color: #c4c4c4; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-header .btc-workflow-progress > span { background: #ff5000; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-facts { border-color: #e0e1e5; background: #fff; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-facts > div > span { display: flex; align-items: center; justify-content: center; color: #b33800; background: #fff3ed; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-facts svg { width: 20px; height: 20px; }
+@media (max-width: 1000px) {
+  .actor-workspace .account-management .account-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .actor-workspace .account-management .account-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actor-workspace .player-fixture-list > article { grid-template-columns: 70px minmax(0, 1fr); }
+  .actor-workspace .player-fixture-list > article > div:last-child { grid-column: 2; }
+}
+@media (max-width: 640px) {
+  .actor-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; }
+  .actor-tabs > button { flex: 0 0 auto; padding-right: 12px; padding-left: 12px; }
+  .actor-team-header { gap: 12px; }
+  .actor-team-header > div { flex-basis: calc(100% - 90px); }
+  .actor-team-header > .field { flex-basis: 100%; }
+  .actor-team-header h2 { font-size: 22px; }
+  .actor-team-crest { width: 60px; height: 60px; }
+  .actor-team-crest img { width: 50px; height: 50px; }
+  .actor-filter-bar { gap: 12px; padding: 12px; }
+  .actor-filter-bar .field { flex-basis: 100%; }
+  .actor-fact-strip { gap: 18px; }
+  .actor-details { grid-template-columns: 1fr; }
+  .actor-workspace .my-tournament-row { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; }
+  .actor-workspace .my-tournament-icon { width: 40px; height: 40px; }
+  .actor-workspace .my-tournament-row > .button-row { grid-column: 1 / -1; justify-content: start; max-width: none; }
+  .actor-workspace .my-team-competition-summary { grid-column: 1 / -1; }
+  .actor-workspace .actor-participation-row { align-items: stretch; flex-direction: column; gap: 12px; }
+  .actor-detail-modal { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .actor-detail-modal .modal-content { padding: 16px; }
+  .actor-detail-modal .modal-header h2 { font-size: 20px; }
+  .participation-progress > dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actor-workspace .account-management .account-filter-grid { grid-template-columns: 1fr; }
+  .actor-workspace .account-management .account-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actor-workspace .account-management .stat-card { padding: 12px; }
+}
+
+.actor-workspace .actor-members-preview { margin: 18px 0; border: 1px solid var(--sc-border); border-radius: 6px; }
+.actor-workspace .actor-members-preview > summary { padding: 14px 16px; color: #242424; background: #f4f5f7; font-size: 14px; font-weight: 650; cursor: pointer; }
+.actor-workspace .actor-members-preview > .institution-list { padding: 0 16px; }
+.actor-workspace .actor-current-team { display: block; line-height: 1.7; }
+.btc-managed-tournament > .btc-managed-overview > .btc-overview-header { align-items: center; gap: 24px; padding: 20px; }
+.actor-workspace .account-dialog-backdrop > [role=dialog] { font-size: 14px; line-height: 1.6; }
+.actor-workspace .account-dialog-backdrop > [role=dialog] :is(h3,h4) { color: #242424; }
+.actor-workspace .account-table { table-layout: fixed; }
+.actor-workspace .account-table :is(th,td):nth-child(1) { width: 4%; }
+.actor-workspace .account-table :is(th,td):nth-child(2) { width: 23%; overflow-wrap: anywhere; }
+.actor-workspace .account-table :is(th,td):nth-child(3) { width: 18%; overflow-wrap: anywhere; }
+.actor-workspace .account-table :is(th,td):nth-child(4) { width: 12%; }
+.actor-workspace .account-table :is(th,td):nth-child(5) { width: 10%; }
+.actor-workspace .account-table :is(th,td):nth-child(6) { width: 14%; }
+.actor-workspace .account-table :is(th,td):nth-child(7) { width: 19%; }
+.actor-workspace .account-table td:nth-child(6) > span { white-space: nowrap; }
+.actor-workspace .account-table .text-button { min-height: 32px; padding: 4px 0; white-space: nowrap; }
+.actor-workspace .account-table .danger-text-button { color: #a42626; }
+
+.actor-detail-modal .my-tournament-detail > .form-actions { justify-content: flex-end; margin-top: 22px; }
+.actor-detail-modal .my-tournament-detail > .form-actions > .primary-button { flex: 0 1 auto; width: auto; padding-right: 18px; padding-left: 18px; }

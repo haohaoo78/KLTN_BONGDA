@@ -16,7 +16,8 @@
     "seed:test:knockout-internal": "powershell -NoProfile -File scripts/test-seeds/Run-TestSeed.ps1 -Seed 2",
     "seed:test:combined-inter-school": "powershell -NoProfile -File scripts/test-seeds/Run-TestSeed.ps1 -Seed 3",
     "seed:test:knockout-inter-school": "powershell -NoProfile -File scripts/test-seeds/Run-TestSeed.ps1 -Seed 4",
-    "seed:demo:sfl-hcm-8-team": "docker compose --profile apps --profile demo-dataset run --rm --build --no-deps tournament-demo-account-seed node services/auth-service/dist/db/seedSflHcmCup8Players.js && docker compose --profile apps --profile demo-dataset run --rm --build --no-deps tournament-demo-club-seed node services/organization-service/dist/db/seedSflHcmCup8Teams.js"
+    "seed:demo:sfl-hcm-8-team": "docker compose --profile apps --profile demo-dataset run --rm --build --no-deps tournament-demo-account-seed node services/auth-service/dist/db/seedSflHcmCup8Players.js && docker compose --profile apps --profile demo-dataset run --rm --build --no-deps tournament-demo-club-seed node services/organization-service/dist/db/seedSflHcmCup8Teams.js",
+    "seed:official": "powershell -NoProfile -File scripts/test-seeds/Reset-OfficialSystemTestData.ps1"
   },
   "engines": {
     "node": ">=20"

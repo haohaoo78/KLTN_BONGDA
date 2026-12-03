@@ -2,7 +2,7 @@ import { createContext, FormEvent, ReactNode, useContext, useRef, useState } fro
 import { Modal } from "./Modal";
 
 type DialogOptions = { title: string; description: string; confirmLabel?: string; danger?: boolean };
-type PromptOptions = DialogOptions & { label: string; placeholder?: string; required?: boolean };
+type PromptOptions = DialogOptions & { label: string; placeholder?: string; required?: boolean; initialValue?: string };
 type DialogState = (DialogOptions & { kind: "confirm" }) | (PromptOptions & { kind: "prompt" });
 type DialogApi = { confirm: (options: DialogOptions) => Promise<boolean>; prompt: (options: PromptOptions) => Promise<string | null> };
 const DialogContext = createContext<DialogApi | null>(null);
@@ -20,7 +20,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 
   function open(next: DialogState): Promise<boolean | string | null> {
     if (resolver.current) return Promise.resolve(next.kind === "confirm" ? false : null);
-    setInput("");
+    setInput(next.kind === "prompt" ? next.initialValue ?? "" : "");
     setDialog(next);
     return new Promise((resolve) => { resolver.current = resolve; });
   }

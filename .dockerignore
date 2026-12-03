@@ -6,5 +6,8 @@ node_modules
 .vscode
 *.log
 coverage
+/output
+/backups
+/.local-legacy-config
 **/.env
 !**/.env.example

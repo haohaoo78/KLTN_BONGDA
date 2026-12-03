@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { API_BASE, NOTIFICATION_REALTIME_EVENT } from "../api/client";
+import { NavigationIcon } from "./AccountLayout";
 import {
   getMyNotification,
   getMyNotifications,
@@ -138,7 +139,7 @@ export function NotificationBell({ userId, section, onViewAll, onOpenInvitation 
           {error ? <div className="notification-error" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Thử lại</button></div> : null}
           {loading && !items.length ? <p className="notification-empty" role="status">Đang tải thông báo…</p> : items.length ? items.slice(0, 10).map((item) => (
             <button className={`notification-item ${item.isRead ? "" : "is-unread"}`} type="button" key={item.id} onClick={() => void openNotification(item)}>
-              <span className="notification-item-icon" aria-hidden="true">{item.type === "TOURNAMENT_INVITATION" ? "⚽" : "•"}</span><strong>{item.title}</strong><span>{item.body}</span><small>{notificationTime(item.createdAt)}</small>
+              <span className="notification-item-icon" aria-hidden="true"><NavigationIcon name={item.type === "TOURNAMENT_INVITATION" ? "trophy" : "bell"} /></span><strong>{item.title}</strong><span>{item.body}</span><small>{notificationTime(item.createdAt)}</small>
             </button>
           )) : !loading ? <p className="notification-empty">Chưa có thông báo.</p> : null}
           <button className="notification-view-all" type="button" onClick={() => { setOpen(false); onViewAll(); }}>Xem tất cả thông báo</button>

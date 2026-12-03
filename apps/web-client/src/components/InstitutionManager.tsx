@@ -17,6 +17,7 @@ import {
 } from "../api/users";
 import type { UserProfilePublic } from "@sfl/shared";
 import { Modal } from "./Modal";
+import { ActorTabs } from "./ActorWorkspaceParts";
 
 type Props = {
   canManage: boolean;
@@ -93,6 +94,8 @@ export function InstitutionManager({ canManage }: Props) {
   const [institutionDialogOpen, setInstitutionDialogOpen] = useState(false);
   const [btcDialogOpen, setBtcDialogOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<"staff" | "history">("staff");
+  const [detailsLoading, setDetailsLoading] = useState(false);
   const [history, setHistory] = useState<InstitutionHistoryItem[]>([]);
   const [assignedStaff, setAssignedStaff] = useState<UserProfilePublic[]>([]);
   const [staffSearch, setStaffSearch] = useState("");
@@ -131,6 +134,8 @@ export function InstitutionManager({ canManage }: Props) {
 
   const loadSchoolDetails = useCallback(async (institutionId: string) => {
     setError(null);
+    setDetailsLoading(true);
+    setAssignedStaff([]); setHistory([]);
     try {
       const [staffResult, historyResult] = await Promise.all([
         listUsers({ role: "BTC", institutionId, limit: 100 }),
@@ -140,11 +145,11 @@ export function InstitutionManager({ canManage }: Props) {
       setHistory(historyResult.history);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Không tải được thông tin Ban tổ chức.");
-    }
+    } finally { setDetailsLoading(false); }
   }, []);
 
   useEffect(() => {
-    if (selectedId) void loadSchoolDetails(selectedId);
+    if (selectedId) { setDetailTab("staff"); void loadSchoolDetails(selectedId); }
   }, [loadSchoolDetails, selectedId]);
 
   useEffect(() => {
@@ -356,7 +361,7 @@ export function InstitutionManager({ canManage }: Props) {
           title={`Ban tổ chức và lịch sử`}
           description={`Thông tin quản lý nội bộ của ${selectedInstitution.name}.`}
           onClose={() => setSelectedId(null)}
-          className="institution-detail-modal"
+          className="institution-detail-modal actor-detail-modal actor-workspace"
         >
         <section className="institution-detail-content">
           <div className="panel-heading">
@@ -366,7 +371,11 @@ export function InstitutionManager({ canManage }: Props) {
               <button className="primary-button" type="button" onClick={() => { setStaffForm({ fullName: "", email: "" }); setBtcDialogOpen(true); }}><span>＋</span> Tạo tài khoản BTC</button>
             </div>
           </div>
-          <p>Trường chưa thể kích hoạt nếu chưa có tài khoản BTC được gắn với school_id này. Tài khoản BTC mới được kích hoạt bằng email SMTP hiện tại.</p>
+          <ActorTabs label="Thông tin quản lý trường" value={detailTab} onChange={setDetailTab} items={[["staff","Ban tổ chức"],["history","Lịch sử điều chỉnh"]]} />
+          {detailsLoading ? <p role="status">Đang tải Ban tổ chức và lịch sử…</p> : null}
+          {error ? <div className="message-banner message-error" role="alert">{error}<button type="button" className="text-button" onClick={()=>void loadSchoolDetails(selectedInstitution.id)}>Thử lại</button></div> : null}
+          <div hidden={detailTab !== "staff" || detailsLoading || Boolean(error)}>
+          <p>Một trường có thể có nhiều tài khoản BTC. Phân công ít nhất một BTC trước khi kích hoạt trường; tài khoản mới nhận hướng dẫn kích hoạt qua email.</p>
           <div className="institution-list">
             {assignedStaff.map((staff) => (
               <article className="institution-row" key={staff.userId}>
@@ -393,6 +402,7 @@ export function InstitutionManager({ canManage }: Props) {
             </article>
           ))}
 
+          </div><div hidden={detailTab !== "history" || detailsLoading || Boolean(error)}>
           <div className="panel-heading"><div><span className="eyebrow">NHẬT KÝ</span><h3>Lịch sử thay đổi trường</h3></div></div>
           {history.length ? (
             <div className="institution-list">
@@ -406,6 +416,7 @@ export function InstitutionManager({ canManage }: Props) {
               ))}
             </div>
           ) : <div className="empty-state"><p>Chưa có thay đổi nào được ghi nhận.</p></div>}
+          </div>
         </section>
         </Modal>
       ) : null}

@@ -1,0 +1,45 @@
+{
+  "phase": "after",
+  "checks": [
+    "GUEST distinguishes GET error and retries against the real API",
+    "ADMIN distinguishes GET error and retries against the real API",
+    "BTC distinguishes GET error and retries against the real API",
+    "TEAM_CAPTAIN distinguishes GET error and retries against the real API",
+    "PLAYER distinguishes GET error and retries against the real API",
+    "REFEREE distinguishes GET error and retries against the real API",
+    "VIEWER distinguishes GET error and retries against the real API"
+  ],
+  "failures": [],
+  "errors": [],
+  "writes": [],
+  "evidence": [
+    {
+      "role": "GUEST",
+      "errorText": "THEO DÕI MÙA GIẢI\nGiải đấu nổi bật\nXem tất cả giải đấu\n!\nChưa tải được giải đấu\n\nKhông tải được danh sách giải đấu: Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.\n\nThử lại"
+    },
+    {
+      "role": "ADMIN",
+      "errorText": "KHÔNG GIAN CỦA BẠN\nChào Quản trị viên Demo 01\n\nQuản lý tài khoản, trường học và yêu cầu vai trò trong hệ thống.\n\n!\nMột số dữ liệu chưa sẵn sàng\n\nMột số số liệu quản trị chưa tải được.\n\nThử lại\nTài khoản\n—\nXem chi tiết\nTrường học\n8\nXem chi tiết\nYêu cầu vai trò chờ duyệt\n0\nXem chi tiết\nYêu cầu cần xử lý\n\nChưa có dữ liệu để hiển thị trong mục này.\n\nTruy cập nhanh\nQuản lý tài khoản\nQuản lý trường học\nDuyệt yêu cầu"
+    },
+    {
+      "role": "BTC",
+      "errorText": "KHÔNG GIAN CỦA BẠN\nChào BTC Demo Staff 01\n\nTheo dõi giải do bạn tổ chức, tiến độ và các hồ sơ cần xử lý.\n\n!\nChưa tải được tổng quan\n\nKhông tải được dữ liệu tổng quan của bạn.\n\nThử lại"
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "errorText": "KHÔNG GIAN CỦA BẠN\nChào Phan Phát Quân\n\nTheo dõi đội bạn quản lý, hồ sơ dự giải và lịch thi đấu đã công bố.\n\n!\nMột số dữ liệu chưa sẵn sàng\n\nChưa tải được trận tiếp theo của đội.\n\nThử lại\nĐội đang quản lý\n1\nXem chi tiết\nHồ sơ dự giải chờ xử lý\n2\nXem chi tiết\nYêu cầu đang chờ\n0\nGia nhập, rời đội và thành lập CLB\nĐội bạn quản lý\nIUH Draw Demo Club 01\n3 hồ sơ đăng ký giải\nTrận tiếp theo\n\nChưa tải được trận tiếp theo của đội. Hãy thử tải lại dữ liệu ở thông báo phía trên."
+    },
+    {
+      "role": "PLAYER",
+      "errorText": "KHÔNG GIAN CỦA BẠN\nChào Trần Khoa Thịnh\n\nĐội bạn tham gia, lời mời dự giải và tình trạng tham gia hiện tại.\n\n!\nMột số dữ liệu chưa sẵn sàng\n\nChưa tải được lịch thi đấu cá nhân.\n\nThử lại\nĐội đang tham gia\n1\nXem chi tiết\nGiải có hồ sơ đội được duyệt\n1\nLời mời đã xác nhận; xem tư cách cá nhân tại chi tiết giải\nLời mời chờ phản hồi\n0\nXem chi tiết\nTình trạng tham gia\nDEMO HCMC Student Champions Cup 2026\nIUH Draw Demo Club 01 · Đã đồng ý · Hồ sơ: Đã duyệt\nDEMO Student Knockout Cup 2026\nIUH Draw Demo Club 01 · Đã đồng ý · Hồ sơ: Chờ xét duyệt\nDEMO IUH League 2026\nIUH Draw Demo Club 01 · Đã đồng ý · Hồ sơ: Chờ xét duyệt\nTrận tiếp theo\n\nChưa tải được lịch thi đấu cá nhân. Hãy thử tải lại dữ liệu ở thông báo phía trên."
+    },
+    {
+      "role": "REFEREE",
+      "errorText": "Không tải được dữ liệu\n\nKhông thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.\n\nThử lại\nSTUDENT FOOTBALL LEAGUE · 2026\nĐược xây dựng cho những người yêu bóng đá sinh viên."
+    },
+    {
+      "role": "VIEWER",
+      "errorText": "!\nKhông thể hoàn tất\nKhông tải được danh sách giải đấu: Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.\n×\nKHÁN GIẢ\nGiải đấu\n\nKhám phá các giải đấu và theo dõi hành trình của mùa giải.\n\n!\nChưa tải được giải đấu\n\nKhông tải được danh sách giải đấu: Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.\n\nThử lại\nSTUDENT FOOTBALL LEAGUE · 2026\nĐược xây dựng cho những người yêu bóng đá sinh viên."
+    }
+  ]
+}

@@ -11,3 +11,7 @@ coverage/
 .idea/
 .vscode/
 *.tsbuildinfo
+backups/official-system-test/
+backups/demo-support/
+node_modules/
+dist/

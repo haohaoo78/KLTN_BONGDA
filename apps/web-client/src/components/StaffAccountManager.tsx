@@ -11,6 +11,7 @@ import {
 import { getInstitutions, type Institution } from "../api/institutions";
 import { InstitutionSelector } from "./InstitutionSelector";
 import { useDialog } from "./DialogProvider";
+import { roleTitles } from "./accountNavigation";
 
 type StaffRole = "BTC" | "REFEREE";
 type StatusFilter = "" | "pending" | "active" | "inactive" | "disabled";
@@ -118,6 +119,24 @@ export function StaffAccountManager() {
   const [createOpen, setCreateOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  useEffect(() => {
+    if (!createOpen && !detailOpen && !editingAccountId) return;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.style.overflow = "hidden";
+    const dialog = document.querySelector<HTMLElement>(".account-dialog-backdrop [role=dialog]");
+    dialog?.querySelector<HTMLElement>("input, button")?.focus();
+    function keyboard(event:KeyboardEvent) {
+      if(event.key === "Escape") { event.preventDefault(); if(busy)return; setCreateOpen(false); setDetailOpen(false); setSelectedAccount(null); setSelectedHistory([]); setEditingAccountId(null); setSaveDraft(null); }
+      if(event.key !== "Tab" || !dialog)return;
+      const controls = [...dialog.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]")].filter(element=>element.getClientRects().length>0);
+      const first=controls[0],last=controls.at(-1);
+      if(event.shiftKey && (document.activeElement===first || !dialog.contains(document.activeElement))) {event.preventDefault();last?.focus();}
+      else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
+    }
+    document.addEventListener("keydown",keyboard);
+    return ()=>{document.body.style.overflow=previousOverflow;document.removeEventListener("keydown",keyboard);previousFocus?.focus();};
+  }, [createOpen, detailOpen, editingAccountId, busy]);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<StaffRole>("BTC");
@@ -413,7 +432,7 @@ export function StaffAccountManager() {
           <label className="field">Vai trò
             <select value={roleInput} onChange={(event) => setRoleInput(event.target.value as UserRole | "")}>
               <option value="">Tất cả</option>
-              {managedRoles.map((roleName) => <option value={roleName} key={roleName}>{roleName}</option>)}
+              {managedRoles.map((roleName) => <option value={roleName} key={roleName}>{roleTitles[roleName]}</option>)}
             </select>
           </label>
           <label className="field">Trạng thái
@@ -481,8 +500,8 @@ export function StaffAccountManager() {
       {!busy && !displayAccounts.length ? (
         <div className="empty-state"><h3>Không tìm thấy tài khoản</h3><p>Thay đổi bộ lọc hoặc tạo tài khoản mới.</p></div>
       ) : (
-        <div style={{ overflowX: "auto", borderRadius: 16, border: "1px solid #e4eee9", background: "#fff" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
+        <div className="account-table-wrap" style={{ overflowX: "auto", borderRadius: 6, border: "1px solid #e0e1e5", background: "#fff" }}>
+          <table className="account-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
             <thead style={{ background: "#f6f8f7" }}>
               <tr>
                 <th style={thStyle}>STT</th>
@@ -508,7 +527,7 @@ export function StaffAccountManager() {
                     <td style={tdStyle}>{offset + index + 1}</td>
                     <td style={tdStyle}>
                       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                        <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#e9f7ef", display: "grid", placeItems: "center", fontWeight: 700, color: "#1b5e5b" }}>
+                        <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#fff0e8", display: "grid", placeItems: "center", fontWeight: 700, color: "#9a3100" }}>
                           {getInitials(account.fullName)}
                         </div>
                         <div>
@@ -521,15 +540,15 @@ export function StaffAccountManager() {
                     <td style={tdStyle}>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         {account.roles.length ? account.roles.map((roleName) => (
-                          <span key={`${account.userId}-${roleName}`} style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: roleColors[roleName].text, background: roleColors[roleName].bg }}>
-                            {roleName}
+                          <span key={`${account.userId}-${roleName}`} style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 4, fontSize: 12, fontWeight: 700, color: roleColors[roleName].text, background: roleColors[roleName].bg }}>
+                            {roleTitles[roleName]}
                           </span>
                         )) : <span style={{ color: "#5d6d68" }}>—</span>}
                       </div>
                     </td>
                     <td style={tdStyle}>{formatDate(account.createdAt)}</td>
                     <td style={tdStyle}>
-                      <span style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700, color: statusColors[status.key].text, background: statusColors[status.key].bg }}>
+                      <span style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 4, fontSize: 12, fontWeight: 700, color: statusColors[status.key].text, background: statusColors[status.key].bg }}>
                         {status.label}
                       </span>
                     </td>
@@ -575,7 +594,7 @@ export function StaffAccountManager() {
 
       {createOpen ? (
         <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => setCreateOpen(false)}>
-          <div style={drawerStyle} onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Tạo tài khoản" style={drawerStyle} onClick={(event) => event.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h3 style={{ margin: 0 }}>Tạo tài khoản</h3>
               <button className="text-button" type="button" onClick={() => setCreateOpen(false)}>Đóng</button>
@@ -599,7 +618,7 @@ export function StaffAccountManager() {
 
       {editingAccountId && saveDraft ? (
         <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>
-          <div style={drawerStyle} onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa tài khoản" style={drawerStyle} onClick={(event) => event.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h3 style={{ margin: 0 }}>Chỉnh sửa tài khoản</h3>
               <button className="text-button" type="button" onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>Đóng</button>
@@ -624,7 +643,7 @@ export function StaffAccountManager() {
                         const nextRoles = event.target.checked ? [...current.roles, roleName] : current.roles.filter((candidate) => candidate !== roleName);
                         return { ...current, roles: nextRoles };
                       })} />
-                      {roleName}
+                      {roleTitles[roleName]}
                     </label>
                   ))}
                 </div>
@@ -652,7 +671,7 @@ export function StaffAccountManager() {
 
       {detailOpen && selectedAccount ? (
         <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => { setDetailOpen(false); setSelectedAccount(null); setSelectedHistory([]); }}>
-          <div style={{ ...drawerStyle, width: "min(720px, calc(100vw - 28px))" }} onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Thông tin chi tiết tài khoản" style={{ ...drawerStyle, width: "min(720px, calc(100vw - 28px))" }} onClick={(event) => event.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 14 }}>
               <div>
                 <div className="eyebrow">THÔNG TIN CHI TIẾT</div>
@@ -670,7 +689,7 @@ export function StaffAccountManager() {
                   <div style={infoCardStyle}><strong>MSSV / định danh</strong><span>{selectedAccount.studentId ?? "—"}</span></div>
                   <div style={infoCardStyle}><strong>Trường</strong><span>{institutions.find((item) => item.id === selectedAccount.institutionId)?.name ?? "—"}</span></div>
                   <div style={infoCardStyle}><strong>Trạng thái</strong><span>{getStatusMeta(selectedAccount).label}</span></div>
-                  <div style={infoCardStyle}><strong>Vai trò</strong><span>{selectedAccount.roles.join(", ") || "—"}</span></div>
+                  <div style={infoCardStyle}><strong>Vai trò</strong><span>{selectedAccount.roles.map(role=>roleTitles[role]).join(", ") || "—"}</span></div>
                   <div style={infoCardStyle}><strong>Ngày tạo</strong><span>{formatDate(selectedAccount.createdAt)}</span></div>
                   <div style={infoCardStyle}><strong>Cập nhật gần nhất</strong><span>{formatDate(selectedAccount.updatedAt)}</span></div>
                 </div>
@@ -713,12 +732,12 @@ const drawerStyle: CSSProperties = {
   background: "#fff",
   borderRadius: 18,
   padding: 20,
-  boxShadow: "0 20px 60px rgba(19, 35, 31, 0.18)",
+  boxShadow: "0 12px 40px rgba(20, 20, 20, 0.15)",
 };
 
 const infoCardStyle: CSSProperties = {
   border: "1px solid #e4efe9",
-  borderRadius: 12,
+  borderRadius: 6,
   background: "#f8faf9",
   padding: 10,
   display: "grid",

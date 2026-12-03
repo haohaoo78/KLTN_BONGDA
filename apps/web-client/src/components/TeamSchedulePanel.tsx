@@ -1,0 +1,16 @@
+import { useEffect,useMemo,useState } from "react";
+import { getMyTeamTournamentRegistrations, getTournament, type Team,type Tournament } from "../api/competition";
+import { LiveMatchCenterPanel } from "./LiveMatchCenterPanel";
+
+/** Selects the existing personal scope; publication and squad actions stay in LiveMatchCenterPanel. */
+export function TeamSchedulePanel({teams,tournaments,teamNames,scopeTeamId="",onOpenMatch}:{teams:Team[];tournaments:Tournament[];teamNames:Map<string,string>;scopeTeamId?:string;onOpenMatch?:(id:string)=>void}) {
+ const[teamId,setTeamId]=useState(scopeTeamId),[tournamentId,setTournamentId]=useState(""),[pairs,setPairs]=useState<Array<{teamId:string;tournamentId:string}>>([]),[error,setError]=useState(""),[loading,setLoading]=useState(true),[revision,setRevision]=useState(0);
+ const[registeredTournaments,setRegisteredTournaments]=useState<Tournament[]>([]);
+ useEffect(()=>{setTeamId(scopeTeamId);setTournamentId("");},[scopeTeamId]);
+ useEffect(()=>{let active=true;setLoading(true);setError("");getMyTeamTournamentRegistrations().then(async result=>{const related=await Promise.all([...new Set(result.registrations.map(row=>row.tournamentId))].map(id=>getTournament(id).then(row=>row.tournament)));if(active){setPairs(result.registrations.map(row=>({teamId:row.teamId,tournamentId:row.tournamentId})));setRegisteredTournaments(related);}}).catch(()=>{if(active)setError("Chưa tải được các giải liên quan đến đội. Hãy thử lại.");}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[revision]);
+ const scopedTeams=useMemo(()=>teams.filter(team=>!teamId||team.id===teamId),[teams,teamId]);
+ const related=useMemo(()=>{const ids=new Set(scopedTeams.map(team=>team.id));const idsForTeams=new Set(pairs.filter(pair=>ids.has(pair.teamId)).map(pair=>pair.tournamentId));return [...new Map([...tournaments,...registeredTournaments].map(t=>[t.id,t])).values()].filter(t=>idsForTeams.has(t.id));},[pairs,scopedTeams,tournaments,registeredTournaments]);
+ const visible=useMemo(()=>related.filter(t=>!tournamentId||t.id===tournamentId),[related,tournamentId]);
+ const ids=useMemo(()=>scopedTeams.map(team=>team.id),[scopedTeams]);
+ return <section className="team-personal-schedule"><div className="actor-filter-bar"><label className="field">Đội cần xem<select value={teamId} onChange={event=>{setTeamId(event.target.value);setTournamentId("");}}><option value="">Tất cả đội bạn quản lý</option>{teams.map(team=><option key={team.id} value={team.id}>{team.name}</option>)}</select></label><label className="field">Giải của đội<select value={tournamentId} onChange={event=>setTournamentId(event.target.value)}><option value="">Tất cả giải liên quan</option>{related.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><p>Chỉ hiển thị lịch công khai của đội thuộc quyền quản lý.</p></div>{loading?<p role="status">Đang tải phạm vi lịch của đội…</p>:error?<div role="alert" className="message-banner message-error">{error}<button type="button" className="button-secondary" onClick={()=>setRevision(value=>value+1)}>Thử lại</button></div>:<LiveMatchCenterPanel showSquadPreparation tournaments={visible} teamNames={teamNames} scopeTeamIds={ids} captainTeamIds={ids} returnPath="/team?section=myTeamMatches" onOpenMatch={onOpenMatch}/>}</section>;
+}

@@ -126,6 +126,7 @@ export function DrawDemoAutomaticSchedulePanel({ configuration, preview, fixture
   const totalFixtures = fixtures.filter((fixture) => !fixture.bye).length;
   const lockedCount = Object.values(currentEntries).filter((entry) => entry.locked).length;
   const scheduledCount = fixtures.filter((fixture) => !fixture.bye && Boolean(currentEntries[fixture.id]?.scheduledAt)).length;
+  const previewCount = preview?.scheduledFixtureIds.filter((id) => !currentEntries[id]?.scheduledAt && Boolean(preview.proposedEntries[id]?.scheduledAt)).length ?? 0;
   const confirmedVenueCount = resources.venues.filter((venue) => venue.active && venue.pitchType === pitchType && venue.availabilityConfirmed === true).length;
   const dateStart = scope.dateRange?.start ?? resources.competitionStartDate;
   const dateEnd = scope.dateRange?.end ?? resources.competitionEndDate;
@@ -189,7 +190,7 @@ export function DrawDemoAutomaticSchedulePanel({ configuration, preview, fixture
       <article><strong>{totalFixtures}</strong><span>Tổng số trận</span></article>
       <article><strong>{confirmedVenueCount}</strong><span>Số sân đã xác nhận</span></article>
       <article><strong>{lockedCount}</strong><span>Số lịch đã khóa</span></article>
-      <article><strong>{scheduledCount}<small> / {totalFixtures}</small></strong><span>Số trận đã có lịch / tổng trận</span></article>
+      <article><strong>{scheduledCount + previewCount}<small> / {totalFixtures}</small></strong><span>{previewCount ? `Trận có lịch (gồm ${previewCount} phương án chưa lưu)` : "Số trận đã có lịch / tổng trận"}</span></article>
     </div>
 
     <div className="step5-assistant-grid">
@@ -257,7 +258,7 @@ export function DrawDemoAutomaticSchedulePanel({ configuration, preview, fixture
     {preview ? <section className="step5-assistant-result" aria-live="polite">
       <header><div><span className={`status-pill ${preview.status === "COMPLETE" ? "status-success" : "status-warning"}`}>{statusLabel}</span><small>{preview.elapsedMs} ms xử lý</small></div></header>
       <div className="step5-assistant-result-stats"><article><strong>{preview.scheduledFixtureIds.length}</strong><span>Trận lập được</span></article><article><strong>{unplacedCount}</strong><span>Trận chưa lập được</span></article><article><strong>{preview.selectedFixtureIds.length}</strong><span>Trận trong phạm vi</span></article></div>
-      {preview.searchLimitReached ? <p className="step5-assistant-hint">Đã chạm giới hạn tìm kiếm. Kết quả hiện tại chưa chứng minh rằng không còn phương án tốt hơn.</p> : null}
+      {preview.searchLimitReached && preview.status !== "COMPLETE" ? <p className="step5-assistant-hint">Đã chạm giới hạn tìm kiếm. Kết quả hiện tại chưa chứng minh rằng không còn phương án đủ trận.</p> : null}
       {preview.missing.length || preview.warnings.length || preview.candidateRejections?.length ? <details className="step5-assistant-errors">
         <summary>Xem chi tiết lỗi và lưu ý {preview.missing.length ? `(${preview.missing.length})` : ""}</summary>
         {preview.missing.length ? <ul>{preview.missing.map((item) => <li key={item.fixtureId}><b>{item.fixtureId}</b> · {item.reason}</li>)}</ul> : null}

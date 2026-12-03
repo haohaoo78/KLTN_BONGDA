@@ -90,6 +90,7 @@ export interface LiveDrawHistoryEvent {
 }
 
 export interface LiveDrawState {
+  serverNow?: string;
   sessionId: string;
   tournamentId: string;
   status: LiveDrawStatus;

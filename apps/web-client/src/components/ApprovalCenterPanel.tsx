@@ -19,11 +19,12 @@ type ReviewItem =
 
 type Props = {
   onNavigateToTeams: () => void;
+  canReviewClub?: boolean;
 };
 
 const typeLabels: Record<RequestType, string> = {
-  PLAYER: "Đăng ký vai trò PLAYER",
-  TEAM_CAPTAIN: "Đăng ký vai trò TEAM_CAPTAIN",
+  PLAYER: "Đăng ký vai trò Cầu thủ",
+  TEAM_CAPTAIN: "Đăng ký vai trò Đội trưởng",
   CLUB: "Thành lập đội bóng / CLB",
 };
 
@@ -36,7 +37,7 @@ const statusLabels: Record<Exclude<RequestStatus, "ALL">, string> = {
 
 const pageSize = 10;
 
-export function ApprovalCenterPanel({ onNavigateToTeams }: Props) {
+export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }: Props) {
   const [requestType, setRequestType] = useState<RequestType>("PLAYER");
   const [status, setStatus] = useState<RequestStatus>("PENDING");
   const [requestTypeDraft, setRequestTypeDraft] = useState<RequestType>("PLAYER");
@@ -94,7 +95,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [createdFrom, createdTo, page, requestType, search, status]);
+  }, [createdFrom, createdTo, institutionId, page, requestType, search, status]);
 
   useEffect(() => {
     void load();
@@ -147,6 +148,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams }: Props) {
   }
 
   async function decide(item: ReviewItem, decision: "APPROVED" | "REJECTED") {
+    if (item.kind === "club" && !canReviewClub) return;
     const note = decisionNotes[item.request.id]?.trim() ?? "";
     if (decision === "REJECTED" && !note) {
       setError("Cần nhập lý do khi từ chối.");
@@ -188,10 +190,11 @@ export function ApprovalCenterPanel({ onNavigateToTeams }: Props) {
     <div className="institution-manager approval-management">
       <section className="panel data-panel">
         <div className="panel-heading panel-heading-wrap">
-          <div><span className="eyebrow">ADMIN / BTC · THEO PHẠM VI ĐƯỢC GIAO</span><h2>Danh sách yêu cầu xét duyệt</h2></div>
+          <div><span className="eyebrow">THEO THẨM QUYỀN VÀ PHẠM VI TRƯỜNG</span><h2>Danh sách yêu cầu xét duyệt</h2></div>
           <span className="status-pill">{total} yêu cầu</span>
         </div>
-        <p>Đăng ký PLAYER, TEAM_CAPTAIN và thành lập CLB là các quy trình riêng. Duyệt TEAM_CAPTAIN không tự duyệt CLB hoặc tự tạo đội bóng.</p>
+        <p>Yêu cầu vai trò và thành lập CLB là các quy trình riêng. Cấp vai trò Đội trưởng không tự phê duyệt CLB hoặc tạo đội bóng.</p>
+        {requestType === "CLUB" && !canReviewClub ? <p className="form-help">Bạn chỉ tra cứu hồ sơ CLB; quyền xét duyệt thuộc Ban tổ chức theo phạm vi trường.</p> : null}
         <form className="form-grid" onSubmit={(event) => void applyFilters(event)}>
           <label className="field">Loại yêu cầu
             <select value={requestTypeDraft} onChange={(event) => {
@@ -293,14 +296,14 @@ export function ApprovalCenterPanel({ onNavigateToTeams }: Props) {
                             <button className="text-button" type="button" onClick={() => setSelectedId(selectedId === request.id ? null : request.id)}>
                               {selectedId === request.id ? "Đóng" : "Xem"}
                             </button>
-                            {request.status === "PENDING" ? (
+                            {request.status === "PENDING" && (item.kind !== "club" || canReviewClub) ? (
                               <>
                                 <button className="primary-button" type="button" disabled={busy} onClick={() => void decide(item, "APPROVED")}>Duyệt</button>
                                 <button className="text-button" type="button" disabled={busy} onClick={() => void decide(item, "REJECTED")}>Từ chối</button>
                               </>
                             ) : null}
                           </div>
-                          {request.status === "PENDING" ? (
+                          {request.status === "PENDING" && (item.kind !== "club" || canReviewClub) ? (
                             <label className="field" style={{ marginTop: 10 }}>
                               Lý do xét duyệt
                               <textarea value={decisionNotes[request.id] ?? ""} onChange={(event) => setDecisionNotes((current) => ({ ...current, [request.id]: event.target.value }))} maxLength={2000} rows={2} placeholder="Bắt buộc nếu từ chối" />

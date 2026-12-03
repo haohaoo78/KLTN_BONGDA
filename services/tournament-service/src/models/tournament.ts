@@ -40,6 +40,7 @@ export type RankingCriterion =
 export type ForfeitPolicy = "ORGANIZER_DECISION" | "WALKOVER" | "NO_AUTOMATIC_RESULT";
 
 export interface Tournament {
+  demoTimeOffsetMilliseconds?: number;
   id: string;
   name: string;
   description: string | null;

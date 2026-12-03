@@ -1,0 +1,86 @@
+{
+  "checks": [
+    "BTC real session and role navigation",
+    "BTC every sidebar destination renders",
+    "BTC reload keeps selected section",
+    "BTC split discovery and management, original create form retained",
+    "BTC switches only to granted roles",
+    "BTC mobile menu and horizontal overflow",
+    "TEAM_CAPTAIN real session and role navigation",
+    "TEAM_CAPTAIN every sidebar destination renders",
+    "TEAM_CAPTAIN reload keeps selected section",
+    "Captain own-team and public-directory separation",
+    "TEAM_CAPTAIN switches only to granted roles",
+    "TEAM_CAPTAIN mobile menu and horizontal overflow",
+    "PLAYER real session and role navigation",
+    "PLAYER every sidebar destination renders",
+    "PLAYER reload keeps selected section",
+    "Player personal scopes and role request form retained",
+    "PLAYER switches only to granted roles",
+    "PLAYER mobile menu and horizontal overflow",
+    "REFEREE real session and role navigation",
+    "REFEREE every sidebar destination renders",
+    "REFEREE reload keeps selected section",
+    "REFEREE switches only to granted roles",
+    "REFEREE mobile menu and horizontal overflow",
+    "VIEWER real session and role navigation",
+    "VIEWER every sidebar destination renders",
+    "VIEWER reload keeps selected section",
+    "VIEWER switches only to granted roles",
+    "VIEWER mobile menu and horizontal overflow",
+    "Guest Prompt 1 shell and real homepage regression",
+    "Public tournament modal six tabs preserve separate sections",
+    "Guest functional navigation and compact headers",
+    "Guest auth forms and responsive homepage"
+  ],
+  "snapshots": [
+    {
+      "role": "BTC",
+      "workspaceURL": "/btc?section=managedTournaments&manageTournament=9f765a91-b8ab-4716-a083-0cf8a113db1b"
+    },
+    {
+      "role": "BTC",
+      "roles": [
+        "BTC",
+        "VIEWER"
+      ],
+      "menuItems": 9
+    },
+    {
+      "role": "TEAM_CAPTAIN",
+      "roles": [
+        "REFEREE",
+        "TEAM_CAPTAIN",
+        "VIEWER"
+      ],
+      "menuItems": 12
+    },
+    {
+      "role": "PLAYER",
+      "roles": [
+        "PLAYER",
+        "VIEWER"
+      ],
+      "menuItems": 12
+    },
+    {
+      "role": "REFEREE",
+      "roles": [
+        "REFEREE",
+        "TEAM_CAPTAIN",
+        "VIEWER"
+      ],
+      "menuItems": 7
+    },
+    {
+      "role": "VIEWER",
+      "roles": [
+        "PLAYER",
+        "VIEWER"
+      ],
+      "menuItems": 8
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

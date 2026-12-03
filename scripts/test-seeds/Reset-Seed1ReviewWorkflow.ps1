@@ -1,3 +1,6 @@
+# Retired: fail before environment changes, Docker, migrations or data writes.
+throw "Legacy seed retired. Use scripts/test-seeds/Reset-OfficialSystemTestData.ps1 without -Execute to review the design; -Execute requires an intentional official development reset. No legacy seed was run."
+
 $ErrorActionPreference = "Stop"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 Push-Location $root

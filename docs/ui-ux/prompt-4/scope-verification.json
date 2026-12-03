@@ -1,0 +1,25 @@
+{
+  "baselineStartedAt": "2026-11-28T17:50:47.784Z",
+  "comparedFiles": 527,
+  "changed": [
+    "apps/web-client/src/App.tsx",
+    "apps/web-client/src/components/account-layout.css",
+    "apps/web-client/src/components/ActorOverview.tsx",
+    "apps/web-client/src/components/PublicTournamentCompetitionPanel.tsx"
+  ],
+  "backendGatewayApiSharedUnchanged": true,
+  "refereeWorkspaceUnchanged": true,
+  "protectedFilesUnchanged": true,
+  "unchangedHandlers": {
+    "handleLogin": true,
+    "handleRegister": true,
+    "handleForgotPassword": true,
+    "handleResetPassword": true,
+    "handleActivateStaffAccount": true,
+    "handleLogout": true,
+    "handleCreateTournament": true,
+    "handleAddPlayer": true,
+    "savePlayerChanges": true,
+    "removeManualPlayer": true
+  }
+}

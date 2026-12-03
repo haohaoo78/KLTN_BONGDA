@@ -1,0 +1,16 @@
+import { apiFetch } from "./client";
+import type {DemoTimeWorkspace} from "./matchDemoTime";
+import type { EffectiveMatchRules,MatchPreparation,MatchSquad,SquadEntry,SquadRoster } from "@sfl/shared";
+import type { Match,RefereeSchedule } from "./competition";
+export type SquadWorkspace={demoTime?:DemoTimeWorkspace;squad:MatchSquad;roster:SquadRoster;rules:EffectiveMatchRules;match:Match;schedule:RefereeSchedule|null;tournament:{id:string;name:string;status:string};opponent:{id:string;name:string;logoUrl:string|null};history:Array<{revision:number;action:string;reason:string|null;created_at:string}>};
+export const squadWorkspaceSource=(data:SquadWorkspace)=>JSON.stringify([data.squad,data.roster,data.rules,data.match.status,data.schedule,data.tournament.status]);
+export const canApplySquadRefresh=(dirty:boolean,editsAtStart:number,editsNow:number,force=false)=>!dirty||(force&&editsAtStart===editsNow);
+export const getSquad=(matchId:string,teamId:string)=>apiFetch<SquadWorkspace>(`/matches/${matchId}/squads/${teamId}`);
+export const saveSquad=(matchId:string,teamId:string,entries:SquadEntry[],expectedRevision:number,submit:boolean)=>apiFetch(`/matches/${matchId}/squads/${teamId}`,{method:"PUT",body:JSON.stringify({entries,expectedRevision,submit})});
+export const respondToFieldRequest=(matchId:string,teamId:string,expectedRevision:number,choice:"ADJUSTING"|"KEEP",accepted=false)=>apiFetch(`/matches/${matchId}/squads/${teamId}/field-response`,{method:"POST",body:JSON.stringify({expectedRevision,choice,accepted})});
+export const getPreparation=(matchId:string)=>apiFetch<{preparation:MatchPreparation}>(`/matches/${matchId}/preparation`);
+export const reviewSquad=(matchId:string,teamId:string,expectedRevision:number,action:"APPROVE"|"REQUEST_CHANGES",note:string)=>apiFetch(`/matches/${matchId}/squads/${teamId}/review`,{method:"POST",body:JSON.stringify({expectedRevision,action,note})});
+export const checkFieldPlayer=(matchId:string,teamId:string,playerId:string,status:"PRESENT_VALID"|"ABSENT"|"MISMATCH"|"INELIGIBLE",reason?:string)=>apiFetch(`/matches/${matchId}/squads/${teamId}/players/${playerId}/field-check`,{method:"PUT",body:JSON.stringify({status,reason})});
+export const reportQd11=(matchId:string,teamId:string)=>apiFetch(`/matches/${matchId}/preparation/qd11/${teamId}`,{method:"POST"});
+export const reportPreparationIssue=(matchId:string,input:{kind:string;description:string;teamId?:string})=>apiFetch(`/matches/${matchId}/preparation/issues`,{method:"POST",body:JSON.stringify(input)});
+export const organizerPreparation=(matchId:string,input:{action:"REOPEN"|"RESOLVE_ISSUE";reason:string;issueId?:string})=>apiFetch(`/matches/${matchId}/preparation/organizer`,{method:"POST",body:JSON.stringify(input)});

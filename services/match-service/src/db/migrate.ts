@@ -7,6 +7,19 @@ import { applyRefereeConfigurationMigration } from "./refereeConfigurationMigrat
 import { applyRefereeAssignmentDraftMigration } from "./refereeAssignmentDraftMigration";
 import { applyRefereePublicationMigration } from "./refereePublicationMigration";
 import { applyRefereePublicationVoidAuditMigration } from "./refereePublicationVoidAuditMigration";
+import { applyMatchOperationRulesMigration } from "./matchOperationRulesMigration";
+import { applyMatchSquadMigration } from "./matchSquadMigration";
+import { applyMatchFieldCheckMigration } from "./matchFieldCheckMigration";
+import { applyMatchSquadResponseMigration } from "./matchSquadResponseMigration";
+import { applyMatchQd11EvidenceMigration } from "./matchQd11EvidenceMigration";
+import { applyMatchClockTimingMigration } from "./matchClockTimingMigration";
+import {applyMatchEventWorkflowMigration} from './matchEventWorkflowMigration';
+import {applyMatchShootoutMigration} from './matchShootoutMigration';
+import { applyMatchDemoTimeMigration } from "./matchDemoTimeMigration";
+import { applyMatchReportWorkflowMigration } from "./matchReportWorkflowMigration";
+import { applyCompetitionProjectionMigration, applyDisciplineProjectionMigration } from "./competitionProjectionMigration";
+import { applyMatchAdministrationMigration, applySchedulingAdministrationMigration, applyDisciplineAdministrationMigration } from "./matchAdministrationMigration";
+import { applyMatchRealtimeOutboxMigration, applySchedulingRealtimeOutboxMigration } from "./matchRealtimeOutboxMigration";
 
 async function applyBaselineMigration(
   databaseUrl: string,
@@ -80,6 +93,19 @@ export async function runMigrations(): Promise<void> {
   await applyResultCorrectionCascadeAuditMigration(matchDatabaseUrl);
       await applyKnockoutThirdPlaceMigration(matchDatabaseUrl);
   await applyFixtureStructureMetadataMigration(matchDatabaseUrl);
+  await applyMatchOperationRulesMigration(matchDatabaseUrl);
+  await applyMatchSquadMigration(matchDatabaseUrl);
+  await applyMatchClockTimingMigration(matchDatabaseUrl);
+  await applyMatchEventWorkflowMigration(matchDatabaseUrl);
+  await applyMatchShootoutMigration(matchDatabaseUrl);
+  await applyMatchDemoTimeMigration(matchDatabaseUrl);
+  await applyMatchReportWorkflowMigration(matchDatabaseUrl);
+  await applyCompetitionProjectionMigration(matchDatabaseUrl);
+  await applyMatchAdministrationMigration(matchDatabaseUrl);
+  await applyMatchRealtimeOutboxMigration(matchDatabaseUrl);
+  await applyMatchFieldCheckMigration(matchDatabaseUrl);
+  await applyMatchSquadResponseMigration(matchDatabaseUrl);
+  await applyMatchQd11EvidenceMigration(matchDatabaseUrl);
   await applyBaselineMigration(schedulingDatabaseUrl, schedulingSchemaSql, "scheduling");
   await applySchedulingRefereeCrewMigration(schedulingDatabaseUrl);
   await applyScheduleChangeHistoryMigration(schedulingDatabaseUrl);
@@ -92,11 +118,15 @@ export async function runMigrations(): Promise<void> {
   await applyRefereeAssignmentDraftMigration(schedulingDatabaseUrl);
   await applyRefereePublicationMigration(schedulingDatabaseUrl);
   await applyRefereePublicationVoidAuditMigration(schedulingDatabaseUrl);
+  await applySchedulingAdministrationMigration(schedulingDatabaseUrl);
+  await applySchedulingRealtimeOutboxMigration(schedulingDatabaseUrl);
   await applyBaselineMigration(disciplineDatabaseUrl, disciplineSchemaSql, "discipline");
   await applyDisciplineCardSourceMigration(disciplineDatabaseUrl);
   await applyComplaintAppealMigration(disciplineDatabaseUrl);
   await applyMatchCountSuspensionMigration(disciplineDatabaseUrl);
   await applyDisciplinaryDecisionSuspensionLinkMigration(disciplineDatabaseUrl);
+  await applyDisciplineProjectionMigration(disciplineDatabaseUrl);
+  await applyDisciplineAdministrationMigration(disciplineDatabaseUrl);
 }
 
 /** Preserve organizer notes and the selected time-window identifier in official drafts. */

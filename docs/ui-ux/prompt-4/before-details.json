@@ -1,0 +1,44 @@
+{
+  "phase": "before",
+  "checks": [
+    "VIEWER account profile, email/password and history modals remain accessible without submitting",
+    "VIEWER notification popover supports keyboard close without marking data read",
+    "PLAYER account profile, email/password and history modals remain accessible without submitting",
+    "PLAYER notification popover supports keyboard close without marking data read",
+    "BTC account profile, email/password and history modals remain accessible without submitting",
+    "BTC notification popover supports keyboard close without marking data read"
+  ],
+  "failures": [
+    {
+      "name": "Opening a public team brings its profile into the visible mobile viewport",
+      "error": "Loaded team profile remains 3244px below the viewport"
+    },
+    {
+      "name": "Public team icons follow the existing SVG icon set",
+      "error": "🏆 👥"
+    },
+    {
+      "name": "Public player profile supports modal focus, Escape and focus restoration",
+      "error": "Focus stayed behind a dialog marked modal"
+    },
+    {
+      "name": "Public team detail GET failure has retry and reloads the selected team",
+      "error": "Expected values to be strictly equal:\n\n0 !== 1\n"
+    },
+    {
+      "name": "BTC original create-tournament form opens and closes without changing data",
+      "error": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.tournament-create-form') to be visible\u001b[22m\n"
+    }
+  ],
+  "errors": [],
+  "writes": [],
+  "facts": [
+    {
+      "publicTeamTop": 3243.78125,
+      "viewport": 844
+    },
+    {
+      "dialogFocused": false
+    }
+  ]
+}

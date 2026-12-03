@@ -20,6 +20,8 @@ import type {
 import { AppError } from "../lib/errors";
 import { getPool } from "../lib/db";
 import { canWithdrawRegistrationBeforeDraw, removeTeamFromRosterSnapshot } from "../services/rosterWithdrawal";
+import type { PoolClient } from "pg";
+import { persistedDemoTimeReadable, tournamentNow, withTournamentDemoTime } from "../services/tournamentTime";
 
 function mapTournament(row: {
   id: string;
@@ -163,28 +165,33 @@ export async function findTournamentById(
   );
 
   if (result.rowCount === 0) return null;
-  return mapTournament(result.rows[0]);
+  return (await withTournamentDemoTime([mapTournament(result.rows[0])]))[0];
 }
 
 /** Persist expired registration windows even when BTC is not viewing the tournament. */
-export async function closeExpiredTournamentRegistrations(): Promise<number> {
-  await getPool().query(
+export async function closeExpiredTournamentRegistrations(tournamentId?: string, query: Pick<PoolClient, "query"> = getPool()): Promise<number> {
+  if (!tournamentId) await query.query(
     `UPDATE tournament_player_participation_claims claim
      SET state='RELEASED',released_at=NOW(),updated_at=NOW()
      FROM tournaments tournament
      WHERE tournament.id=claim.tournament_id AND claim.state='ACTIVE'
        AND tournament.end_date < CURRENT_DATE`,
   );
-  const result = await getPool().query(
+  const result = await query.query(
     `UPDATE tournaments t
      SET status='REGISTRATION_CLOSED', updated_at=NOW()
      WHERE t.status='OPEN_REGISTRATION'
+       AND ($1::uuid IS NULL OR t.id=$1)
        AND EXISTS (SELECT 1 FROM registration_periods rp WHERE rp.tournament_id=t.id)
        AND NOT EXISTS (
          SELECT 1 FROM registration_periods rp
-         WHERE rp.tournament_id=t.id AND rp.end_date > NOW()
+         WHERE rp.tournament_id=t.id AND rp.end_date > NOW() + COALESCE((
+           SELECT d.offset_milliseconds FROM tournament_demo_times d
+           WHERE d.tournament_id=t.id AND $2::boolean
+         ),0) * INTERVAL '1 millisecond'
        )
      RETURNING t.id`,
+    [tournamentId ?? null, persistedDemoTimeReadable()],
   );
   return result.rowCount ?? 0;
 }
@@ -209,8 +216,8 @@ export async function setManualRegistrationStatus(input: {
     }
     if (input.action === "TEST_REOPEN") {
       const activePeriod = await client.query(
-        "SELECT 1 FROM registration_periods WHERE tournament_id=$1 AND start_date <= NOW() AND end_date >= NOW() LIMIT 1",
-        [input.tournamentId],
+        "SELECT 1 FROM registration_periods WHERE tournament_id=$1 AND start_date <= $2::timestamptz AND end_date >= $2::timestamptz LIMIT 1",
+        [input.tournamentId, await tournamentNow(input.tournamentId, client)],
       );
       if (!activePeriod.rowCount) throw new AppError(409, "The real registration deadline has passed; test reopening is no longer available", "REGISTRATION_PERIOD_EXPIRED");
       const snapshot = await client.query("SELECT 1 FROM tournament_roster_lock_snapshots WHERE tournament_id=$1 LIMIT 1", [input.tournamentId]);
@@ -355,7 +362,7 @@ export async function listTournaments(
   const result = await pool.query(listQuery, paginationValues);
 
   return {
-    items: result.rows.map(mapTournament),
+    items: await withTournamentDemoTime(result.rows.map(mapTournament)),
     total,
   };
 }
@@ -392,9 +399,9 @@ export async function reserveTournamentRegistration(input: {
       `SELECT tournament.status,
          EXISTS (SELECT 1 FROM registration_periods period
                  WHERE period.tournament_id=tournament.id
-                   AND period.start_date <= NOW() AND period.end_date >= NOW()) AS has_open_period
+                   AND period.start_date <= $2::timestamptz AND period.end_date >= $2::timestamptz) AS has_open_period
        FROM tournaments tournament WHERE tournament.id=$1 FOR SHARE`,
-      [input.tournamentId],
+      [input.tournamentId, await tournamentNow(input.tournamentId, client)],
     );
     if (!intakeWindow.rowCount || intakeWindow.rows[0].status !== "OPEN_REGISTRATION" || !intakeWindow.rows[0].has_open_period) {
       throw new AppError(409, input.isResubmission
@@ -1111,11 +1118,11 @@ export async function createTournament(
       "Quy định chung",
       `1. Tất cả đội và cầu thủ phải tuân thủ điều lệ giải, quy định quản lý sự kiện và các yêu cầu an toàn.
 2. Đội bóng chỉ được đăng ký nếu đáp ứng số lượng tối thiểu cầu thủ, hồ sơ quy định và trường học được phép tham gia.
-3. Mỗi trận đấu tính điểm theo hệ thống: thắng 3 điểm, hòa 1 điểm, thua 0 điểm. Xếp hạng theo điểm số, hiệu số bàn thắng thua, bàn thắng, đối đầu trực tiếp và fair play khi cần.
+3. Mỗi trận đấu tính điểm theo điều lệ: thắng ${input.pointsForWin} điểm, hòa ${input.pointsForDraw} điểm, thua ${input.pointsForLoss} điểm. Thứ tự tiêu chí xếp hạng là danh sách được BTC cấu hình trong điều lệ; không tự thêm tiêu chí đối đầu hoặc fair-play.
 4. Kỷ luật thi đấu dựa trên thẻ vàng, thẻ đỏ, án treo giò và các trường hợp xử lý theo điều lệ của giải.
 5. Mọi khiếu nại phải được gửi trong thời hạn quy định và được BTC xem xét theo quy trình rõ ràng.
 6. Đội bóng cần đảm bảo lịch nghỉ tối thiểu, hồ sơ cầu thủ hợp lệ và tuân thủ các cam kết tổ chức trận đấu.
-7. BTC có quyền xác nhận kết quả, điều chỉnh lịch và xử lý các trường hợp vi phạm nếu phát sinh trong quá trình thi đấu.`,
+7. Người có thẩm quyền xác nhận cuối trong tổ trọng tài công nhận kết quả trận thông thường. BTC xử lý ngoại lệ và các thay đổi thuộc thẩm quyền theo điều lệ.`,
     ] as const;
 
     await client.query(

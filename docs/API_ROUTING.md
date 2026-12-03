@@ -1,5 +1,44 @@
 # SFTMS HTTP API routing reference
 
+## Referee portal — 26 November 2026
+
+The official referee area uses six separate pages: `/referee`, `/referee/assignments`, `/referee/assignments/:matchId`, `/referee/matches/:matchId/operation`, `/referee/reports`, and `/referee/reports/:matchId`. Account and notifications retain the shared application pages. The old referee operation JSX has been removed from `MatchOperationsPanel`; its organizer review UI remains unchanged.
+
+| Method | Path under `/api` | Access and data |
+|---|---|---|
+| GET | `/my/schedules/workspace` | REFEREE; only the authenticated user's current assignments on published schedules, enriched with real teams, tournament, venue, match/result/report and published position capabilities |
+| GET | `/matches/:matchId/referee-context` | REFEREE and own active assignment; scoped match context, rules, named crew, lineups, events and server clock |
+
+Both routes are handled by Match Service behind the existing Gateway prefixes. They use the owned Match/Scheduling repositories and existing Tournament/Organization APIs. No migration, test endpoint, new runtime service or browser storage is introduced. Crew names use the persisted publication notification payload; position labels and capabilities come from the published position snapshot, with the existing legacy configuration behavior. Replaced officials lose the detail access and list entry immediately after the committed assignment change.
+
+Operation reuses the existing clock-actions (with expected version), referee-status, match-events, event-void, match-results, match-reports and correction-request APIs. Only the active pre-match/live/post-match stage is rendered. Event forms are modal; final result/report authority is derived from assigned capabilities and `isFinalAuthority`. Live-feed and notification invalidation reload data without silently replacing an open edit. Ordinary result confirmation, organizer exception review, standings and knockout propagation retain their existing backend behavior. A result draft saves scores/notes; additional report fields are saved on report submission, as in the existing contract.
+
+Verification evidence is in `output/referee-portal-qa-20261126/`: live API access checks and actual scoped responses, backend suite log, browser captures. The assigned official test match is still scheduled for 18 December and has no lineups, so official-data kickoff/events/result submission have not been exercised by this UI change. The referee reference image was not present in the request; exact visual comparison remains pending.
+
+### Changed files and page ownership
+
+| File | Responsibility |
+|---|---|
+| `apps/web-client/src/App.tsx` | Official menu, referee paths, scoped multi-role/deep-link login |
+| `apps/web-client/src/components/MatchOperationsPanel.tsx` | Remove old referee JSX; preserve organizer rendering |
+| `apps/web-client/src/api/refereePortal.ts` | Typed real read APIs |
+| `apps/web-client/src/components/referee/RefereePortal.tsx` | One routed page and real-data loading/error handling |
+| `apps/web-client/src/components/referee/RefereeOverviewPage.tsx` | Overview only |
+| `apps/web-client/src/components/referee/RefereeAssignmentsPage.tsx` | Assignment list and filters |
+| `apps/web-client/src/components/referee/RefereeMatchDetailPage.tsx` | Match identity, rules, lineups and crew |
+| `apps/web-client/src/components/referee/RefereeOperationPage.tsx` | Three-stage operations, event modal, result/report actions |
+| `apps/web-client/src/components/referee/RefereeReportsPage.tsx` | Report list and read-only report detail |
+| `apps/web-client/src/components/referee/RefereeShared.tsx` | Shared cards, badges, dates, links, logos/icons |
+| `apps/web-client/src/components/referee/refereeRoutes.ts` | Six route mappings |
+| `apps/web-client/src/components/referee/refereeOperation.ts` | Capability-driven actions, clock/event presentation, localized errors |
+| `apps/web-client/src/components/referee/useRefereeContext.ts` | Scoped detail refresh without dropping current edits |
+| `apps/web-client/src/components/referee/referee-portal.css` | Styles scoped to the referee screens |
+| `apps/web-client/scripts/refereePortal.test.cjs` | 15 rendering/filter/route/capability tests; fixtures restricted to tests |
+| `services/match-service/src/services/refereePortalService.ts` | Read projection using existing owned repositories and upstream APIs |
+| `services/match-service/src/controllers/refereePortalController.ts` | Two authenticated read handlers |
+| `services/match-service/src/routes/matchRoutes.ts` | Register the protected read routes |
+| `docs/API_ROUTING.md`, `docs/PROJECT_STATUS_OVERVIEW.md` | Contracts, verification and limits |
+
 ## Step 6 — publish, replace and delivery tracking (Prompt 4, 26 November 2026)
 
 The fourth tab reuses the same match list/calendar/diagram as manual assignment, in review mode. It provides stage/round/date/status filters, explicit valid-match selection and one primary **Công bố phân công** action. Selection outside the active filters is not published. Per-match menus contain history, replacement and delivery/resend tools.
@@ -121,6 +160,28 @@ Match dispatches scheduling and discipline requests only to their matching route
 
 Admin staff provisioning is limited to BTC and REFEREE. Auth sends the recipient a role-specific activation message through Notification's internal `POST /internal/email/send` endpoint; the recipient sets their own password through `POST /api/auth/activate-account`. Activation tokens are single-use, time-limited, and stored as hashes. These activation paths retain the configured SMTP provider; they are not exposed as direct Notification routes through the API Gateway.
 
+## Prompt 11 — shared public match detail and committed live updates
+
+Viewer, captain, player and organizer read the same published Match projections; referee operation remains on its separate authorized route. The common detail path is `/matches/:matchId`, opened from the public schedule, tournament fixture list or player fixture card.
+
+| Method | Path under `/api` | Access and projection |
+|---|---|---|
+| GET | `/matches/live` | Only in-progress matches whose tournament and exact fixture are public; score comes from non-void public match events. |
+| GET | `/matches/:matchId/live-state` | Public fixture only; sanitized clock, public events, approved result, published public lineup (after the team squads have been reviewed and the match has started), shootout projection and `realtimeCursor`. Pending/rejected result details, actor IDs, internal notes and crew-only events are not returned. |
+| GET | `/matches/:matchId/stream` | Public fixture only; SSE with `Last-Event-ID` or initial `after` cursor. Rechecks tournament/fixture visibility for every event and heartbeat, then closes with `access-revoked` if access ends. |
+| GET | `/matches/live/stream` | SSE invalidation feed. Emits only `live-feed.changed` without match IDs; clients reload through public APIs. |
+| GET | `/matches/:matchId/result` | Approved public result only. For a finished, unapproved result, returns `pitchScore` calculated from public events and no raw pending result. |
+| GET | `/matches/:matchId/events` | Public, non-void events only, with an allowlisted event projection. |
+| GET | `/matches/:matchId/lineups` | Public lineup projection only after kickoff and after both reviewed squad submissions/confirmed lineups exist. |
+
+Snapshot and replay use a global monotonically allocated event cursor. `sync-required` indicates cursor-ahead, retention gap, replay over 200 rows or replay failure; the client obtains a fresh snapshot and subscribes after that snapshot cursor. Events are published only after owner-transaction commit. Per-match streams serialize authorization checks and delivery, deduplicate by event ID and preserve order.
+
+Scheduling and Match have separate PostgreSQL databases. Scheduling triggers append `scheduling_realtime_outbox` rows in the same transaction as a schedule or referee publication change. Match Service leases/retries those rows and writes an idempotent projection with `(source_system, source_event_id)` in its own transaction before acknowledging the Scheduling row. This closes the commit-to-realtime loss window without a distributed transaction. New migrations are Match **31** and Scheduling **1015**; outbox retention is aligned to 30 days.
+
+Common UI pieces are `LiveMatchCenterPanel` and `PublicMatchDetailView`; the latter is opened from tournament detail and player workspace via the existing route. Public lineup data is deliberately not disclosed before the match begins. Historical result/review notes, referee crew-only events, raw clock audit fields and internal case content remain protected by their owning API.
+
+Verification and current limitations: [Prompt 11 report](./MATCH_OPERATION_PROMPT_11_REPORT.md). The isolated QA run exercised rollback, committed outbox dispatch and retry, ordered SSE replay, stream permission revocation, redacted global feed, and a 201-event replay gap. No official match was started or modified; simultaneous six-role observation of a real active match is still NOT TESTED.
+
 Public `POST /api/auth/register` creates a VIEWER account only. After email verification, a user can submit `POST /api/users/me/role-applications` for PLAYER or TEAM_CAPTAIN and read their own applications at `GET /api/users/me/role-applications`. The owner can edit a PENDING application with `PATCH /api/users/me/role-applications/:id` or cancel it with `POST /api/users/me/role-applications/:id/withdraw`; ownership and PENDING status are checked transactionally, and canceled applications are retained as WITHDRAWN history. Edits keep the requested role fixed and revalidate the complete profile and ACTIVE school. TEAM_CAPTAIN applications collect representative type, faculty/department, team position, and proof/commitment; a representative student ID is optional, while PLAYER applications require student ID and student eligibility data. ADMIN/BTC may list applications with `GET /api/users/role-applications` and decide them with `PATCH /api/users/role-applications/:id`; approval adds the requested role in the same Auth database transaction as recording the decision. A new login is needed for the updated role set to be reflected in the current session.
 
 Account self-service is available at `GET/PATCH /api/users/me`, `GET /api/users/me/profile-history`, `PATCH /api/users/me/change-password`, and `POST /api/users/me/email-change`. Self-service profile updates allow name, phone, and contact address only; verified student identity, school, roles and permissions cannot be changed through this endpoint. Email change requires the current password and remains unchanged until the user confirms the expiring link sent to the new address through `POST /api/auth/confirm-email-change/:token`; the token is stored hashed, single-use, and confirmation revokes existing sessions. Both initiation and delivery use the configured Notification SMTP integration.
@@ -178,3 +239,69 @@ Verification and remaining limits: [Step 4 report](./step4-official-qa-20261124/
 Match Service exposes `POST /api/schedules/engine/test/validate`, `POST /api/schedules/engine/test/manual-candidates`, `POST /api/schedules/engine/test/automatic-preview`, and `POST /api/schedules/engine/test/referee-preview` only when `SCHEDULING_TEST_API_ENABLED=true` and `NODE_ENV` is not `production`. These routes require an authenticated BTC and verify tournament manager access through Tournament Service. They run the shared scheduling/referee engine against a bounded request snapshot and do not write to any database. The caller must retain test drafts locally. The request's `diagramVersion` is an isolation/freshness label in this stateless development API; it is not server-verified against an authoritative published draw. Never use these routes for official publication.
 
 This is a route ownership/compatibility reference, not a complete OpenAPI contract. The repository does not yet maintain a generated OpenAPI specification with request/response schemas. The service route modules remain the executable source of truth; an OpenAPI document should be added with the relevant endpoint migration and validated against those handlers.
+
+## Viewer, Team Captain and Player workspaces (27/11/2026)
+
+The public competition views and the signed-in personal workspaces read the same published fixture and schedule records. A fixture is shown only when it belongs to a published fixture stage and has a `PUBLISHED` scheduling record. Public schedule projections omit referee/account assignment fields and include the venue name/location. Draft fixture stages, draft schedules and unpublished results are not a source for the public competition screens.
+
+| Method | Path under `/api` | Owner and scope |
+|---|---|---|
+| GET | `/tournaments/:tournamentId/fixtures/public` | Match Service; published fixture stages and bracket only, public-tournament gated |
+| GET | `/tournaments/:tournamentId/fixtures/group-standings/public` | Match Service; standings derived from published fixtures and approved results using the Step 4 ranking rules; returns zero-stat rows before completed results |
+| GET | `/tournaments/:tournamentId/schedules` | Match Service; only PUBLISHED schedules for a non-DRAFT tournament, projected without private referee assignment fields and enriched with venue display data |
+| GET | `/tournaments/:tournamentId/approved-teams` | Organization Service; approved participants and display identity for published tournament views |
+| GET | `/matches/:matchId/live-state`, `/matches/live`, `/matches/live/stream`, `/matches/:matchId/stream` | Match Service; public live state/SSE for published fixtures; unapproved result records are redacted |
+| GET | `/matches/:matchId/result` | Match Service; returns only an approved official result for a public fixture |
+| GET | `/tournament-invitations/my` | Organization Service; invitations belonging to the authenticated player |
+| GET | `/players/:playerId/tournaments/:tournamentId/suspension` | Match Service; PLAYER role only and verifies the player record maps to the authenticated account through Organization's trusted internal ownership lookup |
+| GET/PUT | `/matches/:matchId/squads/:teamId` | Match Service; captain-owned team squad workspace and save; write authorization also verifies captain ownership and match/tournament eligibility |
+
+The Viewer match list joins the Match fixture response to PUBLISHED Scheduling rows by stable `matchId`, then joins team IDs to the approved-participant display list. It does not synthesize labels from UUID prefixes or use a caller's private `my teams` list as the identity source. Team Captain navigation separates the public competition directory from `Giải đấu của đội tôi` and `Lịch của đội tôi`; the latter is filtered to teams for which the authenticated account is captain. Its match-squad action calls the existing Match squad API and does not grant roster/team-wide access by virtue of viewing a public match. Player participation is read-only and uses the player's accepted tournament invitations, approved team registration, published fixtures/schedules, public match state and the self-scoped suspension read.
+
+Public tournament detail and standings views share the published draw/fixture identity. Round-robin and group-stage standings use Match Service's ranking calculation so zero-played teams still appear; knockout views retain unresolved source slots rather than assigning an invented winner. SSE invalidation uses the existing Match event stream and does not issue writes or email.
+
+No migration, runtime service, fixture, schedule, roster or result data was created or rewritten for this portal integration. Route-level read projections were changed to enforce public publication boundaries; the lineup/suspension UI remains backed by the existing official Match/Organization APIs.
+
+At the Gateway, only `GET /api/tournaments/:id/schedules` uses optional session middleware. Manager routes such as `/schedules/manage`, scheduling context, draft save, validation, publication, locks and referee operations continue through required session middleware and service-side BTC authorization.
+
+## Match reports and final authority (28/11/2026 — Prompt 8)
+
+All paths remain owned by Match Service. The official frontend keeps `/referee/reports`, `/referee/reports/:matchId` and the existing operation route. No second report UI or ordinary BTC approval workflow is introduced.
+
+| Method | Path under `/api` | Authorization / contract |
+|---|---|---|
+| POST | `/match-reports` | Current published crew with MANAGE_REPORT. SAVE_DRAFT or SUBMIT, expectedVersion and operationId. Canonical score/events/squad are aggregated server-side. The appointed final authority with FINALIZE can submit and approve an ordinary report atomically. |
+| POST | `/match-reports/:id/confirm` | Current published final authority with FINALIZE, even without MANAGE_REPORT. Required expectedVersion and UUID operationId; decision APPROVE or REQUEST_CHANGES with reason. |
+| PUT | `/match-reports/:id/review` | Existing tournament-scoped BTC exception review; rejects ordinary reports, which belong to the appointed final authority. |
+| GET | `/matches/:id/report/manage`, `/matches/:id/referee-context`, `/my/schedules/workspace` | Existing authorized reads include draft/version/organizer-review flag/submission snapshots/review history. No new list API. |
+| GET | `/matches/:id/report` | Existing public approved-report projection; excludes draft, internal review history, CREW events and internal context. |
+
+New frontend actions send expectedVersion plus an actor-scoped operation UUID. Receipts make retries/double-click return the existing committed response; reusing an operation ID with different input fails. Legacy submit/review callers without both fields remain compatible; the new confirm endpoint requires them. Validation keeps weather at 100 characters and notes/reasons at 2000.
+
+Approval updates report, result, Match status, existing standings/knockout propagation and durable Match realtime record in one Match transaction. Scheduling remains a separate database read under the existing operation lease; Tournament/Organization/Auth context is loaded through service APIs. PostgreSQL NOTIFY is delivered after commit. Migration 28 adds metadata and append-only report operation/history protection; historical submissions are never reconstructed from current lineups/events/crew.
+
+See [Prompt 8 report](./MATCH_OPERATION_PROMPT_08_REPORT.md) for QA, runtime hashes and limits. F09 standings-rule unification and detailed correction impacts are explicitly outside this change.
+
+## Standings, official statistics and discipline (28/11/2026 — Prompt 9)
+
+- Match owns the existing standings/group-standings paths and the new public `GET /api/tournaments/:id/statistics`. All use published fixtures and APPROVED results; draft/private tournaments are not exposed. One calculation serves public, organizer and qualification reads.
+- `POST /api/tournaments/:id/fixtures/ranking-lots` uses existing witnessed-lot audit records, validates the current result fingerprint and exact tied class, and requires the actual organizer. It never randomly decides a ranking.
+- Gateway now routes `GET /api/tournaments/:id/result-correction-requests` and `PUT /api/result-correction-requests/:id/review` to Match. The nested correction POST already routed via `/matches`; it retains current-assignment FINALIZE authorization. Review retains tournament-scoped BTC authorization.
+- Existing squad and personal suspension APIs return explicit uncertainty when discipline synchronization is pending; they cannot fall back to a fabricated eligible state.
+- Match 29 / Discipline 1004 add projection metadata and durable RECONCILE_RESULT jobs to the existing ISSUE_CARD/VOID_CARD outbox. Match and Discipline commit separately; worker retry and deterministic reconstruction provide recovery, without a transaction across databases or new message broker.
+
+See [Prompt 9 report](./MATCH_OPERATION_PROMPT_09_REPORT.md) for the 17 QA groups, backup/runtime evidence and unresolved BYE/REDRAW exceptions. Prompt 10 routes follow.
+
+## Prompt 10 — BTC match operations and tournament completion
+
+| Method | `/api` path | Owner / authorization | Purpose |
+|---|---|---|---|
+| GET | `/tournaments/:tournamentId/operations/summary` | Match, BTC manager of exact tournament | Counts, blockers, standings/champion/readiness sources |
+| GET | `/tournaments/:tournamentId/operations/manage` | Match, BTC manager | Workspace rows with resolved team names, official schedule and published crew |
+| GET | `/matches/:matchId/administration` | Match, BTC manager of match's tournament | Detail tabs: match data, report, incident/decision history and synchronization |
+| POST | `/matches/:matchId/administrative-cases` | Match; BTC manager or current assigned referee with RECORD_EVENT | Record factual incident/evidence; does not itself change match status or result |
+| POST | `/matches/:matchId/administrative-cases/:caseId/decisions` | Match, BTC manager of exact tournament | Versioned, idempotent decision requiring policy, basis and reason |
+| POST | `/tournaments/:id/operations/start` | Tournament, authenticated BTC manager | Start the tournament operations stage only when published rule explicitly says `BTC_CONFIRM` |
+| POST | `/tournaments/:id/operations/complete` | Tournament, authenticated BTC manager | Two-phase readiness/fence/status/settle workflow; returns `PENDING` when cross-service completion synchronization is incomplete |
+
+Internal Match endpoints for governance, summary/readiness, completion prepare/settle require the trusted internal key and are not public Gateway routes. Match owns `match_administrative_*`, completion fences and Match events; Scheduling owns `schedules.operation_status`; Discipline owns complaint/appeal deadlines/history/fence. No cross-database direct queries or shared transaction are introduced. See [Prompt 10 report](./MATCH_OPERATION_PROMPT_10_REPORT.md) for migrations and QA.

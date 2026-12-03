@@ -1,0 +1,92 @@
+{
+  "checks": [
+    "Admin cannot read tournament management workflow as an organizer",
+    "dataset.btc01 can read own tournament workflow",
+    "Captain reads own team requests but not another team requests or private members",
+    "Player cannot read manager-only rosters or foreign private members",
+    "Real Captain + Referee + Viewer account switches operational spaces without granting extra actions",
+    "Official localhost:5173 serves the new production bundle"
+  ],
+  "requests": [
+    {
+      "label": "guest",
+      "path": "/tournaments?limit=100&offset=0",
+      "status": 200
+    },
+    {
+      "label": "guest",
+      "path": "/public/teams?limit=100&offset=0",
+      "status": 200
+    },
+    {
+      "label": "dataset.admin01",
+      "path": "/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/workflow-state",
+      "status": 403
+    },
+    {
+      "label": "dataset.btc01",
+      "path": "/my/tournaments",
+      "status": 200
+    },
+    {
+      "label": "dataset.btc01",
+      "path": "/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/workflow-state",
+      "status": 200
+    },
+    {
+      "label": "drawdemo.captain01",
+      "path": "/teams/my/managed",
+      "status": 200
+    },
+    {
+      "label": "drawdemo.captain01",
+      "path": "/teams/c3f5374d-366b-54f3-87ee-f583b98d9183/player-requests",
+      "status": 200
+    },
+    {
+      "label": "drawdemo.captain01",
+      "path": "/teams/0cbafc27-269b-548e-b294-817a1a98e0b5/player-requests",
+      "status": 403
+    },
+    {
+      "label": "drawdemo.captain01",
+      "path": "/teams/0cbafc27-269b-548e-b294-817a1a98e0b5/players",
+      "status": 403
+    },
+    {
+      "label": "drawdemo.player0001",
+      "path": "/tournaments/9f765a91-b8ab-4716-a083-0cf8a113db1b/rosters",
+      "status": 403
+    },
+    {
+      "label": "drawdemo.player0001",
+      "path": "/teams/my",
+      "status": 200
+    },
+    {
+      "label": "drawdemo.player0001",
+      "path": "/teams/0cbafc27-269b-548e-b294-817a1a98e0b5/players",
+      "status": 403
+    }
+  ],
+  "limits": [
+    "dataset.btc01 has no foreign public tournament in the current dataset",
+    "dataset.btc02@football.local login returned 401 with the documented credential; no password or data was changed"
+  ],
+  "errors": [],
+  "writes": [],
+  "dockerAssets": [
+    {
+      "path": "/assets/index-Cg4Wjv4p.js",
+      "status": 200,
+      "sha256": "29f6021b16971b7faeffb2bb8275b433c3ddbd5a412f2c474731694adea8ad50",
+      "bytes": 1603785
+    },
+    {
+      "path": "/assets/index-DV3ZW8Nl.css",
+      "status": 200,
+      "sha256": "1ea756bc2bca17ea5039c5b804d8786a581177427e72d2218908660c183b5f7b",
+      "bytes": 570042
+    }
+  ]
+}
