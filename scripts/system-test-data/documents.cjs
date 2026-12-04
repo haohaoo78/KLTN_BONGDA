@@ -1,6 +1,7 @@
 "use strict";
 const fs = require("node:fs/promises"), path = require("node:path");
 const {writeDocumentFile}=require('./document-file.cjs');
+const {operationDemoScenario}=require('./operation-demo-scenario.cjs');
 const UNKNOWN = "CHƯA XÁC MINH";
 const esc = value => String(value ?? UNKNOWN).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 const table = (headers, rows) => `| ${headers.map(esc).join(" | ")} |\n| ${headers.map(() => "---").join(" | ")} |\n${rows.map(row => `| ${row.map(esc).join(" | ")} |`).join("\n")}\n`;
@@ -256,7 +257,7 @@ async function writeDocuments(root, manifest, state = {}) {
   if (manifest.accounts.length !== 524 || manifest.teams.length !== 24 || manifest.tournaments.length !== 4) throw Error("Official documentation requires the 524-account/24-team/4-tournament manifest");
   const documents = {
     "OFFICIAL_DEMO_ACCOUNTS.md": accountsDocument(manifest, state),
-    "OFFICIAL_DEMO_TEST_GUIDE.md": guideDocument(manifest, state),
+    "OFFICIAL_DEMO_TEST_GUIDE.md": guideDocument(manifest, state)+operationDemoScenario(manifest,state),
     "OFFICIAL_DEMO_SEED_GUIDE.md": seedGuide(manifest, state),
     "OFFICIAL_DEMO_SEED_REPORT.md": reportDocument(manifest, state),
   };

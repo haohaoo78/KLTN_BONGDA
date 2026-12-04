@@ -1,5 +1,11 @@
 # Nhật ký nghiệm thu SÂN CỎ
 
+## Bộ mới hoàn tất và kịch bản báo cáo Bước 6 đến 8 — 04/12/2026
+
+Lượt người dùng chạy `20261204072238385` đã hoàn tất từ đầu: NO_BACKUP, không có stage backup, đủ các stage preflight/reset/seed/invariants/mail-drain/demo/access/permissions; 524 đăng nhập và 51 kiểm tra phân quyền đạt. TEST04 còn chung kết `af03a92d-2fad-4444-951c-b83247fdb2a5`, lịch 05/12/2026 15:00; TEST01–03 đang đăng ký theo mục tiêu seed. Không suy ra từ đó rằng tất cả ca ngoại lệ đã đạt.
+
+Đã mở rộng hướng dẫn kiểm thử hiện có thành kịch bản báo cáo 362 dòng, gồm tài khoản thật trong fixture, link mới, bảng quyền 1/2/3/4 người, chuẩn bị P1–P8, thao tác và lời trình bày từ Bước 6 đến tổng kết, các nhánh hồ sơ và ngoại lệ. Tích hợp qua `operation-demo-scenario.cjs` vào generator để không mất khi reset. Đã kiểm cú pháp, 10 liên kết nội bộ và các mục cần có; 20 test liên quan tài liệu/calendar/rules/demo-control đạt. Không thực hiện thao tác nghiệp vụ mới khi soạn và không đánh dấu các bước hướng dẫn là PASS. Các nhánh loại trừ nhau được tách trận; ghi rõ chưa nghiệm thu toàn bộ ba thể thức/nhánh thay thế án.
+
 ## Đổi reset mặc định sang không backup và dọn backup — 04/12/2026
 
 - Người dùng yêu cầu bỏ backup cho những lượt chạy mới. `demo-setup.ps1` vẫn là lệnh duy nhất, build/migration như trước; `main.cjs` ghi chính sách NO_BACKUP đúng project/run, bỏ stage backup. Không tạo thư mục backup trong runtime; không chạy tar, pg_dump/pg_dumpall hoặc dừng PostgreSQL/Redis để sao lưu. Vẫn xác nhận RESET đúng project/run, kiểm container/connection, dừng writer, bảo toàn schema/migration/volume và 404 database ngoài phạm vi.
