@@ -1,6 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 process.env.SCHEDULING_DATABASE_URL ??= 'postgresql://unit:unit@127.0.0.1:1/unit';
+process.env.DISCIPLINE_DATABASE_URL ??= 'postgresql://unit:unit@127.0.0.1:1/unit';
+process.env.DATABASE_URL ??= 'postgresql://unit:unit@127.0.0.1:1/unit';
 const {isOfficialScheduleUnlockOnly:unlockOnly}=require('../dist/scheduling/services/schedulingService');
 const row={scheduledAt:'2026-12-22T07:08:00',venue:'court',durationMinutes:56,notes:'',slotId:'slot',locked:true,officialStatus:'DRAFT'};
 test('an unchanged legacy draft can be unlocked before repairing its timing',()=>{

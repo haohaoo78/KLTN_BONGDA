@@ -160,6 +160,28 @@ test("resetData refuses to start an already-started reset again", async () => {
 });
 
 const OFFICIAL_DATABASES = ["sfl_auth", "sfl_user", "sfl_team", "sfl_tournament", "sfl_match", "sfl_scheduling", "sfl_discipline", "sfl_notification"];
+function noBackupPolicy(ctx){return {mode:'NO_BACKUP',runId:ctx.runId,project:'student-football-league',acknowledgedDataLoss:true};}
+test('new no-backup policy does not fake a completed backup and still requires exact confirmation',async()=>{
+ const {ctx,calls}=context();ctx.state.resetSafety.backupComplete=false;ctx.state.resetPolicy=noBackupPolicy(ctx);
+ assert.equal(reset.isNoBackupReset(ctx),true);
+ await assert.rejects(reset.resetData(ctx),/Explicit confirmation/);assert.equal(calls.docker.length,0);noMutations(calls);assert.equal(ctx.state.resetSafety.backupComplete,false);
+});
+test('no-backup reset still verifies the infrastructure identity before any destructive SQL',async()=>{
+ const {ctx,calls}=context(a=>{a.postgres.Id='replaced';});ctx.state.resetSafety.backupComplete=false;ctx.state.resetPolicy=noBackupPolicy(ctx);ctx.resetConfirmation=reset.resetConfirmationPhrase(ctx);
+ await assert.rejects(reset.resetData(ctx),/postgres container changed/);noMutations(calls);
+});
+test('backup function is disabled for a fresh no-backup run before file or Docker work',async()=>{
+ const {ctx,calls}=context();ctx.state.resetPolicy=noBackupPolicy(ctx);
+ await assert.rejects(reset.backupCurrentData(ctx),/Backup is disabled/);assert.equal(calls.docker.length,0);noMutations(calls);
+});
+test('Demo verification accepts an authorized no-backup reset but still requires SMTP restoration',async()=>{
+ const {ctx,calls}=context();ctx.state.resetPolicy=noBackupPolicy(ctx);Object.assign(ctx.state.resetSafety,{backupComplete:false,backupSkipped:true,resetComplete:true});
+ await assert.rejects(require('./verify-demo.cjs').verifyDemo(ctx),/Restore the original SMTP runtime/);assert.equal(calls.docker.length,0);noMutations(calls);
+});
+for(const [label,change]of[['wrong run',p=>{p.runId='other';}],['wrong project',p=>{p.project='other';}],['missing acknowledgement',p=>{delete p.acknowledgedDataLoss;}]])test('reject invalid no-backup policy: '+label,async()=>{
+ const {ctx,calls}=context();ctx.state.resetPolicy=noBackupPolicy(ctx);change(ctx.state.resetPolicy);
+ await assert.rejects(reset.resetData(ctx),/Invalid no-backup reset policy/);assert.equal(calls.docker.length,0);noMutations(calls);
+});
 function emptyDataContext({ nonEmptyDatabase, redisKeys = 0, incompleteCountDatabase } = {}) {
   const calls = { sql: [], docker: [], saves: 0 };
   const ctx = {

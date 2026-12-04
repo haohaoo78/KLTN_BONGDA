@@ -1,0 +1,10 @@
+"use strict";
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs/promises');
+const {createContext}=require('../system-test-data/runtime.cjs');
+async function main(){const root=path.resolve(__dirname,'../..'),c=await createContext(root,{runId:'20261203162011685',resume:true}),id='8f52bac7-02e9-4959-bd32-1230bf3d2f74';try{
+ const tid=c.state.tournaments.TEST02.id,live=await c.api(null,'GET',`/matches/${id}/live-state`),requests=(await c.api('btc','GET',`/tournaments/${tid}/result-correction-requests`)).requests,request=requests.find(r=>r.id==='41be12e5-fc64-4975-82f9-019cfc24330b');assert.equal(request.status,'APPROVED');assert.equal(live.result.homeScore,1);assert.equal(live.result.awayScore,2);assert.deepEqual(live.stageScores.total,{home:1,away:2});assert.equal(live.events.filter(e=>e.eventType==='OWN_GOAL').length,1);assert.equal(live.events.filter(e=>e.eventType==='RED_CARD').length,1);
+ const report=(await c.api('referee01','GET',`/matches/${id}/report/manage`)).report,standings=await c.api(null,'GET',`/tournaments/${tid}/standings`),context=await c.api('btc','GET',`/tournaments/${tid}/schedules/context`),teamId=c.state.teams.T06.id;
+ const future=context.fixtures.filter(f=>f.leg===1&&f.roundNumber>=4&&[f.homeTeamId,f.awayTeamId].includes(teamId)).sort((a,b)=>a.roundNumber-b.roundNumber)[0];assert(future);const roster=await c.api('btc','GET',`/matches/${future.id}/squads/${teamId}`),red=live.events.find(e=>e.eventType==='RED_CARD'),player=roster.roster.players.find(p=>p.id===red.playerId);assert(player);
+ const result={observedAt:new Date().toISOString(),request,live,report,standings,nextMatchId:future.id,redPlayerNextMatch:player,passed:true};await fs.writeFile(path.join(root,'output/acceptance-20261204/F-professional-correction-audit.json'),JSON.stringify(result,null,2));console.log(JSON.stringify({passed:true,result:live.result,reportVersion:report.version,snapshots:report.submissionSnapshots.length,standings,nextMatchId:future.id,redPlayerNextMatch:player},null,2));
+}finally{await c.closePools();}}
+module.exports={main};

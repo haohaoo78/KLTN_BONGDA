@@ -7,7 +7,7 @@ async function createContext(root,{runId,resume=false}={}){
  const requireAuth=createRequire(path.join(root,"services/auth-service/package.json"));const {Pool}=requireAuth("pg"),bcrypt=requireAuth("bcryptjs");
  runId=runId||new Date().toISOString().replace(/[-:.TZ]/g,"");
  const privateDir=path.join(root,".local-legacy-config/system-test-data",runId),backupDir=path.join(root,"backups/official-system-test",runId);
- await fs.mkdir(privateDir,{recursive:true});await fs.mkdir(backupDir,{recursive:true});
+ await fs.mkdir(privateDir,{recursive:true});
  const manifest=buildManifest(root);const dockerBin=process.env.DOCKER_BINARY||"docker";
  const secrets=new Set();let dbConfig,pools=new Map(),sessions=new Map();
  const redact=s=>{s=String(s);for(const secret of secrets)if(secret&&secret.length>3)s=s.split(secret).join("[REDACTED]");return s.replace(/postgres(?:ql)?:\/\/\S+/g,"[DATABASE_URL]");};

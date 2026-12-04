@@ -168,6 +168,7 @@ export type LiveDrawSession = {
 export type LiveDrawScheduleInput = { eventName: string; scheduledAt: string; timeZone: string; announcement: string; location?: string };
 
 export type TournamentRules = {
+  halfTimeMinutesByStage?: Partial<Record<"GROUP" | "KNOCKOUT", number>>;
   eligibilityDescription: string;
   pointsForWin: number;
   pointsForDraw: number;

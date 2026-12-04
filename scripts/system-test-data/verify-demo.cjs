@@ -164,7 +164,7 @@ function minimal(result) {
     unrelatedServicesUnchanged: result.unrelatedServicesUnchanged, smtpConfigurationUnchanged: result.smtpConfigurationUnchanged };
 }
 async function verifyDemo(ctx, options = {}) {
-  check(ctx?.state?.resetSafety?.backupComplete && ctx.state.resetSafety.resetComplete, "A confirmed, backed-up official reset is required");
+  check(ctx?.state?.resetSafety?.resetComplete && (ctx.state.resetSafety.backupComplete || require('./reset.cjs').isNoBackupReset(ctx) && ctx.state.resetSafety.backupSkipped), "A confirmed official reset with its recorded backup policy is required");
   check(ctx.state.resetSafety.mailDrained && ctx.state.resetSafety.originalRuntimeEnvironmentVerified && !ctx.state.resetSafety.seedModeActive, "Restore the original SMTP runtime and drain seed email before Demo verification");
   check(ctx.state.verification?.initial?.passed, "Verify the complete seed before Demo verification");
   const toggle = options.applyDemo || applyDemo, fetcher = options.fetch || fetch, sleep = options.sleep || pause;

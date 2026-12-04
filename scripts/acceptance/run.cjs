@@ -17,6 +17,16 @@ const steps={
  'prepare-remaining':{module:'./prepare-remaining.cjs',mutates:true},
  'rules-recheck':{module:'./rules-recheck.cjs',mutates:true},
  'rr-context':{module:'./rr-context.cjs'},
+ 'rr-crews-context':{module:'./rr-crews-context.cjs'},
+ 'rr-crew-permissions':{module:'./rr-crew-permissions.cjs',mutates:true},
+ 'rr-crew-prepare':{module:'./rr-crew-prepare.cjs',mutates:true},
+ 'rr-crew-live':{module:'./rr-crew-live.cjs',mutates:true},
+ 'rr-crew-finish':{module:'./rr-crew-finish.cjs',mutates:true},
+ 'rr-fourth-ui-prepare':{module:'./rr-fourth-ui-prepare.cjs',mutates:true},
+ 'rr-ui-report-audit':{module:'./rr-ui-report-audit.cjs'},
+ 'rr-correction-audit':{module:'./rr-correction-audit.cjs'},
+ 'rr-complaint-audit':{module:'./rr-complaint-audit.cjs'},
+ 'rr-accepted-appeal':{module:'./rr-accepted-appeal.cjs',mutates:true},
  'rr-halftime-guard':{module:'./rr-halftime-guard.cjs',mutates:true},
 };
 async function main(){const name=process.argv[2],step=steps[name];if(!step)throw Error('Unknown acceptance step. Allowed: '+Object.keys(steps).join(', '));

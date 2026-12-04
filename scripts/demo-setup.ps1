@@ -7,6 +7,8 @@ param(
   [switch]$VerifyOnly
 )
 $ErrorActionPreference = 'Stop'
+# Default fresh runs deliberately recreate business data without database/volume
+# backups. The exact project/run confirmation and target/schema guards remain.
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $nodeCommand = Get-Command node -ErrorAction SilentlyContinue
 if (-not $nodeCommand) { $nodeCommand = Get-Command (Join-Path $env:ProgramFiles 'nodejs/node.exe') -ErrorAction SilentlyContinue }

@@ -182,7 +182,7 @@ export function Step6RefereeWorkspace({ tournamentId, tournamentName, onNotice, 
     setPeriodStart(""); setPeriodEnd(""); setPeriodReason(""); setFormError("");
   }
 
-  const advancedFields = <details className="step6-team-advanced"><summary>Thông tin nâng cao <span>Chuyên môn, vị trí & lịch không khả dụng</span></summary><div className="step6-team-advanced-content">
+  const advancedFields = <details className="step6-team-advanced" open><summary>Thông tin chuyên môn <span>Chọn loại bóng và vị trí làm nhiệm vụ để có thể phân công</span></summary><div className="step6-team-advanced-content">
     <label>CLB / đơn vị liên quan<input value={profile.club} maxLength={200} onChange={(event) => setProfile({ ...profile, club: event.target.value })} /></label>
     <fieldset><legend>Loại bóng đá</legend><div className="step6-team-choices">{([5, 7, 11] as const).map((format) => <label key={format}><input type="checkbox" checked={profile.formats.includes(format)} onChange={(event) => setProfile({ ...profile, formats: event.target.checked ? [...profile.formats, format] : profile.formats.filter((value) => value !== format) })} />{format} người</label>)}</div></fieldset>
     <div className="step6-team-field-pair"><label>Trình độ<select value={profile.level} onChange={(event) => setProfile({ ...profile, level: event.target.value as RefereeTeamLevel })}>{levels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}</select></label><label>Kinh nghiệm (năm)<input type="number" min={0} max={80} step={1} value={profile.experienceYears} onChange={(event) => setProfile({ ...profile, experienceYears: Number(event.target.value) })} /></label></div>

@@ -1,6 +1,6 @@
 # Hướng dẫn kiểm thử bộ chính thức Sân Cỏ
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203162011685. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261204072238385. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 

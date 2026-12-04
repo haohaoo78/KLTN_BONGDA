@@ -101,7 +101,7 @@ Tại thư mục gốc trong PowerShell, dùng đúng ba lệnh:
 .\scripts\demo.ps1 off
 ```
 
-[demo-setup.ps1](./scripts/demo-setup.ps1) xác định stack phát triển chính thức, khởi động/migrate nếu cần, sao lưu và yêu cầu xác nhận trước khi reset dữ liệu. Bộ mục tiêu có 524 tài khoản, 24 đội, 480 cầu thủ và 4 giải; chỉ BTC IUH tổ chức giải. Mỗi lần chạy lại đưa dữ liệu về trạng thái đầu bộ kiểm thử. Các seed kiểm thử cũ đã được thay thế, không dùng để khởi tạo bộ này.
+[demo-setup.ps1](./scripts/demo-setup.ps1) xác định stack phát triển chính thức, khởi động/migrate nếu cần và yêu cầu xác nhận trước khi reset dữ liệu. Theo yêu cầu người dùng, lượt mới **không backup**: không nén volume hoặc tạo pg_dump, dữ liệu nghiệp vụ cũ được xóa để tạo bộ mới. Giữ schema, migration, volume, database ngoài tám miền và cấu hình SMTP/Compose nhỏ. Bộ mục tiêu có 524 tài khoản, 24 đội, 480 cầu thủ và 4 giải; chỉ BTC IUH tổ chức giải. Mỗi lần chạy lại đưa dữ liệu về trạng thái đầu bộ kiểm thử. Các seed kiểm thử cũ đã được thay thế, không dùng để khởi tạo bộ này.
 
 [demo.ps1](./scripts/demo.ps1) bật/tắt các nút, API và thời gian Demo trên Docker, build/recreate các ứng dụng liên quan và kiểm cấu hình thực tế. Hai lệnh on/off không reset dữ liệu, thay SMTP hoặc xóa volume. Setup sử dụng cùng cơ chế bật Demo.
 

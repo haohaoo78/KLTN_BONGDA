@@ -10,6 +10,7 @@ async function main(){
  if(runId&&!/^[A-Za-z0-9._-]+$/.test(runId))throw Error('Invalid resume run');
  if(!args.includes('--execute')&&!args.includes('--prepare')&&!runId){const manifest=buildManifest(root);await writeDocuments(root,manifest);console.log(JSON.stringify({mode:'PLAN_ONLY',counts:manifest.expected,command:'.\\scripts\\demo-setup.ps1'}));return;}
  const ctx=await createContext(root,{runId,resume:Boolean(runId)});ctx.state.baseDate??=ctx.manifest.baseDate;
+ if(!runId)ctx.state.resetPolicy={mode:'NO_BACKUP',runId:ctx.runId,project:'student-football-league',acknowledgedDataLoss:true};
  ctx.manifest=buildManifest(root,{baseDate:ctx.state.baseDate});ctx.state.backupRelative=path.relative(root,ctx.backupDir).replaceAll('\\','/');let success=false,prepared=false;
  if(args.includes('--prepare')&&ctx.state.resetSafety?.resetStarted){await ctx.closePools();throw Error('PrepareOnly cannot resume an already-reset run. Use verification or explicit recovery; no seed action was performed.');}
  // The private checkpoint is authoritative. A temporary lock on an exported
@@ -30,18 +31,19 @@ async function main(){
  try{
   if(args.includes('--rebuild-match'))await reset.rebuildMatchForResume(ctx);
   if(args.includes('--verify-only')){prepared=true;const verify=require('./verify.cjs');await verify.verifyInitialData(ctx);await verify.verifyRuntimeAccess(ctx);if(verify.verifyPermissions)await verify.verifyPermissions(ctx);await save();return;}
-  if(ctx.state.finalStatus==='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC'){prepared=true;ctx.log('Run đã hoàn tất; không tự reset hoặc seed lại. Chạy lệnh chính thức không -ResumeRun để tạo lượt reset mới có backup/xác nhận.');return;}
+  if(ctx.state.finalStatus==='HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC'){prepared=true;ctx.log('Run đã hoàn tất; không tự reset hoặc seed lại. Chạy lệnh chính thức không -ResumeRun để tạo lượt reset mới, không backup.');return;}
   if(!ctx.state.resetSafety?.resetStarted){
    await stage('preflight',()=>reset.preflight(ctx));
-   await stage('backup',()=>reset.backupCurrentData(ctx));
-   const plan={runId:ctx.runId,project:ctx.state.runtimeSnapshot.project,databases:ctx.databaseNames,redisDatabase:0,backup:ctx.state.backupRelative,files:ctx.state.resetSafety.backups.map(b=>({file:b.file,bytes:b.bytes,sha256:b.sha256})),outsideDatabasesPreserved:ctx.state.resetSafety.outsideOfficialDatabaseCount,confirmation:reset.resetConfirmationPhrase(ctx),schemaAndVolumesPreserved:true};
+   const noBackup=reset.isNoBackupReset(ctx);
+   if(!noBackup)await stage('backup',()=>reset.backupCurrentData(ctx));
+   const plan={runId:ctx.runId,project:ctx.state.runtimeSnapshot.project,databases:ctx.databaseNames,redisDatabase:0,backup:noBackup?null:ctx.state.backupRelative,files:ctx.state.resetSafety.backups.map(b=>({file:b.file,bytes:b.bytes,sha256:b.sha256})),withoutBackup:noBackup,outsideDatabasesPreserved:ctx.state.resetSafety.outsideOfficialDatabaseCount,confirmation:reset.resetConfirmationPhrase(ctx),schemaAndVolumesPreserved:true};
    await fs.writeFile(path.join(ctx.privateDir,'reset-plan.json'),JSON.stringify(plan,null,2));
-   ctx.log('Backup đã kiểm tra: '+ctx.state.backupRelative);ctx.log('Phạm vi: '+plan.project+' / '+plan.databases.join(', ')+' / Redis DB 0. CSDL khác, schema, migration và volume được giữ.');
-   if(args.includes('--prepare')){prepared=true;ctx.state.finalStatus='ĐÃ SAO LƯU — CHỜ XÁC NHẬN RESET';await save();ctx.log('Run chuẩn bị: '+ctx.runId);return;}
+   ctx.log(noBackup?'KHÔNG SAO LƯU: dữ liệu nghiệp vụ cũ sẽ bị xóa để tạo bộ mới.':'Backup đã kiểm tra: '+ctx.state.backupRelative);ctx.log('Phạm vi: '+plan.project+' / '+plan.databases.join(', ')+' / Redis DB 0. CSDL khác, schema, migration và volume được giữ.');
+   if(args.includes('--prepare')){prepared=true;ctx.state.finalStatus=noBackup?'ĐÃ KIỂM TRA — CHỜ RESET KHÔNG BACKUP':'ĐÃ SAO LƯU — CHỜ XÁC NHẬN RESET';await save();ctx.log('Run chuẩn bị: '+ctx.runId);return;}
    let confirmation=argument(args,'--confirm');
    if(!confirmation){const input=readline.createInterface({input:process.stdin,output:process.stdout});try{confirmation=await input.question('Để xóa đúng dữ liệu nêu trên, gõ nguyên văn: '+plan.confirmation+'\n> ');}finally{input.close();}}
    ctx.resetConfirmation=confirmation?.trim();await stage('reset',()=>reset.resetData(ctx));
-  }else if(!ctx.state.resetSafety.resetComplete)throw Error('Lượt reset dừng giữa chừng. Không tự reset lại; kiểm tra backup và private state.');
+  }else if(!ctx.state.resetSafety.resetComplete)throw Error('Lượt reset dừng giữa chừng. Không tự reset lại; kiểm tra checkpoint riêng tư và các database đã xử lý.');
   if(!ctx.state.resetSafety.seedModeActive)await reset.enterSeedMode(ctx);ctx.seedMailBoundaryVerified=true;ctx.clearSessions();
   await stage('identities',()=>identity.seedIdentities(ctx));
   await stage('organizations',()=>identity.seedOrganizations(ctx));

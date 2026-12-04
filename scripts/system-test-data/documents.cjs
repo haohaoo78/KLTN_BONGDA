@@ -136,7 +136,7 @@ Tại thư mục gốc repository trong PowerShell:
 .\\scripts\\demo.ps1 off
 ~~~
 
-[demo-setup.ps1](../scripts/demo-setup.ps1) là điểm vào duy nhất để reset/tạo lại bộ dữ liệu. Mặc định sao lưu và xác nhận rõ phạm vi trước reset. [demo.ps1](../scripts/demo.ps1) dùng chung [cơ chế Demo](../scripts/demo-control.cjs) với setup. Seed cũ đã thay thế không còn là cách khởi tạo chính thức.
+[demo-setup.ps1](../scripts/demo-setup.ps1) là điểm vào duy nhất để reset/tạo lại bộ dữ liệu. Lượt mới mặc định **KHÔNG BACKUP** theo yêu cầu người dùng: không tạo archive volume hoặc pg_dump. Giữ một lần xác nhận đúng project/run trước khi xóa dữ liệu nghiệp vụ. [demo.ps1](../scripts/demo.ps1) dùng chung [cơ chế Demo](../scripts/demo-control.cjs) với setup. Seed cũ đã thay thế không còn là cách khởi tạo chính thức.
 
 ## Điều kiện môi trường
 
@@ -147,12 +147,12 @@ Máy mới chưa có SMTP thật vẫn seed được dưới boundary tắt emai
 ## Phạm vi và thứ tự
 
 1. Xác định đúng project/container của repository; khởi động hạ tầng/app cần thiết và áp dụng 5 migration jobs nếu thiếu. Từ chối production hoặc phạm vi không khớp. Không tạo project/database/service song song.
-2. Dừng writer để sao lưu nhất quán PostgreSQL/Redis, tám dump và globals cùng hash/manifest. Xác nhận reset đúng tám database và phiên Redis DB 0. Kiểm archive/catalog/hash không thay thế diễn tập restore.
+2. Kiểm tra phạm vi, worker Docker và snapshot schema/cấu hình nhỏ. Không sao lưu dữ liệu, không dừng PostgreSQL/Redis để nén volume và không chạy pg_dump. Sau xác nhận, dừng writer và reset đúng tám database cùng Redis DB 0; dữ liệu nghiệp vụ cũ không có bản khôi phục.
 3. Giữ schema, migration ledger và volume; xóa dữ liệu nghiệp vụ, cache/session, offset và message trong phạm vi reset. Giữ database ngoài tám miền. Source hiện không có kho upload bền riêng ngoài volume khai báo; nếu triển khai thêm storage phải kiểm kê trước khi mở rộng reset.
 4. Lưu cấu hình runtime gốc riêng tư, bị Git bỏ qua. Trong seed, Notification dùng NODE_ENV=test và MAIL_DELIVERY_MODE=disabled trên chính stack hiện có. Frontend tạm dừng để tránh thao tác đăng ký chen vào bộ seed; API nghiệp vụ vẫn chạy trên Gateway hiện tại. Bulk fixture xác minh/kích hoạt rõ ràng, không tạo token gửi Gmail giả lập. Frontend được khởi động lại sau khi khôi phục runtime.
 5. Bootstrap Admin/danh mục; thiết lập đúng một BTC cho IUH, HUTECH, UEF, HUIT, HCMUTE và xác minh quyền trước khi tạo tài khoản thuộc trường, CLB, 480 cầu thủ. Danh mục nền có ${manifest.foundationInstitutions.length} trường, chỉ 5 trường dùng bộ dữ liệu; không thêm BTC cho các trường nền còn lại.
 6. Duy nhất BTC IUH công bố bốn giải. TEST 01–03 dùng API lời mời/xác nhận/nộp hồ sơ. TEST 04 nhập aggregate đăng ký lịch sử đầy đủ, tiếp tục duyệt/chốt/bốc thăm/lịch/trọng tài/thi đấu qua nghiệp vụ hiện hành.
-7. Đối soát; xử lý hết email seed khi còn disabled, kiểm không còn PENDING/uncertain hoặc SMTP SENT seed. Nhánh lỗi cũng ngăn message seed gửi về sau. Khôi phục chính xác SMTP/runtime gốc trong finally, không đánh dấu SENT giả.
+7. Đối soát; xử lý hết email seed khi còn disabled, kiểm không còn PENDING/uncertain hoặc SMTP SENT seed. Hàng đợi Organization được xử lý chủ động qua worker thật trên container hiện có, mỗi đợt tối đa 100 mục; giữ nguyên retry và idempotency. Checkpoint lưu số mục sẵn sàng/chờ retry/đang xử lý, giới hạn chờ tổng 10 phút. Khi lỗi giữ thông báo trong ứng dụng để tiếp tục, không xóa chúng và không đánh dấu SENT giả. Khôi phục chính xác SMTP/runtime gốc trong finally, giữ writer dừng nếu chưa đủ điều kiện an toàn.
 8. Dùng chung applyDemo build/recreate frontend, Tournament, Match và bật các flag hiện có, kiểm cấu hình thực tế/sức khỏe. Đăng nhập, quyền, on/off, rerun và khởi tạo rỗng chỉ ghi ĐẠT khi có bằng chứng riêng.
 
 ${catalogNote(manifest)}
@@ -169,11 +169,11 @@ ${roundRobinLimitation}
 
 ## Tốc độ chạy
 
-Khi source không đổi và image local đã build đầy đủ, chạy .\\scripts\\demo-setup.ps1 -SkipBuild để bỏ lượt build đầu. Thiếu image thì script dừng, không tự coi là đã build. Tùy chọn này vẫn tạo backup, yêu cầu xác nhận reset, chạy migration và toàn bộ kiểm tra dữ liệu/524 tài khoản/phân quyền. Không dùng nếu cần áp dụng source mới. Bước bật Demo cuối seed tự tái sử dụng đúng image đã triển khai, không build lần hai.
+Khi source không đổi và image local đã build đầy đủ, chạy .\\scripts\\demo-setup.ps1 -SkipBuild để bỏ lượt build đầu. Thiếu image thì script dừng, không tự coi là đã build. Tùy chọn này không tạo backup, yêu cầu xác nhận reset, chạy migration và toàn bộ kiểm tra dữ liệu/524 tài khoản/phân quyền. Không dùng nếu cần áp dụng source mới. Bước bật Demo cuối seed tự tái sử dụng đúng image đã triển khai, không build lần hai.
 
-Nếu chỉ sử dụng hệ thống đã seed xong thì không chạy lại demo-setup. Nếu run bị gián đoạn, dùng -ResumeRun để giữ các stage đã hoàn tất. Backup toàn volume vẫn được giữ vì có database ngoài phạm vi chính thức; không bỏ backup để đổi lấy tốc độ.
+Nếu chỉ sử dụng hệ thống đã seed xong thì không chạy lại demo-setup. Nếu run bị gián đoạn, dùng -ResumeRun để giữ các stage đã hoàn tất. Lượt mới không tạo backup; database ngoài tám miền vẫn được giữ nguyên.
 
-Lệnh đầy đủ cho lượt mới là demo-setup.ps1 không có -SkipBuild: tự build source mới trước khi tạo dữ liệu. Cả bốn giải phải vượt kiểm tra điều lệ gốc và toàn bộ giá trị bản bổ sung đã công bố, đúng giải/phiên bản. Bộ dữ liệu mới khai báo rõ chính sách không nộp đội hình FORFEIT_0_3; quyết định vẫn cần hồ sơ và thẩm quyền BTC, không tự xử thua. Khi công bố bốc thăm, hệ thống chốt bản bổ sung đã công bố cùng điều lệ gốc trong snapshot; sơ đồ, BXH và trận mới kế thừa phiên bản đó, không cần quay lại áp dụng chữa lỗi. Bốc thăm trực tiếp và ngẫu nhiên/thủ công dùng cùng cơ chế chốt phiên bản. Không thay bản chốt của giải cũ hoặc trận đã tác nghiệp bằng điều lệ hiện tại. TEST01–03 vẫn dừng ở hồ sơ chờ duyệt; TEST04 có 7 trận hoàn tất và chung kết chờ thao tác, đúng mục tiêu bộ dữ liệu. -SkipBuild chỉ dùng sau khi image đã chứa bản sửa. Script vẫn sao lưu và yêu cầu xác nhận reset đúng phạm vi.
+Lệnh đầy đủ cho lượt mới là demo-setup.ps1 không có -SkipBuild: tự build source mới trước khi tạo dữ liệu. Cả bốn giải phải vượt kiểm tra điều lệ gốc và toàn bộ giá trị bản bổ sung đã công bố, đúng giải/phiên bản. Bộ dữ liệu mới khai báo rõ chính sách không nộp đội hình FORFEIT_0_3; quyết định vẫn cần hồ sơ và thẩm quyền BTC, không tự xử thua. Khi công bố bốc thăm, hệ thống chốt bản bổ sung đã công bố cùng điều lệ gốc trong snapshot; sơ đồ, BXH và trận mới kế thừa phiên bản đó, không cần quay lại áp dụng chữa lỗi. Bốc thăm trực tiếp và ngẫu nhiên/thủ công dùng cùng cơ chế chốt phiên bản. Không thay bản chốt của giải cũ hoặc trận đã tác nghiệp bằng điều lệ hiện tại. TEST01–03 vẫn dừng ở hồ sơ chờ duyệt; TEST04 có 7 trận hoàn tất và chung kết chờ thao tác, đúng mục tiêu bộ dữ liệu. -SkipBuild chỉ dùng sau khi image đã chứa bản sửa. Script không sao lưu và vẫn yêu cầu xác nhận reset đúng phạm vi.
 
 ## Lỗi, khôi phục và chạy lại
 
@@ -181,9 +181,11 @@ Snapshot môi trường chứa secret nằm trong thư mục cục bộ bị Git
 
 Nếu run dừng ở test04-history sau khi reset hoàn tất và writer đang dừng, tiếp tục bằng PowerShell: .\\scripts\\demo-setup.ps1 -ResumeRun "<run-id>" -RebuildMatch. Tùy chọn này build riêng Match từ source hiện tại, ghi lại image mới trong state, giữ nguyên môi trường và các image khác, không reset hoặc chạy migration. Các stage đã hoàn tất được giữ. Chỉ dùng -RebuildMatch cho lỗi tại stage này; các lỗi sau đó dùng -ResumeRun không kèm rebuild. Không sửa private state bằng tay.
 
+Nếu dừng tại mail-drain, dùng .\\scripts\\demo-setup.ps1 -ResumeRun "<run-id>" sau khi xử lý nguyên nhân. Các stage tạo tài khoản/đội/giải/lịch sử đã hoàn tất không chạy lại; không yêu cầu reset mới. Không chạy lệnh mặc định để chữa một lượt chưa hoàn tất vì sẽ tạo lượt backup/reset khác. Lỗi giới hạn chờ phải được đối chiếu với seedMailProgress trong checkpoint riêng tư, không coi là lỗi dữ liệu giải khi chưa có bằng chứng.
+
 Để kiểm tra câu SQL đồng hồ mà không cập nhật dữ liệu: node scripts/system-test-data/check-clock-sql.cjs <run-id>. Script chỉ PREPARE câu truy vấn thật trên schema hiện có.
 
-Chạy mới không có -ResumeRun sẽ tạo backup/xác nhận mới, reset và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khi được hỏi xác nhận, chỉ nhập RESET <project> <run-id>, không nhập phần hướng dẫn hoặc dấu >. Khởi tạo database trống cần bằng chứng riêng; không suy ra từ typecheck/build/healthcheck.
+Chạy mới không có -ResumeRun sẽ xác nhận, reset không backup và tạo đúng một bộ, không gộp thêm tài khoản/giải. Khi được hỏi xác nhận, chỉ nhập RESET <project> <run-id>, không nhập phần hướng dẫn hoặc dấu >. -PrepareOnly chỉ kiểm tra/lập kế hoạch, không tạo backup. Lượt cũ khi resume giữ chính sách đã ghi; không sửa checkpoint để giả đã có backup. Cấu hình runtime nhỏ trong .local-legacy-config vẫn cần để giữ SMTP/Compose và tiếp tục lượt lỗi; đây không phải bản sao database.
 `;
 }
 function observedCount(counts, aliases) {
@@ -205,13 +207,14 @@ function reportDocument(manifest, state) {
     return [t.key, t.initialStatus + (t.key === "TEST04" ? "; 7/8 hoàn tất; chung kết UNASSIGNED" : "; PENDING; dừng Bước 2"), current ? current + (verified(state) ? " · đã đối soát" : " · CHƯA ĐỐI SOÁT") : UNKNOWN, actual ? `${esc(actual.registrations)} (${esc(actual.pending)} / ${esc(actual.approved)})` : UNKNOWN, actual?.roster ?? UNKNOWN, `${t.teamKeys.length} / ${t.teamKeys.length * 18}`, `${t.startDate} → ${t.endDate}`];
   })) + "\nTEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/144. Đây là tổng mục tiêu, không thay cột quan sát.\n\n";
   text += "## Bằng chứng thực hiện\n\n" + table(["Kiểm tra", "Kết quả", "Chi tiết"], [
-    ["Backup hoàn tất", status(s.backupComplete), Array.isArray(s.backups) ? `${s.backups.length} file có manifest/hash; chưa chứng nhận restore` : UNKNOWN],
+    ["Sao lưu dữ liệu", s.backupSkipped ? "KHÔNG BACKUP THEO YÊU CẦU" : state.backupFilesDeletedAt ? "ĐÃ XÓA FILE BACKUP THEO YÊU CẦU" : status(s.backupComplete), s.backupSkipped ? "Xóa dữ liệu cũ, không tạo dump/archive; giữ schema và database ngoài phạm vi" : state.backupFilesDeletedAt ? `Đã xóa ngày ${state.backupFilesDeletedAt}; không còn file để khôi phục` : Array.isArray(s.backups) ? `${s.backups.length} file từng được kiểm manifest/hash; chưa chứng nhận restore` : UNKNOWN],
     ["Reset / giữ schema", status(s.resetComplete), s.schemaDigest ? "Lưu digest schema/migration; không công bố secret snapshot" : UNKNOWN],
     ["Số lượng và bất biến", status(v.initial?.passed), v.initial?.verifiedAt ?? v.initial?.completedAt ?? UNKNOWN],
-    ["Kiểm thử mã nguồn liên quan", status(v.automatedTests?.passed), v.automatedTests ? `${v.automatedTests.tests} đạt; ${v.automatedTests.failed} lỗi; ${v.automatedTests.skipped} bỏ qua` : UNKNOWN],
+    ["Kiểm thử mã nguồn liên quan", status(v.automatedTests?.passed), v.automatedTests ? `${v.automatedTests.tests ?? v.automatedTests.successful ?? v.automatedTests.total ?? UNKNOWN} đạt; ${v.automatedTests.failed} lỗi; ${v.automatedTests.skipped} bỏ qua` : UNKNOWN],
     ["Đăng nhập thật", v.access ? status(v.access.total === 524 && v.access.successful === 524) : UNKNOWN, v.access ? `${esc(v.access.successful)}/${esc(v.access.total)}` : UNKNOWN],
     ["Phân quyền", status(v.permissions?.passed), v.permissions?.verifiedAt ?? v.permissions?.completedAt ?? UNKNOWN],
     ["Không còn email seed queue/uncertain", status(s.mailDrained), "Không giả SENT; disabled không phải thư đã giao"],
+    ...(s.mailAbortCleanup?.cancelled?.organization > 0 ? [["Thông báo trong ứng dụng bị hủy bởi cleanup cũ", "CẦN LƯU Ý", `${s.mailAbortCleanup.cancelled.organization} tác vụ bị xóa khi lượt lỗi dừng, không được tính là đã giao; bản sửa mới giữ tác vụ để resume. Hồ sơ đăng ký/kết quả không bị xóa bởi cleanup này.`]] : []),
     ["Cấu hình runtime/SMTP gốc", status(s.originalRuntimeEnvironmentVerified), s.originalRuntimeEnvironmentVerified === true ? "Đã đối chiếu môi trường gốc; chưa chứng minh inbox" : UNKNOWN],
     ["Bản sửa source khi tiếp tục run", state.runtimeCodeUpdates?.['match-service'] ? "ĐÃ BUILD LẠI MATCH" : "Không có bản build phục hồi được ghi nhận", state.runtimeCodeUpdates?.['match-service'] ? `Image riêng theo run; build lúc ${state.runtimeCodeUpdates['match-service'].builtAt}; giữ môi trường gốc và các image còn lại, không reset thêm` : ""],
     ["Chặn thư tới Gmail fixture sau seed", status(v.fixtureMail?.passed), v.fixtureMail?.passed === true ? "Đã kiểm compiled code trong Notification container: 524 địa chỉ, 4 luồng, 0 transport; môi trường SMTP giữ nguyên" : UNKNOWN],
@@ -244,7 +247,7 @@ ${roundRobinLimitation}
 
 Chung kết T01–T05 có lịch D+1/sân; mục tiêu chưa phân công, đội hình, kiểm trước trận, clock/sự kiện/tỷ số/biên bản/kết quả, chưa vô địch/á quân. T03 hạng ba sau kết quả chính thức. Chỉ khi đối soát initial đạt mới coi các bất biến này đã được quan sát.
 
-Backup được kiểm archive/catalog/hash không đồng nghĩa thử restore. SMTP gốc có thể trống trên máy mới; khôi phục đúng không chứng minh provider hay inbox. Kiểm tra chưa có state luôn giữ CHƯA XÁC MINH. Không kết luận production-ready từ seed, typecheck, build hoặc healthcheck.
+Lượt reset mới mặc định không backup dữ liệu theo yêu cầu người dùng. Checkpoint/cấu hình runtime nhỏ không phải bản sao database. Báo cáo lượt cũ phản ánh lịch sử, không coi file backup đã xóa là còn dùng được. SMTP gốc có thể trống trên máy mới; khôi phục đúng không chứng minh provider hay inbox. Kiểm tra chưa có state luôn giữ CHƯA XÁC MINH. Không kết luận production-ready từ seed, typecheck, build hoặc healthcheck.
 
 ${state.handoffVerification?.sourceCommittedOrPushedByThisSession === false ? "Source hiện nằm trong workspace; phiên này chưa thực hiện commit/push GitHub. Chưa kiểm thử clone và khởi tạo trên một máy hoặc volume hoàn toàn mới." : ""}
 `;

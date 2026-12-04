@@ -1,18 +1,18 @@
 {
   "schemaVersion": 2,
   "namespace": "sanco-official-demo-v2",
-  "runId": "20261203162011685",
-  "generatedAt": "2026-12-03T17:19:35.362Z",
+  "runId": "20261204072238385",
+  "generatedAt": "2026-12-04T07:35:13.142Z",
   "purpose": "Manual official demo: final must remain untouched by automatic E2E.",
   "allowedTournamentIds": [],
   "deniedMatchIds": [
-    "998d15ee-7691-431b-9878-be308b42cd3e"
+    "af03a92d-2fad-4444-951c-b83247fdb2a5"
   ],
   "protectedMatches": [
     {
-      "matchId": "998d15ee-7691-431b-9878-be308b42cd3e",
+      "matchId": "af03a92d-2fad-4444-951c-b83247fdb2a5",
       "tournamentKey": "TEST04",
-      "tournamentId": "0f1facb3-02f6-4039-9f31-40833e93544d",
+      "tournamentId": "9abb7b61-50f6-4ba6-995a-210da15aadb0",
       "reason": "User assigns the final referee, prepares squads and operates the final."
     }
   ]

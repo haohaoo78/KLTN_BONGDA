@@ -59,6 +59,17 @@ const CATALOG_SQL = `SELECT jsonb_build_object(
 function invariant(value, message) {
   if (!value) throw new Error(message);
 }
+// Fresh demo runs deliberately discard old business data, at the user's request.
+// Legacy resumed runs retain their original backup guards; never forge a backup.
+function isNoBackupReset(ctx) {
+  const policy=ctx.state.resetPolicy;
+  if(!policy)return false;
+  invariant(policy.mode==='NO_BACKUP'&&policy.acknowledgedDataLoss===true&&
+    policy.runId===ctx.runId&&policy.project==='student-football-league'&&
+    (!ctx.state.runtimeSnapshot||ctx.state.runtimeSnapshot.project===policy.project),
+    'Invalid no-backup reset policy for this run/project');
+  return true;
+}
 function stdout(value) {
   if (typeof value === "string") return value;
   if (value && typeof value.stdout === "string") return value.stdout;
@@ -176,6 +187,19 @@ async function assertEffectiveImagesAvailable(ctx, names) {
     invariant(images.length === 1 && images[0].Id === effectiveImageId(ctx, name),
       `Local image reference resolves to unexpected content for ${name}`);
   }
+}
+async function checkSeedWorkerRuntime(ctx) {
+  invariant(/^[A-Za-z0-9._-]+$/.test(ctx.runId), 'Invalid seed worker check run');
+  const service=await currentService(ctx,'organization-service');
+  invariant(service.State.Running,'Organization must be running for the read-only worker check');
+  const target=`/tmp/sanco-official-outbox-check-${ctx.runId}.cjs`;
+  await docker(ctx,['cp',path.join(__dirname,'organization-outbox-drain.cjs'),`${service.Id}:${target}`]);
+  const output=await docker(ctx,['exec',service.Id,'node',target,'--check-only']);
+  const line=output.split(/\r?\n/).find(value=>value.startsWith('SEED_RESULT '));
+  invariant(line,'Organization worker probe returned no result');
+  const result=JSON.parse(line.slice(12));
+  invariant(result.readOnly===true&&result.workerAvailable===true&&result.database==='sfl_team','Organization worker runtime check failed');
+  return result;
 }
 async function inspect(ctx, target) {
   const result = JSON.parse(await docker(ctx, ["inspect", target]));
@@ -325,7 +349,8 @@ async function preflight(ctx) {
   invariant(/^[A-Za-z0-9._-]+$/.test(ctx.runId), "Unsafe run identifier");
   invariant(!ctx.state.resetSafety?.resetStarted, "This run has already begun resetting; do not silently reset again");
   ctx.privateDir = prepareDirectory(ctx, ctx.privateDir);
-  ctx.backupDir = prepareDirectory(ctx, ctx.backupDir);
+  const noBackup=isNoBackupReset(ctx);
+  if(!noBackup)ctx.backupDir = prepareDirectory(ctx, ctx.backupDir);
   invariant(path.relative(ctx.root, ctx.privateDir).replace(/\\/g, "/").startsWith(".local-legacy-config/system-test-data/"),
     "Runtime secrets must be stored in the ignored private configuration directory");
   const pgId=(await docker(ctx,['compose','ps','-q','postgres'])).trim();
@@ -399,6 +424,10 @@ async function preflight(ctx) {
   // value alone does not prove that Docker can recreate it. Fail before any
   // writer is stopped unless every original image is registered locally.
   await assertEffectiveImagesAvailable(ctx, [...APPLICATIONS, "postgres", "redis"]);
+  // Check real compiled module paths/exports before stopping writers or reset.
+  // Unit tests cannot prove that the worker is packaged in the Docker image.
+  ctx.state.verification??={};
+  ctx.state.verification.seedWorkerRuntime={...await checkSeedWorkerRuntime(ctx),verifiedAt:new Date().toISOString()};
   ctx.state.runtimeImagePins ||= {};
   for (const name of [...APPLICATIONS, "postgres", "redis"]) {
     const reference = `sfl/system-test-data-${name}:${ctx.runId.toLowerCase()}`;
@@ -414,13 +443,13 @@ async function preflight(ctx) {
     "One or more official databases are missing");
   privateJson(ctx, "schema-before.private.json", schema);
   privateJson(ctx, "database-inventory.private.json", inventory);
-  const pgBytes = Number((await docker(ctx, ["exec", pg.Id, "sh", "-ec", "du -sk /var/lib/postgresql/data | cut -f1"])).trim()) * 1024;
-  const redisBytes = Number((await docker(ctx, ["exec", redis.Id, "sh", "-ec", "du -sk /data | cut -f1"])).trim()) * 1024;
+  const pgBytes = noBackup?0:Number((await docker(ctx, ["exec", pg.Id, "sh", "-ec", "du -sk /var/lib/postgresql/data | cut -f1"])).trim()) * 1024;
+  const redisBytes = noBackup?0:Number((await docker(ctx, ["exec", redis.Id, "sh", "-ec", "du -sk /data | cut -f1"])).trim()) * 1024;
   const officialBytes = inventory.filter((row) => DATABASES.includes(row.datname)).reduce((sum, row) => sum + Number(row.bytes), 0);
-  invariant(Number.isFinite(pgBytes) && pgBytes > 0 && Number.isFinite(redisBytes), "Could not estimate backup size");
-  const disk = fs.statfsSync(ctx.backupDir);
+  invariant(noBackup || Number.isFinite(pgBytes) && pgBytes > 0 && Number.isFinite(redisBytes), "Could not estimate backup size");
+  const disk = fs.statfsSync(noBackup?ctx.privateDir:ctx.backupDir);
   const freeBytes = Number(disk.bavail) * Number(disk.bsize);
-  const requiredBytes = Math.ceil((pgBytes + redisBytes + officialBytes) * 1.2 + 256 * 1024 * 1024);
+  const requiredBytes = noBackup?0:Math.ceil((pgBytes + redisBytes + officialBytes) * 1.2 + 256 * 1024 * 1024);
   invariant(freeBytes >= requiredBytes, "Insufficient free disk space for full-cluster and official-database backups");
   ctx.state.resetSafety = {
     preflightComplete: true, schemaDigest: digest(schema), databaseInventoryDigest: digest(inventoryIdentity(inventory)),
@@ -428,7 +457,7 @@ async function preflight(ctx) {
     outsideOfficialDatabaseCount: inventory.filter((row) => !DATABASES.includes(row.datname)).length,
     tables: Object.fromEntries(DATABASES.map((db) => [db, schema[db].tables.map((table) => table.name)])),
     schemaVersions: Object.fromEntries(DATABASES.map((db) => [db, schema[db].migrations.map((migration) => migration.version)])),
-    backups: [], backupEstimate: { pgBytes, redisBytes, officialBytes, requiredBytes, freeBytes },
+    backups: [], backupSkipped:noBackup, backupEstimate: { planned:!noBackup, pgBytes, redisBytes, officialBytes, requiredBytes, freeBytes },
   };
   const seed = overrideFile(ctx, true);
   const restore = overrideFile(ctx, false);
@@ -442,6 +471,7 @@ async function preflight(ctx) {
 
 async function backupCurrentData(ctx) {
   requireSafety(ctx);
+  invariant(!isNoBackupReset(ctx),'Backup is disabled for this fresh demo run');
   invariant(!ctx.state.resetSafety.resetStarted, "Reset phase has already started for this run");
   const pg = snapshotService(ctx, "postgres");
   const redis = snapshotService(ctx, "redis");
@@ -565,11 +595,12 @@ async function verifyEmptyBusinessData(ctx) {
 
 async function resetData(ctx) {
   requireSafety(ctx);
-  invariant(ctx.state.resetSafety.backupComplete,'A verified backup must exist before reset');
+  const noBackup=isNoBackupReset(ctx);
+  if(!noBackup)invariant(ctx.state.resetSafety.backupComplete,'A verified backup must exist before reset');
   invariant(!ctx.state.resetSafety.resetStarted,'Reset already started for this run; never reset silently');
-  invariant(ctx.resetConfirmation===resetConfirmationPhrase(ctx),'Explicit confirmation for this exact project and backup run is required');
-  invariant(ctx.state.resetSafety.backups.length===DATABASES.length+3,'The backup set is incomplete');
-  for(const backup of ctx.state.resetSafety.backups){
+  invariant(ctx.resetConfirmation===resetConfirmationPhrase(ctx),'Explicit confirmation for this exact project and run is required');
+  if(!noBackup)invariant(ctx.state.resetSafety.backups.length===DATABASES.length+3,'The backup set is incomplete');
+  for(const backup of noBackup?[]:ctx.state.resetSafety.backups){
     invariant(backup.file===path.basename(backup.file),'Unsafe backup filename');
     const file=path.join(ctx.backupDir,backup.file);
     invariant(fs.existsSync(file)&&fs.statSync(file).size===backup.bytes,'A backup file is missing or changed');
@@ -580,8 +611,9 @@ async function resetData(ctx) {
   await closePools(ctx);await assertNoOtherWriters(ctx);await assertSchemaPreserved(ctx);
   ctx.state.resetSafety.confirmedAt=new Date().toISOString();
   const redis=snapshotService(ctx,'redis');
-  // From this point, the backup set is complete and no app is allowed to run
-  // until the orchestrator finishes seeding and verifies its invariants.
+  // No app may run until seeding is verified. In NO_BACKUP mode the previous
+  // business data is intentionally unrecoverable; schemas/other DBs stay intact.
+  ctx.state.resetSafety.backupSkipped=noBackup;
   ctx.state.resetSafety.resetStarted = true;
   await ctx.save();
   for (const db of DATABASES) {
@@ -601,7 +633,7 @@ async function resetData(ctx) {
   ctx.log("Reset completed for the eight official databases and Redis DB 0; schema, migration ledgers and other databases were preserved.");
 }
 
-async function backupAndReset(ctx){if(!ctx.state.resetSafety?.backupComplete)await backupCurrentData(ctx);return resetData(ctx);}
+async function backupAndReset(ctx){if(!isNoBackupReset(ctx)&&!ctx.state.resetSafety?.backupComplete)await backupCurrentData(ctx);return resetData(ctx);}
 
 async function enterSeedMode(ctx) {
   requireSafety(ctx);
@@ -633,7 +665,7 @@ async function enterSeedMode(ctx) {
 async function rebuildMatchForResume(ctx) {
   requireSafety(ctx);
   const safety = ctx.state.resetSafety;
-  invariant(safety.backupComplete && safety.resetComplete && safety.applicationsStopped && !safety.seedModeActive,
+  invariant((safety.backupComplete||isNoBackupReset(ctx)) && safety.resetComplete && safety.applicationsStopped && !safety.seedModeActive,
     'Match rebuild requires a backed-up, fully reset run with application writers stopped');
   invariant(!ctx.state.completedStages.includes('test04-history') && ctx.state.activeStage === 'test04-history',
     'Match rebuild is only supported for the failed TEST04 history stage');
@@ -661,6 +693,10 @@ async function rebuildMatchForResume(ctx) {
 async function mailCounts(ctx) {
   const org = (await ctx.sql("sfl_team", `SELECT
     count(*) FILTER (WHERE state IN ('PENDING','PROCESSING'))::int AS pending,
+    count(*) FILTER (WHERE state='PENDING' AND next_attempt_at<=NOW())::int AS ready,
+    count(*) FILTER (WHERE state='PENDING' AND next_attempt_at>NOW())::int AS delayed,
+    count(*) FILTER (WHERE state='PROCESSING')::int AS processing,
+    max(attempts)::int AS max_attempts,
     count(*)::int AS total FROM organization_notification_outbox`)).rows[0];
   const assignment = (await ctx.sql("sfl_scheduling", `SELECT
     count(*) FILTER (WHERE status='PENDING')::int AS pending,
@@ -715,11 +751,24 @@ async function drainSeedMail(ctx) {
   await assertContainerConfiguration(ctx, "notification-service", true);
   await assertContainerConfiguration(ctx, "auth-service", true);
   let counts;
+  // A fixed three-minute passive wait can expire just before the next 30-item
+  // worker tick in a 1,628-event seed. Drain with the real Organization worker;
+  // never delete outstanding notifications or pretend email was delivered.
+  const drainCommand={namespace:ctx.manifest.namespace,runId:ctx.runId,
+    seedAuthorized:'OFFICIAL_RESET_COMPLETED_EMAIL_DISABLED',userIds:ctx.manifest.accounts.map(a=>a.id)};
   await ctx.poll(async () => {
     counts = await mailCounts(ctx);
     assertNoSeedSmtp(counts);
+    ctx.state.resetSafety.seedMailProgress={at:new Date().toISOString(),counts};
+    await ctx.save();
+    if(counts.org.pending>0){
+      ctx.log(`Seed outbox: ${counts.org.pending} còn lại (${counts.org.ready} sẵn sàng, ${counts.org.delayed} chờ retry, ${counts.org.processing} đang xử lý).`);
+      await ctx.runInService('organization-service','scripts/system-test-data/organization-outbox-drain.cjs',[JSON.stringify(drainCommand)]);
+      counts=await mailCounts(ctx);assertNoSeedSmtp(counts);
+      ctx.state.resetSafety.seedMailProgress={at:new Date().toISOString(),counts};await ctx.save();
+    }
     return mailDrained(counts);
-  }, { timeoutMs: 180000, intervalMs: 2500, label: "seed mail/outbox drain" });
+  }, { timeoutMs: 600000, intervalMs: 2500, label: "seed mail/outbox drain (progress in private checkpoint)" });
   // Check again after a complete organization worker interval. poll delegates
   // waiting to the main runner and does not require a blocking native sleep.
   const settledAfter = Date.now() + 12000;
@@ -809,9 +858,11 @@ async function abortSeedMail(ctx){
   await assertContainerConfiguration(ctx,'notification-service',true);
   await assertContainerConfiguration(ctx,'auth-service',true);
   const cancelled={};
-  // This outbox has no FAILED state. Delete only never-completed, seed-owned work;
-  // never claim a successful in-app delivery in order to suppress email.
-  cancelled.organization=(await ctx.sql('sfl_team',"DELETE FROM organization_notification_outbox WHERE state IN ('PENDING','PROCESSING') RETURNING id")).rowCount;
+  // Preserve in-app work on failure so resume can deliver it with the normal
+  // worker. SMTP remains disabled and all writers are stopped here. Deleting
+  // these rows used to lose the final notifications when a drain timed out.
+  const preservedOrganization=Number((await ctx.sql('sfl_team',"SELECT count(*)::int AS count FROM organization_notification_outbox WHERE state IN ('PENDING','PROCESSING')")).rows[0].count);
+  cancelled.organization=0;
   cancelled.assignments=(await ctx.sql('sfl_scheduling',"UPDATE referee_assignment_email_attempts SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status='PENDING' RETURNING id")).rowCount;
   cancelled.messages=(await ctx.sql('sfl_scheduling',"UPDATE referee_assignment_messages SET notification_status='FAILED' WHERE notification_status='PENDING' RETURNING id")).rowCount;
   cancelled.teamAccess=(await ctx.sql('sfl_scheduling',"UPDATE referee_team_access_emails SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status IN ('PENDING','SENDING') RETURNING id")).rowCount;
@@ -819,10 +870,11 @@ async function abortSeedMail(ctx){
   cancelled.accountAccess=(await ctx.sql('sfl_user',"UPDATE referee_account_access_deliveries SET status='FAILED',error_code='EMAIL_DELIVERY_DISABLED' WHERE status='PENDING' RETURNING event_key")).rowCount;
   cancelled.tokens={};
   for(const [database,table]of [['sfl_auth','email_verifications'],['sfl_user','staff_account_invites'],['sfl_user','password_resets'],['sfl_user','email_change_requests']])cancelled.tokens[table]=(await ctx.sql(database,`DELETE FROM ${quoteIdentifier(table)}`)).rowCount;
-  const counts=await mailCounts(ctx);assertNoSeedSmtp(counts);invariant(mailDrained(counts),'Aborted seed still contains deliverable mail');
-  ctx.state.resetSafety.mailAbortCleanup={at:new Date().toISOString(),cancelled,counts};
-  ctx.state.resetSafety.mailDrained=true;
+  const counts=await mailCounts(ctx);assertNoSeedSmtp(counts);
+  invariant(mailDrained({...counts,org:{...counts.org,pending:0}}),'Aborted seed still contains deliverable mail');
+  ctx.state.resetSafety.mailAbortCleanup={at:new Date().toISOString(),cancelled,preservedOrganization,counts};
+  ctx.state.resetSafety.mailDrained=mailDrained(counts);
   await ctx.save();return cancelled;
 }
 
-module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, rebuildMatchForResume, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime };
+module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, rebuildMatchForResume, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime, checkSeedWorkerRuntime, isNoBackupReset };
