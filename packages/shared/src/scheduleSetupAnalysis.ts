@@ -16,6 +16,7 @@ export type ScheduleSetupTournamentContext = {
   rules?: {
     matchDurationMinutes?: number;
     minimumRestMinutes?: number;
+    halfTimeMinutesByStage?: Partial<Record<"GROUP" | "KNOCKOUT", number>>;
     extraTimeMinutes?: number;
     knockoutDecisionMethod?: "EXTRA_TIME_THEN_PENALTIES" | "PENALTIES_ONLY";
     plannedPitchCount?: number;
@@ -58,12 +59,16 @@ export function normalizeScheduleDecisionTiming(
     knockoutTiming: { ...resources.knockoutTiming },
     setupProvenance: { ...resources.setupProvenance },
   };
-  const force = (stage: DemoFixture["stage"], key: "extraTimeReserveMinutes" | "penaltyReserveMinutes", value: number, explanation: string, confirmed = true) => {
+  const force = (stage: DemoFixture["stage"], key: "extraTimeReserveMinutes" | "penaltyReserveMinutes" | "halftimeBreakMinutes", value: number, explanation: string, confirmed = true) => {
     if (protectedStages.has(stage)) return;
     const section = stage === "GROUP" ? "groupTiming" : "knockoutTiming";
     next[section][key] = value;
     next.setupProvenance![`${section}.${key}`] = meta("REGULATION", "Điều lệ hiện hành", explanation, confirmed, false);
   };
+  for(const stage of ["GROUP","KNOCKOUT"] as const){
+    const halfTime=tournament.rules?.halfTimeMinutesByStage?.[stage];
+    if(typeof halfTime==='number')force(stage,'halftimeBreakMinutes',halfTime,'Thời gian nghỉ giữa hiệp theo bản điều lệ tác nghiệp của các trận.');
+  }
   force("GROUP", "extraTimeReserveMinutes", 0, "Vòng bảng không áp dụng hiệp phụ khi lập lịch.");
   force("GROUP", "penaltyReserveMinutes", 0, "Vòng bảng không áp dụng luân lưu khi lập lịch.");
   const decision = tournament.competitionFormat === "ROUND_ROBIN" ? undefined : tournament.rules?.knockoutDecisionMethod;
@@ -124,7 +129,9 @@ export function buildScheduleSetupSuggestions(tournament: ScheduleSetupTournamen
     };
     if (rules?.matchDurationMinutes) field("halfMinutes", durationHalf!, "REGULATION", "Điều lệ hiện hành", `Kế thừa tổng thời lượng ${rules.matchDurationMinutes} phút và chia đều hai hiệp.`, false);
     else field("halfMinutes", halfMinutes, "SYSTEM_PROPOSED", `Đề xuất theo bóng đá ${tournament.footballFormat} người`, "Suy ra theo loại bóng đá vì điều lệ chưa có thời lượng trận; BTC phải xác nhận.", true);
-    field("halftimeBreakMinutes", Math.max(5, Math.round(halfMinutes / 4)), "SYSTEM_PROPOSED", "Tính từ thời lượng hiệp", "Ước lượng khoảng một phần tư hiệp; không thay thế điều lệ.", true);
+    const declaredHalfTime=rules?.halfTimeMinutesByStage?.[stage];
+    if(typeof declaredHalfTime==='number')field("halftimeBreakMinutes",declaredHalfTime,"REGULATION","Điều lệ tác nghiệp đã công bố","Kế thừa thời gian nghỉ giữa hiệp của trận, không thay bằng giá trị ước lượng.",false);
+    else field("halftimeBreakMinutes", currentTiming.halftimeBreakMinutes>0?currentTiming.halftimeBreakMinutes:Math.max(5, Math.round(halfMinutes / 4)), "SYSTEM_PROPOSED", "Cần BTC xác nhận", "Giữ giá trị đang khai báo; chỉ ước lượng khi chưa có dữ liệu và cần BTC xác nhận.", true);
     field("preparationBeforeMinutes", Math.max(5, Math.round(halfMinutes / 3)), "SYSTEM_PROPOSED", "Tính từ thời lượng hiệp", "Ước lượng thời gian chuẩn bị sân; BTC xác nhận theo nguồn lực thực tế.", true);
     field("transitionAfterMinutes", Math.max(5, Math.round(halfMinutes / 3)), "SYSTEM_PROPOSED", "Tính từ thời lượng hiệp", "Ước lượng thời gian chuyển tiếp; sân có thể có thời gian riêng.", true);
     if (stage === "KNOCKOUT" && (rules?.knockoutDecisionMethod === "PENALTIES_ONLY" || rules?.knockoutDecisionMethod === "EXTRA_TIME_THEN_PENALTIES")) {
@@ -199,6 +206,10 @@ export function validateScheduleSetupAgainstTournament(tournament: ScheduleSetup
   const duration = tournament.rules?.matchDurationMinutes;
   if (duration && hasGroup && resources.groupTiming.halfMinutes * 2 !== duration) issues.push(`Thời lượng vòng bảng phải giữ ${duration} phút theo điều lệ.`);
   if (duration && hasKnockout && resources.knockoutTiming.halfMinutes * 2 !== duration) issues.push(`Thời lượng knockout phải giữ ${duration} phút theo điều lệ.`);
+  for(const [stage,enabled,timing]of [["GROUP",hasGroup,resources.groupTiming],["KNOCKOUT",hasKnockout,resources.knockoutTiming]] as const){
+    const expected=tournament.rules?.halfTimeMinutesByStage?.[stage];
+    if(enabled&&typeof expected==='number'&&timing.halftimeBreakMinutes!==expected)issues.push(`Nghỉ giữa hiệp ${stage==='GROUP'?'vòng bảng/vòng tròn':'loại trực tiếp'} phải giữ ${expected} phút theo điều lệ tác nghiệp.`);
+  }
   const rest = tournament.rules?.minimumRestMinutes;
   if (typeof rest === "number" && resources.minimumTeamRestMinutes !== rest) issues.push(`Thời gian nghỉ tối thiểu phải giữ ${rest} phút theo điều lệ.`);
   if (hasGroup && (resources.groupTiming.extraTimeReserveMinutes !== 0 || resources.groupTiming.penaltyReserveMinutes !== 0)) issues.push("Vòng bảng không áp dụng dự phòng hiệp phụ hoặc luân lưu.");

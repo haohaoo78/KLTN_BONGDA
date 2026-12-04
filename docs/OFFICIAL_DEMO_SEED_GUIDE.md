@@ -1,5 +1,17 @@
 # Khởi tạo bộ kiểm thử chính thức trên Docker
 
+## Lệnh duy nhất cho lượt tạo dữ liệu mới
+
+```powershell
+.\scripts\demo-setup.ps1
+```
+
+Mặc định build source mới, chạy migration, sao lưu, yêu cầu xác nhận reset rồi chuẩn bị cả bốn giải. Không phải chạy thêm script phụ để chữa điều lệ. Mỗi giải được đối chiếu điều lệ gốc, bản bổ sung đã công bố và phiên bản tương ứng. Khi công bố bốc thăm mới, bản bổ sung được chốt cùng sơ đồ để BXH và trận kế thừa; không tự lấy bản bổ sung mới nhất thay cho bản cũ.
+
+Giữ mục tiêu dữ liệu ban đầu: TEST01–03 chờ duyệt hồ sơ; TEST04 có bảy trận chính thức đã hoàn thành và chung kết chờ người dùng vận hành. “Dữ liệu chuẩn” không có nghĩa tự hoàn tất luôn cả bốn giải. Bộ mới khai báo rõ xử lý không nộp đội hình 0–3 theo quyết định BTC, không tự xử thua khi có cầu thủ vắng.
+
+Bản sửa ngày 04/12/2026 đã build và kiểm thử tự động; chưa chạy một lượt reset mới để đối soát toàn bộ Docker sau bản sửa. Thông tin run bên dưới là bằng chứng của lượt cũ, không phải chứng nhận lượt mới. `-SkipBuild` chỉ dùng khi image đã chứa bản sửa; lệnh mặc định ở trên là cách chạy đầy đủ.
+
 **ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261203162011685. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)

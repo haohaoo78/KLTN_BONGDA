@@ -57,8 +57,11 @@ export async function readMatchRulesSource(tournamentId: string, drawVersionId: 
     competitionFormat: snapshot?.competitionFormat ?? null, rankingCriteria: snapshot?.rankingCriteria ?? [], rules: hasSnapshot ? snapshot.rules : null,
     source: hasSnapshot ? "DRAW_SNAPSHOT" : "MISSING_DRAW_SNAPSHOT" };
   let supplement: OperationRuleVersion | null = null;
-  if (supplementId) {
-    const v = await getPool().query("SELECT * FROM regulation_operation_rules WHERE tournament_id=$1 AND id=$2 AND status='PUBLISHED'", [tournamentId, supplementId]);
+  // New draws pin the published supplement in their publication transaction.
+  // Never resolve an unbound match against today's latest supplement.
+  const effectiveSupplementId = supplementId ?? snapshot?.operationRulesSnapshot?.id ?? null;
+  if (effectiveSupplementId) {
+    const v = await getPool().query("SELECT * FROM regulation_operation_rules WHERE tournament_id=$1 AND id=$2 AND status='PUBLISHED'", [tournamentId, effectiveSupplementId]);
     if (!v.rowCount) throw new AppError(409, "Bản bổ sung chưa công bố hoặc không thuộc phiên bản điều lệ của trận.", "RULES_BASE_VERSION_MISMATCH");
     supplement = map(v.rows[0]);
     if (hasSnapshot && supplement.baseRegulationVersion !== base.regulationVersion) throw new AppError(409, "Bản bổ sung không thuộc điều lệ đã gắn với trận.", "RULES_BASE_VERSION_MISMATCH");

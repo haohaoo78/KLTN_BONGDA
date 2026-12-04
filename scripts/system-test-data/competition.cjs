@@ -4,6 +4,8 @@
 // process in the official container. No result/status/event SQL is used here.
 const DAY=86400000,OFFSET=7*3600000,KEYS=["TEST01","TEST02","TEST03","TEST04"];
 const POSITION={code:"REFEREE",label:"Trọng tài chính",required:true,capabilities:["RECORD_EVENT","EDIT_EVENT","MANAGE_REPORT","FINALIZE"]};
+const {ensureOperationBindings}=require('./operation-bindings.cjs');
+const {assertPreparedRules}=require('./competition-rules.cjs');
 const fail=m=>{throw Error(`[official-demo/competition] ${m}`);};
 const api=(c,u,m,p,b)=>c.api(u,m,p,b);
 const localDate=n=>new Date(Number(n)+OFFSET).toISOString().slice(0,10);
@@ -15,7 +17,7 @@ async function canonical(c,t){const x=unwrap(await api(c,t.btcKey,"GET",`/tourna
 
 function operationRules(){return{schemaVersion:1,lawCode:"VFF_7_433_2023",modifications:null,values:{
  startingPlayers:7,minimumPlayers:4,maxSubstitutes:13,goalkeepers:1,shirtNumbers:"UNIQUE_1_99",lineupSubmissionMinutes:15,lineupEditMinutes:15,
- lateLineupAuthority:"BTC xử lý ngoại lệ có lý do theo quy trình chuẩn bị trận hiện hành.",periods:2,periodMinutes:25,halfTimeMinutes:10,
+ lateLineupAuthority:"BTC xử lý ngoại lệ có lý do theo quy trình chuẩn bị trận hiện hành.",noLineupForfeitPolicy:"FORFEIT_0_3",periods:2,periodMinutes:25,halfTimeMinutes:10,
  clockMode:"CONTINUOUS",addedTime:"REFEREE_ALLOWANCE",timeoutsPerPeriod:0,timeoutSeconds:0,substitutionMode:"LIMITED",maxSubstitutions:7,
  substitutionOpportunities:4,returnSubstitutes:"NO",extraTimeSubstitutions:1,extraTimeOpportunities:1,redCardReduction:"REST_OF_MATCH",
  disciplineScope:"TOURNAMENT",suspensionStarts:"NEXT_TEAM_MATCH",cardResetPolicy:"CARRY_ALL",directRedSuspensionMatches:1,secondYellowSuspensionMatches:1,
@@ -69,7 +71,10 @@ async function prepareCompetitions(c,selected=KEYS){maps(c);for(const key of sel
  }
  if(tournament.status==="DRAFT"){tournament=unwrap(await api(c,t.btcKey,"PUT",p,{status:"OPEN_REGISTRATION"}),"tournament");c.state.tournaments[key]=tournament;await c.save();}
  if(["OPEN_REGISTRATION","REGISTRATION_CLOSED"].includes(tournament.status))await api(c,t.btcKey,"PUT",`${p}/workflow-state`,{currentStep:2});
- c.log(`${key}: published regulations; ${tournament.status}; pending-review tournaments retain no draw, seeds, fixtures or schedules`);
+ const verifiedVersions=(await api(c,t.btcKey,"GET",`${p}/regulation-operation-rules`)).versions;
+ const verifiedSupplement=verifiedVersions.find(v=>v.id===c.state.supplements[key].id);
+ c.state.ruleReadiness??={};c.state.ruleReadiness[key]=assertPreparedRules(tournament,verifiedSupplement,operationRules());await c.save();
+ c.log(`${key}: verified base and published supplement; ${tournament.status}; pending-review tournaments retain no draw, seeds, fixtures or schedules`);
 }}
 
 async function historical(c,command){
@@ -83,7 +88,7 @@ async function historical(c,command){
  const output=await c.docker(["exec",container,"node","/tmp/sanco-official-historical-replay.cjs","/tmp/sanco-official-historical-command.json"],{timeout:600000});
  const line=output.split(/\r?\n/).find(x=>x.startsWith("OFFICIAL_REPLAY_RESULT="));if(!line)fail("Missing historical evidence");return JSON.parse(line.slice(23));
 }
-function resources(t,tour,venues){const timing={halfMinutes:25,halftimeBreakMinutes:10,preparationBeforeMinutes:15,transitionAfterMinutes:15,extraTimeReserveMinutes:0,penaltyReserveMinutes:0};
+function resources(t,tour,venues){const declared=operationRules().values;const timing={halfMinutes:declared.periodMinutes,halftimeBreakMinutes:declared.halfTimeMinutes,preparationBeforeMinutes:15,transitionAfterMinutes:15,extraTimeReserveMinutes:0,penaltyReserveMinutes:0};
  return{competitionStartDate:t.startDate,competitionEndDate:t.endDate,officialCompetitionStartDate:t.startDate,officialCompetitionEndDate:t.endDate,allowedWeekdays:[0,1,2,3,4,5,6],
  slots:[{id:"iuh-official",label:"IUH 07:00–18:00",start:"07:00",end:"18:00"}],blockedDates:[],groupTiming:{...timing},knockoutTiming:{...timing,penaltyReserveMinutes:20},
  minimumTeamRestMinutes:1440,maximumMatchesPerTeamPerDay:1,travelBufferMinutes:0,setupRegulationVersion:tour.rules.publishedVersion,scheduleMode:"CENTRALIZED",maximumRoundsPerDay:1,requireSimultaneousGroupFinalRound:false,
@@ -114,8 +119,7 @@ async function advanceTest04(c){maps(c);const t=item(c,"TEST04"),progress=c.stat
  const q=all.filter(m=>m.round_number===1&&m.slot_type!=="THIRD_PLACE").sort((a,b)=>a.position-b.position),s=all.filter(m=>m.round_number===2&&m.slot_type!=="THIRD_PLACE").sort((a,b)=>a.position-b.position),bronze=all.find(m=>m.slot_type==="THIRD_PLACE"),final=all.find(m=>m.round_number===3&&m.slot_type!=="THIRD_PLACE");
  if(all.length!==8||q.length!==4||s.length!==2||!bronze||!final)fail("TEST04 official bracket must have8 fixtures");const ordered=[...q,...s,bronze,final];
  c.state.finalMatchId=final.id;c.state.manualRefereeMatchId=final.id;c.state.manualRefereeTournamentKey="TEST04";
- if(!progress.rulesApplied){const candidates=await api(c,t.btcKey,"GET",`${p}/fixtures/operation-rules`);await api(c,t.btcKey,"POST",`${p}/fixtures/operation-rules/apply`,{supplementId:c.state.supplements.TEST04.id,
-  matches:candidates.matches.map(m=>({matchId:m.matchId??m.id,expectedBindingRevision:m.bindingRevision??0})),reason:"Áp dụng quy tắc đã công bố cho8 trận trước tác nghiệp."});progress.rulesApplied=true;await c.save();}
+ if(!progress.rulesApplied){progress.ruleBindingEvidence=await ensureOperationBindings(c,tour.id,t.btcKey);progress.rulesApplied=true;await c.save();}
  for(let n=1;n<=4;n++){const k=`IUH_${n}`;if(!c.state.venues[k]){const v=unwrap(await api(c,t.btcKey,"POST","/venues",{name:`Sân ${n} – IUH`,location:"Khu vực tổ chức IUH, TP. Hồ Chí Minh",capacity:500,surface:"ARTIFICIAL_TURF"}),"venue");c.state.venues[k]={...v,code:k};await c.save();}}
  const venues=[1,2,3,4].map(n=>c.state.venues[`IUH_${n}`]),start=Date.parse(`${t.startDate}T00:00:00+07:00`),at=(delta,h)=>`${localDate(start+delta*DAY)}T${h}:00+07:00`;
  // D-6 quarterfinals, D-4 semifinals, D-2 bronze, D+1 final. Every path rests >24h.
@@ -139,4 +143,4 @@ async function advanceTest04(c){maps(c);const t=item(c,"TEST04"),progress=c.stat
  await api(c,t.btcKey,"PUT",`${p}/workflow-state`,{currentStep:6});
  await c.save();c.log("TEST04:8 official fixtures,7 completed through real lifecycle; final T01–T05 scheduled and unassigned");
 }
-module.exports={prepareCompetitions,advanceTest04,operationRules};
+module.exports={prepareCompetitions,advanceTest04,operationRules,resources};

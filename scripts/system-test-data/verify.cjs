@@ -73,7 +73,7 @@ async function verifyInitialData(c){
  });
  const [tournaments,rules,supplements,registrations,rosters,invitations,reservations,claims,approved,history,locks,draws,drawGroups]=await load(c,[
   ["sfl_tournament","SELECT id,name,created_by,scope,football_format,competition_format,status,start_date::text AS start_date,end_date::text AS end_date,organizing_institution_id,min_players,max_players_per_team,min_teams,max_teams,default_max_teams_per_institution FROM tournaments"],
-  ["sfl_tournament","SELECT * FROM tournament_rules"],["sfl_tournament","SELECT id,tournament_id,status,rules,published_at FROM regulation_operation_rules"],
+  ["sfl_tournament","SELECT * FROM tournament_rules"],["sfl_tournament","SELECT id,tournament_id,status,rules,published_at,base_regulation_version FROM regulation_operation_rules"],
   ["sfl_team","SELECT id,team_id,tournament_id,institution_id,status,approved_by,approved_at,submitted_at,submission_sequence,submitted_roster,locked_at FROM team_registrations"],
   ["sfl_team","SELECT team_id,tournament_id,player_id,lineup_role,is_goalkeeper,jersey_number_snapshot,position_snapshot,is_verified,review_status FROM rosters"],
   ["sfl_team","SELECT id,team_id,tournament_id,player_id,player_user_id,status,responded_at,lineup_role,is_goalkeeper,position_snapshot FROM tournament_player_invitations"],
@@ -82,7 +82,7 @@ async function verifyInitialData(c){
   ["sfl_tournament","SELECT registration_id,tournament_id,player_id FROM tournament_player_participation_reservations"],
   ["sfl_team","SELECT registration_id,action,version,roster_snapshot FROM team_registration_versions"],
   ["sfl_tournament","SELECT tournament_id,version,roster_data FROM tournament_roster_lock_snapshots"],
-  ["sfl_tournament","SELECT id,tournament_id,status,method FROM tournament_draw_versions"],
+  ["sfl_tournament","SELECT id,tournament_id,status,method,config FROM tournament_draw_versions"],
   ["sfl_tournament","SELECT id,draw_version_id FROM tournament_draw_groups"]]);
  const tournamentById=by(tournaments),regById=by(registrations),invById=by(invitations),reservationById=by(reservations,"registration_id"),claimById=by(claims,"invitation_id"),test04=tourId(c,"TEST04");
  await step(c,summary,"Four IUH tournaments and 45 complete consented registrations",async()=>{
@@ -97,6 +97,8 @@ async function verifyInitialData(c){
    equal(day(t.start_date),def.startDate,`Start ${def.key}`);equal(day(t.end_date),def.endDate,`End ${def.key}`);equal(t.status,def.key==="TEST04"?"IN_PROGRESS":"OPEN_REGISTRATION",`Initial stage ${def.key}`);
    check(rr?.published_version>=1&&rr.published_at,`Published base rules ${def.key}`);equal(rr.match_duration_minutes,50,"50 minutes regulation");equal(rr.minimum_rest_minutes,1440,"24-hour minimum rest");equal(rr.planned_pitch_count,4,"Four planned pitches");equal(rr.round_robin_legs,def.roundRobinLegs??1,"Regulation legs");equal(rr.competition_config.thirdPlaceMatch,def.thirdPlaceMatch,"Bronze regulation");
    equal(sv.length,1,`One operation supplement ${def.key}`);check(sv[0].status==="PUBLISHED"&&sv[0].published_at,"Published operation supplement");const normalized=source.validateMatchOperationRules(sv[0].rules,7);equal(normalized.errors.length,0,"Valid canonical VFF7 rules");equal(sv[0].rules.values.periodMinutes,25,"25-minute halves");equal(sv[0].rules.values.halfTimeMinutes,10,"10-minute interval");equal(sv[0].rules.values.complaintAnchor,"ACTUAL_ENDED_AT","Explicit complaint anchor");equal(rr.complaint_window_hours,24,"Complaint window");
+   equal(sv[0].base_regulation_version,rr.published_version,`Supplement/base match ${def.key}`);
+   for(const [key,value]of Object.entries(require('./competition.cjs').operationRules().values))equal(sv[0].rules.values[key],value,`Complete declared rule ${def.key}: ${key}`);
    equal(regs.length,def.teamKeys.length,`Registration count ${def.key}`);equal(roster.length,def.teamKeys.length*18,`Roster count ${def.key}`);same(regs.map(r=>r.team_id),def.teamKeys.map(k=>c.state.teams[k].id),`Exact team allocation ${def.key}`);
    check(regs.every(r=>r.status===(def.key==="TEST04"?"APPROVED":"PENDING")),`Registration stage ${def.key}`);
    for(const r of regs){const team=teamById.get(r.team_id),defTeam=manifest.teams.find(x=>c.state.teams[x.key].id===team.id),entries=rosters.filter(x=>x.team_id===r.team_id&&x.tournament_id===tid),reserve=reservationById.get(r.id);
@@ -113,7 +115,7 @@ async function verifyInitialData(c){
   }
   for(const claim of claims){const i=invById.get(claim.invitation_id);check(i&&i.player_id===claim.player_id&&i.team_id===claim.team_id&&i.tournament_id===claim.tournament_id,"No orphan consent claims");}
   for(const r of approved)check(regById.get(r.registration_id)?.status==="APPROVED"&&r.tournament_id===test04&&playerById.has(r.player_id),"No orphan approved player reservations");
-  equal(locks.length,1,"Only TEST04 roster lock");equal(locks[0].tournament_id,test04,"Locked tournament");equal(locks[0].roster_data.length,8,"Eight locked teams");equal(draws.length,1,"Only TEST04 draw");check(draws[0].tournament_id===test04&&draws[0].status==="PUBLISHED"&&draws[0].method==="MANUAL","Official manual historical bracket");equal(drawGroups.length,1,"One official KO allocation branch");equal(drawGroups[0].draw_version_id,draws[0].id,"Draw branch ownership");
+  equal(locks.length,1,"Only TEST04 roster lock");equal(locks[0].tournament_id,test04,"Locked tournament");equal(locks[0].roster_data.length,8,"Eight locked teams");equal(draws.length,1,"Only TEST04 draw");check(draws[0].tournament_id===test04&&draws[0].status==="PUBLISHED"&&draws[0].method==="MANUAL","Official manual historical bracket");equal(draws[0].config?.fixtureRegulationSnapshot?.operationRulesSnapshot?.id,supplements.find(v=>v.tournament_id===test04).id,"Published draw pins its initial supplement");equal(drawGroups.length,1,"One official KO allocation branch");equal(drawGroups[0].draw_version_id,draws[0].id,"Draw branch ownership");
   const dates=tournaments.map(t=>({start:day(t.start_date),end:day(t.end_date)})).sort((a,b)=>a.start.localeCompare(b.start));check(dates.every((t,i)=>!i||dates[i-1].end<t.start),"Four non-overlapping tournament dates");
   Object.assign(counts,{tournaments:4,registrations:45,pendingRegistrations:37,approvedRegistrations:8,roster:810,acceptedInvitations:810,publishedDrawBranches:1});
  });

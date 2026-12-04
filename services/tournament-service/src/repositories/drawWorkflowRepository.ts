@@ -7,6 +7,7 @@ import type {
 } from "../models/drawWorkflow";
 import type { PoolClient } from "pg";
 import { AppError } from "../lib/errors";
+import { readDrawRegulationSnapshot } from './drawRegulationSnapshotRepository';
 import { sameUniqueTeamSet, uniqueTeamIdsAreSubset } from "../services/rosterWithdrawal";
 
 async function lockDrawReadyTournament(client: PoolClient, tournamentId: string): Promise<void> {
@@ -304,6 +305,7 @@ export async function changeDrawVersionStatus(
          WHERE tournament_id=$1 AND status IN ('DRAFT','CONFIRMED') AND id<>$2`, [tournamentId, latest.id],
       );
     }
+    const publishedRegulation = nextStatus === 'PUBLISHED' ? await readDrawRegulationSnapshot(client,tournamentId) : null;
     await client.query(
       `UPDATE tournament_draw_versions
          SET status = $1::varchar,
@@ -314,7 +316,7 @@ export async function changeDrawVersionStatus(
              published_by = CASE WHEN $1::varchar = 'PUBLISHED'::varchar THEN $2 ELSE published_by END,
              published_at = CASE WHEN $1::varchar = 'PUBLISHED'::varchar THEN NOW() ELSE published_at END
        WHERE id = $3`,
-      [nextStatus, userId, latest.id, regulationSnapshot ? JSON.stringify(regulationSnapshot) : null],
+      [nextStatus, userId, latest.id, publishedRegulation ? JSON.stringify(publishedRegulation) : null],
     );
     const versionResult = await client.query<VersionRow>(
       `SELECT id, tournament_id, version, status, method, config, change_reason,

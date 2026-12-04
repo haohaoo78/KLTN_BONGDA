@@ -463,13 +463,24 @@ export async function getOfficialScheduleContext(tournamentId: string) {
       ...(sourceLabel("away", slot) ? { awaySource: sourceLabel("away", slot) } : {}),
     };
   }));
+  const frozenTiming=(draw.config?.fixtureRegulationSnapshot as {operationRulesSnapshot?:{rules?:{values?:{halfTimeMinutes?:number}}}}|undefined)?.operationRulesSnapshot?.rules?.values?.halfTimeMinutes;
+  const timingSources=await getMatchPool().query(`SELECT m.stage,b.source FROM matches m LEFT JOIN LATERAL
+    (SELECT source FROM match_operation_rule_bindings WHERE match_id=m.id ORDER BY revision DESC LIMIT 1)b ON true
+    WHERE m.id=ANY($1::uuid[])`,[fixtures.map(f=>f.id)]);
+  const halfTimeMinutesByStage:Partial<Record<'GROUP'|'KNOCKOUT',number>>={};
+  for(const stage of ['GROUP','KNOCKOUT'] as const){
+    const values=timingSources.rows.filter(r=>r.stage===stage).map(r=>r.source?.supplement?.rules?.values?.halfTimeMinutes??frozenTiming);
+    const known=values.filter((v):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0);
+    if(known.length&&(known.length!==values.length||new Set(known).size!==1))throw new AppError(409,'Các trận trong cùng giai đoạn chưa có thời gian nghỉ giữa hiệp thống nhất theo điều lệ. Kiểm tra liên kết quy tắc trước khi lập lịch.','SCHEDULE_HALFTIME_RULES_INCONSISTENT');
+    if(known.length)halfTimeMinutesByStage[stage]=known[0];
+  }
   const tournamentContext: ScheduleSetupTournamentContext = {
     tournamentId, name: tournament.name, status: tournament.status, location: tournament.location,
     startDate: tournament.startDate, endDate: tournament.endDate, footballFormat: tournament.footballFormat,
     competitionFormat: draw.config?.fixtureRegulationSnapshot?.competitionFormat ?? tournament.competitionFormat,
     teamCount: new Set(draw.groups.flatMap((group) => group.assignments.map((assignment) => assignment.teamId))).size,
     regulationVersion: draw.config?.fixtureRegulationSnapshot?.regulationVersion ?? tournament.rules?.publishedVersion ?? null,
-    rules: (draw.config?.fixtureRegulationSnapshot?.rules ?? tournament.rules) as ScheduleSetupTournamentContext["rules"],
+    rules: {...(draw.config?.fixtureRegulationSnapshot?.rules ?? tournament.rules),halfTimeMinutesByStage} as ScheduleSetupTournamentContext["rules"],
   };
   const fixtureStageById = new Map(fixtures.map((fixture) => [fixture.id, fixture.stage]));
   const protectedStages = new Set<DemoFixture["stage"]>(schedules.filter((schedule) => schedule.status !== "CANCELLED" && (schedule.isLocked || schedule.status === "PUBLISHED")).map((schedule) => fixtureStageById.get(schedule.matchId)).filter((stage): stage is DemoFixture["stage"] => Boolean(stage)));
@@ -621,14 +632,34 @@ export function assertOfficialEntriesUnchanged(
   }
 }
 
+// Unlocking is a metadata-only repair step, not approval of an invalid old plan.
+// It must remain possible before correcting a legacy draft against binding rules.
+export function isOfficialScheduleUnlockOnly(current: Record<string, DemoScheduleEntry>, candidate: Record<string, DemoScheduleEntry>): boolean {
+  const ids = Object.keys(current);
+  if (!ids.length || ids.length !== Object.keys(candidate).length) return false;
+  let unlocked = false;
+  for (const id of ids) {
+    const before = current[id], after = candidate[id];
+    if (!after || scheduleLocalDateTime(before.scheduledAt) !== scheduleLocalDateTime(after.scheduledAt)
+      || before.venue !== after.venue || before.durationMinutes !== after.durationMinutes
+      || (before.notes ?? "") !== (after.notes ?? "") || before.slotId !== after.slotId) return false;
+    if (Boolean(before.locked) !== Boolean(after.locked)) {
+      if (!before.locked || after.locked || before.officialStatus === "PUBLISHED") return false;
+      unlocked = true;
+    }
+  }
+  return unlocked;
+}
+
 export async function saveOfficialScheduleDraft(tournamentId: string, value: unknown, baseSignature: unknown, changedBy: string) {
   const context = await getOfficialScheduleContext(tournamentId);
   if (!context.resources || !context.fixtures.length) throw new AppError(409, "Cần sơ đồ đã công bố và cấu hình sân đã lưu", "SCHEDULE_RESOURCES_REQUIRED");
   if (typeof baseSignature !== "string" || baseSignature !== context.baseSignature) throw new AppError(409, "Lịch hoặc cấu hình đã thay đổi. Tải lại trước khi lưu.", "SCHEDULE_REVISION_CONFLICT");
   const entries = parseOfficialScheduleEntries(value, context.fixtures, context.resources, context.entries);
   assertOfficialEntriesUnchanged(context.entries, entries);
-  const issues = validateSchedulePlan(context.fixtures, entries, context.resources, context.pitchType).filter((issue) => issue.severity !== "WARNING");
-  issues.push(...validateScheduleSetupAgainstTournament(context.tournamentContext, context.resources, context.fixtures).map((message) => ({ fixtureId: "", code: "REGULATION_SETUP", message, severity: "HARD" as const })));
+  const unlockOnly = isOfficialScheduleUnlockOnly(context.entries, entries);
+  const issues = unlockOnly ? [] : validateSchedulePlan(context.fixtures, entries, context.resources, context.pitchType).filter((issue) => issue.severity !== "WARNING");
+  if (!unlockOnly) issues.push(...validateScheduleSetupAgainstTournament(context.tournamentContext, context.resources, context.fixtures).map((message) => ({ fixtureId: "", code: "REGULATION_SETUP", message, severity: "HARD" as const })));
   if (issues.length) throw new AppError(409, issues[0].message, "SCHEDULE_VALIDATION_FAILED", { issues });
   const teamIds = [...new Set(context.fixtures.flatMap((fixture) => [fixture.homeTeamId, fixture.awayTeamId].filter((id): id is string => Boolean(id))))];
   const inputs = Object.entries(entries).filter(([, entry]) => entry.scheduledAt).map(([matchId, entry]) => {

@@ -11,6 +11,13 @@ const steps={
  'final-clock-first':{module:'./final-clock-first.cjs',mutates:true},
  'final-clock-second':{module:'./final-clock-second.cjs',mutates:true},
  'final-report':{module:'./final-report.cjs',mutates:true},
+ 'final-complaint':{module:'./final-complaint.cjs',mutates:true},
+ 'final-incident':{module:'./final-incident.cjs',mutates:true},
+ 'final-completion':{module:'./final-completion.cjs',mutates:true},
+ 'prepare-remaining':{module:'./prepare-remaining.cjs',mutates:true},
+ 'rules-recheck':{module:'./rules-recheck.cjs',mutates:true},
+ 'rr-context':{module:'./rr-context.cjs'},
+ 'rr-halftime-guard':{module:'./rr-halftime-guard.cjs',mutates:true},
 };
 async function main(){const name=process.argv[2],step=steps[name];if(!step)throw Error('Unknown acceptance step. Allowed: '+Object.keys(steps).join(', '));
  if(step.mutates&&!process.argv.includes('--execute'))throw Error('This case changes the four authorized tournaments; explicit --execute is required.');

@@ -15,7 +15,9 @@ export function groupRefereeMatches(fixtures: DemoFixture[], format: string) {
     const roundLabel = group && rawRound.toLocaleLowerCase("vi").startsWith(group.toLocaleLowerCase("vi")) ? rawRound.slice(group.length).replace(/^[\s·—-]+/, "") : rawRound;
     const title = fixture.stage === "KNOCKOUT" ? `Loại trực tiếp · ${roundLabel}`
       : `${format === "GROUP_AND_KNOCKOUT" ? "Vòng bảng · " : ""}${group ? `${group} · ` : ""}${roundLabel}${fixture.leg && !/lượt/i.test(roundLabel) ? ` · Lượt ${leg}` : ""}`;
-    const key = `${phase}:${group}:${leg}:${round}`;
+    // The final and third-place fixture share a bracket round number, but are
+    // different sporting rounds. Do not label both with the first row's title.
+    const key = `${phase}:${group}:${leg}:${round}${fixture.stage === "KNOCKOUT" ? `:${roundLabel}` : ""}`;
     const entry = groups.get(key) ?? { key, title, fixtures: [], phase, round, leg, group };
     entry.fixtures.push(fixture); groups.set(key, entry);
   }

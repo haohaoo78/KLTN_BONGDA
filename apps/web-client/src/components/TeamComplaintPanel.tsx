@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import {
   createTournamentComplaint,
   getAllMatches,
+  getPublishedTournamentTeams,
   getComplaintAppealStatus,
   getTournamentComplaints,
   getMyTeamRegistrations,
@@ -53,6 +54,7 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice }: Pro
   const [teamId, setTeamId] = useState("");
   const [tournamentId, setTournamentId] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
+  const [publishedTeamNames,setPublishedTeamNames]=useState<Record<string,string>>({});
   const [complaints, setComplaints] = useState<TournamentComplaint[]>([]);
   const [appeals, setAppeals] = useState<Record<string, ComplaintAppeal | null>>({});
   const [appealStatusErrors, setAppealStatusErrors] = useState<Record<string, string>>({});
@@ -83,7 +85,7 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice }: Pro
   useEffect(()=>{
     let active=true;
     ++refreshEpoch.current;
-    setTournamentId('');setRegisteredTournamentIds([]);setMatches([]);setComplaints([]);setAppeals({});setAppealStatusErrors({});setMatchId('');setLoading(false);
+    setTournamentId('');setRegisteredTournamentIds([]);setMatches([]);setPublishedTeamNames({});setComplaints([]);setAppeals({});setAppealStatusErrors({});setMatchId('');setLoading(false);
     setDescription('');setEvidence('');setTouched({});setAppealDrafts({});setSupplementDrafts({});setDraftErrors({});setError(null);setScopeError('');
     if(!teamId){setScopeLoading(false);return;}
     setScopeLoading(true);
@@ -110,15 +112,17 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice }: Pro
     if(showLoading)setLoading(true);
     setError(null);
     try {
-      const [matchResponse, complaintResponse] = await Promise.all([
+      const [matchResponse, complaintResponse, teamResponse] = await Promise.all([
         getAllMatches(tournamentId),
         getTournamentComplaints(tournamentId, teamId),
+        getPublishedTournamentTeams(tournamentId),
       ]);
       if(epoch!==refreshEpoch.current)return;
       const ownFinalMatches = matchResponse.items
         .filter((match) => finalMatchStatuses.has(match.status) && [match.homeTeamId, match.awayTeamId].includes(teamId))
         .sort((a, b) => (b.matchDate ?? "").localeCompare(a.matchDate ?? ""));
       setMatches(ownFinalMatches);
+      setPublishedTeamNames(Object.fromEntries(teamResponse.teams.map(team=>[team.id,team.name])));
       setMatchId((current) => ownFinalMatches.some((match) => match.id === current) ? current : ownFinalMatches[0]?.id ?? "");
       setComplaints(complaintResponse.complaints);
       const appealStatuses = await Promise.all(complaintResponse.complaints.map(async (complaint) => {
@@ -156,7 +160,8 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice }: Pro
   const descriptionError=dossierTextError(description,'Nội dung',5,4000);
   const evidenceError=evidence.length>8000?'Minh chứng tối đa 8000 ký tự.':'';
   const visibleComplaints=complaints.filter(item=>(!statusFilter||item.status===statusFilter)&&(!search||`${item.description} ${item.decisionReason??''} ${item.id}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))));
-  const matchLabel=(match:Match)=>`${teams.find(team=>team.id===match.homeTeamId)?.name??'Đội chủ nhà'} – ${teams.find(team=>team.id===match.awayTeamId)?.name??'Đội khách'} · ${match.round??'Trận đấu'} · ${formatDate(match.matchDate??'Chưa công bố lịch')}`;
+  const teamName=(id:string|null,fallback:string)=>teams.find(team=>team.id===id)?.name??(id?publishedTeamNames[id]:null)??fallback;
+  const matchLabel=(match:Match)=>`${teamName(match.homeTeamId,'Chưa xác định đội nhà')} – ${teamName(match.awayTeamId,'Chưa xác định đội khách')} · ${match.round??'Trận đấu'} · ${formatDate(match.matchDate??'Chưa công bố lịch')}`;
 
   async function submitComplaint(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

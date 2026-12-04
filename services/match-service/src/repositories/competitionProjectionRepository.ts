@@ -24,7 +24,9 @@ async function basis(tournamentId:string,q:Query){
  if(!source?.regulationVersion||!source.rules)throw new AppError(409,'Chưa có phiên bản điều lệ chính thức để tính bảng xếp hạng.','STANDINGS_RULES_UNDEFINED');
  const values=bindings.map(r=>r.source?.supplement?.rules?.values??{});
  const choice=(key:string)=>{
-  const base=source!.rules.competitionConfig?.[key]??null;
+  const frozen=source!.operationRulesSnapshot;
+  const frozenValues=frozen?.baseRegulationVersion===source!.regulationVersion?frozen.rules?.values:null;
+  const base=source!.rules.competitionConfig?.[key]??frozenValues?.[key]??null;
   const declared=values.map(v=>v[key]??base);
   if(!declared.length)return base;
   if(declared.some(v=>v==null)||new Set(declared.map(v=>JSON.stringify(v))).size!==1)return null;

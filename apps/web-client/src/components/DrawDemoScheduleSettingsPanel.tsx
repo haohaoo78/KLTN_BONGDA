@@ -147,10 +147,10 @@ function TimingFields({ title, groupKey, value, onChange, provenance, readOnly, 
       return <div className="step5-field-control" key={key}>
         <label className="step5-setup-field">
           <span>{label}<small>{meta?.explanation ?? "Chưa có giá trị nguồn xác định."}</small></span>
-          <div><input type="number" min={0} max={240} value={value[key]} data-setting-input={settingKey} aria-invalid={actions?.invalidSettingKeys.has(settingKey) || undefined} disabled={readOnly || regulationLocked || !editing}
+          <div><input type="number" min={0} max={240} value={value[key]} data-setting-input={settingKey} aria-invalid={actions?.invalidSettingKeys.has(settingKey) || undefined} disabled={readOnly || protectedTiming || regulationLocked || !editing}
             onChange={(event) => onChange(key, Number(event.target.value))} /><em>phút</em></div>
         </label>
-        <FieldStateActions settingKey={settingKey} provenance={meta} valueExists={Number.isFinite(value[key])} />
+        <FieldStateActions settingKey={settingKey} provenance={meta} valueExists={Number.isFinite(value[key])} canEdit={!protectedTiming} blockedReason={protectedTiming ? "Mở khóa lịch của giai đoạn này trước khi chỉnh thời lượng." : undefined} />
       </div>;
     })}</div>
     <small>{decisionExplanation}</small>
@@ -225,7 +225,12 @@ export function DrawDemoScheduleSettingsPanel({
     const entry = scheduleByFixture[fixture.id];
     return Boolean(entry?.locked || entry?.officialStatus === "PUBLISHED");
   }).map((fixture) => fixture.stage)), [fixtures, scheduleByFixture]);
-  const normalizedResources = useMemo(() => normalizeScheduleDecisionTiming(timingTournament, resources, protectedTimingStages), [timingTournament, resources, protectedTimingStages]);
+  // Show binding rule values; do not silently persist corrections to locked schedules.
+  const normalizedResources = useMemo(() => normalizeScheduleDecisionTiming(timingTournament, resources), [timingTournament, resources]);
+  const protectedTimingMismatch = [...protectedTimingStages].some((stage) => {
+    const key = stage === "GROUP" ? "groupTiming" : "knockoutTiming";
+    return JSON.stringify(normalizedResources[key]) !== JSON.stringify(resources[key]);
+  });
   const [draft, setDraft] = useState(normalizedResources);
   const [activeSection, setActiveSection] = useState<Exclude<Section, "venues">>(section && section !== "venues" ? section : "overview");
   const [newBlockedDate, setNewBlockedDate] = useState("");
@@ -462,6 +467,10 @@ export function DrawDemoScheduleSettingsPanel({
   }
   async function save(continueToNext = false, stayOpen = false) {
     if (readOnly) return;
+    if (protectedTimingMismatch) {
+      setError("Thời lượng lịch nháp đang lệch điều lệ. Các ô hiển thị đúng điều lệ; mở khóa lịch bị ảnh hưởng ở công đoạn 3, rồi quay lại lưu điều kiện và kiểm tra lại lịch.");
+      return;
+    }
     setError("");
     let candidateDraft = draft;
     if (section === "venues" && continueToNext) {

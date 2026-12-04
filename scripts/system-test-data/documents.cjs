@@ -173,6 +173,8 @@ Khi source không đổi và image local đã build đầy đủ, chạy .\\scri
 
 Nếu chỉ sử dụng hệ thống đã seed xong thì không chạy lại demo-setup. Nếu run bị gián đoạn, dùng -ResumeRun để giữ các stage đã hoàn tất. Backup toàn volume vẫn được giữ vì có database ngoài phạm vi chính thức; không bỏ backup để đổi lấy tốc độ.
 
+Lệnh đầy đủ cho lượt mới là demo-setup.ps1 không có -SkipBuild: tự build source mới trước khi tạo dữ liệu. Cả bốn giải phải vượt kiểm tra điều lệ gốc và toàn bộ giá trị bản bổ sung đã công bố, đúng giải/phiên bản. Bộ dữ liệu mới khai báo rõ chính sách không nộp đội hình FORFEIT_0_3; quyết định vẫn cần hồ sơ và thẩm quyền BTC, không tự xử thua. Khi công bố bốc thăm, hệ thống chốt bản bổ sung đã công bố cùng điều lệ gốc trong snapshot; sơ đồ, BXH và trận mới kế thừa phiên bản đó, không cần quay lại áp dụng chữa lỗi. Bốc thăm trực tiếp và ngẫu nhiên/thủ công dùng cùng cơ chế chốt phiên bản. Không thay bản chốt của giải cũ hoặc trận đã tác nghiệp bằng điều lệ hiện tại. TEST01–03 vẫn dừng ở hồ sơ chờ duyệt; TEST04 có 7 trận hoàn tất và chung kết chờ thao tác, đúng mục tiêu bộ dữ liệu. -SkipBuild chỉ dùng sau khi image đã chứa bản sửa. Script vẫn sao lưu và yêu cầu xác nhận reset đúng phạm vi.
+
 ## Lỗi, khôi phục và chạy lại
 
 Snapshot môi trường chứa secret nằm trong thư mục cục bộ bị Git bỏ qua; không in rendered Compose, không commit/gửi chúng. Đây là override cho cùng project, không phải project hay hệ Demo mới. Khi lỗi vẫn khôi phục cấu hình và ngăn email seed flush; writer có thể được giữ dừng nếu kiểm an toàn chưa đạt. Đọc [báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md) trước khi tiếp tục.
