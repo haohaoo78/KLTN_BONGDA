@@ -96,6 +96,30 @@ test('QĐ11 wait milestone is available only for a checked-in, committed waiting
  await assert.rejects(changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:0,expectedClockVersion:0}),{code:'DEMO_TIME_WAIT_NOT_ACTIVE'});
 });
 
+test('waiting deadline toggles off before kickoff without modifying attendance, squads or decisions',async()=>{
+ setup();waitingTeams=[{team_id:'home',response_choice:'KEEP_WAIT',starters:5,present:3,checked:5}];
+ const original=structuredClone(match),waiting=structuredClone(waitingTeams),schedule=context.schedule.scheduledDate;
+ await changeDemoTime('match','final',{action:'KICKOFF',expectedRevision:0,expectedClockVersion:0});
+ const enabled=await changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:1,expectedClockVersion:0});
+ assert.equal(enabled.activeAction,'WAIT_END');assert.equal(time.enabled,true);
+ const disabled=await changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:2,expectedClockVersion:0});
+ assert.equal(disabled.activeAction,null);assert.equal(time.enabled,false);assert.equal(time.offset_milliseconds,0);
+ assert.equal(history.at(-1).action,'DISABLE');assert.deepEqual(match,original);assert.deepEqual(waitingTeams,waiting);
+ assert.equal(context.schedule.scheduledDate,schedule);
+ assert(!queries.some(sql=>/UPDATE (matches|lineups|match_squads)|INSERT INTO match_administrative/.test(sql)));
+});
+
+test('waiting deadline refuses an uncommitted team and cannot toggle after match start',async()=>{
+ setup();await changeDemoTime('match','final',{action:'KICKOFF',expectedRevision:0,expectedClockVersion:0});
+ await assert.rejects(changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:1,expectedClockVersion:0}),{code:'DEMO_TIME_WAIT_NOT_ACTIVE'});
+ assert.equal(time.revision,1);
+ waitingTeams=[{team_id:'home',response_choice:'KEEP_WAIT',starters:5,present:3,checked:5}];
+ await changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:1,expectedClockVersion:0});
+ match.status='IN_PROGRESS';clock.phase='FIRST_HALF';
+ await assert.rejects(changeDemoTime('match','final',{action:'WAIT_END',teamId:'home',expectedRevision:2,expectedClockVersion:0}),{code:'DEMO_TIME_PHASE_INVALID'});
+ assert.equal(time.revision,2);assert.equal(time.enabled,true);
+});
+
 test('live periods, breaks and post-match deadlines cannot be switched off to rewind time',async()=>{
  for(const [status,phase] of [['IN_PROGRESS','FIRST_HALF'],['IN_PROGRESS','HALF_TIME'],['FINISHED','ENDED'],['VERIFIED','ENDED']]){
   setup(status,phase);time={enabled:true,offset_milliseconds:86400000,revision:1};const before=structuredClone(time);
@@ -119,7 +143,7 @@ test('half-time end reaches the declared break without starting another period',
  assert.equal(clock.phase,'HALF_TIME');assert.equal(clock.is_running,false);assert(Math.abs(time.offset_milliseconds-600000)<1000);
 });
 test('Demo can end a regulation-defined extra-time break without starting extra-time half two',async()=>{
- setup('IN_PROGRESS','EXTRA_TIME_HALF_TIME');clock.is_running=false;rules.rules.values.extraTimeHalfTimeMinutes=5;
+ setup('IN_PROGRESS','EXTRA_TIME_HALF_TIME');clock.is_running=false;rules.decisionMethod='EXTRA_TIME_THEN_PENALTIES';rules.rules.values.extraTimeHalfTimeMinutes=5;
  const before=clock.version;await changeDemoTime('match','final',{action:'HALF_TIME_END',expectedRevision:0,expectedClockVersion:before});
  assert.equal(clock.phase,'EXTRA_TIME_HALF_TIME');assert.equal(clock.is_running,false);assert.equal(clock.version,before+1);assert(Math.abs(time.offset_milliseconds-300000)<1000);
  assert(!queries.some(sql=>sql.includes('UPDATE matches')));

@@ -47,7 +47,7 @@ Website Docker mặc định: http://localhost:5173. Mật khẩu chung: **12345
 
 1. BTC IUH mở TEST 04 → Bước 6, chọn T01 – IUH Cơ khí gặp T05 – IUH Ngoại ngữ. Chọn referee08–referee12 theo điều kiện thực tế, đủ vị trí/capability rồi công bố. Referee08 chưa có quyền điều hành trước khi được phân công và công bố.
 2. Hai đội trưởng t01.captain và t05.captain mở lịch đội → chung kết → chuẩn bị đội hình. T01 số 08 phải hiện án thẻ đỏ và bị khóa chọn. T01 còn 17, T05 còn 18 cầu thủ đăng ký theo manifest; số 07/15 chưa ở roster không được tự xuất hiện.
-3. Trọng tài mở nhiệm vụ, dùng Demo đến mốc mở đội hình/chuẩn bị/kickoff. Hai đội gửi đội hình, trọng tài kiểm tra và chọn Bắt đầu trận bằng thao tác chính thức. Demo không tự xác nhận hoặc bắt đầu trận.
+3. Sau khi công bố phân công, hai đội trưởng được lập và gửi đội hình theo điều lệ, không cần mốc Demo mở đội hình. Trọng tài chỉ dùng các nút bật/tắt Đến giờ chuẩn bị và Đến giờ thi đấu; Hết 15 phút chờ chỉ hiện khi có đội đang chờ QĐ11 hợp lệ. Đến giờ chuẩn bị khóa gửi/chỉnh sửa tự do, chỉ xử lý theo yêu cầu của trọng tài trong hạn. Demo không tự xác nhận, bắt đầu trận hoặc xử thua.
 4. Điều hành 2 hiệp × 25 phút, nghỉ 10 phút; sự kiện chỉ dùng người thực sự trên sân. Hòa thì luân lưu trực tiếp. Gửi/xác nhận biên bản đúng thẩm quyền; hồ sơ chuyển BTC phải do BTC xử lý. Đóng các thời hạn/hồ sơ rồi kiểm Bước 8 – Tổng kết, vô địch/á quân/hạng ba.
 5. Viewer01 hoặc khách tra cứu TEST 04: kiểm lịch, kết quả, BXH, thống kê, nguồn trận chính thức. Lưu nháp không đồng nghĩa đã công khai.
 

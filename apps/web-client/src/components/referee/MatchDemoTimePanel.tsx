@@ -68,19 +68,18 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
   const liveElapsedMilliseconds=context?Number(context.clock.elapsedMilliseconds??context.clock.elapsedSeconds*1000)+(context.clock.isRunning?Math.max(0,displayedNow-Date.parse(context.clock.serverNow??new Date().toISOString())):0):0;
   const periodEndTarget=livePeriod?(livePeriod.nominalSeconds+(context?.clock.addedTimeSeconds??0))*1000:null;
   const periodEndDemoAllowed=Boolean(context?.match.status==="IN_PROGRESS"&&context.clock.isRunning&&periodEndTarget!==null&&liveElapsedMilliseconds<periodEndTarget);
-  const submissionMinutes = values?.lineupSubmissionMinutes;
   const preparationMinutes = values?.lineupEditMinutes ?? values?.lineupSubmissionMinutes ?? workspace.preparationMinutes;
   const targets: Partial<Record<DemoTimeAction, number>> = {
-    LINEUP: typeof submissionMinutes === "number" ? scheduledAt - submissionMinutes * 60000 : undefined,
     PREMATCH: typeof preparationMinutes === "number" ? scheduledAt - preparationMinutes * 60000 : undefined,
     KICKOFF: scheduledAt,
     WAIT_END: scheduledAt + 15 * 60000,
   };
   const inBreak=phase==="HALF_TIME"||phase==="EXTRA_TIME_HALF_TIME"||phase==="REGULATION_COMPLETE"&&context?.operationRules?.decisionMethod==="EXTRA_TIME_THEN_PENALTIES"&&Boolean(context.clock.breakDurationSeconds);
-  const requested = actions ?? (beforeMatch ? ["LINEUP", "PREMATCH", "KICKOFF", "WAIT_END"] : inBreak ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
-  const orderedPreMatch = requested.filter(action => ["LINEUP", "PREMATCH", "KICKOFF"].includes(action))
-    .sort((left, right) => (targets[left] ?? Number.POSITIVE_INFINITY) - (targets[right] ?? Number.POSITIVE_INFINITY));
+  const requested = actions ?? (beforeMatch ? ["PREMATCH", "KICKOFF", "WAIT_END"] : inBreak ? ["HALF_TIME_END"] : context?.clock.isRunning ? ["PERIOD_END"] : []);
   const waitingTeams = workspace.waitingTeams ?? [];
+  const orderedPreMatch = requested.filter(action => ["PREMATCH", "KICKOFF"].includes(action)
+    || action === "WAIT_END" && waitingTeams.length > 0 && displayedNow >= scheduledAt)
+    .sort((left, right) => (targets[left] ?? Number.POSITIVE_INFINITY) - (targets[right] ?? Number.POSITIVE_INFINITY));
   const nextAction: DemoTimeAction | undefined = beforeMatch
     ? waitingTeams.length && displayedNow >= scheduledAt
       ? requested.includes("WAIT_END") && workspace.deadlines?.WAIT_END?.allowed ? "WAIT_END" : undefined
@@ -142,13 +141,14 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
       <div><dt>Mốc tiếp theo</dt><dd>{nextLabel}</dd></div>
       {waitingTeams.length ? <div><dt>Đội đang chờ QĐ11</dt><dd>{waitingTeams.map(team => `${context?.home.id === team.teamId ? context.home.name : context?.away.id === team.teamId ? context.away.name : team.teamId} ${team.present}/${team.minimum}`).join(" · ")}</dd></div> : null}
     </dl>
-    {nextAction === "WAIT_END" && waitingTeams.length > 1
+    {beforeMatch && orderedPreMatch.includes("WAIT_END") && waitingTeams.length > 1
       ? <label className="rf-field">Chọn đội để tiến mốc<select value={selectedTeamId} onChange={event => setTeamId(event.target.value)}>{waitingTeams.map(team => <option key={team.teamId} value={team.teamId}>{context?.home.id === team.teamId ? context.home.name : context?.away.id === team.teamId ? context.away.name : team.teamId} · {team.present}/{team.minimum}</option>)}</select></label>
       : null}
     {beforeMatch ? <div className="rf-demo-milestone-toggles" aria-label="Bật hoặc tắt từng mốc Demo">
       {orderedPreMatch.map(action => {
         const isActive = workspace.enabled === true && workspace.activeAction === action;
-        const canEnable = Number.isFinite(realNow) && targets[action] !== undefined && targets[action]! > realNow;
+        const canEnable = Number.isFinite(realNow) && targets[action] !== undefined && targets[action]! > realNow
+          && (action !== "WAIT_END" || Boolean(workspace.deadlines?.WAIT_END?.allowed && selectedTeamId));
         return <button key={action} className="rf-button demo-time-button" type="button" aria-pressed={isActive}
           disabled={busy || disabled || !isActive && !canEnable}
           title={isActive ? "Bấm để tắt mốc và trở về giờ thực." : canEnable ? "Bấm để bật mốc này; bấm lại mốc đang bật để tắt Demo." : "Mốc đã qua theo giờ thực."}
@@ -157,7 +157,8 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
         </button>;
       })}
     </div> : null}
-    {nextAction ? <button className="rf-button demo-time-button" type="button" disabled={busy || disabled || nextAction === "WAIT_END" && !selectedTeamId} onClick={() => void advance(nextAction)}>
+    {beforeMatch ? <p className="rf-muted">Đội trưởng được lập đội hình sau khi công bố phân công trọng tài. Đến giờ chuẩn bị, quyền gửi và chỉnh sửa tự do bị khóa theo điều lệ; chỉ xử lý theo yêu cầu của trọng tài trong thời hạn được phép. Demo không tự bắt đầu trận hoặc quyết định xử lý đội chờ.</p> : null}
+    {!beforeMatch && nextAction ? <button className="rf-button demo-time-button" type="button" disabled={busy || disabled || nextAction === "WAIT_END" && !selectedTeamId} onClick={() => void advance(nextAction)}>
       <span className="demo-time-label">Demo</span>{busy ? "Đang cập nhật…" : workspace.actions?.[nextAction] ?? nextAction}
     </button> : null}
     {notice ? <p role="status">{notice}</p> : null}

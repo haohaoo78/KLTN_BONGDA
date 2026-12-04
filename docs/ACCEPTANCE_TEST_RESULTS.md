@@ -1,5 +1,12 @@
 # Nhật ký nghiệm thu SÂN CỎ
 
+## Thu gọn Demo trước trận — 04/12/2026
+
+- Bỏ nút “Đến mốc lập đội hình” và nút tiến mốc trùng ở giao diện trọng tài. Trước trận chỉ còn bật/tắt PREMATCH, KICKOFF; WAIT_END xuất hiện khi có đội đang chờ QĐ11 do backend xác định. Mốc chờ hỗ trợ bật/tắt trước khi trận bắt đầu, không sửa lịch, đội hình, điểm danh hoặc quyết định. Các mốc trong trận/nghỉ/sau trận giữ nguyên.
+- Không đổi điều lệ hoặc quyền đội hình: công bố phân công chính thức mở quyền lập đội hình; hạn nộp, mốc chuẩn bị, yêu cầu điều chỉnh/nộp bổ sung và khóa tại kickoff vẫn được backend kiểm tra. Cập nhật hướng dẫn và template sinh hướng dẫn trong script seed, không reset/seed lại.
+- Build Match, typecheck Web đạt. 45/45 test trong demoMilestones, matchDemoTime và matchSquad đạt, không bỏ qua. Lần đầu có một test nghỉ hiệp phụ lỗi do fixture thiếu decisionMethod; bổ sung đúng EXTRA_TIME_THEN_PENALTIES cho fixture, không thay đổi xử lý nghỉ hiệp phụ của ứng dụng. Hai ca mới kiểm bật/tắt WAIT_END bảo toàn dữ liệu và từ chối khi không có đội chờ hoặc đã bắt đầu trận.
+- Rebuild/recreate riêng match-service và web-client trên Docker, giữ các lớp cấu hình môi trường hiện có. Match healthy, Web HTTP 200. Kiểm tra trình duyệt với referee08 hiện không có phân công chính thức; chưa thực thi UI hai mốc trước trận hoặc nhánh chờ trên dữ liệu thật trong lượt này. Không tự phân công hay tạo hồ sơ chờ để ép kiểm thử.
+
 ## Bộ mới hoàn tất và kịch bản báo cáo Bước 6 đến 8 — 04/12/2026
 
 Lượt người dùng chạy `20261204072238385` đã hoàn tất từ đầu: NO_BACKUP, không có stage backup, đủ các stage preflight/reset/seed/invariants/mail-drain/demo/access/permissions; 524 đăng nhập và 51 kiểm tra phân quyền đạt. TEST04 còn chung kết `af03a92d-2fad-4444-951c-b83247fdb2a5`, lịch 05/12/2026 15:00; TEST01–03 đang đăng ký theo mục tiêu seed. Không suy ra từ đó rằng tất cả ca ngoại lệ đã đạt.

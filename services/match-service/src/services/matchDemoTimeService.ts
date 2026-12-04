@@ -12,7 +12,7 @@ import { complaintDeadline } from "./complaintDeadlineService";
 import { getPool as getDisciplinePool } from "../discipline/lib/db";
 import { notifyMatchCaptains } from "./matchPreparationNotification";
 
-const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",WAIT_END:"Hết thời gian chờ QĐ11",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ giữa hiệp",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
+const labels = {LINEUP:"Đến mốc lập đội hình",PREMATCH:"Đến giờ chuẩn bị",KICKOFF:"Đến giờ thi đấu",WAIT_END:"Hết 15 phút chờ",ADVANCE_MINUTE:"Tiến 1 phút",PERIOD_END:"Hết thời gian hiệp đấu",HALF_TIME_END:"Hết giờ nghỉ giữa hiệp",COMPLAINT_END:"Hết hạn khiếu nại",APPEAL_END:"Hết hạn kháng nghị"};
 export type DemoTimeAction = "ENABLE"|"DISABLE"|keyof typeof labels;
 
 async function qd11WaitingTeams(matchId:string,minimumPlayers:number){
@@ -44,7 +44,7 @@ export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
  if(!row)throw new AppError(404,"Không tìm thấy trận.","MATCH_NOT_FOUND");
  if(!demoTimeAllowed(row.tournament_id))return {available:false as const};
  const lastAction=row.enabled===true?(await getPool().query("SELECT action FROM match_demo_time_history WHERE match_id=$1 ORDER BY revision DESC LIMIT 1",[matchId])).rows[0]?.action:null;
- const activeAction=["LINEUP","PREMATCH","KICKOFF"].includes(lastAction)?lastAction as "LINEUP"|"PREMATCH"|"KICKOFF":null;
+ const activeAction=["LINEUP","PREMATCH","KICKOFF","WAIT_END"].includes(lastAction)?lastAction as "LINEUP"|"PREMATCH"|"KICKOFF"|"WAIT_END":null;
  const deadlines:Record<string,{allowed:boolean;reason?:string}>={};
  for(const action of ["COMPLAINT_END","APPEAL_END"] as const){
   if(!["FINISHED","VERIFIED","LOCKED"].includes(row.match_status)){deadlines[action]={allowed:false,reason:"Trận chưa kết thúc."};continue;}
@@ -104,7 +104,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
     if(deadlineAction){
      target=await demoDeadlineTarget(matchId,input.action as "COMPLAINT_END"|"APPEAL_END",input.complaintId);
      if(target<=now.getTime())throw new AppError(409,"Đã hết thời hạn này.","DEMO_TIME_ALREADY_REACHED");
-    } else if(["LINEUP","PREMATCH","KICKOFF"].includes(input.action)){
+    } else if(["LINEUP","PREMATCH","KICKOFF","WAIT_END"].includes(input.action)){
      if(phase!=="NOT_STARTED")throw new AppError(409,"Trận đã bắt đầu; chỉ tiến trong hiệp hiện tại.","DEMO_TIME_PHASE_INVALID");
      const activeAction=before?.enabled===true?(await client.query("SELECT action FROM match_demo_time_history WHERE match_id=$1 ORDER BY revision DESC LIMIT 1",[matchId])).rows[0]?.action:null;
      if(activeAction===input.action){
@@ -117,17 +117,17 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
       } else if(input.action==="PREMATCH"){
        if(typeof preparationMinutes!=="number")throw new AppError(409,"Điều lệ chưa xác định mốc chuẩn bị trận.","DEMO_TIME_RULE_MISSING");
        target=kickoff-preparationMinutes*60000;
+      } else if(input.action==="WAIT_END"){
+       if(!input.teamId||![match.home_team_id,match.away_team_id].includes(input.teamId))throw new AppError(409,"Chọn đội đang chờ trước khi tiến hạn QĐ11.","DEMO_TIME_WAIT_NOT_ACTIVE");
+       if(typeof v.minimumPlayers!=="number")throw new AppError(409,"Điều lệ chưa xác định số cầu thủ tối thiểu.","DEMO_TIME_RULE_MISSING");
+       const teams=await qd11WaitingTeams(matchId,v.minimumPlayers);
+       if(now.getTime()<kickoff||!teams.some(team=>team.teamId===input.teamId))throw new AppError(409,"Đội không ở trạng thái đã cam kết chờ cầu thủ hoặc hiện đã đủ số lượng tối thiểu.","DEMO_TIME_WAIT_NOT_ACTIVE");
+       target=kickoff+15*60000;
+       if(target<=now.getTime())throw new AppError(409,"Đã hết thời gian chờ.","DEMO_TIME_ALREADY_REACHED");
       } else target=kickoff;
       if(target<realNow.getTime()-1000)throw new AppError(409,"Đã qua mốc theo giờ thực. Demo Mode chỉ có thể tua tới các mốc tương lai.","DEMO_TIME_CANNOT_REWIND");
       enabled=true;offset=Math.max(0,target-realNow.getTime());
      }
-    } else if(input.action==="WAIT_END"){
-     if(phase!=="NOT_STARTED"||!["SCHEDULED","LINEUP_CONFIRMED"].includes(match.status)||!input.teamId||![match.home_team_id,match.away_team_id].includes(input.teamId))
-      throw new AppError(409,"Chỉ có thể tiến hạn QĐ11 cho đội thuộc trận đang chờ trước giờ bắt đầu.","DEMO_TIME_WAIT_NOT_ACTIVE");
-     if(typeof v.minimumPlayers!=="number")throw new AppError(409,"Điều lệ chưa xác định số cầu thủ tối thiểu.","DEMO_TIME_RULE_MISSING");
-     const teams=await qd11WaitingTeams(matchId,v.minimumPlayers),team=teams.find(item=>item.teamId===input.teamId);
-     if(now.getTime()<kickoff||!team)throw new AppError(409,"Đội không ở trạng thái đã cam kết chờ cầu thủ hoặc hiện đã đủ số lượng tối thiểu.","DEMO_TIME_WAIT_NOT_ACTIVE");
-     target=kickoff+15*60000;
     } else if(input.action==="HALF_TIME_END"){
      if(!["HALF_TIME","EXTRA_TIME_HALF_TIME","REGULATION_COMPLETE"].includes(phase)||!clock?.phase_started_at||phase==="REGULATION_COMPLETE"&&rules.decisionMethod!=="EXTRA_TIME_THEN_PENALTIES")throw new AppError(409,"Chưa ở thời gian nghỉ theo quy tắc.","DEMO_TIME_PHASE_INVALID");
      const seconds=clockBreakSeconds(phase,v,rules.decisionMethod==="EXTRA_TIME_THEN_PENALTIES");if(!seconds)throw new AppError(409,"Điều lệ chưa xác định thời lượng nghỉ.","DEMO_TIME_RULE_MISSING");
@@ -140,7 +140,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
      target=input.action==="ADVANCE_MINUTE"?now.getTime()+60000:now.getTime()+Math.max(0,remaining);
     }
     if(!Number.isFinite(target))throw new AppError(409,"Chưa có mốc thời gian hợp lệ.","DEMO_TIME_INVALID_TARGET");
-    if(!["LINEUP","PREMATCH","KICKOFF"].includes(input.action)){
+    if(!["LINEUP","PREMATCH","KICKOFF","WAIT_END"].includes(input.action)){
      if(target<now.getTime()-1000)throw new AppError(409,"Đã qua mốc này. Demo Mode không quay lùi hoặc sửa lịch thi đấu.","DEMO_TIME_CANNOT_REWIND");
      enabled=true;offset=Math.max(offset,target-realNow.getTime());
     }
