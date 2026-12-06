@@ -17,7 +17,7 @@ export async function operationGovernance(tournamentId:string){
  if(!r.ok)throw new AppError(502,'Không xác minh được quy tắc quản lý giải.','TOURNAMENT_GOVERNANCE_UNAVAILABLE');return (await r.json() as {governance:Row}).governance;
 }
 export async function tournamentOperationSummary(tournamentId:string,q:Query=getPool(),dq:Query=disciplinePool()){
- const governance=await operationGovernance(tournamentId),blockers:Array<{code:string;message:string;matchId?:string}>=[];
+ const governance=await operationGovernance(tournamentId),blockers:Array<{code:string;message:string;matchId?:string;deadlineAt?:string}>=[];
  let draw:Awaited<ReturnType<typeof getPublishedDraw>>|null=null;
  try{draw=await getPublishedDraw(tournamentId);}catch(e){if(!(e instanceof AppError)||e.code!=='PUBLISHED_DRAW_REQUIRED')throw e;}
  const rows=(await q.query(`SELECT m.*,r.status AS result_status,r.home_score,r.away_score,r.home_extra_time_score,r.away_extra_time_score,r.home_penalty_score,r.away_penalty_score,r.result_origin,r.winner_team_id,
@@ -78,11 +78,11 @@ export async function tournamentOperationSummary(tournamentId:string,q:Query=get
  if(pending.rowCount||disciplinePending.rowCount)blockers.push({code:'SYNCHRONIZATION_PENDING',message:'Đồng bộ lịch, thông báo hoặc kỷ luật chưa hoàn tất. Xem trạng thái giao nhận, không kết luận đã đồng bộ.'});
  if(v.completionWaitPolicy==='WAIT_DECLARED_WINDOWS'){
   for(const m of fixtures.filter(m=>m.result_status==='APPROVED')){
-   try{const deadline=await complaintDeadline(m.id,undefined,q);if(!deadline.expired)blockers.push({code:'COMPLAINT_WINDOW_OPEN',message:'Điều lệ yêu cầu chờ hết thời hạn khiếu nại.',matchId:m.id});}
+      try{const deadline=await complaintDeadline(m.id,undefined,q);if(!deadline.expired)blockers.push({code:'COMPLAINT_WINDOW_OPEN',message:`Điều lệ yêu cầu chờ hết thời hạn khiếu nại: ${deadline.deadline}.`,matchId:m.id,deadlineAt:deadline.deadline});}
    catch(e){blockers.push({code:'COMPLAINT_POLICY_UNDEFINED',message:e instanceof Error?e.message:'Thiếu quy tắc khiếu nại.',matchId:m.id});}
   }
   const decisions=(await dq.query("SELECT c.match_id,c.reviewed_at FROM complaints c WHERE c.tournament_id=$1 AND c.status IN ('APPROVED','REJECTED','CLOSED') AND NOT EXISTS(SELECT 1 FROM complaint_appeals a WHERE a.complaint_id=c.id AND a.final_decision IS NOT NULL)",[tournamentId])).rows;
-  for(const d of decisions){try{const deadline=await complaintDeadline(d.match_id,new Date(d.reviewed_at).toISOString(),q);if(!deadline.expired)blockers.push({code:'APPEAL_WINDOW_OPEN',message:'Điều lệ yêu cầu chờ hết hạn kháng nghị.',matchId:d.match_id});}catch(e){blockers.push({code:'APPEAL_POLICY_UNDEFINED',message:e instanceof Error?e.message:'Thiếu quy tắc kháng nghị.',matchId:d.match_id});}}
+  for(const d of decisions){try{const deadline=await complaintDeadline(d.match_id,new Date(d.reviewed_at).toISOString(),q);if(!deadline.expired)blockers.push({code:'APPEAL_WINDOW_OPEN',message:`Điều lệ yêu cầu chờ hết hạn kháng nghị: ${deadline.deadline}.`,matchId:d.match_id,deadlineAt:deadline.deadline});}catch(e){blockers.push({code:'APPEAL_POLICY_UNDEFINED',message:e instanceof Error?e.message:'Thiếu quy tắc kháng nghị.',matchId:d.match_id});}}
  }
  if(v.tournamentCompletionPolicy!=='BTC_CONFIRM')blockers.push({code:'COMPLETION_AUTHORITY_UNDEFINED',message:'Chưa xác định quy trình xác nhận kết thúc giải trong bản bổ sung điều lệ.'});
  if(!draw||!fixtures.length)blockers.push({code:'PUBLISHED_FIXTURES_REQUIRED',message:'Cần sơ đồ thi đấu chính thức có trận hợp lệ.'});

@@ -1,6 +1,6 @@
 # Khởi tạo bộ kiểm thử chính thức trên Docker
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261204072238385. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261206074056034. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
@@ -38,7 +38,7 @@ Khóa trường và tiền tố đội **HCMUTE** được giữ ổn định. T
 
 ## TEST 04 – dữ liệu lịch sử
 
-Mốc D: **2026-12-04**, múi giờ Asia/Ho_Chi_Minh. TEST 04: D−8…D+2; tứ kết D−6, bán kết D−4, hạng ba D−2, chung kết D+1. Mỗi nhánh có ít nhất 24 giờ hồi phục, tối đa 1 trận/đội/ngày. TEST 01 D+5…D+15, TEST 02 D+19…D+38, TEST 03 D+42…D+56; không chồng lấn.
+Mốc D: **2026-12-06**, múi giờ Asia/Ho_Chi_Minh. TEST 04: D−8…D+2; tứ kết D−6, bán kết D−4, hạng ba D−2, chung kết D+1. Mỗi nhánh có ít nhất 24 giờ hồi phục, tối đa 1 trận/đội/ngày. TEST 01 D+5…D+15, TEST 02 D+19…D+38, TEST 03 D+42…D+56; không chồng lấn.
 
 [registration.cjs](../scripts/system-test-data/registration.cjs) nhập aggregate lịch sử với kiểm trường/chủ đội/roster/đồng thuận/reservation/claim/kỳ đăng ký. [historical-replay.cjs](../scripts/system-test-data/historical-replay.cjs) chạy một tiến trình hữu hạn trong Match container chính thức, xác minh actor qua Auth và gọi controller chuẩn cho lịch, đội hình, điều kiện, clock, sự kiện, luân lưu, biên bản, kết quả. Chỉ thời gian miền của tiến trình replay đặt theo mốc lịch sử; không đổi đồng hồ hệ điều hành/PostgreSQL, server đang chạy hoặc offset Demo đã lưu.
 

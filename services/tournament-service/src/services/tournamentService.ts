@@ -10,6 +10,7 @@ import type {
   RegulationUpdateInput,
   TournamentStatus,
 } from "../models/tournament";
+import { isRosterGoalkeeper } from "@sfl/shared";
 import { AppError } from "../lib/errors";
 import { config } from "../config";
 import { isWithinAnyRegistrationPeriod, toRegistrationTimestamp } from "./registrationPeriod";
@@ -567,7 +568,7 @@ async function assertRosterCanBeLocked(tournament: Tournament): Promise<Registra
       listedCount: item.verifiedRoster.length,
       minimumPlayers: tournament.minPlayers,
       maximumPlayers: tournament.maxPlayersPerTeam,
-      goalkeepers: item.verifiedRoster.filter((player) => player.isGoalkeeper === true).length,
+      goalkeepers: item.verifiedRoster.filter(player => isRosterGoalkeeper(player.position, player.isGoalkeeper)).length,
       minimumGoalkeepers: tournament.minGoalkeepers,
       starters: item.verifiedRoster.filter((player) => player.lineupRole === "STARTER").length,
       requiredStarters: tournament.footballFormat,

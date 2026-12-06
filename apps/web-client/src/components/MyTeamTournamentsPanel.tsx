@@ -16,6 +16,8 @@ import {
   withdrawTeamRegistration,
   requestTeamRegistrationWithdrawal,
   getRegistrationWithdrawalRequests,
+  getRegistrationChangeRequests,
+  type RegistrationChangeRequest,
   type Player,
   type RosterEntry,
   type Team,
@@ -24,7 +26,9 @@ import {
   type Tournament,
 } from "../api/competition";
 import { Modal } from "./Modal";
-import { ActorTabs, ParticipationProgress, actorTournamentStatus, participationGuidance } from "./ActorWorkspaceParts";
+import { ActorTabs, ParticipationProgress, actorTournamentStatus } from "./ActorWorkspaceParts";
+import { RosterRequestList, isOpenRosterRequest } from "./RegistrationChangeRequests";
+import { officialThirdPlaceTeamId } from "../utils/tournamentPodium";
 import { NavigationIcon } from "./AccountLayout";
 import { TournamentWorkflowPanel } from "./TournamentWorkflowPanel";
 import { TournamentDetailPanel } from "./TournamentDetailPanel";
@@ -36,14 +40,24 @@ import { API_BASE } from "../api/client";
 
 type Entry = { team: Team; registration: TeamRegistration; tournament: Tournament | null };
 const noAssignedTournaments: never[] = [];
-type TeamTournamentSummary = { groupName: string | null; groupRank: number | null; played: number; remaining: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; points: number; qualification: string; nextMatch: string; lastMatch: string; error?: string; hasPublishedMatches?: boolean; hasStanding?: boolean };
+type TeamTournamentSummary = { groupName: string | null; groupRank: number | null; played: number; remaining: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; points: number; qualification: string; nextMatch: string; lastMatch: string; achievement?: string; error?: string; hasPublishedMatches?: boolean; hasStanding?: boolean };
 type Props = { scopeTeamId?: string; institutions?: Institution[]; userId?: string; onNotice?: (message: string) => void; onOpenMatch?: (matchId: string) => void; canManage: boolean; managedOnly?: boolean; onManage: (teamId: string, tournamentId: string) => void; onViewTournament: (tournamentId: string) => void; onOpenMySchedule?: () => void };
 
 const statusLabels: Record<TeamRegistration["status"], string> = {
   PENDING: "Chờ BTC duyệt", APPROVED: "Đã duyệt", REJECTED: "Bị từ chối", APPROVAL_REVOKED: "Đã thu hồi phê duyệt", REVISION_REQUIRED: "Cần bổ sung", NEEDS_SUPPLEMENT: "Cần bổ sung", WITHDRAWN: "Đã rút", WAITLIST: "Chờ suất", CONFLICT_ADJUSTMENT_REQUIRED: "Cần điều chỉnh – Trùng cầu thủ",
 };
 
-export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTeamId = "", institutions = [], userId = "", onNotice, onOpenMatch, onManage, onViewTournament, onOpenMySchedule }: Props) {
+const formats: Record<NonNullable<Tournament["competitionFormat"]>, string> = {
+  ROUND_ROBIN: "Vòng tròn",
+  KNOCKOUT: "Loại trực tiếp",
+  GROUP_AND_KNOCKOUT: "Vòng bảng và loại trực tiếp",
+};
+
+function formatOf(tournament: Tournament | null) {
+  return tournament?.competitionFormat ? formats[tournament.competitionFormat] : "Chưa xác định";
+}
+
+export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTeamId = "", institutions = [], userId = "", onNotice, onOpenMatch, onOpenMySchedule }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [teamFilter, setTeamFilter] = useState(scopeTeamId);
   const [tournamentFilter, setTournamentFilter] = useState("");
@@ -69,6 +83,10 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const [realtimeRevision, setRealtimeRevision] = useState(0);
   const [summaries, setSummaries] = useState<Map<string, TeamTournamentSummary>>(new Map());
   const [summaryLoading, setSummaryLoading] = useState(true);
+  const [rosterRequests, setRosterRequests] = useState(new Map<string, RegistrationChangeRequest[]>());
+  const [rosterRequestErrors, setRosterRequestErrors] = useState(new Set<string>());
+  const selectedCanManage = Boolean(selected && canManage && managedTeamIds.has(selected.team.id));
+  const selectedTournamentEnded = selected?.tournament?.status === "COMPLETED" || selected?.tournament?.status === "CANCELLED";
 
   useEffect(() => {
     const refresh = () => setRealtimeRevision((revision) => revision + 1);
@@ -137,6 +155,21 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
 
   useEffect(() => {
     let active = true;
+    const ids = new Set(entries.filter(entry => entry.registration.status === "APPROVED" && managedTeamIds.has(entry.team.id)).map(entry => entry.registration.id));
+    if (selectedCanManage && detailTab === "requests" && selected) ids.add(selected.registration.id);
+    void Promise.all([...ids].map(async id => {
+      try { return { id, requests: (await getRegistrationChangeRequests(id)).changeRequests }; }
+      catch { return { id, requests: null }; }
+    })).then(results => {
+      if (!active) return;
+      setRosterRequests(new Map(results.flatMap(({ id, requests }) => requests ? [[id, requests] as const] : [])));
+      setRosterRequestErrors(new Set(results.filter(item => !item.requests).map(item => item.id)));
+    });
+    return () => { active = false; };
+  }, [entries, managedTeamIds, selectedCanManage, selected?.registration.id, detailTab, realtimeRevision]);
+
+  useEffect(() => {
+    let active = true;
     setSummaryLoading(true);
     void Promise.all(entries.filter((entry) => entry.registration.status === "APPROVED" && entry.tournament?.status !== "DRAFT").map(async (entry) => {
       try {
@@ -182,7 +215,23 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
           return acc;
         }, { goalsFor: 0, goalsAgainst: 0, won: 0, drawn: 0, lost: 0 });
         const standing = groupRow;
+        const officialResults = new Map(approvedResults.map(item => [item.match.id, item.result]));
+        const final = fixtureBundle.bracket.filter(slot => slot.slotType !== "THIRD_PLACE").sort((a, b) => b.roundNumber - a.roundNumber || a.position - b.position)[0];
+        const third = fixtureBundle.bracket.find(slot => slot.slotType === "THIRD_PLACE");
+        let achievement: string | undefined;
+        if (entry.tournament?.status === "COMPLETED") {
+          if (entry.tournament.competitionFormat === "ROUND_ROBIN") {
+            const table = ranking?.groups.length === 1 ? ranking.groups[0] : undefined;
+            const rank = table?.complete ? table.standings.find(row => row.teamId === entry.team.id)?.groupRank : undefined;
+            if (rank && rank > 0) achievement = table?.championTeamId === entry.team.id ? "Vô địch" : `Hạng ${rank}`;
+          } else if (final?.matchId && final.winnerTeamId && officialResults.has(final.matchId)) {
+            if (final.winnerTeamId === entry.team.id) achievement = "Vô địch";
+            else if (final.homeTeamId === entry.team.id || final.awayTeamId === entry.team.id) achievement = "Á quân";
+          }
+          if (!achievement && third?.matchId && officialThirdPlaceTeamId(third, officialResults.get(third.matchId)) === entry.team.id) achievement = "Hạng ba";
+        }
         const summary: TeamTournamentSummary = {
+          achievement,
           hasPublishedMatches: matches.length > 0, hasStanding: Boolean(standing), groupName, groupRank, played: approvedResults.length, remaining: Math.max(0, matches.length - approvedResults.length),
           won: standing?.won ?? totalScores.won, drawn: standing?.drawn ?? totalScores.drawn, lost: standing?.lost ?? totalScores.lost,
           goalsFor: standing?.goalsFor ?? totalScores.goalsFor, goalsAgainst: standing?.goalsAgainst ?? totalScores.goalsAgainst,
@@ -226,6 +275,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const detailTeams = useMemo(() => selected ? [selected.team] : [], [selected?.team]);
   const detailTeamIds = useMemo(() => selected ? [selected.team.id] : [], [selected?.team.id]);
   const detailNames = useMemo(() => new Map(entries.map(entry => [entry.team.id, entry.team.name])), [entries]);
+  const selectedSummary = selected ? summaries.get(selected.registration.id) : undefined;
   function openEntry(entry: Entry, tab: typeof detailTab = "overview") { setError(null); setSelected(entry); setWithdrawReason(""); setRegistrationOpened(tab === "registration"); setDetailTab(tab); }
   return (
     <>
@@ -238,50 +288,83 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
             {visibleEntries.map((entry) => (
               <article className="my-tournament-row" key={entry.registration.id}>
                 <div className="my-tournament-icon"><NavigationIcon name="trophy" /></div>
-                <div className="my-tournament-copy"><span className={`status-pill status-${entry.registration.status.toLowerCase()}`}>{statusLabels[entry.registration.status]}</span><h3>{entry.tournament?.name ?? "Giải đấu"}</h3><p>{entry.team.name} · {actorTournamentStatus[entry.tournament?.status ?? ""] ?? "Tiến độ chưa tải được"}</p><p className="actor-context-note">{participationGuidance(entry.registration.status, null, entry.tournament?.status).action}</p><p>Gửi lúc {new Date(entry.registration.registeredAt).toLocaleString("vi-VN")}</p></div>
-                <div className="button-row">
-                  {onOpenMySchedule && entry.registration.status === "APPROVED" ? <button className="text-button" type="button" onClick={onOpenMySchedule}>Lịch đội tôi</button> : null}
-                  <button className="text-button" type="button" onClick={() => openEntry(entry)}>Chi tiết tham gia</button>
-                  {entry.tournament ? <button className="text-button" type="button" onClick={() => openEntry(entry,"matches")}>Lịch & kết quả</button> : null}
-          {canManage && managedTeamIds.has(entry.team.id) && ["PENDING", "APPROVED", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(entry.registration.status) ? <button className="primary-button" type="button" onClick={() => openEntry(entry,"registration")}>{entry.registration.status === "CONFLICT_ADJUSTMENT_REQUIRED" ? "Điều chỉnh roster" : "Quản lý roster"}</button> : null}
+                <div className="my-tournament-copy">
+                  <h3>{entry.tournament?.name ?? "Giải đấu"}</h3>
+                  <p>{entry.team.name} · {formatOf(entry.tournament)}</p>
+                  <div className="team-tournament-statuses">
+                    <span className="status-pill">Giải: {actorTournamentStatus[entry.tournament?.status ?? ""] ?? "Chưa tải được trạng thái"}</span>
+                    <span className={`status-pill status-${entry.registration.status.toLowerCase()}`}>Hồ sơ: {statusLabels[entry.registration.status]}</span>
+                  </div>
+                  {["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(entry.registration.status)
+                    ? <p className="actor-context-note">Đội trưởng cần cập nhật hồ sơ.</p> : null}
+                  {rosterRequests.get(entry.registration.id)?.some(isOpenRosterRequest)
+                    ? <p className="actor-context-note">Yêu cầu thay đổi danh sách đang chờ BTC.</p> : null}
+                  {summaries.get(entry.registration.id)?.achievement
+                    ? <p><strong>{summaries.get(entry.registration.id)?.achievement}</strong></p>
+                    : summaries.get(entry.registration.id)?.hasPublishedMatches
+                      ? <p>{summaries.get(entry.registration.id)?.played} trận có kết quả chính thức</p> : null}
                 </div>
-                {entry.registration.status === "APPROVED" ? <div className="my-team-competition-summary">
-                  {summaryLoading && !summaries.has(entry.registration.id) ? <span className="muted">Đang tải tiến độ thi đấu…</span> : null}
-                  {summaries.get(entry.registration.id) ? (() => { const summary = summaries.get(entry.registration.id)!; if(summary.error) return <span className="message-banner message-error" role="alert">{summary.error}</span>; if(!summary.hasPublishedMatches) return <span>Chưa có lịch thi đấu của đội được công bố. BXH và sơ đồ sử dụng dữ liệu chính thức trong chi tiết giải.</span>; return <>
-                    {summary.error ? <span className="message-banner message-error" role="alert">{summary.error}</span> : null}
-                    <span>{summary.groupName ? `${summary.groupName}${summary.groupRank ? ` · Hạng ${summary.groupRank}` : " · Chưa xếp hạng"}` : entry.tournament?.competitionFormat === "KNOCKOUT" ? "Nhánh loại trực tiếp" : "Chưa có bảng/nhánh công bố"}</span>
-                    <span>{summary.played} trận đã đấu · {summary.remaining} trận còn lại · {summary.won} thắng / {summary.drawn} hòa / {summary.lost} thua</span>
-                    <span>{summary.goalsFor} bàn thắng · {summary.goalsAgainst} bàn thua · {summary.goalsFor - summary.goalsAgainst >= 0 ? "+" : ""}{summary.goalsFor - summary.goalsAgainst} hiệu số · {summary.hasStanding ? `${summary.points} điểm` : "Điểm xếp hạng chưa công bố"}</span>
-                    <span>Gần nhất: {summary.lastMatch} · Kế tiếp: {summary.nextMatch}</span>
-                    <span>{summary.qualification}</span>
-                  </>; })() : null}
-                </div> : null}
+                <div className="button-row"><button className="button-secondary" type="button" onClick={() => openEntry(entry)}>Xem chi tiết</button></div>
               </article>
             ))}
           </div>
         ) : <div className="empty-state"><h3>{entries.length ? "Không có hồ sơ phù hợp bộ lọc" : "Chưa có đội nào đăng ký giải"}</h3><p>Khi đội do bạn tham gia gửi hồ sơ dự giải, lịch sử và roster sẽ hiện tại đây.</p></div>}
       </section>
-      <Modal open={Boolean(selected)} title={selected?.tournament?.name ?? "Hồ sơ tham gia giải"} description={selected ? `${selected.team.name} · ${statusLabels[selected.registration.status]}` : undefined} onClose={() => { setSelected(null); setWithdrawalRequestSent(false); }} className="modal-wide actor-detail-modal actor-workspace">
+      <Modal open={Boolean(selected)} eyebrow="Chi tiết tham gia giải" title={selected?.tournament?.name ?? "Hồ sơ tham gia giải"}
+        description={selected ? `${selected.team.name} · Hồ sơ: ${statusLabels[selected.registration.status]} · Giải: ${actorTournamentStatus[selected.tournament?.status ?? ""] ?? "Chưa tải được trạng thái"}` : undefined}
+        onClose={() => { setSelected(null); setWithdrawalRequestSent(false); }} className="modal-wide actor-detail-modal actor-workspace team-participation-modal">
         {selected ? <div className="my-tournament-detail">{error || detailError ? <div className="message-banner message-error" role="alert">{error || detailError}<button type="button" className="text-button" onClick={()=>setRealtimeRevision(value=>value+1)}>Thử tải lại hồ sơ</button></div> : null}
-          <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab=>{setDetailTab(tab);if(tab==="registration")setRegistrationOpened(true);}} items={[["overview","Tổng quan"],["registration","Hồ sơ & roster"],["matches","Lịch & kết quả"],["standings",selected.tournament?.competitionFormat === "KNOCKOUT" ? "Sơ đồ thi đấu" : "BXH / Sơ đồ"],["requests","Yêu cầu & lịch sử"],["complaints","Khiếu nại / kháng nghị"]]} />
+          <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab => { setDetailTab(tab); if (tab === "registration") setRegistrationOpened(true); }}
+            items={[["overview", "Tổng quan"], ["registration", "Hồ sơ & danh sách cầu thủ"], ["matches", "Lịch & kết quả"], ["standings", "Sơ đồ thi đấu"], ["requests", "Yêu cầu & lịch sử"], ["complaints", "Khiếu nại / Kháng nghị"]]} />
           <div hidden={detailTab !== "overview"}><ParticipationProgress tournament={selected.tournament} registration={selected.registration.status} rosterKnown={detailLoading || detailError ? undefined : rosters.length > 0} />
-          <div className="my-tournament-facts"><div><span>ĐỘI BÓNG</span><strong>{selected.team.name}</strong></div><div><span>TRẠNG THÁI</span><strong>{statusLabels[selected.registration.status]}</strong></div><div><span>SỐ THỨ TỰ FIFO</span><strong>#{selected.registration.submissionSequence}</strong></div><div><span>THỜI GIAN GỬI</span><strong>{new Date(selected.registration.submittedAt).toLocaleString("vi-VN")}</strong></div><div><span>PHẢN HỒI / GHI CHÚ</span><strong>{selected.registration.notes || "Chưa có ghi chú từ BTC"}</strong></div>{selected.registration.status === "CONFLICT_ADJUSTMENT_REQUIRED" ? <div><span>CẦU THỦ CẦN THAY</span><strong>{(selected.registration.registrationConflicts ?? []).map((conflict) => `${players.find((player) => player.id === conflict.playerId)?.fullName ?? conflict.playerName ?? "Cầu thủ"} · ${conflict.conflictingTournamentName}`).join("; ") || "Xem roster bên dưới"}</strong></div> : null}{selected.registration.status === "CONFLICT_ADJUSTMENT_REQUIRED" && selected.registration.adjustmentDeadline ? <div><span>HẠN ĐIỀU CHỈNH</span><strong>{new Date(selected.registration.adjustmentDeadline).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</strong></div> : null}{selected.registration.supplementDeadline ? <div><span>HẠN BỔ SUNG</span><strong>{new Date(selected.registration.supplementDeadline).toLocaleString("vi-VN")}{selected.registration.supplementCompletedAt ? ` · Đã gửi bổ sung ${new Date(selected.registration.supplementCompletedAt).toLocaleString("vi-VN")}` : ""}</strong></div> : null}</div>
+          <div className="my-tournament-facts">
+            <div><span>Thể thức</span><strong>{formatOf(selected.tournament)}</strong></div>
+            {selected.tournament?.footballFormat ? <div><span>Hình thức thi đấu</span><strong>Bóng đá {selected.tournament.footballFormat} người</strong></div> : null}
+            <div><span>Thời điểm gửi hồ sơ</span><strong>{new Date(selected.registration.submittedAt).toLocaleString("vi-VN")}</strong></div>
+          </div>
+          {selected.tournament?.rules?.publishedVersion ? <details className="actor-history">
+            <summary>Điều lệ đã công bố · Phiên bản {selected.tournament.rules.publishedVersion}</summary>
+            <p>Danh sách đội: {selected.tournament.minPlayers}–{selected.tournament.maxPlayersPerTeam} cầu thủ
+              {selected.tournament.minGoalkeepers ? `, tối thiểu ${selected.tournament.minGoalkeepers} thủ môn` : ""}.</p>
+            <p>Điểm xếp hạng: thắng {selected.tournament.rules.pointsForWin}, hòa {selected.tournament.rules.pointsForDraw}, thua {selected.tournament.rules.pointsForLoss}.</p>
+          </details> : null}
+          {selectedSummary?.hasPublishedMatches ? <section className="actor-history">
+            <h3>{selectedTournamentEnded ? "Thành tích của đội" : "Tiến độ thi đấu"}</h3>
+            {selectedSummary.achievement ? <p><strong>{selectedSummary.achievement}</strong></p> : null}
+            <p>{selectedSummary.played} trận có kết quả chính thức · {selectedSummary.won} thắng, {selectedSummary.drawn} hòa, {selectedSummary.lost} thua</p>
+            {selectedSummary.hasStanding ? <p>{selectedSummary.groupName}{selectedSummary.groupRank ? ` · Hạng ${selectedSummary.groupRank}` : ""} · {selectedSummary.points} điểm</p> : null}
+            {!selectedTournamentEnded ? <p>Trận tiếp theo: {selectedSummary.nextMatch}</p> : null}
+          </section> : selectedSummary?.error ? <p role="alert">Chưa tải được tiến độ thi đấu của đội.</p>
+            : selected.registration.status === "APPROVED" && summaryLoading ? <p role="status">Đang tải tiến độ thi đấu…</p> : null}
           </div>
           <div hidden={detailTab !== "registration"}>
-          {registrationOpened && canManage && managedTeamIds.has(selected.team.id) ? <div className="protected-workspace"><TournamentWorkflowPanel key={selected.registration.id} mode="captain" assignedTournaments={noAssignedTournaments} initialTeamId={selected.team.id} initialTournamentId={selected.registration.tournamentId} onNotice={message => { onNotice?.(message); setRealtimeRevision(value=>value+1); }} /></div> : null}
-          <section hidden={canManage && managedTeamIds.has(selected.team.id)}><div className="panel-heading"><div><span className="eyebrow">DANH SÁCH CẦU THỦ DỰ GIẢ</span><h3>Roster giải đấu</h3></div><span className="status-pill">{rosters.length} cầu thủ</span></div>
+          <section><div className="panel-heading"><div><h3>{selected.registration.status === "APPROVED" ? "Danh sách cầu thủ chính thức" : "Danh sách cầu thủ đã đăng ký"}</h3><p>Hồ sơ: {statusLabels[selected.registration.status]}</p></div><span className="status-pill">{rosters.length} cầu thủ</span></div>
+            {selected.registration.notes ? <p><strong>Phản hồi của BTC:</strong> {selected.registration.notes}</p> : null}
             {detailLoading ? <div className="loading-state">Đang tải roster…</div> : rosters.length ? <div className="my-tournament-roster">{rosters.map((roster) => { const player = players.find((item) => item.id === roster.playerId); return <article className="institution-row" key={roster.id}><div><strong>{roster.playerNameSnapshot ?? player?.fullName ?? "Cầu thủ"}</strong><p>MSSV: {roster.studentIdSnapshot ?? player?.studentId ?? "—"} · Số áo {roster.jerseyNumberSnapshot ?? "—"} · {roster.positionSnapshot ?? player?.position ?? "Chưa rõ vị trí"} · {roster.lineupRole === "STARTER" ? "Đá chính" : "Dự bị"}{roster.isGoalkeeper ? " · Thủ môn" : ""} · {roster.competitionRole === "PLAYING_CAPTAIN" ? "Đội trưởng thi đấu" : roster.competitionRole === "VICE_CAPTAIN" ? "Đội phó" : "Cầu thủ"}</p></div></article>; })}</div> : <div className="empty-state"><p>Đội chưa gửi danh sách cầu thủ cho giải này.</p></div>}
           </section>
+          {registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
+            <TournamentWorkflowPanel embedded key={selected.registration.id} mode="captain" assignedTournaments={noAssignedTournaments}
+              initialTeamId={selected.team.id} initialTournamentId={selected.registration.tournamentId}
+              onNotice={message => { onNotice?.(message); setRealtimeRevision(value => value + 1); }} />
+          </div> : selectedTournamentEnded ? <p>Giải đã đóng thao tác cập nhật danh sách. Bạn vẫn có thể xem danh sách và lịch sử.</p> : null}
           </div>
-          <div hidden={detailTab !== "matches"}>{detailTab === "matches" ? <LiveMatchCenterPanel showSquadPreparation tournaments={detailTournaments} teamNames={detailNames} returnPath="/team?section=myTeamTournaments" scopeTeamIds={detailTeamIds} captainTeamIds={canManage ? detailTeamIds : undefined} onOpenMatch={onOpenMatch} /> : null}</div>
-          <div hidden={detailTab !== "standings"}>{detailTab === "standings" ? <TournamentDetailPanel tournamentId={selected.registration.tournamentId} institutions={institutions} publicTabs initialPublicTab="standings" onClose={()=>setSelected(null)} onOpenMatch={onOpenMatch} /> : null}</div>
+          <div hidden={detailTab !== "matches"}>{detailTab === "matches" ? <>
+            {onOpenMySchedule && selected.registration.status === "APPROVED" ? <button className="text-button" type="button" onClick={onOpenMySchedule}>Lịch đội tôi</button> : null}
+            <LiveMatchCenterPanel showSquadPreparation readOnlySchedule={selectedTournamentEnded} tournaments={detailTournaments} teamNames={detailNames}
+              returnPath="/team?section=myTeamTournaments" scopeTeamIds={detailTeamIds} captainTeamIds={selectedCanManage ? detailTeamIds : undefined} onOpenMatch={onOpenMatch} />
+          </> : null}</div>
+          <div hidden={detailTab !== "standings"}>{detailTab === "standings" ? <TournamentDetailPanel tournamentId={selected.registration.tournamentId}
+            institutions={institutions} publicTabs hidePublicNavigation initialPublicTab="standings" focusTeamId={selected.team.id} onClose={() => setSelected(null)} onOpenMatch={onOpenMatch} /> : null}</div>
           <div hidden={detailTab !== "complaints"}>{detailTab === "complaints" && canManage && userId ? <TeamComplaintPanel userId={userId} teams={detailTeams} tournaments={detailTournaments} onNotice={message=>onNotice?.(message)} /> : null}</div>
           <div hidden={detailTab !== "requests"}>
+          {selectedCanManage ? <section className="actor-history"><h3>Yêu cầu thay đổi danh sách</h3>
+            {rosterRequestErrors.has(selected.registration.id) ? <p role="alert">Không tải được yêu cầu. <button type="button" className="text-button" onClick={() => setRealtimeRevision(value => value + 1)}>Thử lại</button></p>
+              : rosterRequests.has(selected.registration.id) ? <RosterRequestList requests={rosterRequests.get(selected.registration.id) ?? []} /> : <p role="status">Đang tải yêu cầu…</p>}
+          </section> : null}
           <section className="actor-history"><h3>Lịch sử xét duyệt hồ sơ</h3>{historyLoading ? <p role="status">Đang tải lịch sử hồ sơ…</p> : historyError ? <p role="alert">{historyError}<button type="button" className="text-button" onClick={()=>setRealtimeRevision(value=>value+1)}>Thử lại</button></p> : history.length ? <ol>{history.map(version=><li key={version.version}><strong>Phiên bản {version.version}</strong><span>{version.note || "Cập nhật hồ sơ đăng ký"}</span><time>{new Date(version.createdAt).toLocaleString("vi-VN")}</time></li>)}</ol> : <p>Chưa có lịch sử được trả về.</p>}</section>
           {canManage && managedTeamIds.has(selected.team.id) && ["PENDING", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(selected.registration.status) ? <section className="withdraw-registration-box"><label>Lý do rút hồ sơ<textarea value={withdrawReason} onChange={(event) => setWithdrawReason(event.target.value)} rows={3} minLength={10} maxLength={1000} placeholder="Cho BTC biết vì sao đội xin rút hồ sơ" /></label><button className="button-secondary" type="button" disabled={withdrawing || withdrawReason.trim().length < 10} onClick={() => void handleWithdraw(selected)}>{withdrawing ? "Đang gửi yêu cầu…" : "Rút hồ sơ đang chờ duyệt"}</button><p>Đội đã được duyệt cần gửi yêu cầu rút đội để BTC xử lý theo điều lệ.</p></section> : null}
           {canManage && managedTeamIds.has(selected.team.id) && selected.registration.status === "APPROVED" ? <section className="withdraw-registration-box"><h3>Xin rút đội đã được duyệt</h3>{withdrawalRequestSent ? <p className="message-banner message-info">Đã gửi yêu cầu rút đội. Đội vẫn được xem là đã đăng ký cho tới khi BTC quyết định và đồng bộ xong.</p> : <><label>Lý do gửi BTC<textarea value={withdrawReason} onChange={(event) => setWithdrawReason(event.target.value)} rows={3} minLength={10} maxLength={2000} placeholder="Nêu lý do và các ảnh hưởng đã biết đến giải" /></label><button className="button-secondary" type="button" disabled={withdrawing || withdrawReason.trim().length < 10} onClick={() => void handleApprovedWithdrawalRequest(selected)}>{withdrawing ? "Đang gửi…" : "Gửi yêu cầu rút đội cho BTC"}</button><p>Yêu cầu cần BTC quyết định; hệ thống không tự xóa kết quả hoặc lịch đã công bố.</p></>}{withdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><strong>{request.status === "PENDING" ? "Đang chờ BTC" : request.status === "PROCESSING" ? "BTC đang đồng bộ quyết định" : request.status === "APPROVED" ? "BTC đã chấp thuận" : "BTC đã từ chối"}</strong><p>{new Date(request.createdAt).toLocaleString("vi-VN")} · {request.reason}</p>{request.decisionNote ? <p>Phản hồi BTC: {request.decisionNote}</p> : null}</div></article>)}</section> : null}
           </div>
-          <div className="form-actions"><button className="text-button" type="button" onClick={() => setSelected(null)}>Đóng</button>{canManage && managedTeamIds.has(selected.team.id) && ["PENDING", "APPROVED", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(selected.registration.status) ? <button className="primary-button" type="button" onClick={() => { const { team, registration } = selected; setSelected(null); onManage(team.id, registration.tournamentId); }}>{selected.registration.status === "CONFLICT_ADJUSTMENT_REQUIRED" ? "Điều chỉnh roster" : "Cập nhật roster"}</button> : null}</div>
         </div> : null}
       </Modal>
     </>

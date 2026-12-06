@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isRosterGoalkeeper } from "../../../../packages/shared/src/tournamentRegistrationRoster";
 import { Modal } from "./Modal";
+import { BtcRosterRequests, RosterRequestList, isOpenRosterRequest } from "./RegistrationChangeRequests";
+import { isRegistrationPeriodOpen, MAX_REGISTRATION_SUPPLEMENTS, rosterRequestStage, submittedRegistrationAction, submittedVersions } from "../utils/teamRegistrationActions";
+import { RegistrationSupplementFields } from "./RegistrationSupplementFields";
 import { ApiError, NOTIFICATION_REALTIME_EVENT } from "../api/client";
 import {
   createTeamRegistration,
@@ -16,8 +20,6 @@ import {
   getTeamRegistrationHistory,
   createRegistrationChangeRequest,
   getRegistrationChangeRequests,
-  getTournamentRegistrationChangeRequests,
-  decideRegistrationChangeRequest,
   getTeamRegistrationApprovalReviews,
   openTeamRegistrationApprovalReview,
   respondTeamRegistrationApprovalReview,
@@ -56,18 +58,6 @@ import {
 } from "../api/competition";
 
 type AssignedTournament = { id: string; name: string; status: string };
-
-function isRegistrationPeriodOpen(tournament: Tournament | undefined): boolean {
-  if (tournament?.status !== "OPEN_REGISTRATION") return false;
-  const now = Date.now() + (tournament.demoTimeOffsetMilliseconds ?? 0);
-  return (tournament.registrationPeriods ?? []).some((period) => {
-    const start = /^\d{4}-\d{2}-\d{2}$/.test(period.startDate)
-      ? new Date(`${period.startDate}T00:00:00+07:00`).getTime() : new Date(period.startDate).getTime();
-    const end = /^\d{4}-\d{2}-\d{2}$/.test(period.endDate)
-      ? new Date(`${period.endDate}T23:59:59.999+07:00`).getTime() : new Date(period.endDate).getTime();
-    return Number.isFinite(start) && Number.isFinite(end) && start <= now && now <= end;
-  });
-}
 
 function canOpenApprovedRegistrationReview(tournament: Tournament | undefined): boolean {
   return isRegistrationPeriodOpen(tournament);
@@ -157,6 +147,7 @@ type Props = {
   initialTeamId?: string;
   initialTournamentId?: string;
   onViewApprovedRoster?: () => void;
+  embedded?: boolean;
 };
 
 const registrationStatusLabels: Record<TeamRegistration["status"], string> = {
@@ -183,7 +174,7 @@ const tournamentStatusLabels: Record<string, string> = {
   CANCELLED: "Đã hủy",
 };
 
-export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, initialTeamId, initialTournamentId, onViewApprovedRoster }: Props) {
+export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, initialTeamId, initialTournamentId, onViewApprovedRoster, embedded = false }: Props) {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [registrations, setRegistrations] = useState<TeamRegistration[]>([]);
@@ -206,8 +197,13 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const [appliedRegistrationSearch, setAppliedRegistrationSearch] = useState("");
   const [registrationPage, setRegistrationPage] = useState(1);
   const [selectedRegistrationId, setSelectedRegistrationId] = useState("");
-  const [decision, setDecision] = useState<{ registration: TeamRegistration; status: "APPROVED" | "REJECTED" | "NEEDS_SUPPLEMENT" } | null>(null);
+  const [decision, setDecision] = useState<{
+    registration: TeamRegistration;
+    submittedVersion: number | undefined;
+    status: "APPROVED" | "REJECTED" | "NEEDS_SUPPLEMENT";
+  } | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
+  const [supplementPlayerNotes, setSupplementPlayerNotes] = useState<Record<string, string>>({});
   const [decisionAllowResubmission, setDecisionAllowResubmission] = useState(false);
   const [supplementDeadline, setSupplementDeadline] = useState("");
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -253,9 +249,13 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const [captainRegistrationTab, setCaptainRegistrationTab] = useState<CaptainRegistrationTab>("select");
   const [editingSubmittedRegistration, setEditingSubmittedRegistration] = useState(false);
   const [changeRequestReason, setChangeRequestReason] = useState("");
-  const [changeRequestKind, setChangeRequestKind] = useState<RegistrationChangeRequest["requestKind"]>("APPROVED_AMENDMENT");
   const [changeRosterPlayerIds, setChangeRosterPlayerIds] = useState<string[]>([]);
-  const [changeRequests, setChangeRequests] = useState<RegistrationChangeRequest[]>([]);
+  const [changeFormOpen, setChangeFormOpen] = useState(false);
+  const [changeHistoryReady, setChangeHistoryReady] = useState(false);
+  const [lockedAdditionError, setLockedAdditionError] = useState("");
+  const [formNow, setFormNow] = useState(Date.now);
+  const [loadedDraftScope, setLoadedDraftScope] = useState("");
+  const changeSubmitting = useRef(false);
   const [registrationChangeHistory, setRegistrationChangeHistory] = useState<RegistrationChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -265,15 +265,8 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
 
   useEffect(() => setRegistrationPage(1), [selectedTournamentId, registrationStatusFilter, registrationInstitutionFilter, appliedRegistrationSearch]);
   useEffect(() => {
-    if (mode !== "btc" || !selectedTournamentId) { setChangeRequests([]); return; }
-    let active = true;
-    getTournamentRegistrationChangeRequests(selectedTournamentId).then(({changeRequests: items}) => { if (active) setChangeRequests(items); }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Không tải được yêu cầu thay đổi roster."); });
-    return () => { active = false; };
-  }, [mode, selectedTournamentId]);
-  useEffect(() => {
-    setChangeRosterPlayerIds(invitations.filter((item) => item.status === "ACCEPTED").map((item) => item.player_id));
-  }, [invitations]);
-  useEffect(() => {
+    setChangeRequestReason("");
+    setLockedAdditionError("");
     setSubmittedLineup({});
     setEditingSubmittedRegistration(false);
     setHasRegistrationDraft(false);
@@ -284,7 +277,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     if (mode !== "captain" || !selectedTeamId || !selectedTournamentId) return;
     let active = true;
     getTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).then(({ draft }) => {
-      if (!active || !draft) return;
+      if (!active) return;
+      setLoadedDraftScope(`${selectedTeamId}:${selectedTournamentId}`);
+      if (!draft) return;
       setHasRegistrationDraft(true);
       if (draft.editingSubmitted) {
         setEditingSubmittedRegistration(true);
@@ -308,11 +303,21 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const selectedTeam = teams.find((item) => item.id === selectedTeamId);
   const selectedTeamRegistration = registrations.find((item) => item.teamId === selectedTeamId && item.tournamentId === selectedTournamentId);
   useEffect(() => {
-    if (mode !== "captain" || !selectedTeamRegistration) { setRegistrationChangeHistory([]); return; }
+    if (mode !== "captain") return;
+    const timer = window.setInterval(() => setFormNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [mode]);
+  useEffect(() => {
+    setChangeFormOpen(false);
+    setChangeHistoryReady(false);
+    setRegistrationChangeHistory([]);
+    if (mode !== "captain" || selectedTeamRegistration?.status !== "APPROVED") return;
     let active = true;
-    getRegistrationChangeRequests(selectedTeamRegistration.id).then(({changeRequests:items}) => { if (active) setRegistrationChangeHistory(items); }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Không tải được lịch sử thay đổi roster."); });
+    getRegistrationChangeRequests(selectedTeamRegistration.id).then(({changeRequests:items}) => {
+      if (active) { setRegistrationChangeHistory(items); setChangeHistoryReady(true); }
+    }).catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Không tải được lịch sử thay đổi danh sách."); });
     return () => { active = false; };
-  }, [mode, selectedTeamRegistration?.id]);
+  }, [mode, selectedTeamRegistration?.id, selectedTeamRegistration?.status, registrationReloadRevision]);
   const allTournamentRegistrations = registrations.filter((item) => item.tournamentId === selectedTournamentId);
   const activeApprovalReview = approvalReviews.find((review) => review.registrationId === approvalReviewTarget?.id && ["OPEN", "RESPONDED", "SUPPLEMENT_REQUIRED"].includes(review.status));
   const tournamentRegistrations = allTournamentRegistrations.filter((item) => {
@@ -362,10 +367,15 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const registrationById = new Map(registrations.map((item) => [item.id, item]));
   const detailRegistration = registrationById.get(selectedRegistrationId);
   const detailTeam = detailRegistration ? teamById.get(detailRegistration.teamId) : undefined;
-  const latestSubmittedSnapshot = registrationHistory
-    .filter((version) => ["SUBMITTED", "RESUBMITTED"].includes(version.action))
-    .sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt))[0];
+  const usedSupplementRounds = Math.min(MAX_REGISTRATION_SUPPLEMENTS, detailRegistration?.supplementSubmissionCount ?? 0);
+  const supplementLimitReached = usedSupplementRounds >= MAX_REGISTRATION_SUPPLEMENTS;
+  const hasSupplementNotes = Boolean(decisionNote.trim() || Object.keys(supplementPlayerNotes).length)
+    && Object.values(supplementPlayerNotes).every(reason => reason.trim());
+  const [latestSubmittedSnapshot, previousSubmittedSnapshot] = submittedVersions(registrationHistory);
+  const previousRoster = (previousSubmittedSnapshot?.rosterSnapshot ?? []) as RegistrationPlayerSnapshot[];
   const submittedRosterSnapshot = (latestSubmittedSnapshot?.rosterSnapshot ?? []) as RegistrationPlayerSnapshot[];
+  const addedSubmittedPlayers = submittedRosterSnapshot.filter(player => !previousRoster.some(old => old.playerId === player.playerId));
+  const removedSubmittedPlayers = previousRoster.filter(player => !submittedRosterSnapshot.some(next => next.playerId === player.playerId));
   const registrationRosterRows = submittedRosterSnapshot.length
     ? submittedRosterSnapshot.map((snapshot) => ({
       playerId: snapshot.playerId,
@@ -428,6 +438,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         setSelectedTeamId((current) =>
           teamResult.teams.some((item) => item.id === initialTeamId)
             ? initialTeamId!
+            : embedded ? ""
             : teamResult.teams.some((item) => item.id === current)
             ? current
             : teamResult.teams[0]?.id ?? "",
@@ -453,7 +464,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     } finally {
       setLoading(false);
     }
-  }, [assignedTournaments, initialTeamId, initialTournamentId, mode]);
+  }, [assignedTournaments, embedded, initialTeamId, initialTournamentId, mode]);
 
   useEffect(() => {
     if (mode !== "captain") {
@@ -462,6 +473,20 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
       return;
     }
     const team = teams.find((item) => item.id === selectedTeamId);
+    if (embedded && team && initialTournamentId) {
+      let active = true;
+      setLoadingRegistrationOptions(true);
+      void Promise.all([getTournament(initialTournamentId), getMyTeamRegistration(team.id, initialTournamentId)])
+        .then(([{ tournament }, { registration }]) => {
+          if (!active) return;
+          setTournaments([tournament]);
+          setRegistrations([registration]);
+          setSelectedTournamentId(tournament.id);
+        })
+        .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được hồ sơ tham gia giải."); })
+        .finally(() => { if (active) setLoadingRegistrationOptions(false); });
+      return () => { active = false; };
+    }
     if (!team?.institutionId) {
       setRegistrationOptions([]);
       setTournaments([]);
@@ -509,7 +534,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         if (active) setLoadingRegistrationOptions(false);
       });
     return () => { active = false; };
-  }, [initialTournamentId, mode, selectedTeamId, teams]);
+  }, [embedded, initialTournamentId, mode, selectedTeamId, teams, registrationReloadRevision]);
 
   useEffect(() => {
     if (mode !== "captain" || !selectedTeamId) return;
@@ -617,7 +642,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     const registration = mode === "btc" ? registrationById.get(selectedRegistrationId) : captainRegistration;
     if (!registration) return;
     let active = true;
-    setRegistrationDetailLoading(mode === "btc");
+    setRegistrationDetailLoading(true);
     const loadRoster = getTournamentRosters(registration.tournamentId, registration.teamId);
     const loadPlayers = mode === "btc" ? getPlayers(registration.teamId, true) : null;
     Promise.all([loadRoster, loadPlayers]).then(([rosterResult, playerResult]) => {
@@ -719,12 +744,13 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
 
   async function handleSendInvitations() {
     if (!selectedTeamId || !selectedTournamentId || !selectedRoster.length) return;
+    if (selectedTeamRegistration && selectedTeamRegistration.status !== "APPROVED" && !canEditCurrentSubmission) return;
     setSubmitting(true); setError(null);
     try {
       const payload = selectedRoster.map(([playerId, selection]) => {
         const player = players.find((entry) => entry.id === playerId)!;
         return { playerId, competitionRole: selection.competitionRole,
-          lineupRole: selection.role, isGoalkeeper: selection.goalkeeper,
+          lineupRole: selection.role, isGoalkeeper: selection.role === "STARTER" && (selection.goalkeeper || selection.position === "GK"),
           proposedJerseyNumber: selection.jerseyNumber, position: selection.position };
       });
       if (selectedTeamRegistration && ["PENDING", "REJECTED"].includes(selectedTeamRegistration.status)) {
@@ -738,13 +764,19 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
       setInvitations((current) => [...result.invitations, ...current.filter((old) => !result.invitations.some((item) => item.player_id === old.player_id))]);
       setSubmittedLineup((current) => { const next = { ...current }; selectedRoster.forEach(([playerId]) => delete next[playerId]); return next; });
       setCaptainRegistrationTab("invitations");
-      onNotice(`Đã gửi ${result.invitations.length} lời mời; thông báo đã được xếp hàng gửi đến tài khoản cầu thủ.`);
-    } catch (err) { setError(err instanceof Error ? err.message : "Không gửi được lời mời."); }
+      onNotice(result.notificationQueued
+        ? `Đã lưu ${result.invitations.length} lời mời. Thông báo cho cầu thủ đang chờ gửi.`
+        : `Đã lưu ${result.invitations.length} lời mời, nhưng chưa đưa được thông báo vào hàng chờ. Xem tab Lời mời; không cần tạo lại.`);
+    } catch (err) {
+      recordLockedAdditionError(err);
+      setError(err instanceof Error ? err.message : "Không gửi được lời mời.");
+    }
     finally { setSubmitting(false); }
   }
 
   async function handleSaveRegistrationDraft() {
     if (!selectedTeamId || !selectedTournamentId || savingRegistrationDraft) return;
+    if (selectedTeamRegistration && !canEditCurrentSubmission) return;
     setSavingRegistrationDraft(true);
     setError(null);
     try {
@@ -857,7 +889,8 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   }
 
   async function handleRegister() {
-    if (!selectedTournamentId || !selectedTeamId) return;
+    if (!selectedTournamentId || !selectedTeamId || submitting || !isRegistrationPeriodOpen(selectedTournament)) return;
+    if (selectedTeamRegistration && !submittedRegistrationAction(selectedTeamRegistration, true, Date.now())?.allowed) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -873,6 +906,18 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
       if (currentRegistration && (["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(currentRegistration.status)
         || (currentRegistration.status === "PENDING" && editingSubmittedRegistration)
         || (currentRegistration.status === "REJECTED" && currentRegistration.resubmissionAllowed))) {
+        if (currentRegistration.status === "PENDING") {
+          // The resubmission endpoint reads the saved draft, not the current form.
+          const roster = acceptedInvitations.map(entry => ({
+            playerId: entry.player_id,
+            competitionRole: submittedLineup[entry.player_id]?.competitionRole ?? entry.competition_role,
+            lineupRole: entry.lineup_role,
+            isGoalkeeper: entry.is_goalkeeper,
+            proposedJerseyNumber: entry.proposed_jersey_number,
+            position: entry.position_snapshot,
+          }));
+          await saveTournamentRegistrationDraft(selectedTeamId, selectedTournamentId, roster, registrationNotes.trim());
+        }
         registration = (await resubmitTeamRegistration(currentRegistration.id)).registration;
       } else {
         if (currentRegistration) throw new Error("Hồ sơ này đã tồn tại. Hãy tải lại dữ liệu trước khi gửi lại để tránh tạo hồ sơ trùng.");
@@ -880,13 +925,17 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         const roster = accepted.map((entry) => ({ playerId: entry.player_id, lineupRole: entry.lineup_role, isGoalkeeper: entry.is_goalkeeper }));
         registration = (await createTeamRegistration({ tournamentId: selectedTournamentId, teamId: selectedTeamId, notes: registrationNotes.trim() || undefined, roster })).registration;
       }
-      await deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).catch(() => undefined);
+      if (!currentRegistration) await deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).catch(() => undefined);
       setHasRegistrationDraft(false);
-      onNotice("Đã gửi hồ sơ đăng ký giải. BTC sẽ cập nhật kết quả xét duyệt.");
+      setEditingSubmittedRegistration(false);
+      setSubmittedLineup({});
       setRegistrations((current) => [
         registration,
         ...current.filter((item) => item.id !== registration.id),
       ]);
+      onNotice(currentRegistration
+        ? `Đã gửi lại hồ sơ. ${registration.status === "WAITLIST" ? "Hồ sơ đang chờ suất." : "BTC sẽ xét phiên bản mới."}`
+        : "Đã gửi hồ sơ đăng ký giải. BTC sẽ cập nhật kết quả xét duyệt.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không đăng ký được đội vào giải.");
     } finally {
@@ -894,32 +943,21 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     }
   }
 
-  async function handleSubmitRegistrationChange(kind = changeRequestKind) {
-    if (!selectedTeamRegistration || !changeRequestReason.trim()) return;
+  async function handleSubmitRegistrationChange(kind: RegistrationChangeRequest["requestKind"]) {
+    if (!selectedTeamRegistration || !changeRequestReason.trim() || changeSubmitting.current || openChangeRequest || proposalIssues.length || rosterChangeUnavailable) return;
+    changeSubmitting.current = true;
     setSubmitting(true); setError(null);
     try {
-      const playerIds = changeRosterPlayerIds;
-      await createRegistrationChangeRequest(selectedTeamRegistration.id, kind, playerIds, changeRequestReason.trim());
-      const {changeRequests: history} = await getRegistrationChangeRequests(selectedTeamRegistration.id);
-      setRegistrationChangeHistory(history);
+      const { changeRequest } = await createRegistrationChangeRequest(selectedTeamRegistration.id, kind, proposedPlayerIds, changeRequestReason.trim());
+      setRegistrationChangeHistory(current => [changeRequest, ...current]);
+      setChangeFormOpen(false);
       setChangeRequestReason("");
       onNotice(kind === "LOCKED_PLAYER_ADDITION" ? "Đã gửi yêu cầu bổ sung cầu thủ cho BTC." : "Đã gửi đề xuất chỉnh sửa hồ sơ đã duyệt cho BTC.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Không gửi được yêu cầu thay đổi roster."); }
-    finally { setSubmitting(false); }
-  }
-
-  async function handleChangeRequestDecision(request: RegistrationChangeRequest, decisionValue: "APPROVED"|"REJECTED") {
-    const note = window.prompt(decisionValue === "APPROVED" ? "Ghi căn cứ chấp thuận:" : "Nhập lý do từ chối:")?.trim() ?? "";
-    if (!note) return;
-    setSubmitting(true); setError(null);
-    try {
-      const {changeRequest} = await decideRegistrationChangeRequest(request.id, decisionValue, note);
-      setChangeRequests((current) => current.map((item) => item.id === request.id ? changeRequest : item));
-      const {registrations: refreshed} = await getTournamentRegistrations(selectedTournamentId);
-      setRegistrations((current) => [...refreshed, ...current.filter((item) => item.tournamentId !== selectedTournamentId)]);
-      onNotice(decisionValue === "APPROVED" ? "Đã chấp thuận thay đổi roster." : "Đã từ chối yêu cầu thay đổi roster.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Không quyết định được yêu cầu."); }
-    finally { setSubmitting(false); }
+    } catch (err) {
+      recordLockedAdditionError(err);
+      setError(err instanceof Error ? err.message : "Không gửi được yêu cầu thay đổi danh sách.");
+    }
+    finally { changeSubmitting.current = false; setSubmitting(false); }
   }
 
   const formationSize = selectedTournament?.footballFormat ?? 7;
@@ -930,7 +968,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     .filter((entry) => entry.status === "ACCEPTED" && !unavailablePlayerIds.includes(entry.player_id))
     .sort((a, b) => (a.responded_at ?? "").localeCompare(b.responded_at ?? ""))
     .map((entry) => [entry.player_id, entry])).values()].map((entry) => {
-      const selection = editingSubmittedRegistration ? submittedLineup[entry.player_id] : undefined;
+    const selection = editingSubmittedRegistration && selectedTeamRegistration?.status === "PENDING" ? submittedLineup[entry.player_id] : undefined;
       return selection ? {
         ...entry,
         lineup_role: selection.role,
@@ -942,6 +980,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const pendingInvitations = [...new Map(invitations.filter((entry) => entry.status === "PENDING").map((entry) => [entry.player_id, entry])).values()];
   const starterCount = acceptedInvitations.filter((entry) => entry.lineup_role === "STARTER").length;
   const startingGoalkeeperCount = acceptedInvitations.filter((entry) => entry.lineup_role === "STARTER" && entry.is_goalkeeper).length;
+  const rosterGoalkeeperCount = acceptedInvitations.filter(entry => isRosterGoalkeeper(entry.position_snapshot, entry.is_goalkeeper)).length;
   const matchingPlayers = players.filter((player) => {
     if (availabilityError || player.leftAt || !player.userId || !eligiblePlayerIds.includes(player.id) || unavailablePlayerIds.includes(player.id)) return false;
     if (playerPositionFilter && player.position !== playerPositionFilter) return false;
@@ -956,7 +995,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const rosterIssues = [
     acceptedInvitations.length < rosterRequirements.minPlayers ? `Cần thêm ${rosterRequirements.minPlayers - acceptedInvitations.length} cầu thủ đã xác nhận.` : "",
     acceptedInvitations.length > rosterRequirements.maxPlayers ? `Vượt tối đa ${rosterRequirements.maxPlayers} cầu thủ.` : "",
-    acceptedInvitations.filter((entry) => entry.is_goalkeeper).length < rosterRequirements.minGoalkeepers ? `Cần thêm ${rosterRequirements.minGoalkeepers - acceptedInvitations.filter((entry) => entry.is_goalkeeper).length} thủ môn đã xác nhận.` : "",
+    rosterGoalkeeperCount < rosterRequirements.minGoalkeepers ? `Cần thêm ${rosterRequirements.minGoalkeepers - rosterGoalkeeperCount} thủ môn đã xác nhận.` : "",
     starterCount !== formationSize ? `Đội hình xuất phát cần đúng ${formationSize} cầu thủ đã xác nhận.` : "",
     startingGoalkeeperCount !== 1 ? "Đội hình xuất phát cần đúng 1 thủ môn." : "",
     acceptedInvitations.some((entry) => {
@@ -965,17 +1004,49 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     }) ? "Một số cầu thủ thiếu họ tên hoặc MSSV hợp lệ." : "",
   ].filter(Boolean);
   const rosterReady = rosterIssues.length === 0;
-  const registrationPeriodOpen = isRegistrationPeriodOpen(selectedTournament);
-  const canEditCurrentSubmission = Boolean(selectedTeamRegistration && registrationPeriodOpen && (
-    selectedTeamRegistration.status === "PENDING"
-      || selectedTeamRegistration.status === "NEEDS_SUPPLEMENT"
-      || selectedTeamRegistration.status === "REVISION_REQUIRED"
-      || selectedTeamRegistration.status === "CONFLICT_ADJUSTMENT_REQUIRED"
-      || (selectedTeamRegistration.status === "REJECTED" && selectedTeamRegistration.resubmissionAllowed)
-  ));
+  const rosterStage = rosterRequestStage(selectedTournament);
+  const lockedRoster = rosterStage === "addition-unverified";
+  const officialPlayerIds = rosters.map(entry => entry.playerId);
+  const openChangeRequest = registrationChangeHistory.find(isOpenRosterRequest);
+  const rosterChangeUnavailable = rosterStage === "closed"
+    ? "Giai đoạn hiện tại không cho phép thay đổi danh sách."
+    : rosterStage === "knockout"
+      ? "Giải chỉ loại trực tiếp không hỗ trợ bổ sung sau khi chốt danh sách."
+      : lockedRoster && lockedAdditionError ? lockedAdditionError
+        : !changeHistoryReady || registrationDetailLoading || !officialPlayerIds.length ? "Chưa xác minh được danh sách chính thức hoặc tình trạng yêu cầu." : "";
+
+  function recordLockedAdditionError(error: unknown) {
+    if (!lockedRoster || !(error instanceof ApiError) || error.code !== "LOCKED_ROSTER_ADDITION_NOT_ALLOWED") return;
+    // The same code also covers player-specific errors; do not hide the form
+    // for every candidate when only the selected player is ineligible.
+    if (error.message.startsWith("Vòng cuối vòng bảng đã bắt đầu")) {
+      setLockedAdditionError(error.message);
+      setChangeFormOpen(false);
+    }
+  }
+  const proposalCandidates = lockedRoster
+    ? acceptedInvitations.filter(entry => !officialPlayerIds.includes(entry.player_id))
+    : acceptedInvitations;
+  const selectedProposalIds = changeRosterPlayerIds.filter(id => proposalCandidates.some(entry => entry.player_id === id));
+  const proposedPlayerIds = lockedRoster ? [...officialPlayerIds, ...selectedProposalIds] : selectedProposalIds;
+  const proposedGoalkeepers = proposalCandidates.filter(entry => selectedProposalIds.includes(entry.player_id)
+    && isRosterGoalkeeper(entry.position_snapshot, entry.is_goalkeeper)).length
+    + (lockedRoster ? rosters.filter(entry => isRosterGoalkeeper(entry.positionSnapshot, entry.isGoalkeeper)).length : 0);
+  const proposalIssues = [
+    lockedRoster && selectedProposalIds.length !== 1 ? "Chọn đúng một cầu thủ mới." : "",
+    !lockedRoster && proposedPlayerIds.length === officialPlayerIds.length && officialPlayerIds.every(id => proposedPlayerIds.includes(id)) ? "Danh sách đề xuất chưa có thay đổi." : "",
+    proposedPlayerIds.length < rosterRequirements.minPlayers || proposedPlayerIds.length > rosterRequirements.maxPlayers
+      ? `Danh sách cần từ ${rosterRequirements.minPlayers} đến ${rosterRequirements.maxPlayers} cầu thủ.` : "",
+    proposedGoalkeepers < rosterRequirements.minGoalkeepers ? `Cần ít nhất ${rosterRequirements.minGoalkeepers} thủ môn.` : "",
+  ].filter(Boolean);
+  const registrationPeriodOpen = isRegistrationPeriodOpen(selectedTournament, formNow);
+  const submissionAction = submittedRegistrationAction(selectedTeamRegistration, registrationPeriodOpen, formNow);
+  const canEditCurrentSubmission = Boolean(submissionAction?.allowed);
 
   async function startEditingSubmittedRegistration() {
-    if (!selectedTeamRegistration || !selectedTeamId || !selectedTournamentId || !canEditCurrentSubmission) return;
+    if (!selectedTeamRegistration || !selectedTeamId || !selectedTournamentId || submitting || registrationDetailLoading
+      || loadedDraftScope !== `${selectedTeamId}:${selectedTournamentId}`
+      || !submittedRegistrationAction(selectedTeamRegistration, isRegistrationPeriodOpen(selectedTournament), Date.now())?.allowed) return;
     setSubmitting(true); setError(null);
     try {
       const roster = rosters.map((entry) => {
@@ -987,14 +1058,33 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           position: entry.positionSnapshot ?? player?.position ?? null,
         }] as const;
       });
+      const editableRoster = roster.map(([playerId, selection]) => ({ playerId, competitionRole: selection.competitionRole, lineupRole: selection.role, isGoalkeeper: selection.goalkeeper, proposedJerseyNumber: selection.jerseyNumber, position: selection.position }));
+      if (selectedTeamRegistration.status === "PENDING") {
+        await saveTournamentRegistrationDraft(selectedTeamId, selectedTournamentId, editableRoster, registrationNotes.trim());
+        setHasRegistrationDraft(true);
+      }
       setSubmittedLineup(Object.fromEntries(roster));
       setEditingSubmittedRegistration(true);
       setCaptainRegistrationTab("select");
-      const editableRoster = roster.map(([playerId, selection]) => ({ playerId, competitionRole: selection.competitionRole, lineupRole: selection.role, isGoalkeeper: selection.goalkeeper, proposedJerseyNumber: selection.jerseyNumber, position: selection.position }));
-      await saveTournamentRegistrationDraft(selectedTeamId, selectedTournamentId, editableRoster, registrationNotes.trim());
       onNotice("Đã mở bản chỉnh sửa riêng. Hồ sơ đã nộp vẫn được giữ nguyên cho BTC đến khi bạn gửi lại.");
     } catch (err) { setError(err instanceof Error ? err.message : "Không thể mở bản chỉnh sửa hồ sơ."); }
     finally { setSubmitting(false); }
+  }
+
+  async function cancelSubmissionEdit() {
+    if (!selectedTeamId || !selectedTournamentId || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (hasRegistrationDraft) await deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId);
+      setHasRegistrationDraft(false);
+      setSubmittedLineup({});
+      setEditingSubmittedRegistration(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể hủy bản chỉnh sửa.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function openDecision(registration: TeamRegistration, status: "APPROVED" | "REJECTED" | "NEEDS_SUPPLEMENT") {
@@ -1002,8 +1092,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     setRegistrationDetailTab("application");
     setSelectedRosterPlayerId(null);
     setRegistrationAction(null);
-    setDecision({ registration, status });
+    setDecision({ registration, status, submittedVersion: latestSubmittedSnapshot?.version });
     setDecisionNote("");
+    setSupplementPlayerNotes({});
     setDecisionAllowResubmission(false);
     const deadline = new Date(Date.now() + 72 * 60 * 60 * 1000);
     setSupplementDeadline(new Date(deadline.getTime() - deadline.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
@@ -1011,8 +1102,8 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   }
 
   async function confirmDecision() {
-    if (!decision) return;
-    if (decision.status !== "APPROVED" && !decisionNote.trim()) {
+    if (!decision || submitting || registrationDetailLoading || registrationHistoryLoading) return;
+    if ((decision.status === "REJECTED" && !decisionNote.trim()) || (decision.status === "NEEDS_SUPPLEMENT" && !hasSupplementNotes)) {
       setDecisionError(decision.status === "REJECTED" ? "Vui lòng ghi lý do từ chối hồ sơ đội." : "Vui lòng mô tả nội dung đội cần bổ sung.");
       return;
     }
@@ -1023,12 +1114,30 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     setSubmitting(true);
     setDecisionError(null);
     try {
+      const [{ registrations: latest }, { versions }] = await Promise.all([
+        getTournamentRegistrations(decision.registration.tournamentId),
+        getTeamRegistrationHistory(decision.registration.id),
+      ]);
+      const current = latest.find(item => item.id === decision.registration.id);
+      if (!current || current.version !== decision.registration.version || current.status !== decision.registration.status
+        || submittedVersions(versions)[0]?.version !== decision.submittedVersion) {
+        setDecision(null);
+        setDecisionError("Hồ sơ đã thay đổi. Vui lòng kiểm tra phiên bản mới trước khi quyết định.");
+        setRegistrationReloadRevision(value => value + 1);
+        return;
+      }
       const { registration: updated } = await updateTeamRegistration(
         decision.registration.id,
         decision.status,
         decisionNote.trim() || undefined,
         decision.status === "NEEDS_SUPPLEMENT" ? new Date(supplementDeadline).toISOString() : undefined,
         decision.status === "REJECTED" ? decisionAllowResubmission : undefined,
+        {
+          expectedVersion: current.version,
+          ...(decision.status === "NEEDS_SUPPLEMENT" ? {
+            supplementPlayerNotes: Object.entries(supplementPlayerNotes).map(([playerId, reason]) => ({ playerId, reason: reason.trim() })),
+          } : {}),
+        },
       );
       setRegistrations((current) => current.map((item) => item.id === updated.id ? updated : item));
       const updatedRows = registrations.map((item) => item.id === updated.id ? updated : item);
@@ -1210,8 +1319,8 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   }
 
   return (
-    <section className="panel data-panel tournament-workflow-panel">
-      <div className="panel-heading">
+    <section className={embedded ? "tournament-workflow-panel" : "panel data-panel tournament-workflow-panel"}>
+      <div className="panel-heading" hidden={embedded}>
         <div>
           <span className="eyebrow">{mode === "captain" ? "HỒ SƠ ĐỘI BÓNG" : "CÔNG TÁC GIẢI ĐẤU"}</span>
           <h2>{mode === "captain" ? "Đăng ký đội tham gia giải" : "Xét duyệt đăng ký đội"}</h2>
@@ -1219,7 +1328,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         <button className="text-button" type="button" onClick={() => void load()}>Tải lại</button>
       </div>
       {mode === "captain" ? (
-        <div className="form-grid">
+        <div className="form-grid" hidden={embedded}>
           <div className="field registration-context-field"><span>Giải đấu</span><strong>{selectedTournament?.name ?? (loading || loadingRegistrationOptions ? "Đang tải thông tin giải…" : initialTournamentId ? "Không tìm thấy giải theo ngữ cảnh đăng ký" : "Chưa chọn giải đăng ký")}</strong>{selectedTournament ? <small>{tournamentStatusLabels[selectedTournament.status] ?? selectedTournament.status} · {selectedTournament.organizerName ?? "Ban tổ chức"}</small> : null}</div>
           <div className="field registration-context-field"><span>Đội đăng ký</span><strong>{selectedTeam?.name ?? (loading ? "Đang tải đội…" : "Chưa có đội được quản lý")}</strong><small>{selectedTeam?.institutionName ?? "Trường chưa được liên kết"}</small></div>
           {!loading && !teams.length ? (
@@ -1400,7 +1509,20 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           {request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: "APPROVED" }); setWithdrawalDecisionNote(""); }}>Chấp thuận</button><button className="text-button danger-text-button" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: "REJECTED" }); setWithdrawalDecisionNote(""); }}>Từ chối</button></div> : request.status === "PROCESSING" && request.desiredDecision ? <button className="button-secondary" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: request.desiredDecision! }); setWithdrawalDecisionNote(request.decisionNote ?? ""); }}>Thử đồng bộ lại quyết định</button> : null}
         </article>)}</div>
       </section> : null}
-      {mode === "captain" && selectedTournament && selectedTeam && (!selectedTeamRegistration || ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(selectedTeamRegistration.status) || (editingSubmittedRegistration && ["PENDING", "REJECTED"].includes(selectedTeamRegistration.status)) || selectedTeamRegistration.status === "APPROVED") ? (
+      {mode === "captain" && selectedTeamRegistration?.status === "APPROVED" && selectedTournament ? <section className="roster-request-panel">
+        {openChangeRequest ? <>
+          <p className="message-banner message-info">Đã gửi yêu cầu · Danh sách chính thức chưa thay đổi.</p>
+          {!embedded ? <RosterRequestList requests={registrationChangeHistory} /> : null}
+        </> : rosterChangeUnavailable ? <p>{rosterChangeUnavailable}</p> : !changeFormOpen ? <button type="button" className="primary-button" onClick={() => {
+          setChangeRosterPlayerIds(lockedRoster ? [] : officialPlayerIds);
+          setChangeRequestReason("");
+          setCaptainRegistrationTab("select");
+          setChangeFormOpen(true);
+        }}>{lockedRoster ? "Yêu cầu bổ sung cầu thủ" : "Yêu cầu cập nhật danh sách"}</button> : null}
+        {lockedRoster && !rosterChangeUnavailable && !openChangeRequest && !changeFormOpen
+          ? <p>Hệ thống xác minh điều kiện của cầu thủ và hạn bổ sung khi gửi. Hạn cuối là trước khi vòng cuối vòng bảng bắt đầu.</p> : null}
+      </section> : null}
+      {mode === "captain" && selectedTournament && selectedTeam && (!selectedTeamRegistration || (editingSubmittedRegistration && canEditCurrentSubmission) || (selectedTeamRegistration.status === "APPROVED" && changeFormOpen && !openChangeRequest && !rosterChangeUnavailable)) ? (
         <div className="roster-review">
           <header className="captain-registration-summary">
             <div><span className="eyebrow">HỒ SƠ THAM GIA</span><h3>{selectedTournament.name}</h3><p>{selectedTournament.organizerName ?? "Ban tổ chức"} · {formatViDate(selectedTournament.startDate)} – {formatViDate(selectedTournament.endDate)} · {selectedTournament.footballFormat ?? 7} người</p></div>
@@ -1408,7 +1530,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
             <div className="captain-registration-facts"><span><small>CLB</small><strong>{selectedTeam.name}</strong></span><span><small>Trường</small><strong>{selectedTeam.institutionName ?? "Chưa liên kết"}</strong></span><span><small>Roster theo điều lệ</small><strong>{rosterRequirements.minPlayers}–{rosterRequirements.maxPlayers} cầu thủ · tối thiểu {rosterRequirements.minGoalkeepers} GK</strong></span><span><small>Hạn đăng ký</small><strong>{formatViDate((selectedTournament.registrationPeriods ?? []).find((period) => period.startDate && period.endDate)?.endDate)}</strong></span></div>
           </header>
           <section className="captain-roster-progress" aria-label="Tiến độ roster">
-            <div className="captain-roster-metrics"><article><small>Đã xác nhận / tối thiểu</small><strong>{acceptedInvitations.length} / {rosterRequirements.minPlayers}</strong></article><article><small>Chờ xác nhận</small><strong>{pendingInvitations.length}</strong></article><article><small>Còn thiếu</small><strong>{Math.max(0, rosterRequirements.minPlayers - acceptedInvitations.length)}</strong></article><article><small>Thủ môn</small><strong>{acceptedInvitations.filter((entry) => entry.is_goalkeeper).length} / {rosterRequirements.minGoalkeepers}</strong></article></div>
+            <div className="captain-roster-metrics"><article><small>Đã xác nhận / tối thiểu</small><strong>{acceptedInvitations.length} / {rosterRequirements.minPlayers}</strong></article><article><small>Chờ xác nhận</small><strong>{pendingInvitations.length}</strong></article><article><small>Còn thiếu</small><strong>{Math.max(0, rosterRequirements.minPlayers - acceptedInvitations.length)}</strong></article><article><small>Thủ môn</small><strong>{rosterGoalkeeperCount} / {rosterRequirements.minGoalkeepers}</strong></article></div>
             <progress max={rosterRequirements.minPlayers} value={Math.min(acceptedInvitations.length, rosterRequirements.minPlayers)} aria-label="Tiến độ số cầu thủ tối thiểu" />
             {rosterIssues.length ? <p className="message-banner message-warning">{rosterIssues.join(" ")}</p> : <p className="message-banner message-success">Roster hiện đáp ứng số lượng và vị trí thủ môn theo điều lệ.</p>}
           </section>
@@ -1418,25 +1540,86 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           {captainRegistrationTab === "select" ? <section className="captain-registration-tab-panel">
             <div className="form-grid tournament-player-filters"><label className="field">Tìm theo tên hoặc MSSV<input value={playerSearch} onChange={(event) => setPlayerSearch(event.target.value)} placeholder="Nhập tên hoặc mã sinh viên" /></label><label className="field">Vị trí<select value={playerPositionFilter} onChange={(event) => setPlayerPositionFilter(event.target.value)}><option value="">Tất cả vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select></label><div className="tournament-player-filter-actions"><span>{matchingPlayers.length} cầu thủ đủ điều kiện</span><button className="text-button" type="button" disabled={!matchingPlayers.length} onClick={() => setSubmittedLineup((current) => { const next = { ...current }; matchingPlayers.forEach((player) => { next[player.id] = next[player.id] ?? { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; }); return next; })}>Chọn tất cả</button></div></div>
             {availabilityError ? <p className="message-banner message-error" role="alert">Không thể xác minh xung đột lịch. Hệ thống tạm khóa lời mời: {availabilityError}</p> : null}
-            {availabilityLoading ? <p className="form-help">Đang xác minh cầu thủ theo thời gian tổ chức giải…</p> : <div className="tournament-lineup-list">{matchingPlayers.length ? matchingPlayers.map((player) => { const selection = submittedLineup[player.id]; return <article className="tournament-lineup-row" key={player.id}><label className="tournament-lineup-player"><input type="checkbox" checked={Boolean(selection)} onChange={(event) => setSubmittedLineup((current) => { const next = { ...current }; if (!event.target.checked) delete next[player.id]; else next[player.id] = { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; return next; })} /><span><strong>{player.fullName ?? "Chưa có họ tên"}</strong><small>MSSV {player.studentId ?? "—"} · Số áo {player.jerseyNumber ?? "—"} · {playerPositionLabels[player.position ?? ""] ?? "Chưa khai báo vị trí"}</small></span></label>{selection ? <div className="tournament-lineup-controls"><select aria-label="Vai trò trong giải" value={selection.competitionRole} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], competitionRole: event.target.value as "PLAYER" | "PLAYING_CAPTAIN" | "VICE_CAPTAIN" } }))}><option value="PLAYER">Cầu thủ</option><option value="PLAYING_CAPTAIN">Đội trưởng thi đấu</option><option value="VICE_CAPTAIN">Đội phó</option></select><select aria-label="Vị trí dự kiến" value={selection.position ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], position: event.target.value || null, goalkeeper: event.target.value === "GK" } }))}><option value="">Chọn vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select><select aria-label="Vai trò đội hình" value={selection.role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], role: event.target.value as "STARTER" | "SUBSTITUTE" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select><input aria-label="Số áo" type="number" min="1" max="99" value={selection.jerseyNumber ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], jerseyNumber: event.target.value ? Number(event.target.value) : null } }))} placeholder="Số áo" /></div> : null}</article>; }) : <div className="empty-state tournament-player-empty"><h3>Không có cầu thủ phù hợp</h3><p>Cầu thủ đã xác nhận ở giải trùng thời gian và lời mời đang hiệu lực không xuất hiện ở đây.</p></div>}</div>}
+            {availabilityLoading ? <p className="form-help">Đang xác minh cầu thủ theo thời gian tổ chức giải…</p> : <div className="tournament-lineup-list">{matchingPlayers.length ? matchingPlayers.map((player) => { const selection = submittedLineup[player.id]; return <article className="tournament-lineup-row" key={player.id}><label className="tournament-lineup-player"><input type="checkbox" checked={Boolean(selection)} onChange={(event) => setSubmittedLineup((current) => { const next = { ...current }; if (!event.target.checked) delete next[player.id]; else next[player.id] = { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; return next; })} /><span><strong>{player.fullName ?? "Chưa có họ tên"}</strong><small>MSSV {player.studentId ?? "—"} · Số áo {player.jerseyNumber ?? "—"} · {playerPositionLabels[player.position ?? ""] ?? "Chưa khai báo vị trí"}</small></span></label>{selection ? <div className="tournament-lineup-controls"><select aria-label="Vai trò trong giải" value={selection.competitionRole} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], competitionRole: event.target.value as "PLAYER" | "PLAYING_CAPTAIN" | "VICE_CAPTAIN" } }))}><option value="PLAYER">Cầu thủ</option><option value="PLAYING_CAPTAIN">Đội trưởng thi đấu</option><option value="VICE_CAPTAIN">Đội phó</option></select><select aria-label="Vị trí dự kiến" value={selection.position ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], position: event.target.value || null, goalkeeper: current[player.id].role === "STARTER" && event.target.value === "GK" } }))}><option value="">Chọn vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select><select aria-label="Vai trò đội hình" value={selection.role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], role: event.target.value as "STARTER" | "SUBSTITUTE", goalkeeper: event.target.value === "STARTER" && current[player.id].position === "GK" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select><input aria-label="Số áo" type="number" min="1" max="99" value={selection.jerseyNumber ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], jerseyNumber: event.target.value ? Number(event.target.value) : null } }))} placeholder="Số áo" /></div> : null}</article>; }) : <div className="empty-state tournament-player-empty"><h3>Không có cầu thủ phù hợp</h3><p>Cầu thủ đã xác nhận ở giải trùng thời gian và lời mời đang hiệu lực không xuất hiện ở đây.</p></div>}</div>}
             {hasRegistrationDraft && !selectedTeamRegistration ? <button className="text-button danger-text-button" type="button" disabled={savingRegistrationDraft || submitting} onClick={() => { if (!selectedTeamId || !selectedTournamentId) return; setSavingRegistrationDraft(true); void deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).then(() => { setHasRegistrationDraft(false); setSubmittedLineup({}); setRegistrationNotes(""); onNotice("Đã hủy bản nháp đăng ký; đội bóng vẫn được giữ trong CLB."); }).catch((err) => setError(err instanceof Error ? err.message : "Không hủy được bản nháp.")).finally(() => setSavingRegistrationDraft(false)); }}>Hủy bản nháp</button> : null}
             <div className="button-row captain-roster-actions">{selectedTeamRegistration?.status !== "APPROVED" ? <button className="button-secondary" type="button" disabled={savingRegistrationDraft || submitting} onClick={() => void handleSaveRegistrationDraft()}>{savingRegistrationDraft ? "Đang lưu nháp…" : "Lưu nháp"}</button> : <span className="form-help">Roster chính thức chỉ đổi sau khi BTC chấp thuận yêu cầu.</span>}<button className="primary-button" type="button" disabled={submitting || availabilityLoading || Boolean(availabilityError) || selectedRoster.length === 0 || (selectedTeamRegistration?.status === "APPROVED" && ["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) && selectedRoster.length !== 1)} onClick={() => void handleSendInvitations()}>Gửi lời mời ({selectedRoster.length} cầu thủ)</button></div>
           </section> : null}
           {captainRegistrationTab === "invitations" ? <section className="captain-registration-tab-panel"><div className="invitation-status-filters"><label className="field">Lọc trạng thái<select value={playerInvitationFilter} onChange={(event) => setPlayerInvitationFilter(event.target.value as typeof playerInvitationFilter)}><option value="ALL">Tất cả</option><option value="AVAILABLE">Đang hiệu lực</option><option value="PENDING">Chờ xác nhận</option><option value="ACCEPTED">Đã đồng ý</option></select></label><span>{invitations.length} lời mời được lưu</span></div>{invitations.filter((item) => playerInvitationFilter === "ALL" || (playerInvitationFilter === "AVAILABLE" ? ["PENDING", "ACCEPTED"].includes(item.status) : item.status === playerInvitationFilter)).length ? invitations.filter((item) => playerInvitationFilter === "ALL" || (playerInvitationFilter === "AVAILABLE" ? ["PENDING", "ACCEPTED"].includes(item.status) : item.status === playerInvitationFilter)).map((invitation) => <article className="institution-row" key={invitation.id}><div><span className={`status-pill status-${invitation.status.toLowerCase()}`}>{invitation.status === "PENDING" ? "Chờ xác nhận" : invitation.status === "ACCEPTED" ? "Đã đồng ý" : invitation.status === "DECLINED" ? "Đã từ chối" : invitation.status === "EXPIRED" ? "Hết hạn" : invitation.status === "INVALIDATED" ? "Vô hiệu hóa" : invitation.status === "WITHDRAWN" ? "Đã rút" : "Đã hủy"}</span><h4>{invitation.full_name ?? "Cầu thủ"}</h4><p>MSSV {invitation.student_id ?? "—"} · {playerPositionLabels[invitation.position_snapshot ?? ""] ?? "Chưa rõ vị trí"} · Hạn phản hồi {formatViDateTime(invitation.expires_at)}</p>{invitation.status === "INVALIDATED" ? <p>{invitation.status_reason ?? `Trùng lịch với ${invitation.conflict_tournament_name ?? "giải khác"}`}</p> : null}</div>{invitation.status === "PENDING" ? <div className="button-row"><button className="text-button" type="button" disabled={submitting} onClick={() => void handleInvitationAction(invitation, "remind")}>Gửi nhắc lại</button><button className="text-button danger-text-button" type="button" disabled={submitting} onClick={() => void handleInvitationAction(invitation, "cancel")}>Hủy lời mời</button></div> : null}</article>) : <div className="empty-state"><h3>Chưa có lời mời thuộc bộ lọc</h3><p>Lời mời mới gửi sẽ được theo dõi tại đây.</p></div>}</section> : null}
-          {captainRegistrationTab === "roster" ? <section className="captain-registration-tab-panel"><div className="roster-condition-row"><span>{acceptedInvitations.length} / {rosterRequirements.minPlayers}–{rosterRequirements.maxPlayers} cầu thủ</span><span>{acceptedInvitations.filter((entry) => entry.is_goalkeeper).length} / {rosterRequirements.minGoalkeepers} thủ môn tối thiểu</span><span>{acceptedInvitations.length > rosterRequirements.maxPlayers ? "Vượt giới hạn" : rosterIssues.length ? "Chưa đạt điều lệ" : "Đạt điều lệ"}</span></div>{editingSubmittedRegistration ? <p className="form-help">Bạn đang sửa bản nháp riêng. Có thể điều chỉnh vai trò đội hình; các thông tin đã xác nhận như số áo, vị trí và thủ môn được giữ nguyên.</p> : null}{acceptedInvitations.length ? <div className="registration-roster-table-wrap"><table className="registration-roster-table"><thead><tr><th>STT</th><th>Họ tên</th><th>MSSV</th><th>Số áo</th><th>Vị trí</th><th>Đội hình</th><th>Trạng thái</th></tr></thead><tbody>{acceptedInvitations.map((entry, index) => { const playerName = entry.full_name ?? players.find((player) => player.id === entry.player_id)?.fullName ?? "Cầu thủ"; return <tr key={entry.id}><td>{index + 1}</td><td>{playerName}</td><td>{entry.student_id ?? players.find((player) => player.id === entry.player_id)?.studentId ?? "—"}</td><td>{entry.proposed_jersey_number ?? "—"}</td><td>{playerPositionLabels[entry.position_snapshot ?? ""] ?? "Chưa khai báo"}</td><td>{editingSubmittedRegistration ? <select aria-label={`Vai trò đội hình ${playerName}`} value={entry.lineup_role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [entry.player_id]: { ...(current[entry.player_id] ?? { role: entry.lineup_role, goalkeeper: entry.is_goalkeeper, competitionRole: entry.competition_role, jerseyNumber: entry.proposed_jersey_number, position: entry.position_snapshot }), role: event.target.value as "STARTER" | "SUBSTITUTE" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select> : entry.lineup_role === "STARTER" ? "Đá chính" : "Dự bị"}</td><td><span className="status-pill status-approved">Đã xác nhận</span></td></tr>; })}</tbody></table></div> : <div className="empty-state"><h3>Chưa có cầu thủ xác nhận</h3><p>Đội trưởng không thể xác nhận thay cầu thủ; roster chỉ tính lời mời đã đồng ý.</p></div>}</section> : null}
+          {captainRegistrationTab === "roster" ? <section className="captain-registration-tab-panel"><div className="roster-condition-row"><span>{acceptedInvitations.length} / {rosterRequirements.minPlayers}–{rosterRequirements.maxPlayers} cầu thủ</span><span>{rosterGoalkeeperCount} / {rosterRequirements.minGoalkeepers} thủ môn tối thiểu</span><span>{acceptedInvitations.length > rosterRequirements.maxPlayers ? "Vượt giới hạn" : rosterIssues.length ? "Chưa đạt điều lệ" : "Đạt điều lệ"}</span></div>{editingSubmittedRegistration && selectedTeamRegistration?.status === "PENDING" ? <p className="form-help">Bạn đang sửa bản nháp riêng. Có thể điều chỉnh vai trò đội hình; các thông tin đã xác nhận như số áo, vị trí và thủ môn được giữ nguyên.</p> : null}{acceptedInvitations.length ? <div className="registration-roster-table-wrap"><table className="registration-roster-table"><thead><tr><th>STT</th><th>Họ tên</th><th>MSSV</th><th>Số áo</th><th>Vị trí</th><th>Đội hình</th><th>Trạng thái</th></tr></thead><tbody>{acceptedInvitations.map((entry, index) => { const playerName = entry.full_name ?? players.find((player) => player.id === entry.player_id)?.fullName ?? "Cầu thủ"; return <tr key={entry.id}><td>{index + 1}</td><td>{playerName}</td><td>{entry.student_id ?? players.find((player) => player.id === entry.player_id)?.studentId ?? "—"}</td><td>{entry.proposed_jersey_number ?? "—"}</td><td>{playerPositionLabels[entry.position_snapshot ?? ""] ?? "Chưa khai báo"}</td><td>{editingSubmittedRegistration && selectedTeamRegistration?.status === "PENDING" ? <select aria-label={`Vai trò đội hình ${playerName}`} value={entry.lineup_role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [entry.player_id]: { ...(current[entry.player_id] ?? { role: entry.lineup_role, goalkeeper: entry.is_goalkeeper, competitionRole: entry.competition_role, jerseyNumber: entry.proposed_jersey_number, position: entry.position_snapshot }), role: event.target.value as "STARTER" | "SUBSTITUTE", goalkeeper: event.target.value === "STARTER" && entry.position_snapshot === "GK" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select> : entry.lineup_role === "STARTER" ? "Đá chính" : "Dự bị"}</td><td><span className="status-pill status-approved">Đã xác nhận</span></td></tr>; })}</tbody></table></div> : <div className="empty-state"><h3>Chưa có cầu thủ xác nhận</h3><p>Đội trưởng không thể xác nhận thay cầu thủ; roster chỉ tính lời mời đã đồng ý.</p></div>}</section> : null}
           {captainRegistrationTab === "withdrawals" ? <section className="captain-registration-tab-panel">{playerWithdrawalRequests.length ? playerWithdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ đội trưởng" : request.status === "PROCESSING" ? "Đang xử lý" : request.status === "APPROVED" ? "Đã chấp nhận" : "Đã từ chối"}</span><h4>{request.playerName ?? "Cầu thủ"} · {request.position ?? "Chưa rõ vị trí"}</h4><p>{request.reason}</p><p>Gửi lúc {formatViDateTime(request.createdAt)}</p>{request.decisionNote ? <p>Ghi chú quyết định: {request.decisionNote}</p> : null}</div>{request.status === "APPROVED" ? <button className="text-button" type="button" disabled={submitting} onClick={() => void retryPlayerWithdrawalSync(request)}>Đồng bộ lại quyền tham gia</button> : request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "APPROVED")}>Chấp nhận rút</button><button className="text-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "REJECTED")}>Từ chối</button></div> : null}</article>) : <div className="empty-state"><h3>Chưa có yêu cầu rút</h3><p>Yêu cầu mới của cầu thủ sẽ xuất hiện ở đây, kèm lý do và lịch sử xử lý.</p></div>}</section> : null}
-          {selectedTeamRegistration && ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(selectedTeamRegistration.status) ? <p className="message-banner message-warning">BTC yêu cầu bổ sung: {selectedTeamRegistration.notes}{selectedTeamRegistration.supplementDeadline ? ` · Hạn: ${new Date(selectedTeamRegistration.supplementDeadline).toLocaleString("vi-VN")}` : ""}</p> : null}
           {selectedTeamRegistration?.status === "CONFLICT_ADJUSTMENT_REQUIRED" ? <div className="message-banner message-warning"><strong>Cần điều chỉnh roster do trùng lịch giải</strong><p>Thay cầu thủ bị trùng bằng thành viên khác, gửi lời mời và chờ họ xác nhận trước khi gửi lại hồ sơ.</p><ul>{(selectedTeamRegistration.registrationConflicts ?? []).map((conflict) => <li key={`${conflict.playerId}-${conflict.conflictingTournamentId}`}>{conflict.playerName ?? players.find((player) => player.id === conflict.playerId)?.fullName ?? "Cầu thủ"} đã được duyệt tại {conflict.conflictingTournamentName}.</li>)}</ul><p>Hạn điều chỉnh: {selectedTeamRegistration.adjustmentDeadline ? new Date(selectedTeamRegistration.adjustmentDeadline).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "trước khi đóng đăng ký"}</p></div> : null}
           {availabilityLoading ? <p className="form-help">Đang kiểm tra quyền tham gia của cầu thủ theo ngày tổ chức các giải…</p> : null}
           {selectedTeamRegistration?.status === "PENDING" ? <p className="message-banner message-info">Hồ sơ đang chờ BTC xét duyệt.</p> : null}
-          {selectedTeamRegistration?.status === "APPROVED" ? <><p className="message-banner message-success">Hồ sơ đội đã được BTC duyệt. Mọi thay đổi roster cần được BTC chấp thuận trước khi có hiệu lực.</p><section className="captain-registration-tab-panel"><h3>{["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) ? "Yêu cầu bổ sung cầu thủ sau khi khóa roster" : "Yêu cầu chỉnh sửa hồ sơ đã duyệt"}</h3><p>{["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) ? "Chỉ thêm đúng một cầu thủ mới; Match service chặn nếu vòng bảng cuối đã bắt đầu, cầu thủ đã xuất hiện trong trận hoặc giải chỉ loại trực tiếp." : "Chọn roster đề xuất. Bản chính thức vẫn giữ nguyên trong khi BTC xem xét."}</p><fieldset className="registration-change-roster-select"><legend>Roster đề xuất · {changeRosterPlayerIds.length} cầu thủ đã xác nhận</legend>{acceptedInvitations.map((entry) => <label key={entry.id}><input type="checkbox" checked={changeRosterPlayerIds.includes(entry.player_id)} onChange={(event) => setChangeRosterPlayerIds((current) => event.target.checked ? [...new Set([...current,entry.player_id])] : current.filter((id) => id !== entry.player_id))} /><span>{entry.full_name ?? "Cầu thủ"} · {playerPositionLabels[entry.position_snapshot ?? ""] ?? "Chưa rõ vị trí"}</span></label>)}</fieldset><label className="field">Lý do đề xuất<textarea value={changeRequestReason} maxLength={2000} rows={3} onChange={(event) => setChangeRequestReason(event.target.value)} placeholder="Nêu lý do và căn cứ thay đổi" /></label><button className="primary-button" type="button" disabled={submitting || !changeRequestReason.trim() || changeRosterPlayerIds.length === 0 || registrationChangeHistory.some((item) => item.status === "PENDING" || item.status === "PROCESSING")} onClick={() => void handleSubmitRegistrationChange(["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) ? "LOCKED_PLAYER_ADDITION" : "APPROVED_AMENDMENT")}>{submitting ? "Đang gửi…" : registrationChangeHistory.some((item) => item.status === "PENDING" || item.status === "PROCESSING") ? "Đang chờ BTC xử lý yêu cầu" : ["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) ? `Gửi BTC yêu cầu bổ sung (${changeRosterPlayerIds.length} cầu thủ)` : `Gửi đề xuất chỉnh sửa (${changeRosterPlayerIds.length} cầu thủ)`}</button>{registrationChangeHistory.length ? <div className="registration-change-history"><h4>Lịch sử yêu cầu</h4>{registrationChangeHistory.map((item) => <article key={item.id}><strong>{item.requestKind === "LOCKED_PLAYER_ADDITION" ? "Bổ sung sau khóa roster" : "Chỉnh sửa hồ sơ"} · {item.status}</strong><p>{item.reason}</p><small>{formatViDateTime(item.createdAt)}{item.decisionNote ? ` · BTC: ${item.decisionNote}` : ""}</small></article>)}</div> : null}</section></> : null}
+          {selectedTeamRegistration?.status === "APPROVED" ? <section className="captain-registration-tab-panel">
+            <h3>{lockedRoster ? "Đề xuất bổ sung cầu thủ" : "Đề xuất cập nhật danh sách"}</h3>
+            {lockedRoster ? <p>Giữ nguyên danh sách chính thức. Chỉ thêm một cầu thủ mới trước khi vòng cuối vòng bảng bắt đầu, nếu hệ thống xác nhận đủ điều kiện.</p> : null}
+            <p><strong>{officialPlayerIds.length} → {proposedPlayerIds.length} cầu thủ</strong>. Danh sách chính thức giữ nguyên trong khi BTC xem xét.</p>
+            <fieldset className="registration-change-roster-select">
+              <legend>{lockedRoster ? "Cầu thủ mới đã xác nhận lời mời" : "Danh sách đề xuất từ các cầu thủ đã xác nhận"}</legend>
+              {proposalCandidates.map(player => {
+                const isOfficial = officialPlayerIds.includes(player.player_id);
+                const isSelected = changeRosterPlayerIds.includes(player.player_id);
+                return <label key={player.player_id}>
+                  <input type={lockedRoster ? "radio" : "checkbox"} name={lockedRoster ? "roster-addition" : undefined} checked={isSelected}
+                    onChange={event => setChangeRosterPlayerIds(current => lockedRoster ? [player.player_id] : event.target.checked ? [...current, player.player_id] : current.filter(id => id !== player.player_id))} />
+                  <span>{player.full_name ?? "Cầu thủ"} · {playerPositionLabels[player.position_snapshot ?? ""] ?? "Chưa rõ vị trí"}
+                    {!isOfficial && isSelected ? " · Bổ sung" : isOfficial && !isSelected ? " · Đề xuất loại" : ""}</span>
+                </label>;
+              })}
+              {!proposalCandidates.length ? <p>Chưa có cầu thủ phù hợp đã xác nhận. Kiểm tra mục lời mời.</p> : null}
+            </fieldset>
+            {proposalIssues.length ? <ul>{proposalIssues.map(issue => <li key={issue}>{issue}</li>)}</ul> : null}
+            <label className="field">Lý do<textarea value={changeRequestReason} maxLength={2000} rows={3} onChange={event => setChangeRequestReason(event.target.value)} /></label>
+            <div className="button-row">
+              <button type="button" className="button-secondary" disabled={submitting} onClick={() => setChangeFormOpen(false)}>Hủy</button>
+              <button type="button" className="primary-button" disabled={submitting || Boolean(proposalIssues.length) || !changeRequestReason.trim()}
+                onClick={() => void handleSubmitRegistrationChange(lockedRoster ? "LOCKED_PLAYER_ADDITION" : "APPROVED_AMENDMENT")}>
+                {submitting ? "Đang gửi…" : lockedRoster ? "Gửi yêu cầu bổ sung" : "Gửi yêu cầu cập nhật"}
+              </button>
+            </div>
+          </section> : null}
           {(!selectedTeamRegistration || ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(selectedTeamRegistration.status) || editingSubmittedRegistration) ? <>
             {editingSubmittedRegistration && selectedTeamRegistration ? <p className="message-banner message-info"><strong>DRAFT_CHANGES · Hồ sơ vẫn PENDING</strong><br />Đang chỉnh sửa từ phiên bản {selectedTeamRegistration.version ?? 1}. Bản đã gửi được giữ nguyên; BTC không thể duyệt phiên bản cũ cho đến khi bạn gửi lại hoặc hủy chỉnh sửa.</p> : null}
-            <footer className="captain-registration-footer"><label className="field">Ghi chú hồ sơ<textarea value={registrationNotes} maxLength={2000} rows={2} onChange={(event) => setRegistrationNotes(event.target.value)} placeholder="Ghi chú cần gửi cùng hồ sơ (không bắt buộc)" /></label><div className="captain-registration-submit"><div>{rosterIssues.length ? <p>{rosterIssues.join(" ")}</p> : <p>Roster đủ điều kiện nộp cho BTC.</p>}</div><button className="primary-button" type="button" disabled={submitting || loading || availabilityLoading || Boolean(availabilityError) || (!selectedRegistrationOption?.eligible && !["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(selectedTeamRegistration?.status ?? "") && !editingSubmittedRegistration) || !rosterReady} onClick={() => void handleRegister()}>{submitting ? "Đang gửi…" : selectedTeamRegistration || editingSubmittedRegistration ? `Gửi lại hồ sơ (${acceptedInvitations.length})` : `Gửi hồ sơ BTC (${acceptedInvitations.length})`}</button></div></footer>
+            <footer className="captain-registration-footer">
+              {(!selectedTeamRegistration || selectedTeamRegistration.status === "PENDING") ? <label className="field">Ghi chú hồ sơ
+                <textarea value={registrationNotes} maxLength={2000} rows={2} onChange={event => setRegistrationNotes(event.target.value)} />
+              </label> : null}
+              <div className="captain-registration-submit">
+                <p>{rosterIssues.length ? rosterIssues.join(" ") : "Danh sách đủ điều kiện nộp cho BTC."}</p>
+                {selectedTeamRegistration && editingSubmittedRegistration ? <button type="button" className="button-secondary" disabled={submitting} onClick={() => void cancelSubmissionEdit()}>Hủy chỉnh sửa</button> : null}
+                <button className="primary-button" type="button"
+                  disabled={submitting || savingRegistrationDraft || loading || availabilityLoading || Boolean(availabilityError)
+                    || !registrationPeriodOpen || (selectedTeamRegistration ? !canEditCurrentSubmission : !selectedRegistrationOption?.eligible) || !rosterReady}
+                  onClick={() => void handleRegister()}>
+                  {submitting ? "Đang gửi…" : submissionAction?.supplement ? "Gửi hồ sơ bổ sung" : selectedTeamRegistration ? "Gửi lại hồ sơ" : "Gửi hồ sơ BTC"}
+                </button>
+              </div>
+            </footer>
           </> : null}
         </div>
-      ) : mode === "captain" && selectedTeamRegistration ? <section className="captain-registration-tracking"><span className={`status-pill status-${selectedTeamRegistration.status.toLowerCase()}`}>{registrationStatusLabels[selectedTeamRegistration.status]}</span><h3>Hồ sơ đã được gửi</h3><p>{selectedTeam?.name ?? "Đội bóng"} · {selectedTournament?.name ?? "Giải đấu"}</p><p>{selectedTeamRegistration.status === "REJECTED" ? `Lý do: ${selectedTeamRegistration.notes ?? "BTC không ghi thêm lý do."}` : "Roster đã nộp được giữ nguyên trong lịch sử phiên bản."}</p>{selectedTeamRegistration.submittedAt ? <small>Gửi lúc {formatViDateTime(selectedTeamRegistration.submittedAt)} · Phiên bản {selectedTeamRegistration.version ?? 1}</small> : null}{selectedTeamRegistration.status === "PENDING" ? <p>BTC đang xét duyệt. Nếu còn hạn, bạn có thể tạo bản chỉnh sửa riêng; BTC không thể quyết định hồ sơ cũ trong thời gian bản sửa mở.</p> : null}{selectedTeamRegistration.status === "REJECTED" && !selectedTeamRegistration.resubmissionAllowed ? <p>Quyết định từ chối không cho phép nộp lại hồ sơ này.</p> : null}{canEditCurrentSubmission && !editingSubmittedRegistration ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting || registrationDetailLoading} onClick={() => void startEditingSubmittedRegistration()}>{submitting ? "Đang mở…" : selectedTeamRegistration.status === "PENDING" ? "Cập nhật hồ sơ" : "Chỉnh sửa và nộp lại"}</button></div> : null}{editingSubmittedRegistration ? <button className="text-button" type="button" disabled={submitting} onClick={() => { if (selectedTeamId && selectedTournamentId) void deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).then(() => setEditingSubmittedRegistration(false)).catch((err) => setError(err instanceof Error ? err.message : "Không thể hủy bản chỉnh sửa.")); }}>Hủy bản chỉnh sửa</button> : null}</section> : null}
-      {mode === "captain" && selectedTeamRegistration?.status === "PENDING" && !editingSubmittedRegistration && playerWithdrawalRequests.length ? <section className="panel data-panel captain-pending-player-withdrawals"><header><h3>Yêu cầu cầu thủ xin rút</h3><p>Hồ sơ đang chờ BTC; xử lý yêu cầu trước khi hồ sơ có thể được duyệt.</p></header><div className="institution-list">{playerWithdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ đội trưởng" : request.status === "PROCESSING" ? "Đang xử lý" : request.status === "APPROVED" ? "Đã chấp nhận" : "Đã từ chối"}</span><h4>{request.playerName ?? "Cầu thủ"} · {request.position ?? "Chưa rõ vị trí"}</h4><p>{request.reason}</p><small>Gửi lúc {formatViDateTime(request.createdAt)}</small>{request.decisionNote ? <p>Ghi chú quyết định: {request.decisionNote}</p> : null}</div>{request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "APPROVED")}>Chấp nhận rút</button><button className="text-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "REJECTED")}>Từ chối</button></div> : request.status === "APPROVED" ? <button className="text-button" type="button" disabled={submitting} onClick={() => void retryPlayerWithdrawalSync(request)}>Đồng bộ lại quyền tham gia</button> : null}</article>)}</div></section> : null}      {mode === "btc" && selectedTournamentId && changeRequests.length ? <section className="registration-change-requests"><header><h3>Yêu cầu thay đổi roster</h3><span>{changeRequests.filter((item) => item.status === "PENDING" || item.status === "PROCESSING").length} đang chờ</span></header>{changeRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ BTC" : request.status === "PROCESSING" ? "Đang đồng bộ quyết định" : request.status === "APPROVED" ? "Đã chấp thuận" : "Đã từ chối"}</span><h4>{request.requestKind === "LOCKED_PLAYER_ADDITION" ? "Bổ sung cầu thủ sau khóa roster" : "Chỉnh sửa hồ sơ đã duyệt"}</h4><p>{request.reason}</p><p>Phiên bản gốc {request.baseVersion} · gửi lúc {formatViDateTime(request.createdAt)}</p><details><summary>Xem roster cũ và đề xuất</summary><p>Roster cũ: {request.previousRoster.map((player) => String(player.fullName ?? player.playerName ?? player.playerId ?? "Cầu thủ")).join(", ")}</p><p>Đề xuất: {request.proposedRoster.map((player) => String(player.fullName ?? player.playerName ?? player.playerId ?? "Cầu thủ")).join(", ")}</p></details>{request.decisionNote ? <p>Ghi chú BTC: {request.decisionNote}</p> : null}</div>{request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => void handleChangeRequestDecision(request,"APPROVED")}>Chấp thuận</button><button className="text-button" type="button" disabled={submitting} onClick={() => void handleChangeRequestDecision(request,"REJECTED")}>Từ chối</button></div> : null}</article>)}</section> : null}
+      ) : null}
+      {mode === "captain" && selectedTeamRegistration && submissionAction ? <section className="captain-registration-tracking">
+        {submissionAction.supplement ? <div className="message-banner message-warning">
+          <div className="registration-supplement-heading">
+            <strong>BTC yêu cầu bổ sung hồ sơ</strong>
+            <span className="registration-supplement-count">Còn {Math.max(0, MAX_REGISTRATION_SUPPLEMENTS - (selectedTeamRegistration.supplementSubmissionCount ?? 0))} lượt bổ sung</span>
+          </div>
+          <p className="registration-supplement-note">{selectedTeamRegistration.notes || "Xem phản hồi của BTC trong lịch sử hồ sơ."}</p>
+          {selectedTeamRegistration.supplementDeadline ? <p>Hạn bổ sung: {formatViDateTime(selectedTeamRegistration.supplementDeadline)}</p> : null}
+        </div> : null}
+        {submissionAction.reason ? <p>{submissionAction.reason}</p> : null}
+        {submissionAction.allowed && !editingSubmittedRegistration ? <button className="primary-button" type="button"
+          disabled={submitting || registrationDetailLoading || loadedDraftScope !== `${selectedTeamId}:${selectedTournamentId}`}
+          onClick={() => void startEditingSubmittedRegistration()}>{submissionAction.label}</button> : null}
+        {!submissionAction.allowed && editingSubmittedRegistration && selectedTeamRegistration.status === "PENDING" ? <button type="button" className="button-secondary"
+          disabled={submitting} onClick={() => void cancelSubmissionEdit()}>Hủy bản chỉnh sửa đã lưu</button> : null}
+      </section> : null}
+      {mode === "captain" && selectedTeamRegistration?.status === "PENDING" && !editingSubmittedRegistration && playerWithdrawalRequests.length ? <section className="panel data-panel captain-pending-player-withdrawals"><header><h3>Yêu cầu cầu thủ xin rút</h3><p>Hồ sơ đang chờ BTC; xử lý yêu cầu trước khi hồ sơ có thể được duyệt.</p></header><div className="institution-list">{playerWithdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ đội trưởng" : request.status === "PROCESSING" ? "Đang xử lý" : request.status === "APPROVED" ? "Đã chấp nhận" : "Đã từ chối"}</span><h4>{request.playerName ?? "Cầu thủ"} · {request.position ?? "Chưa rõ vị trí"}</h4><p>{request.reason}</p><small>Gửi lúc {formatViDateTime(request.createdAt)}</small>{request.decisionNote ? <p>Ghi chú quyết định: {request.decisionNote}</p> : null}</div>{request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "APPROVED")}>Chấp nhận rút</button><button className="text-button" type="button" disabled={submitting} onClick={() => void handlePlayerWithdrawalDecision(request, "REJECTED")}>Từ chối</button></div> : request.status === "APPROVED" ? <button className="text-button" type="button" disabled={submitting} onClick={() => void retryPlayerWithdrawalSync(request)}>Đồng bộ lại quyền tham gia</button> : null}</article>)}</div></section> : null}
+      {mode === "btc" && selectedTournamentId ? <BtcRosterRequests
+        key={selectedTournamentId} tournamentId={selectedTournamentId}
+        teamNames={new Map(teams.map(team => [team.id, team.name]))}
+        onNotice={message => { setRegistrationReloadRevision(value => value + 1); onNotice(message); }}
+      /> : null}
       {playerWithdrawalDecision ? <Modal open eyebrow="YÊU CẦU RÚT CẦU THỦ" title={playerWithdrawalDecision.decision === "APPROVED" ? "Chấp thuận cầu thủ rút?" : "Từ chối yêu cầu rút?"} description={playerWithdrawalDecision.decision === "APPROVED" ? "Cầu thủ được gỡ khỏi bản roster chỉnh sửa; hồ sơ đã nộp vẫn giữ PENDING và snapshot cũ được bảo toàn. BTC tạm thời không thể duyệt cho đến khi đội gửi phiên bản mới." : "Cầu thủ vẫn thuộc roster và giữ quyền tham gia giải trùng lịch."} onClose={() => { if (!submitting) setPlayerWithdrawalDecision(null); }}>
         <p><strong>{playerWithdrawalDecision.request.playerName ?? "Cầu thủ"}</strong> · {playerWithdrawalDecision.request.tournamentName ?? selectedTournament?.name ?? "Giải đấu"}</p>
         <p>Lý do cầu thủ: {playerWithdrawalDecision.request.reason}</p>
@@ -1536,6 +1719,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           className="tournament-registration-modal"
         >
         <div className="registration-detail-shell">
+          {!decision && decisionError ? <p className="message-banner message-warning" role="alert">{decisionError}</p> : null}
           <div className="registration-detail-status"><span className={`status-pill status-${(detailRegistration?.status ?? "PENDING").toLowerCase()}`}>{detailRegistration ? registrationStatusLabels[detailRegistration.status] : "Đang tải"}</span><span>Hồ sơ #{detailRegistration?.submissionSequence ?? "—"}</span><span>Nộp lúc {formatViDateTime(detailRegistration?.submittedAt ?? detailRegistration?.registeredAt)}</span></div>
           {detailRegistration?.status === "PENDING" ? <div className="message-banner message-info registration-queue-detail-note" role="status">
             <strong>Hồ sơ đang chờ BTC duyệt.</strong>
@@ -1552,6 +1736,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           {registrationDetailTab === "application" ? <div className="registration-detail-content">
             {registrationDetailLoading || registrationHistoryLoading ? <div className="loading-state" role="status">Đang tải hồ sơ đã gửi…</div> : <>
               <section className="registration-detail-section"><h3>Thông tin đăng ký</h3><div className="registration-detail-facts">
+                {latestSubmittedSnapshot ? <div><small>Phiên bản đã nộp</small><strong>{latestSubmittedSnapshot.version}</strong></div> : null}
                 <div><small>Đội / trường</small><strong>{detailTeam?.name ?? "Đội bóng"} · {detailTeam?.institutionName ?? detailRegistration?.institutionName ?? "Chưa xác định"}</strong></div>
                 <div><small>Khoa / đơn vị</small><strong>{detailTeam?.unitName ?? "—"}</strong></div>
                 <div><small>Đội trưởng / đại diện</small><strong>{detailTeam?.representativeName ?? "—"}</strong></div>
@@ -1559,6 +1744,23 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
                 <div><small>Ngày gửi</small><strong>{formatViDateTime(detailRegistration?.submittedAt ?? detailRegistration?.registeredAt)}</strong></div>
                 <div><small>BTC phê duyệt</small><strong>{formatViDateTime(detailRegistration?.approvedAt)}{detailRegistration?.approvedBy ? ` · ${detailRegistration.approvedBy}` : ""}</strong></div>
               </div>{detailRegistration?.notes ? <p className="registration-detail-note"><b>Ghi chú trong hồ sơ:</b> {detailRegistration.notes}</p> : null}</section>
+              {previousSubmittedSnapshot && latestSubmittedSnapshot ? <details className="registration-detail-section">
+                <summary>So sánh phiên bản {previousSubmittedSnapshot.version} và {latestSubmittedSnapshot.version}</summary>
+                <div className="roster-compare">
+                  <section><h4>Danh sách đã nộp trước đó ({previousRoster.length})</h4>
+                    <ul>{previousRoster.map(player => <li key={player.playerId}>
+                      {player.playerName ?? player.fullName ?? "Cầu thủ"}
+                      {removedSubmittedPlayers.includes(player) ? <strong> · Đã loại khỏi danh sách mới</strong> : null}
+                    </li>)}</ul>
+                  </section>
+                  <section><h4>Danh sách mới nhất ({submittedRosterSnapshot.length})</h4>
+                    <ul>{submittedRosterSnapshot.map(player => <li key={player.playerId}>
+                      {player.playerName ?? player.fullName ?? "Cầu thủ"}
+                      {addedSubmittedPlayers.includes(player) ? <strong> · Bổ sung</strong> : null}
+                    </li>)}</ul>
+                  </section>
+                </div>
+              </details> : null}
               <section className="registration-detail-section"><h3>Điều lệ và điều kiện</h3><div className="registration-detail-facts compact">
                 <div><small>Đối tượng</small><strong>{selectedTournament?.scope === "SINGLE_INSTITUTION" ? "Nội bộ trường" : selectedTournament?.scope === "INTER_SCHOOL" ? "Liên trường" : "Theo điều lệ giải"}</strong></div>
                 <div><small>Thể thức</small><strong>{selectedTournament?.footballFormat ?? 7} người · {selectedTournament?.competitionFormat === "ROUND_ROBIN" ? "Vòng tròn" : selectedTournament?.competitionFormat === "KNOCKOUT" ? "Loại trực tiếp" : "Bảng và loại trực tiếp"}</strong></div>
@@ -1570,8 +1772,55 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
               <section className="registration-detail-section"><div className="registration-roster-heading"><div><h3>Danh sách cầu thủ đã nộp</h3><p>{registrationRosterRows.length} cầu thủ trong phiên bản hồ sơ gửi BTC · yêu cầu {selectedTournament?.minPlayers ?? "—"}–{selectedTournament?.maxPlayersPerTeam ?? "—"}</p></div><label className="registration-roster-search">Tìm cầu thủ<input value={rosterPlayerSearch} onChange={(event) => setRosterPlayerSearch(event.target.value)} placeholder="Tên, MSSV hoặc số áo" /></label></div>
                 {selectedRosterPlayer ? <div className="registration-player-view"><div className="registration-player-card"><div className="registration-player-heading"><div><small>CHI TIẾT CẦU THỦ</small><h4>{selectedRosterSnapshot?.playerName ?? selectedRosterPlayer.fullName ?? "Cầu thủ"}</h4></div><button type="button" className="text-button" onClick={() => setSelectedRosterPlayerId(null)}>Quay lại danh sách</button></div><div className="registration-detail-facts compact"><div><small>Mã sinh viên</small><strong>{selectedRosterSnapshot?.studentId ?? selectedRosterPlayer.studentId ?? "—"}</strong></div><div><small>Ngày sinh</small><strong>{formatViDate(selectedRosterSnapshot?.birthDate ?? selectedRosterPlayer.birthDate)}</strong></div><div><small>Số áo</small><strong>{selectedRosterSnapshot?.jerseyNumber ?? selectedRosterPlayer.jerseyNumber ?? "—"}</strong></div><div><small>Vị trí</small><strong>{playerPositionLabels[String(selectedRosterSnapshot?.position ?? selectedRosterPlayer.position ?? "")] ?? "Chưa khai báo"}</strong></div><div><small>Vai trò thi đấu</small><strong>{competitionRoleLabels[String(selectedRosterSnapshot?.competitionRole ?? "PLAYER")] ?? "Cầu thủ"}</strong></div><div><small>Đội hình</small><strong>{selectedRosterSnapshot?.lineupRole === "STARTER" ? "Đá chính" : "Dự bị"}{selectedRosterSnapshot?.isGoalkeeper ? " · Thủ môn" : ""}</strong></div></div>{selectedRosterSnapshot?.roster?.evidenceUrl ? <a href={selectedRosterSnapshot.roster.evidenceUrl} target="_blank" rel="noreferrer">Mở minh chứng đã nộp</a> : null}</div></div> : <div className="registration-roster-table-wrap"><table className="registration-roster-table"><thead><tr><th>#</th><th>Số áo</th><th>Họ tên</th><th>MSSV</th><th>Ngày sinh</th><th>Vị trí</th><th></th></tr></thead><tbody>{filteredRegistrationRosterRows.map((row, index) => { const player = players.find((item) => item.id === row.playerId); return <tr key={row.playerId}><td>{index + 1}</td><td>{row.jerseyNumber ?? player?.jerseyNumber ?? "—"}</td><td>{row.playerName ?? player?.fullName ?? "Cầu thủ"}</td><td>{row.studentId ?? player?.studentId ?? "—"}</td><td>{formatViDate(row.birthDate ?? player?.birthDate)}</td><td>{playerPositionLabels[String(row.position ?? player?.position ?? "")] ?? "Chưa khai báo"}</td><td><button type="button" className="text-button" onClick={() => { setSelectedRosterPlayerId(row.playerId); }}>Xem chi tiết</button></td></tr>; })}</tbody></table>{filteredRegistrationRosterRows.length === 0 ? <p className="muted">Không tìm thấy cầu thủ phù hợp.</p> : null}</div>}
               </section>
-          {decision ? <section className="registration-decision-inline"><h3>{decision.status === "APPROVED" ? "Xác nhận duyệt toàn bộ hồ sơ" : decision.status === "REJECTED" ? "Từ chối hồ sơ đội" : "Yêu cầu đội bổ sung"}</h3><p>BTC xét thông tin đội và roster đã gửi như một hồ sơ thống nhất.</p>{decision.status !== "APPROVED" ? <label className="field">{decision.status === "REJECTED" ? "Lý do từ chối *" : "Nội dung cần bổ sung *"}<textarea autoFocus value={decisionNote} maxLength={2000} rows={3} onChange={(event) => { setDecisionNote(event.target.value); setDecisionError(null); }} /></label> : null}{decision.status === "REJECTED" && registrationPeriodOpen ? <label className="checkbox-field"><input type="checkbox" checked={decisionAllowResubmission} onChange={(event) => setDecisionAllowResubmission(event.target.checked)} /> Cho phép đội chỉnh sửa và nộp lại hồ sơ nếu còn hạn đăng ký</label> : null}{decision.status === "NEEDS_SUPPLEMENT" ? <label className="field">Hạn bổ sung *<input type="datetime-local" value={supplementDeadline} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} onChange={(event) => setSupplementDeadline(event.target.value)} /></label> : null}{decisionError ? <p className="form-error" role="alert">{decisionError}</p> : null}<div className="modal-actions"><button type="button" className="secondary-button" disabled={submitting} onClick={() => { setDecision(null); setDecisionError(null); }}>Hủy</button><button type="button" className="primary-button" disabled={submitting || (decision.status !== "APPROVED" && !decisionNote.trim()) || (decision.status === "NEEDS_SUPPLEMENT" && (!supplementDeadline || new Date(supplementDeadline).getTime() <= Date.now()))} onClick={() => void confirmDecision()}>{submitting ? "Đang lưu…" : decision.status === "APPROVED" ? "Xác nhận duyệt đội" : decision.status === "REJECTED" ? "Xác nhận từ chối" : "Gửi yêu cầu bổ sung"}</button></div></section> : null}
-              {!decision && detailRegistration && ["PENDING", "WAITLIST"].includes(detailRegistration.status) ? <div className="registration-detail-footer"><span>{detailRegistration.status === "WAITLIST" ? "Hồ sơ chờ suất được xét theo thứ tự đăng ký khi đủ điều kiện." : "Đang xử lý theo thứ tự đăng ký."}</span><div className="button-row"><button type="button" className="primary-button" disabled={submitting || (detailRegistration.status === "PENDING" && !detailRegistration.isNextInQueue)} onClick={() => openDecision(detailRegistration, "APPROVED")}>Duyệt hồ sơ</button>{registrationPeriodOpen ? <button type="button" className="button-secondary" disabled={submitting || (detailRegistration.status === "PENDING" && !detailRegistration.isNextInQueue)} onClick={() => openDecision(detailRegistration, "NEEDS_SUPPLEMENT")}>Yêu cầu bổ sung</button> : null}<button type="button" className="text-button danger-text-button" disabled={submitting || (detailRegistration.status === "PENDING" && !detailRegistration.isNextInQueue)} onClick={() => openDecision(detailRegistration, "REJECTED")}>Từ chối</button></div></div> : null}
+              {decision ? <section className={`registration-decision-inline${decision.status === "NEEDS_SUPPLEMENT" ? " registration-supplement-decision" : ""}`}>
+                <header className="registration-supplement-heading">
+                  <h3>{decision.status === "APPROVED" ? "Xác nhận duyệt toàn bộ hồ sơ" : decision.status === "REJECTED" ? "Từ chối hồ sơ đội" : "Yêu cầu đội bổ sung"}</h3>
+                  {decision.status === "NEEDS_SUPPLEMENT" || supplementLimitReached
+                    ? <span className="registration-supplement-count">Đã dùng {usedSupplementRounds}/{MAX_REGISTRATION_SUPPLEMENTS} lượt</span> : null}
+                </header>
+                {decision.status === "REJECTED" && supplementLimitReached ? <p>Hồ sơ đã hết lượt bổ sung. Quyết định này không mở thêm lượt nộp.</p> : null}
+                {decision.status !== "APPROVED" ? <label className="field">
+                  {decision.status === "REJECTED" ? "Lý do từ chối *" : "Nội dung chung"}
+                  <textarea autoFocus value={decisionNote} maxLength={2000} rows={3}
+                    placeholder={decision.status === "NEEDS_SUPPLEMENT" ? "Nêu phần hồ sơ cần bổ sung hoặc ghi lý do theo từng cầu thủ bên dưới" : undefined}
+                    onChange={event => { setDecisionNote(event.target.value); setDecisionError(null); }} />
+                </label> : null}
+                {decision.status === "REJECTED" && registrationPeriodOpen && !supplementLimitReached ? <label className="checkbox-field">
+                  <input type="checkbox" checked={decisionAllowResubmission} onChange={event => setDecisionAllowResubmission(event.target.checked)} />
+                  Cho phép đội chỉnh sửa và nộp lại hồ sơ nếu còn hạn đăng ký
+                </label> : null}
+                {decision.status === "NEEDS_SUPPLEMENT" ? <>
+                  <RegistrationSupplementFields players={registrationRosterRows} notes={supplementPlayerNotes}
+                    onChange={notes => { setSupplementPlayerNotes(notes); setDecisionError(null); }} />
+                  <label className="field">Hạn bổ sung *
+                    <input type="datetime-local" value={supplementDeadline} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}
+                      onChange={event => setSupplementDeadline(event.target.value)} />
+                  </label>
+                </> : null}
+                {decisionError ? <p className="form-error" role="alert">{decisionError}</p> : null}
+                <div className="modal-actions">
+                  <button type="button" className="secondary-button" disabled={submitting} onClick={() => { setDecision(null); setDecisionError(null); }}>Hủy</button>
+                  <button type="button" className={decision.status === "REJECTED" ? "danger-button" : "primary-button"}
+                    disabled={submitting || (decision.status === "REJECTED" && !decisionNote.trim())
+                      || (decision.status === "NEEDS_SUPPLEMENT" && (!hasSupplementNotes || !supplementDeadline || new Date(supplementDeadline).getTime() <= Date.now()))}
+                    onClick={() => void confirmDecision()}>
+                    {submitting ? "Đang lưu…" : decision.status === "APPROVED" ? "Xác nhận duyệt đội" : decision.status === "REJECTED" ? "Xác nhận từ chối" : "Gửi yêu cầu bổ sung"}
+                  </button>
+                </div>
+              </section> : null}
+              {!decision && detailRegistration && ["PENDING", "WAITLIST"].includes(detailRegistration.status) ? <div className="registration-detail-footer">
+                <span>{supplementLimitReached ? "Đã dùng hết 3 lượt bổ sung. BTC cần duyệt hoặc từ chối hồ sơ."
+                  : detailRegistration.status === "WAITLIST" ? "Hồ sơ chờ suất được xét theo thứ tự đăng ký khi đủ điều kiện."
+                  : `Đã dùng ${usedSupplementRounds}/${MAX_REGISTRATION_SUPPLEMENTS} lượt bổ sung.`}</span>
+                <div className="button-row">
+                  <button type="button" className="primary-button" disabled={submitting || (detailRegistration.status === "PENDING" && !detailRegistration.isNextInQueue)}
+                    onClick={() => openDecision(detailRegistration, "APPROVED")}>Duyệt hồ sơ</button>
+                  {registrationPeriodOpen && detailRegistration.status === "PENDING" && !supplementLimitReached ? <button type="button" className="button-secondary"
+                    disabled={submitting || !detailRegistration.isNextInQueue} onClick={() => openDecision(detailRegistration, "NEEDS_SUPPLEMENT")}>Yêu cầu bổ sung</button> : null}
+                  <button type="button" className="text-button danger-text-button" disabled={submitting || (detailRegistration.status === "PENDING" && !detailRegistration.isNextInQueue)}
+                    onClick={() => openDecision(detailRegistration, "REJECTED")}>Từ chối</button>
+                </div>
+              </div> : null}
             </>}</div> : <section className="registration-detail-section registration-history-content"><h3>Lịch sử xử lý hồ sơ</h3>{registrationHistoryLoading ? <div className="loading-state" role="status">Đang tải lịch sử…</div> : registrationHistory.length ? <ol className="approval-review-timeline">{registrationHistory.slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).map((version,index) => <li key={`${version.version}-${version.action}-${version.createdAt}`}><span className="approval-review-timeline-dot"/><div><div className="approval-review-timeline-title"><strong>{approvalHistoryActionLabel(version.action)}</strong><time>{formatViDateTime(version.createdAt)}</time></div><small>Lần {version.version} · {version.rosterSnapshot.length} cầu thủ trong snapshot · Người thực hiện: {version.actorId}</small>{version.note ? <p>{formatHistoryNote(version.note)}</p> : null}</div></li>)}</ol> : <p className="muted">Chưa ghi nhận lịch sử xử lý.</p>}{approvalReviewsByRegistrationId[selectedRegistrationId]?.length ? approvalReviewsByRegistrationId[selectedRegistrationId].map((review) => <article className="approval-review-current" key={review.id}><div><span className="status-pill">{review.status === "RETAINED" ? "Đã hoàn tất · giữ nguyên duyệt" : review.status === "REVOKED" ? "Đã hoàn tất · thu hồi duyệt" : review.status === "RESPONDED" ? "Đội đã phản hồi · chờ BTC" : "Yêu cầu đang mở"}</span><small>Mở lúc {formatViDateTime(review.createdAt)} · Hạn {formatViDateTime(review.supplementDeadline ?? review.responseDeadline)}</small></div><p>{formatHistoryNote(review.reason)}</p>{review.teamResponse ? <p><b>Phản hồi đội:</b> {formatHistoryNote(review.teamResponse)}</p> : null}{review.decisionNote ? <p><b>Quyết định BTC:</b> {formatHistoryNote(review.decisionNote)}</p> : null}</article>) : null}</section>}
           </div>
         </Modal>

@@ -25,6 +25,72 @@ function eligibleRoster() {
   }));
 }
 
+test("reserves a roster with one starting and one reserve goalkeeper when the minimum is two", { skip: !enabled }, async () => {
+  const { reserveTournamentRegistration } = require("../dist/repositories/tournamentRepository");
+  const { closePool, getPool } = require("../dist/lib/db");
+  const pool = getPool();
+  const tournamentId = await createFixture(pool, { maxTeams: 8 });
+  const base = { registrationId: randomUUID(), tournamentId, teamId: randomUUID(), institutionId: randomUUID() };
+  const starters = eligibleRoster().map((player, index) => ({ ...player, position: index === 0 ? "GK" : "MID" }));
+  const reserve = { playerId: randomUUID(), lineupRole: "SUBSTITUTE", isGoalkeeper: false, position: "GK" };
+  try {
+    await pool.query("UPDATE tournaments SET min_goalkeepers=2 WHERE id=$1", [tournamentId]);
+    await assert.rejects(reserveTournamentRegistration({ ...base, roster: starters }), { code: "TOURNAMENT_ROSTER_GOALKEEPERS_INVALID" });
+    const invalidStarters = starters.map((player, index) => index === 1 ? { ...player, isGoalkeeper: true, position: "GK" } : player);
+    await assert.rejects(reserveTournamentRegistration({ ...base, roster: invalidStarters }), { code: "TOURNAMENT_LINEUP_INVALID" });
+    assert.equal(await reserveTournamentRegistration({ ...base, roster: [...starters, reserve] }), "PENDING");
+  } finally {
+    await pool.query("DELETE FROM tournament_registration_reservations WHERE tournament_id=$1", [tournamentId]);
+    await pool.query("DELETE FROM tournaments WHERE id=$1", [tournamentId]);
+    await closePool();
+  }
+});
+
+test("roster lock counts a reserve by position without treating them as the starting goalkeeper", { skip: !enabled }, async t => {
+  const { updateTournamentInfo } = require("../dist/services/tournamentService");
+  const { closePool, getPool } = require("../dist/lib/db");
+  const pool = getPool();
+  const tournamentId = await createFixture(pool, { maxTeams: 8 });
+  const candidates = Array.from({ length: 2 }, () => ({
+    teamId: randomUUID(), institutionId: randomUUID(), institutionType: "UNIVERSITY",
+    isActive: true, registrationStatus: "APPROVED",
+    totalRosterCount: 8,
+    verifiedRoster: [
+      ...eligibleRoster().map((player, index) => ({ ...player, position: index === 0 ? "GK" : "MID" })),
+      { playerId: randomUUID(), lineupRole: "SUBSTITUTE", position: "DEF", isGoalkeeper: false },
+    ],
+  }));
+  t.mock.method(globalThis, "fetch", async url => {
+    if (String(url).endsWith("/registration-readiness")) {
+      return Response.json({ candidates, pendingWithdrawalCount: 0, pendingApprovalReviewCount: 0 });
+    }
+    assert.ok(String(url).endsWith("/finalize-unselected-registrations"));
+    return Response.json({ finalized: 0 });
+  });
+  try {
+    await pool.query("UPDATE tournaments SET status='REGISTRATION_CLOSED',min_goalkeepers=2 WHERE id=$1", [tournamentId]);
+    for (const { teamId, institutionId } of candidates) {
+      await pool.query(
+        `INSERT INTO tournament_registration_reservations
+         (registration_id,tournament_id,team_id,institution_id,status,persisted_in_organization) VALUES ($1,$2,$3,$4,'APPROVED',TRUE)`,
+        [randomUUID(), tournamentId, teamId, institutionId],
+      );
+    }
+    const lock = () => updateTournamentInfo(tournamentId, { status: "ROSTER_LOCKED" }, randomUUID());
+    await assert.rejects(lock(), { code: "APPROVED_ROSTERS_NOT_READY" });
+    for (const candidate of candidates) candidate.verifiedRoster[7].position = "GK";
+    assert.equal((await lock()).status, "ROSTER_LOCKED");
+    const { rows } = await pool.query("SELECT roster_data FROM tournament_roster_lock_snapshots WHERE tournament_id=$1", [tournamentId]);
+    assert.equal(rows[0].roster_data[0].verifiedRoster[7].position, "GK");
+    assert.equal(rows[0].roster_data[0].verifiedRoster[7].isGoalkeeper, false);
+  } finally {
+    await pool.query("DELETE FROM tournament_roster_lock_snapshots WHERE tournament_id=$1", [tournamentId]);
+    await pool.query("DELETE FROM tournament_registration_reservations WHERE tournament_id=$1", [tournamentId]);
+    await pool.query("DELETE FROM tournaments WHERE id=$1", [tournamentId]);
+    await closePool();
+  }
+});
+
 test("accepts 35 on-time reservations for a tournament capped at 20 teams", { skip: !enabled }, async () => {
   const { reserveTournamentRegistration } = require("../dist/repositories/tournamentRepository");
   const { closePool, getPool } = require("../dist/lib/db");

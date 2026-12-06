@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from "express";
+import type { TournamentRegistrationPlayer } from "@sfl/shared";
 import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { AppError } from "../lib/errors";
 import {
@@ -281,7 +282,9 @@ export const tournamentController = {
         !entry || typeof entry !== "object" ||
         typeof (entry as Record<string, unknown>).playerId !== "string" ||
         !["STARTER", "SUBSTITUTE"].includes(String((entry as Record<string, unknown>).lineupRole)) ||
-        typeof (entry as Record<string, unknown>).isGoalkeeper !== "boolean",
+        typeof (entry as Record<string, unknown>).isGoalkeeper !== "boolean" ||
+        ((entry as Record<string, unknown>).position != null &&
+          !["GK", "DEF", "MID", "FWD"].some(position => position === (entry as Record<string, unknown>).position)),
       )) {
         throw new AppError(400, "A valid tournament roster is required", "INVALID_ROSTER");
       }
@@ -297,7 +300,7 @@ export const tournamentController = {
         institutionId: institutionId as string,
         isResubmission: isResubmission === true,
         requireConfirmedRoster: true,
-        roster: roster as Array<{ playerId: string; lineupRole: "STARTER" | "SUBSTITUTE"; isGoalkeeper: boolean }>,
+        roster: roster as TournamentRegistrationPlayer[],
       });
       res.status(201).json({ registrationId, reservationStatus });
     } catch (err) {

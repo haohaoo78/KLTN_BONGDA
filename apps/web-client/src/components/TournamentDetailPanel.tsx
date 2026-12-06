@@ -48,6 +48,7 @@ type Props = {
   publicTabs?: boolean;
   hidePublicNavigation?: boolean;
   initialPublicTab?: PublicTournamentTab;
+  focusTeamId?: string;
   onNotice?: (message: string) => void;
   onClose: () => void;
   onOpenMatch?:(matchId:string)=>void;
@@ -100,6 +101,7 @@ export function TournamentDetailPanel({
   publicTabs = false,
   hidePublicNavigation = false,
   initialPublicTab = "overview",
+  focusTeamId,
   onNotice,
   onClose,
   onOpenMatch,
@@ -541,6 +543,7 @@ export function TournamentDetailPanel({
       </div>
       {publicView && publicTab === "statistics" ? <div id="tournament-tab-statistics"><TournamentStatisticsPanel tournamentId={tournamentId}/></div> : null}
       {publicView && publicTab === "standings" ? <div id="tournament-tab-standings"><PublicTournamentRecap
+        focusTeamId={focusTeamId}
         tournament={tournament}
         draw={publishedDraw}
         fixtures={publicFixtures}

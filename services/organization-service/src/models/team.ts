@@ -95,6 +95,7 @@ export interface TeamRegistration {
   submissionSequence: number;
   supplementDeadline: string | null;
   supplementCompletedAt: string | null;
+  supplementSubmissionCount?: number;
   isNextInQueue?: boolean;
   rosterCount?: number;
   confirmedRosterCount?: number;
@@ -122,6 +123,9 @@ export interface TeamRegistrationUpdateInput {
   status?: RegistrationStatus;
   notes?: string;
   supplementDeadline?: string | null;
+  supplementPlayerNotes?: Array<{ playerId: string; reason: string }>;
+  expectedVersion?: number;
+  expectedStatus?: RegistrationStatus;
   resubmissionAllowed?: boolean;
   waitlistReason?: "TOURNAMENT_CAPACITY" | "INSTITUTION_CAPACITY" | null;
 }

@@ -1,10 +1,11 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { UserProfilePublic } from "@sfl/shared";
 import { Modal } from "./Modal";
 import { NOTIFICATION_REALTIME_EVENT } from '../api/client';
 import { useDialog } from './DialogProvider';
 import { matchesRequestSearch, requestDate, requestProfileValue, RequestStatus, RequestTimeline } from './playerRequestPresentation';
 import './player-requests.css';
+import { CaptainMemberRequests } from "./CaptainMemberRequests";
 import {
   getMyPlayerLeaveRequests,
   getMyPlayerTeamRequests,
@@ -40,6 +41,7 @@ type Props = {
   profileData?: UserProfilePublic["profileData"];
   institutionId?: string | null;
   onNotice: (message: string) => void;
+  onMembershipChanged?: () => void;
 };
 
 const requestStatusLabels: Record<PlayerTeamRequest["status"], string> = {
@@ -87,6 +89,7 @@ export function PlayerTeamRequestsPanel({
   profileData,
   institutionId,
   onNotice,
+  onMembershipChanged,
 }: Props) {
   const [localCombinedView, setLocalCombinedView] = useState<"player" | "captain">("player");
   const combinedView = viewMode ?? localCombinedView;
@@ -118,6 +121,8 @@ export function PlayerTeamRequestsPanel({
   const [requestPage, setRequestPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const deciding = useRef(false);
+  const loadVersion = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const { confirm } = useDialog();
   const [playerKind, setPlayerKind] = useState<'ALL'|'JOIN'|'LEAVE'>('ALL');
@@ -128,6 +133,7 @@ export function PlayerTeamRequestsPanel({
   const [managerRequestsOpen, setManagerRequestsOpen] = useState(false);
 
   const load = useCallback(async () => {
+    const loadId = ++loadVersion.current;
     setLoading(true);
     setError(null);
     try {
@@ -137,28 +143,38 @@ export function PlayerTeamRequestsPanel({
           getMyPlayerTeamRequests(),
           getMyPlayerLeaveRequests(),
         ]);
+        if (loadVersion.current !== loadId) return;
         setTeams(teamResult.items.filter((team) => team.isActive && Boolean(institutionId) && team.institutionId === institutionId));
         setRequests(requestResult.requests);
         setLeaveRequests(leaveResult.requests);
         const currentTeam = ownedTeams.find((team) => team.isActive);
-        setMembers(currentTeam ? (await getPlayers(currentTeam.id)).players : []);
+        const activeMembers = currentTeam ? (await getPlayers(currentTeam.id)).players : [];
+        if (loadVersion.current === loadId) setMembers(activeMembers);
       } else if (mode === "captain") {
         const { teams: captainTeams } = await getMyManagedTeams();
-        setTeams(captainTeams);
+        if (loadVersion.current !== loadId) return;
         const [joinLists, leaveLists] = await Promise.all([
           Promise.all(captainTeams.map((team) => getTeamPlayerRequests(team.id))),
           Promise.all(captainTeams.map((team) => getTeamPlayerLeaveRequests(team.id))),
         ]);
-        setRequests(joinLists.flatMap((result) => result.requests));
-        setLeaveRequests(leaveLists.flatMap((result) => result.requests));
-        setMembers([]);
+        const leaves = leaveLists.flatMap(result => result.requests);
+        // The leave request does not carry student/contact details. Use the
+        // existing roster read for managed teams, including past members.
+        const memberLists = embedded ? await Promise.allSettled(
+          captainTeams.filter(team => leaves.some(request => request.teamId === team.id)).map(team => getPlayers(team.id, true)),
+        ) : [];
+        if (loadVersion.current !== loadId) return;
+        setTeams(captainTeams);
+        setRequests(joinLists.flatMap(result => result.requests));
+        setLeaveRequests(leaves);
+        setMembers(memberLists.flatMap(result => result.status === "fulfilled" ? result.value.players : []));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được dữ liệu thành viên.");
+      if (loadVersion.current === loadId) setError(err instanceof Error ? err.message : "Không tải được dữ liệu thành viên.");
     } finally {
-      setLoading(false);
+      if (loadVersion.current === loadId) setLoading(false);
     }
-  }, [mode, ownedTeams, institutionId]);
+  }, [embedded, mode, ownedTeams, institutionId]);
 
   useEffect(() => {
     setApplicantName(fullName);
@@ -183,11 +199,11 @@ export function PlayerTeamRequestsPanel({
     void load();
   }, [load]);
   useEffect(() => {
-    if(mode!=='player')return;
+    if (mode !== "player" && !embedded) return;
     const refresh=()=>void load();
     window.addEventListener(NOTIFICATION_REALTIME_EVENT,refresh);
     return()=>window.removeEventListener(NOTIFICATION_REALTIME_EVENT,refresh);
-  },[load,mode]);
+  },[embedded,load,mode]);
   useEffect(()=>{setSelectedJoinRequest(current=>current?requests.find(r=>r.id===current.id)??null:null);},[requests]);
 
   async function handleJoin(event: FormEvent<HTMLFormElement>) {
@@ -256,12 +272,14 @@ export function PlayerTeamRequestsPanel({
     }
   }
 
-  async function handleJoinDecision(request: PlayerTeamRequest, status: "APPROVED" | "REJECTED") {
-    const reason = decisionReasons[request.id]?.trim() ?? "";
+  async function handleJoinDecision(request: PlayerTeamRequest, status: "APPROVED" | "REJECTED", note?: string) {
+    if (deciding.current || request.status !== "PENDING" || mode !== "captain") return false;
+    const reason = note ?? decisionReasons[request.id]?.trim() ?? "";
     if (status === "REJECTED" && !reason) {
       setError("Cần nhập lý do khi từ chối yêu cầu gia nhập.");
-      return;
+      return false;
     }
+    deciding.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -270,19 +288,25 @@ export function PlayerTeamRequestsPanel({
         ? `${request.fullName ?? "Cầu thủ"} đã được thêm vào đội.`
         : "Đã từ chối yêu cầu gia nhập đội.");
       await load();
+      onMembershipChanged?.();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu.");
+      return false;
     } finally {
+      deciding.current = false;
       setSubmitting(false);
     }
   }
 
-  async function handleLeaveDecision(request: PlayerLeaveRequest, decision: "APPROVED" | "REJECTED") {
-    const reason = decisionReasons[request.id]?.trim() ?? "";
+  async function handleLeaveDecision(request: PlayerLeaveRequest, decision: "APPROVED" | "REJECTED", note?: string) {
+    if (deciding.current || request.status !== "PENDING" || mode !== "captain") return false;
+    const reason = note ?? decisionReasons[request.id]?.trim() ?? "";
     if (decision === "REJECTED" && !reason) {
       setError("Cần nhập lý do khi từ chối yêu cầu rời đội.");
-      return;
+      return false;
     }
+    deciding.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -293,9 +317,13 @@ export function PlayerTeamRequestsPanel({
       });
       onNotice(decision === "APPROVED" ? "Đã duyệt yêu cầu rời đội." : "Đã từ chối yêu cầu rời đội.");
       await load();
+      onMembershipChanged?.();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu rời đội.");
+      return false;
     } finally {
+      deciding.current = false;
       setSubmitting(false);
     }
   }
@@ -315,6 +343,14 @@ export function PlayerTeamRequestsPanel({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (embedded && mode === "captain") {
+    return <CaptainMemberRequests teams={teams} joins={requests} leaves={leaveRequests} members={members} scopeTeamId={scopeTeamId}
+      loading={loading} submitting={submitting} error={error} reload={() => void load()}
+      onDecision={(item, decision, reason) => item.kind === "join"
+        ? handleJoinDecision(item.request, decision, reason)
+        : handleLeaveDecision(item.request, decision, reason)} />;
   }
 
   const teamById = new Map(teams.map((team) => [team.id, team.name]));

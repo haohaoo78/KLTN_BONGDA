@@ -551,16 +551,39 @@ export const teamController = {
       const { id } = req.params;
       const current = await getTeamRegistrationByRegistrationId(id);
       await assertCanManageTournament(req, current.tournamentId);
+      const rawPlayerNotes: unknown = req.body.supplementPlayerNotes;
+      const supplementPlayerNotes: Array<{ playerId: string; reason: string }> = [];
+      if (rawPlayerNotes !== undefined) {
+        if (!Array.isArray(rawPlayerNotes) || rawPlayerNotes.length > 40) {
+          throw new AppError(400, "Danh sách nội dung bổ sung theo cầu thủ không hợp lệ.", "INVALID_SUPPLEMENT_PLAYER_NOTES");
+        }
+        const seen = new Set<string>();
+        for (const item of rawPlayerNotes) {
+          if (typeof item?.playerId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.playerId)
+            || typeof item.reason !== "string" || !item.reason.trim() || item.reason.trim().length > 300
+            || seen.has(item.playerId.toLowerCase())) {
+            throw new AppError(400, "Mỗi cầu thủ cần một lý do bổ sung hợp lệ, tối đa 300 ký tự.", "INVALID_SUPPLEMENT_PLAYER_NOTES");
+          }
+          const playerId = item.playerId.toLowerCase();
+          seen.add(playerId);
+          supplementPlayerNotes.push({ playerId, reason: item.reason.trim() });
+        }
+      }
       const input = {
         status: req.body.status,
         notes: req.body.notes,
         supplementDeadline: typeof req.body.supplementDeadline === "string" ? req.body.supplementDeadline : undefined,
         resubmissionAllowed: req.body.status === "REJECTED" ? req.body.resubmissionAllowed === true : undefined,
+        supplementPlayerNotes,
+        expectedVersion: Number.isSafeInteger(req.body.expectedVersion) && req.body.expectedVersion > 0
+          ? Number(req.body.expectedVersion) : undefined,
       };
-      if (["REJECTED", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(input.status) && (typeof input.notes !== "string" || !input.notes.trim())) {
+      const supplement = ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(input.status);
+      if ((input.status === "REJECTED" || (supplement && !supplementPlayerNotes.length))
+        && (typeof input.notes !== "string" || !input.notes.trim())) {
         throw new AppError(400, "Cần nhập lý do từ chối hoặc nội dung yêu cầu bổ sung", "DECISION_NOTE_REQUIRED");
       }
-      if (["REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(input.status) && !input.supplementDeadline) {
+      if (supplement && !input.supplementDeadline) {
         throw new AppError(400, "Cần nhập thời hạn bổ sung hồ sơ", "SUPPLEMENT_DEADLINE_REQUIRED");
       }
       const approvedBy = req.userId;

@@ -1,0 +1,52 @@
+.registration-decision-inline.registration-supplement-decision {
+  background: #fffaf4;
+  border-color: #f0ceaa;
+  gap: 14px;
+}
+
+.registration-supplement-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.registration-supplement-count {
+  background: #ffead8;
+  color: #813900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.registration-supplement-players {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px;
+  border: 1px solid #ebdac9;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.registration-supplement-players legend {
+  padding: 0 5px;
+  font-weight: 700;
+}
+
+.registration-supplement-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  border-top: 1px solid #f0e7de;
+  padding-top: 9px;
+}
+
+.registration-supplement-note {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

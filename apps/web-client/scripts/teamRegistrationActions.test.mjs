@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+
+const ts = createRequire(import.meta.url)("typescript");
+
+function loadModule(relativePath, imports = {}) {
+  const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    fileName: relativePath,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  });
+  const exports = {};
+  new Function("require", "exports", outputText)(name => imports[name] ?? {}, exports);
+  return exports;
+}
+
+const { isRegistrationPeriodOpen, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
+  loadModule("../src/utils/teamRegistrationActions.ts");
+const opening = Date.parse("2026-12-01T00:00:00+07:00");
+const closing = Date.parse("2026-12-05T23:59:59.999+07:00");
+const tournament = {
+  status: "OPEN_REGISTRATION",
+  registrationPeriods: [{ startDate: "2026-12-01", endDate: "2026-12-05" }],
+};
+
+test("pending application can be edited only in the active registration window", () => {
+  const registration = { status: "PENDING" };
+  assert.equal(isRegistrationPeriodOpen(tournament, opening - 1), false);
+  assert.equal(submittedRegistrationAction(registration, isRegistrationPeriodOpen(tournament, closing), closing).label, "Cập nhật hồ sơ");
+  const closed = submittedRegistrationAction(registration, isRegistrationPeriodOpen(tournament, closing + 1), closing + 1);
+  assert.equal(closed.allowed, false);
+  assert.match(closed.reason, /hết thời gian/);
+  assert.equal(isRegistrationPeriodOpen({ ...tournament, status: "REGISTRATION_CLOSED" }, opening), false);
+  assert.equal(isRegistrationPeriodOpen({ ...tournament, demoTimeOffsetMilliseconds: 1 }, closing), false);
+});
+
+test("a supplement has its own action and must meet both deadlines", () => {
+  const deadline = opening + 60_000;
+  for (const status of ["NEEDS_SUPPLEMENT", "REVISION_REQUIRED"]) {
+    const registration = { status, supplementDeadline: new Date(deadline).toISOString() };
+    const allowed = submittedRegistrationAction(registration, true, deadline - 1);
+    assert.equal(allowed.allowed, true);
+    assert.equal(allowed.label, "Bổ sung hồ sơ");
+    assert.equal(submittedRegistrationAction(registration, true, deadline + 1).allowed, false);
+    assert.equal(submittedRegistrationAction(registration, true, deadline).allowed, false);
+    assert.match(submittedRegistrationAction({ ...registration, supplementSubmissionCount: 3 }, true, deadline - 1).reason, /hết lượt/);
+    assert.equal(submittedRegistrationAction(registration, false, deadline - 1).allowed, false);
+  }
+});
+
+test("a closed intake window does not imply a locked approved roster", () => {
+  assert.equal(rosterRequestStage({ status: "OPEN_REGISTRATION" }), "amend");
+  assert.equal(rosterRequestStage({ status: "REGISTRATION_CLOSED" }), "amend");
+  for (const status of ["ROSTER_LOCKED", "PREPARING", "IN_PROGRESS"]) {
+    assert.equal(rosterRequestStage({ status, competitionFormat: "ROUND_ROBIN" }), "addition-unverified");
+    assert.equal(rosterRequestStage({ status, competitionFormat: "GROUP_AND_KNOCKOUT" }), "addition-unverified");
+    assert.equal(rosterRequestStage({ status, competitionFormat: "KNOCKOUT" }), "knockout");
+  }
+  assert.equal(rosterRequestStage({ status: "COMPLETED" }), "closed");
+  assert.equal(submittedRegistrationAction({ status: "APPROVED" }, true, opening), null);
+});
+
+test("review uses the newest submitted snapshot, including conflict adjustments", () => {
+  const versions = [
+    { action: "NEEDS_SUPPLEMENT", version: 4, createdAt: "2026-12-04" },
+    { action: "SUBMITTED", version: 1, createdAt: "2026-12-01" },
+    { action: "ADJUSTMENT_RESUBMITTED", version: 3, createdAt: "2026-12-03" },
+    { action: "RESUBMITTED", version: 2, createdAt: "2026-12-02" },
+  ];
+  assert.deepEqual(submittedVersions(versions).map(version => version.version), [3, 2, 1]);
+});
+
+test("pending and processing roster requests block another request; final decisions do not", () => {
+  const { isOpenRosterRequest } = loadModule("../src/components/RegistrationChangeRequests.tsx");
+  assert.equal(isOpenRosterRequest({ status: "PENDING" }), true);
+  assert.equal(isOpenRosterRequest({ status: "PROCESSING" }), true);
+  assert.equal(isOpenRosterRequest({ status: "APPROVED" }), false);
+  assert.equal(isOpenRosterRequest({ status: "REJECTED" }), false);
+});
+
+test("match service cuts off addition at the start, not the end, of the final group round", async t => {
+  const cutoff = new Date("2026-12-05T10:00:00+07:00");
+  const groupRows = [{ group_round_count: 5, final_round: 5, final_round_starts_at: cutoff }];
+  let schedule = groupRows;
+  let appearances = [];
+  const { getRosterAdditionEligibility } = loadModule("../../../services/match-service/src/repositories/matchRepository.ts", {
+    "../lib/db": { getPool: () => ({ query: async sql => ({ rows: sql.includes("base_group_matches") ? schedule : appearances }) }) },
+  });
+  const now = t.mock.method(Date, "now", () => cutoff.getTime() - 1);
+  const before = await getRosterAdditionEligibility("tournament", ["player"]);
+  assert.equal(before.eligible, true);
+  assert.equal(before.finalGroupRoundStartsAt, cutoff.toISOString());
+  for (const offset of [0, 1]) {
+    now.mock.mockImplementation(() => cutoff.getTime() + offset);
+    const closed = await getRosterAdditionEligibility("tournament", ["player"]);
+    assert.equal(closed.eligible, false);
+    assert.match(closed.reason, /vòng bảng đã bắt đầu/i);
+  }
+  now.mock.mockImplementation(() => cutoff.getTime() - 1);
+  appearances = [{ player_id: "player" }];
+  assert.equal((await getRosterAdditionEligibility("tournament", ["player"])).eligible, false);
+  schedule = [];
+  assert.equal((await getRosterAdditionEligibility("knockout", [])).eligible, false);
+});

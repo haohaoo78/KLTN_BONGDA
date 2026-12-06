@@ -11,6 +11,7 @@ import type {
 } from "../models/team";
 import { AppError } from "../lib/errors";
 import { getPool } from "../lib/db";
+import { MAX_SUPPLEMENT_SUBMISSIONS, SUPPLEMENT_SUBMISSION_NOTE, supplementSubmissionCountSql } from "./registrationSupplementHistory";
 
 // Teams
 function mapTeam(row: {
@@ -360,6 +361,7 @@ function mapTeamRegistration(row: {
   submission_sequence?: string | number;
   supplement_deadline?: string | null;
   supplement_completed_at?: string | null;
+  supplement_submission_count?: number;
   is_next_in_queue?: boolean;
   roster_count?: number | string;
   confirmed_roster_count?: number | string;
@@ -384,6 +386,7 @@ function mapTeamRegistration(row: {
     submissionSequence: Number(row.submission_sequence ?? 0),
     supplementDeadline: row.supplement_deadline ?? null,
     supplementCompletedAt: row.supplement_completed_at ?? null,
+    ...(row.supplement_submission_count !== undefined ? { supplementSubmissionCount: row.supplement_submission_count } : {}),
     ...(row.roster_count !== undefined ? { rosterCount: Number(row.roster_count) } : {}),
     ...(row.confirmed_roster_count !== undefined ? { confirmedRosterCount: Number(row.confirmed_roster_count) } : {}),
     ...(row.is_next_in_queue !== undefined ? { isNextInQueue: row.is_next_in_queue } : {}),
@@ -409,7 +412,8 @@ export async function findTeamRegistration(
     `SELECT tr.id, tr.team_id, tr.tournament_id, tr.status, tr.version, tr.registered_at, tr.submitted_at, tr.submission_sequence,
             tr.supplement_deadline, tr.supplement_completed_at, tr.approved_at,
             tr.approved_by, tr.notes, tr.registration_conflicts, tr.adjustment_deadline, tr.resubmission_allowed, tr.waitlist_reason,
-            COALESCE(tr.institution_id, t.institution_id) AS institution_id
+            COALESCE(tr.institution_id, t.institution_id) AS institution_id,
+            ${supplementSubmissionCountSql("tr.id")} AS supplement_submission_count
      FROM team_registrations tr
      JOIN teams t ON t.id = tr.team_id
      WHERE tr.team_id = $1 AND tr.tournament_id = $2`,
@@ -425,7 +429,8 @@ export async function listTeamRegistrationsByTeam(teamId: string): Promise<TeamR
     `SELECT tr.id, tr.team_id, tr.tournament_id, tr.status, tr.version, tr.registered_at, tr.submitted_at, tr.submission_sequence,
             tr.supplement_deadline, tr.supplement_completed_at, tr.approved_at,
             tr.approved_by, tr.notes, tr.registration_conflicts, tr.adjustment_deadline, tr.resubmission_allowed,
-            COALESCE(tr.institution_id, t.institution_id) AS institution_id
+            COALESCE(tr.institution_id, t.institution_id) AS institution_id,
+            ${supplementSubmissionCountSql("tr.id")} AS supplement_submission_count
      FROM team_registrations tr JOIN teams t ON t.id = tr.team_id
      WHERE tr.team_id = $1 ORDER BY tr.registered_at DESC`,
     [teamId],
@@ -521,7 +526,8 @@ export async function findTeamRegistrationById(id: string): Promise<TeamRegistra
     `SELECT tr.id, tr.team_id, tr.tournament_id, tr.status, tr.version, tr.registered_at, tr.submitted_at, tr.submission_sequence,
             tr.supplement_deadline, tr.supplement_completed_at, tr.approved_at,
             tr.approved_by, tr.notes, tr.registration_conflicts, tr.adjustment_deadline, tr.resubmission_allowed, tr.waitlist_reason,
-            COALESCE(tr.institution_id, t.institution_id) AS institution_id
+            COALESCE(tr.institution_id, t.institution_id) AS institution_id,
+            ${supplementSubmissionCountSql("tr.id")} AS supplement_submission_count
      FROM team_registrations tr
      JOIN teams t ON t.id = tr.team_id
      WHERE tr.id = $1`,
@@ -552,6 +558,7 @@ export async function listTeamRegistrations(
            tr.approved_by, tr.notes, tr.registration_conflicts, tr.adjustment_deadline, tr.resubmission_allowed, tr.waitlist_reason,
            COALESCE(tr.institution_id, t.institution_id) AS institution_id,
            jsonb_array_length(tr.submitted_roster) AS roster_count,
+            ${supplementSubmissionCountSql("tr.id")} AS supplement_submission_count,
            (SELECT COUNT(*)::INTEGER FROM tournament_player_invitations invitation
              WHERE invitation.team_id=tr.team_id AND invitation.tournament_id=tr.tournament_id
                AND invitation.status='ACCEPTED' AND invitation.expires_at>NOW()) AS confirmed_roster_count,
@@ -609,14 +616,25 @@ export async function getNextWaitlistRegistrationId(tournamentId: string): Promi
 export async function withTournamentRegistrationReviewLock<T>(
   tournamentId: string,
   action: () => Promise<T>,
+  waitForLock = true,
 ): Promise<T> {
   const client = await getPool().connect();
   const lockKey = `registration-queue:${tournamentId}`;
+  let acquired = false;
   try {
-    await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
+    if (waitForLock) {
+      await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [lockKey]);
+      acquired = true;
+    } else {
+      const result = await client.query<{ acquired: boolean }>(
+        "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired", [lockKey],
+      );
+      acquired = result.rows[0].acquired;
+      if (!acquired) throw new AppError(409, "Đang có hồ sơ được gửi hoặc xét duyệt. Vui lòng thử lại.", "REGISTRATION_REVIEW_BUSY");
+    }
     return await action();
   } finally {
-    try { await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]); }
+    try { if (acquired) await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [lockKey]); }
     finally { client.release(); }
   }
 }
@@ -689,7 +707,7 @@ export async function listTournamentDrawCandidates(tournamentId: string): Promis
               'rosterId', r.id, 'playerId', p.id, 'userId', p.user_id,
               'fullName', p.full_name, 'studentId', p.student_id,
               'birthDate', p.birth_date, 'jerseyNumber', p.jersey_number,
-              'position', p.position, 'lineupRole', r.lineup_role,
+              'position', COALESCE(r.position_snapshot, p.position), 'lineupRole', r.lineup_role,
               'isGoalkeeper', r.is_goalkeeper, 'isVerified', FALSE,
               'reviewStatus', r.review_status
             ) ORDER BY r.lineup_role, p.full_name) FILTER (WHERE r.id IS NOT NULL), '[]'::json) AS verified_roster
@@ -792,6 +810,62 @@ export async function listTeamRegistrationVersions(registrationId: string) {
   }));
 }
 
+export async function openRegistrationSupplement(input: {
+  id: string;
+  actorId: string;
+  version: number;
+  deadline: string;
+  note: string;
+  playerNotes: NonNullable<TeamRegistrationUpdateInput["supplementPlayerNotes"]>;
+}): Promise<TeamRegistration> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `SELECT * FROM team_registrations WHERE id=$1 AND status='PENDING' AND version=$2 FOR UPDATE`,
+      [input.id, input.version],
+    );
+    const row = result.rows[0];
+    if (!row) throw new AppError(409, "Hồ sơ đã thay đổi. Hãy tải lại trước khi quyết định.", "REGISTRATION_VERSION_CONFLICT");
+    const blocked = await client.query(
+      `SELECT EXISTS (SELECT 1 FROM tournament_registration_drafts WHERE registration_id=$1 AND editing_submitted)
+           OR EXISTS (SELECT 1 FROM team_registration_decision_outbox WHERE registration_id=$1 AND state IN ('PENDING','PROCESSING')) AS blocked,
+         ${supplementSubmissionCountSql("$1")} AS used`, [input.id],
+    );
+    if (blocked.rows[0].blocked) throw new AppError(409, "Hồ sơ đang chỉnh sửa hoặc có quyết định đang xử lý.", "REGISTRATION_EDIT_IN_PROGRESS");
+    if (blocked.rows[0].used >= MAX_SUPPLEMENT_SUBMISSIONS) {
+      throw new AppError(409, "Hồ sơ đã hết lượt bổ sung.", "REGISTRATION_SUPPLEMENT_LIMIT");
+    }
+    const roster = new Map<string, Record<string, unknown>>(
+      (row.submitted_roster as Array<Record<string, unknown>>).map(player => [String(player.playerId ?? player.player_id), player]),
+    );
+    const playerLines = input.playerNotes.map(({ playerId, reason }) => {
+      const player = roster.get(playerId);
+      if (!player) throw new AppError(400, "Cầu thủ cần bổ sung phải nằm trong phiên bản hồ sơ đang xét.", "INVALID_SUPPLEMENT_PLAYER");
+      const name = player.playerName ?? player.fullName ?? "Cầu thủ";
+      const studentId = player.studentId;
+      return `• ${name}${studentId ? ` (MSSV ${studentId})` : ""}: ${reason}`;
+    });
+    const note = [input.note, ...playerLines].filter(Boolean).join("\n");
+    const updated = await client.query(
+      `UPDATE team_registrations SET status='NEEDS_SUPPLEMENT',notes=$2,supplement_deadline=$3,supplement_completed_at=NULL
+       WHERE id=$1 AND $3::timestamptz > clock_timestamp() RETURNING *`,
+      [input.id, note, input.deadline],
+    );
+    if (!updated.rowCount) throw new AppError(409, "Hạn bổ sung đã qua.", "SUPPLEMENT_DEADLINE_EXPIRED");
+    await client.query(
+      `INSERT INTO team_registration_versions(registration_id,version,action,roster_snapshot,note,actor_id)
+       VALUES($1,$2,'NEEDS_SUPPLEMENT',$3::jsonb,$4,$5)`,
+      [input.id, input.version, JSON.stringify(row.submitted_roster), `${note}\nHạn bổ sung: ${input.deadline}`, input.actorId],
+    );
+    await client.query("COMMIT");
+    return mapTeamRegistration({ ...updated.rows[0], supplement_submission_count: blocked.rows[0].used });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally { client.release(); }
+}
+
 export async function updateTeamRegistration(
   id: string,
   input: TeamRegistrationUpdateInput,
@@ -873,6 +947,7 @@ export async function resubmitTeamRegistration(
   id: string,
   captainId: string,
   roster: Array<{ playerId: string; lineupRole: "STARTER" | "SUBSTITUTE"; isGoalkeeper: boolean; competitionRole: string; jerseyNumber: number | null; position: string | null; playerName: string; studentId: string; birthDate?: string | null }>,
+  expected?: { version: number | undefined; status: TeamRegistration["status"] },
 ): Promise<TeamRegistration | null> {
   const client = await getPool().connect();
   try {
@@ -881,6 +956,9 @@ export async function resubmitTeamRegistration(
       `SELECT tr.*, t.captain_id FROM team_registrations tr JOIN teams t ON t.id=tr.team_id WHERE tr.id=$1 FOR UPDATE`, [id],
     );
     const row = current.rows[0];
+    if (expected && row && (Number(row.version) !== expected.version || row.status !== expected.status)) {
+      throw new AppError(409, "Hồ sơ đã thay đổi. Hãy tải lại trước khi gửi.", "REGISTRATION_VERSION_CONFLICT");
+    }
     if (row) {
       const pendingDecision = await client.query(
         `SELECT 1 FROM team_registration_decision_outbox WHERE registration_id=$1 AND state IN ('PENDING','PROCESSING') LIMIT 1`,
@@ -899,6 +977,15 @@ export async function resubmitTeamRegistration(
       return null;
     }
     if (!roster.length) throw new AppError(400, "A non-empty confirmed roster is required", "ROSTER_REQUIRED");
+    const supplement = ["NEEDS_SUPPLEMENT", "REVISION_REQUIRED"].includes(row.status);
+    if (supplement && row.supplement_deadline && new Date(row.supplement_deadline).getTime() <= Date.now()) {
+      throw new AppError(409, "Đã hết hạn bổ sung hồ sơ.", "SUPPLEMENT_DEADLINE_EXPIRED");
+    }
+    const count = await client.query(`SELECT ${supplementSubmissionCountSql("$1")} AS used`, [id]);
+    const supplementCount: number = count.rows[0].used;
+    if (supplement && supplementCount >= MAX_SUPPLEMENT_SUBMISSIONS) {
+      throw new AppError(409, "Hồ sơ đã hết lượt bổ sung.", "REGISTRATION_SUPPLEMENT_LIMIT");
+    }
     await client.query("DELETE FROM rosters WHERE team_id=$1 AND tournament_id=$2", [row.team_id, row.tournament_id]);
     for (const entry of roster) {
       const identity = await client.query<{ user_id: string; student_id: string | null }>(
@@ -926,18 +1013,19 @@ export async function resubmitTeamRegistration(
       if (!inserted.rowCount) throw new AppError(409, "A roster player is no longer an active club member", "INVALID_ROSTER_PLAYER");
     }
     const snapshot = JSON.stringify(roster);
-    await client.query(
+    const saved = await client.query(
       `UPDATE team_registrations SET status='PENDING',notes=NULL,version=version+1,resubmission_allowed=FALSE,
        registration_conflicts='[]'::jsonb,adjustment_deadline=NULL,
        waitlist_reason=NULL,
        supplement_completed_at=CASE WHEN status IN ('REVISION_REQUIRED','NEEDS_SUPPLEMENT') THEN NOW() ELSE supplement_completed_at END,
-       submitted_roster=$2::jsonb WHERE id=$1`,
-      [id, snapshot],
+        submitted_roster=$2::jsonb WHERE id=$1 AND (NOT $3::boolean OR supplement_deadline IS NULL OR supplement_deadline > clock_timestamp())`,
+       [id, snapshot, supplement],
     );
+    if (!saved.rowCount) throw new AppError(409, "Đã hết hạn bổ sung hồ sơ.", "SUPPLEMENT_DEADLINE_EXPIRED");
     await client.query(
-      `INSERT INTO team_registration_versions(registration_id,version,action,roster_snapshot,actor_id)
-       SELECT id,version,CASE WHEN $4::boolean THEN 'ADJUSTMENT_RESUBMITTED' ELSE 'RESUBMITTED' END,$2::jsonb,$3
-       FROM team_registrations WHERE id=$1`, [id,snapshot,captainId,row.status === "CONFLICT_ADJUSTMENT_REQUIRED"],
+       `INSERT INTO team_registration_versions(registration_id,version,action,roster_snapshot,actor_id,note)
+       SELECT id,version,CASE WHEN $4::boolean THEN 'ADJUSTMENT_RESUBMITTED' ELSE 'RESUBMITTED' END,$2::jsonb,$3,$5
+       FROM team_registrations WHERE id=$1`, [id,snapshot,captainId,row.status === "CONFLICT_ADJUSTMENT_REQUIRED",supplement ? SUPPLEMENT_SUBMISSION_NOTE : null],
     );
     await client.query("DELETE FROM tournament_registration_drafts WHERE team_id=$1 AND tournament_id=$2", [row.team_id,row.tournament_id]);
     const updated = await client.query(
@@ -948,7 +1036,7 @@ export async function resubmitTeamRegistration(
        FROM team_registrations tr JOIN teams t ON t.id=tr.team_id WHERE tr.id=$1`, [id],
     );
     await client.query("COMMIT");
-    return mapTeamRegistration(updated.rows[0]);
+    return mapTeamRegistration({ ...updated.rows[0], supplement_submission_count: supplementCount + Number(supplement) });
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
 }

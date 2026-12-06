@@ -224,7 +224,7 @@ export async function reserveTournamentRegistration(input: {
   tournamentId: string;
   institutionId: string;
   isResubmission?: boolean;
-  roster: Array<{ playerId: string; lineupRole: "STARTER" | "SUBSTITUTE"; isGoalkeeper: boolean }>;
+  roster: import("@sfl/shared").TournamentRegistrationPlayer[];
 }): Promise<"PENDING" | "WAITLIST"> {
   const response = await callTournamentRegistrationApi(
     `/internal/tournaments/${encodeURIComponent(input.tournamentId)}/registration-reservations`,

@@ -67,7 +67,7 @@ export async function enqueueRegistrationDecision(
       [teamId],
     );
     const currentResult = await client.query(
-      `SELECT tr.id, tr.team_id, tr.tournament_id, tr.status, tr.registered_at, tr.submitted_at, tr.submission_sequence,
+      `SELECT tr.id, tr.team_id, tr.tournament_id, tr.status, tr.version, tr.registered_at, tr.submitted_at, tr.submission_sequence,
               tr.supplement_deadline, tr.supplement_completed_at,
               tr.approved_at, tr.approved_by, tr.notes,
               COALESCE(tr.institution_id, t.institution_id) AS institution_id
@@ -76,6 +76,10 @@ export async function enqueueRegistrationDecision(
       [id],
     );
     if (!currentResult.rowCount) throw new AppError(404, "Team registration not found", "REGISTRATION_NOT_FOUND");
+    if ((input.expectedVersion !== undefined && Number(currentResult.rows[0].version) !== input.expectedVersion)
+      || (input.expectedStatus !== undefined && currentResult.rows[0].status !== input.expectedStatus)) {
+      throw new AppError(409, "Hồ sơ đã thay đổi. Hãy tải lại trước khi quyết định.", "REGISTRATION_VERSION_CONFLICT");
+    }
     const current = mapRegistration(currentResult.rows[0]);
     const edit = await client.query(
       `SELECT 1 FROM tournament_registration_drafts WHERE registration_id=$1 AND editing_submitted=TRUE LIMIT 1`, [id],

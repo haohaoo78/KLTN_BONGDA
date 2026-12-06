@@ -5,6 +5,7 @@ import {useMatchFeedInvalidation} from '../hooks/useMatchFeedInvalidation';
 import {getPublicTeamDetail,type PublicTeamPlayer} from '../api/competition';
 import {TournamentDetailPanel} from './TournamentDetailPanel';
 import {Modal} from './Modal';
+import { AchievementAction } from "./AchievementAction";
 import {ProfileLink,PROFILE_OPEN_EVENT,profileHref,type ProfileTarget} from './ProfileLink';
 import './sport-achievements.css';
 import {lineupPositionLabel} from '../utils/matchLineupPresentation';
@@ -50,7 +51,7 @@ export function EntityProfilePage({target,onBack}:{target:ProfileTarget;onBack:(
   </header>
   <nav className="sport-profile-tabs" aria-label="Nội dung hồ sơ">{tabs.map(([key,label])=><button key={key} type="button" aria-current={tab===key?'page':undefined} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {tab!=='members'?<label className="sport-profile-filter">Giải đấu<select disabled={loading} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Tất cả giải đã tham gia</option>{data.tournaments.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>:null}
-  {tab==='overview'?<><p>{personal?'Thành tích gắn với danh tính cầu thủ qua các đội đã thi đấu.':profile.description??'Lịch sử và thành tích của đội được tổng hợp từ kết quả chính thức.'}</p><StatStrip stats={data.totals} personal={personal}/><p className="sport-source-note">Chỉ cộng trận và sự kiện có kết quả được công nhận chính thức. Cầu thủ dự bị chưa vào sân không được tính là đã thi đấu.</p><button type="button" className="primary-button" onClick={()=>setTab('achievements')}>Xem {personal?'thành tích cá nhân':'thành tích đội bóng'}</button></>:null}
+  {tab==='overview'?<><p>{personal?'Thành tích gắn với danh tính cầu thủ qua các đội đã thi đấu.':profile.description??'Lịch sử và thành tích của đội được tổng hợp từ kết quả chính thức.'}</p><StatStrip stats={data.totals} personal={personal}/><p className="sport-source-note">Chỉ cộng trận và sự kiện có kết quả được công nhận chính thức. Cầu thủ dự bị chưa vào sân không được tính là đã thi đấu.</p><AchievementAction kind={target.kind} onClick={() => setTab("achievements")} /></>:null}
   {tab==='achievements'?<>
    {!personal&&data.medals?<div className="sport-podium-totals">{[['Vô địch',data.medals.champion],['Á quân',data.medals.runnerUp],['Hạng ba',data.medals.thirdPlace]].map(([label,value])=><div key={label}><strong>{value}</strong><span>{label}</span></div>)}</div>:null}
    <StatStrip stats={data.totals} personal={personal}/>

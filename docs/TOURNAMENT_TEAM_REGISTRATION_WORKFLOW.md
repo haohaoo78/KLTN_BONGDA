@@ -6,22 +6,34 @@
 - Đội trưởng chọn thành viên CLB, cấu hình vai trò trong giải/vị trí/số áo và gửi lời mời.
 - Cầu thủ dùng tài khoản được liên kết với hồ sơ thành viên để đồng ý hoặc từ chối lời mời.
 - Đội trưởng gửi hồ sơ đội cùng danh sách các lời mời đã được chấp nhận.
+- Số thủ môn tối thiểu tính theo vị trí đăng ký, bao gồm thủ môn dự bị. Điều kiện đúng một thủ môn bắt chính được kiểm tra riêng. Hồ sơ cũ không có vị trí dùng cờ thủ môn bắt chính để tương thích.
 - BTC quyết định trên toàn bộ hồ sơ đội: duyệt, từ chối có lý do hoặc yêu cầu bổ sung có nội dung.
 - BTC chốt danh sách tại bước roster lock của giải. Không có quyết định xét duyệt từng cầu thủ.
 
 ## API của Organization Service
 
 - `POST /teams/:teamId/tournaments/:tournamentId/invitations`: captain gửi lời mời theo lô.
+  Lời mời đã lưu vẫn trả kết quả thành công nếu không tạo được bản ghi hàng chờ thông báo; giao diện hiển thị riêng tình trạng này và không yêu cầu mời lại.
 - `GET /teams/:teamId/tournaments/:tournamentId/invitations`: captain xem trạng thái, nhắc hoặc thu hồi lời mời.
 - `GET /tournament-invitations/my`: cầu thủ xem lời mời.
 - `POST /tournament-invitations/:id/respond`: cầu thủ phản hồi lời mời của chính mình.
 - `POST /registrations`: gửi hồ sơ mới; backend chỉ lấy cầu thủ có lời mời `ACCEPTED` và ghi snapshot.
 - `PUT /registrations/:id`: BTC quyết định trên hồ sơ đội.
 - `POST /registrations/:id/resubmit`: captain gửi lại hồ sơ sau yêu cầu bổ sung.
+- `POST /registrations/:id/change-requests`: đội trưởng gửi yêu cầu bổ sung ngoại lệ sau khóa danh sách.
+- `POST /registration-change-requests/:id/decision`: BTC được phân công chấp thuận hoặc từ chối yêu cầu.
 
 Các API roster cũ cho captain thêm/xóa/sửa trực tiếp và API BTC review từng roster đã được rút khỏi route. Các cột review cũ vẫn còn trong database để tương thích dữ liệu lịch sử, nhưng roster mới không được xem như đã được BTC duyệt từng người.
 
 API Gateway phải định tuyến `/tournament-invitations/**` tới Organization Service và yêu cầu session người dùng cho các route này; thiếu ánh xạ này sẽ làm danh sách/phản hồi lời mời của cầu thủ trả 404 dù route service đã có.
+
+## Bổ sung hồ sơ và bổ sung cầu thủ sau khi khóa
+
+- BTC trả hồ sơ chờ duyệt về **Cần bổ sung**, không chuyển thành bản nháp mới. BTC ghi hạn và nội dung chung hoặc lý do riêng cho cầu thủ trong phiên bản được xét. Phản hồi nằm trong cùng hồ sơ và lịch sử.
+- Mỗi hồ sơ có tối đa **3 lượt nộp bổ sung thành công theo yêu cầu BTC**. Nộp lần đầu, cập nhật chủ động, lưu nháp và gửi không thành công không tính lượt. Lượt thứ ba vẫn được xét; nếu BTC muốn trả lại vì hồ sơ vẫn chưa đạt, hệ thống từ chối thay vì mở lượt thứ tư. Khi hết hạn mà chưa nộp lại, luồng tự từ chối hiện có vẫn áp dụng.
+- Sau khóa chỉ đề xuất **thêm một cầu thủ đã xác nhận lời mời** trong mỗi yêu cầu, không thay đổi cầu thủ đã có. Match kiểm tra người đã xuất hiện và hạn trước giờ bắt đầu trận sớm nhất của vòng đấu cuối vòng bảng; Organization kiểm tra lại khi BTC duyệt. Giải không có lịch vòng bảng hợp lệ không dùng được ngoại lệ này.
+- Khi chấp thuận ngoại lệ, Organization lưu quyết định, phiên bản hồ sơ và cầu thủ được thêm vào danh sách dùng để lập đội hình trong cùng một giao dịch. Không cập nhật lịch, đội hình đã diễn ra hoặc kết quả trận. Các bản ghi cũ không được viết lại; không cần migration hoặc seed cho thay đổi này.
+- Ca hồi quy ghi dữ liệu cho hai luồng dùng PostgreSQL tạm và các đầu nối Tournament/Match kiểm thử; chỉ bật `SFL_ISOLATED_ROSTER_TEST=1` cho database tách riêng, không dùng trên stack demo.
 
 ## Yêu cầu rút đội sau khi được duyệt
 

@@ -24,6 +24,7 @@ type Props = {
   loading: boolean;
   error: string | null;
   onOpenMatch?: (matchId: string) => void;
+  focusTeamId?: string;
 };
 
 function officialScore(result: PublicMatchResult) {
@@ -43,6 +44,7 @@ export function PublicTournamentRecap({
   loading,
   error,
   onOpenMatch,
+  focusTeamId,
 }: Props) {
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const stages = useMemo(
@@ -95,9 +97,10 @@ export function PublicTournamentRecap({
 
   useEffect(() => {
     if (!standingsGroups.some((group) => group.groupId === selectedGroupId)) {
-      setSelectedGroupId(standingsGroups[0]?.groupId ?? "");
+      const teamGroup = standingsGroups.find(group => group.standings.some(row => row.teamId === focusTeamId));
+      setSelectedGroupId(teamGroup?.groupId ?? standingsGroups[0]?.groupId ?? "");
     }
-  }, [selectedGroupId, standingsGroups]);
+  }, [selectedGroupId, standingsGroups, focusTeamId]);
 
   const presentation = useMemo(() => {
     if (!draw || stages.length === 0) return null;
@@ -191,7 +194,7 @@ export function PublicTournamentRecap({
   if (error) return <section className="public-tournament-recap"><div className="public-data-error" role="alert"><strong>Không thể tải dữ liệu tổng kết</strong><p>{error}</p></div></section>;
 
   return <section className="public-tournament-recap" aria-label="Tổng kết giải đấu">
-    <header className="public-recap-heading">
+    {!focusTeamId ? <><header className="public-recap-heading">
       <div><span className="eyebrow">KẾT QUẢ ĐÃ CÔNG BỐ</span><h3>Tổng kết · {tournament.name}</h3></div>
       <span className={`status-pill ${championIsOfficial ? "status-success" : "status-warning"}`}>
         {championIsOfficial ? "Đã xác định nhà vô địch" : tournament.status === "COMPLETED" ? "Chưa đủ căn cứ xác định vô địch" : "Đang chờ hoàn tất giải"}
@@ -239,7 +242,7 @@ export function PublicTournamentRecap({
       <article><strong>{officialMatches.length}</strong><span>Kết quả chính thức</span></article>
       <article><strong>{Math.max(0, publishedMatches.length - officialMatches.length)}</strong><span>Trận chưa hoàn tất</span></article>
       <article><strong>{allGoalsKnown ? totalGoals : "—"}</strong><span>{allGoalsKnown ? "Tổng bàn thắng" : "Bàn thắng · chưa đủ dữ liệu"}</span></article>
-    </div>
+    </div></> : null}
 
     {tournament.competitionFormat !== "ROUND_ROBIN" ? <section className="public-recap-section">
       <header><div><span className="eyebrow">NHÁNH ĐẤU ĐÃ CÔNG BỐ</span><h4>Sơ đồ và kết quả loại trực tiếp</h4><p>Tỷ số, đội thắng và suất đi tiếp lấy từ dữ liệu trận và nhánh chính thức.</p></div></header>
@@ -253,6 +256,7 @@ export function PublicTournamentRecap({
         officialMode
         summaryMode
         diagramOnly
+        focusTeamId={focusTeamId}
         onOpenMatch={onOpenMatch}
       /> : <p className="public-recap-empty">Chưa có sơ đồ loại trực tiếp đã công bố.</p>}
     </section> : null}
@@ -266,13 +270,13 @@ export function PublicTournamentRecap({
         return <article className="public-recap-standings" key={group.groupId}>
           <h5>{group.name}</h5>
           {group.rankingIssues?.map((message) => <p className="muted" key={message}>{message}</p>)}
-          <TournamentStandingsTable rows={group.standings} teamById={teamByIdForStandings(teamById)} qualifiedTeamIds={tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? qualifiedInGroup : undefined} />
+          <TournamentStandingsTable rows={group.standings} teamById={teamByIdForStandings(teamById)} focusTeamId={focusTeamId} qualifiedTeamIds={tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? qualifiedInGroup : undefined} />
           {tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? <small>Đánh dấu Đi tiếp theo nhánh đấu đã công bố.</small> : null}
         </article>;
       }) : <p className="public-recap-empty">Bảng xếp hạng chính thức chưa được công bố.</p>}
     </section> : null}
 
-    {championId && tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? <section className="public-recap-section">
+    {!focusTeamId && championId && tournament.competitionFormat === "GROUP_AND_KNOCKOUT" ? <section className="public-recap-section">
       <header><div><span className="eyebrow">HÀNH TRÌNH VÔ ĐỊCH</span><h4>{championTeam?.name ?? "Đội vô địch"} · vòng bảng đến chung kết</h4></div></header>
       <ol className="public-recap-journey">{publishedMatches.filter((match) => match.homeTeamId === championId || match.awayTeamId === championId).sort((left, right) => {
         if (left.stage !== right.stage) return left.stage === "GROUP" ? -1 : 1;

@@ -1,6 +1,6 @@
 # Tài khoản bộ kiểm thử chính thức Sân Cỏ
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261204072238385. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261206074056034. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 Mật khẩu chung: **123456789**. Tất cả Gmail là định danh giả lập, không được coi là hộp thư thuộc quyền sử dụng. Không gửi SMTP thật đến các địa chỉ này. Chỉ sử dụng trên môi trường phát triển riêng.
 

@@ -1,3 +1,4 @@
+import { isRosterGoalkeeper } from "@sfl/shared";
 import type {
   Team,
   TeamCreateInput,
@@ -33,6 +34,7 @@ import {
   listConflictAdjustmentRegistrations,
   listReviewableRegistrationsForFinalization,
   listSupplementRegistrationsForExpiry,
+  openRegistrationSupplement,
   listApprovedRegistrationPlayerClaims,
   listTournamentDrawCandidates as findTournamentDrawCandidates,
   createTeamRegistration,
@@ -55,6 +57,7 @@ import { addRostersBatch, getInstitution, getRosters } from "./institutionServic
 import { randomUUID } from "node:crypto";
 import { getTournamentRegistrationDraft } from "../repositories/tournamentRegistrationDraftRepository";
 import { buildResubmissionRoster } from "./registrationDraftRoster";
+import { MAX_SUPPLEMENT_SUBMISSIONS } from "../repositories/registrationSupplementHistory";
 import { getTournamentSummary } from "../lib/tournamentSummaryClient";
 import {
   approveTournamentTeamWithdrawal,
@@ -329,6 +332,7 @@ export async function registerTeamForTournament(
       playerId: entry.player_id,
       lineupRole: entry.lineup_role,
       isGoalkeeper: entry.is_goalkeeper,
+      position: entry.position_snapshot,
     })),
   });
   let registration: TeamRegistration;
@@ -466,24 +470,39 @@ async function applyTeamRegistrationStatus(
 
   const current = await findTeamRegistrationById(id);
   if (!current) throw new AppError(404, "Team registration not found", "REGISTRATION_NOT_FOUND");
+  if ((input.expectedVersion !== undefined && current.version !== input.expectedVersion)
+    || (input.expectedStatus !== undefined && current.status !== input.expectedStatus)) {
+    throw new AppError(409, "Hồ sơ đã thay đổi. Hãy tải lại trước khi quyết định.", "REGISTRATION_VERSION_CONFLICT");
+  }
   if (input.status === "REVISION_REQUIRED" || input.status === "NEEDS_SUPPLEMENT") {
     if (!(await isTournamentRegistrationReviewOpen(current.tournamentId))) {
       throw new AppError(409, "Đăng ký đã đóng; BTC không thể yêu cầu bổ sung hồ sơ sau thời điểm này.", "REGISTRATION_CLOSED");
     }
-    const note = input.notes?.trim();
-    if (!note) throw new AppError(400, "Ghi rõ nội dung đội cần bổ sung", "REVISION_NOTE_REQUIRED");
+    const note = typeof input.notes === "string" ? input.notes.trim() : "";
+    const playerNotes = input.supplementPlayerNotes ?? [];
+    if ((!note && !playerNotes.length) || note.length > 2000) {
+      throw new AppError(400, "Ghi nội dung cần bổ sung hoặc lý do theo từng cầu thủ.", "REVISION_NOTE_REQUIRED");
+    }
+    if ((current.supplementSubmissionCount ?? 0) >= MAX_SUPPLEMENT_SUBMISSIONS) {
+      const details = [note, ...playerNotes.map(item => item.reason)].filter(Boolean).join("\n");
+      return applyTeamRegistrationStatus(id, {
+        status: "REJECTED", expectedVersion: current.version, expectedStatus: current.status,
+        resubmissionAllowed: false,
+        notes: `Hồ sơ vẫn chưa đạt sau ${MAX_SUPPLEMENT_SUBMISSIONS} lượt bổ sung.\n${details}`,
+      }, approvedBy);
+    }
     const deadline = input.supplementDeadline ? new Date(input.supplementDeadline) : null;
     if (!deadline || !Number.isFinite(deadline.getTime()) || deadline.getTime() <= Date.now()) {
       throw new AppError(400, "Vui lòng nhập thời hạn bổ sung trong tương lai", "SUPPLEMENT_DEADLINE_REQUIRED");
     }
-    const updated = await updateTeamRegistration(id, { status: "NEEDS_SUPPLEMENT", notes: note, supplementDeadline: deadline.toISOString() }, approvedBy);
-    if (!updated) throw new AppError(409, "Hồ sơ đã thay đổi trước khi lưu yêu cầu bổ sung", "REGISTRATION_NOT_PENDING");
-    if (approvedBy) await appendTeamRegistrationHistory({ registrationId: id, action: "NEEDS_SUPPLEMENT", actorId: approvedBy, note: `${note}\nHạn bổ sung: ${deadline.toISOString()}` });
+    const updated = await openRegistrationSupplement({
+      id, actorId: approvedBy!, version: current.version!, deadline: deadline.toISOString(), note, playerNotes,
+    });
     try { await queueOrganizationNotifications([{
       userId: (await findTeamById(current.teamId))!.captainId,
       type: "TOURNAMENT_REGISTRATION",
       title: "Hồ sơ đội cần bổ sung",
-      body: `${note}\nHạn bổ sung: ${deadline.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`,
+      body: `${updated.notes}\nHạn bổ sung: ${deadline.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`,
       data: { registrationId: id, tournamentId: current.tournamentId, status: "NEEDS_SUPPLEMENT", supplementDeadline: deadline.toISOString() },
     }]); } catch (error) { console.error("[organization-service] could not queue captain notification of revision request", error); }
     return updated;
@@ -494,8 +513,10 @@ async function applyTeamRegistrationStatus(
       throw new AppError(409, "Đội chưa gửi danh sách cầu thủ cho giải", "REGISTRATION_ROSTER_REQUIRED");
     }
   }
+  const exhausted = input.status === "REJECTED" && (current.supplementSubmissionCount ?? 0) >= MAX_SUPPLEMENT_SUBMISSIONS;
   const queued = await enqueueRegistrationDecision(id, {
     ...input,
+    resubmissionAllowed: exhausted ? false : input.resubmissionAllowed,
     status: input.status as "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN",
   }, approvedBy);
   if (!(await processRegistrationDecision(queued.outboxId))) {
@@ -520,20 +541,24 @@ async function applyTeamRegistrationStatus(
 export async function resubmitTeamRegistrationForCaptain(id: string, captainId: string): Promise<TeamRegistration> {
   const initial = await findTeamRegistrationById(id);
   if (!initial) throw new AppError(409, "Chỉ hồ sơ đang yêu cầu bổ sung mới được gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
-  {
+  return withTournamentRegistrationReviewLock(initial.tournamentId, async () => {
     const current = await findTeamRegistrationById(id);
     if (!current || !( ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(current.status)
       || (current.status === "PENDING" && (await getTournamentRegistrationDraft(current.teamId, current.tournamentId))?.editingSubmitted)
       || (current.status === "REJECTED" && current.resubmissionAllowed))) {
       throw new AppError(409, "Hồ sơ hiện không được phép gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
     }
-    if (current.supplementDeadline && new Date(current.supplementDeadline).getTime() < Date.now()) {
+    const isSupplement = ["NEEDS_SUPPLEMENT", "REVISION_REQUIRED"].includes(current.status);
+    if (isSupplement && current.supplementDeadline && new Date(current.supplementDeadline).getTime() <= Date.now()) {
       throw new AppError(409, "Đã quá hạn bổ sung hồ sơ; liên hệ BTC để xin gia hạn", "SUPPLEMENT_DEADLINE_EXPIRED");
     }
     const team = await findTeamById(current.teamId);
     if (!team || team.captainId !== captainId) throw new AppError(403, "You cannot manage this team", "FORBIDDEN");
-    if (["PENDING", "REJECTED", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(current.status) && !(await isTournamentRegistrationReviewOpen(current.tournamentId))) {
+    if (!(await isTournamentRegistrationReviewOpen(current.tournamentId))) {
       throw new AppError(409, "Hạn đăng ký đã đóng; không thể cập nhật hoặc gửi lại hồ sơ.", "REGISTRATION_CLOSED");
+    }
+    if (isSupplement && (current.supplementSubmissionCount ?? 0) >= MAX_SUPPLEMENT_SUBMISSIONS) {
+      throw new AppError(409, "Hồ sơ đã hết lượt bổ sung.", "REGISTRATION_SUPPLEMENT_LIMIT");
     }
     const accepted = await listAcceptedTournamentInvitations(current.teamId, current.tournamentId);
     if (!accepted.length) {
@@ -571,7 +596,7 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
     if (normalized.length > maxPlayers) {
       throw new AppError(409, `Roster có ${normalized.length} cầu thủ, vượt tối đa ${maxPlayers} theo điều lệ.`, "ROSTER_ABOVE_MAXIMUM");
     }
-    const goalkeeperCount = normalized.filter((entry) => entry.isGoalkeeper).length;
+    const goalkeeperCount = normalized.filter(entry => isRosterGoalkeeper(entry.position, entry.isGoalkeeper)).length;
     if (goalkeeperCount < rules.minGoalkeepers) {
       throw new AppError(409, `Roster thiếu ${rules.minGoalkeepers - goalkeeperCount} thủ môn đã xác nhận (tối thiểu ${rules.minGoalkeepers}).`, "ROSTER_GOALKEEPER_BELOW_MINIMUM");
     }
@@ -583,9 +608,9 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
       tournamentId: current.tournamentId,
       institutionId: current.institutionId ?? team.institutionId ?? "",
       isResubmission: true,
-      roster: normalized.map((entry) => ({ playerId: entry.playerId, lineupRole: entry.lineupRole, isGoalkeeper: entry.isGoalkeeper })),
+      roster: normalized.map(({ playerId, lineupRole, isGoalkeeper, position }) => ({ playerId, lineupRole, isGoalkeeper, position })),
     });
-    let updated = await resubmitTeamRegistrationRecord(id, captainId, normalized);
+    let updated = await resubmitTeamRegistrationRecord(id, captainId, normalized, { version: current.version, status: current.status });
     if (!updated) throw new AppError(409, "Hồ sơ đã thay đổi hoặc không còn thuộc quyền gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
     if (reservationStatus === "WAITLIST") {
       updated = await updateTeamRegistration(id, { status: "WAITLIST", waitlistReason: "TOURNAMENT_CAPACITY", notes: "Giải hoặc trường đã đủ chỉ tiêu; hồ sơ hoàn thiện nằm trong danh sách chờ suất." }, captainId) ?? updated;
@@ -593,7 +618,7 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
     }
     await syncTournamentRegistrationReservation(id, reservationStatus, true);
     return updated;
-  }
+  }, false);
 }
 
 export async function withdrawPendingTeamRegistrationForCaptain(
@@ -980,14 +1005,16 @@ export async function expireClosedSupplementRegistrations(limit = 100): Promise<
     const deadlinePassed = Boolean(registration.supplementDeadline) && new Date(registration.supplementDeadline!).getTime() <= Date.now();
     if (!deadlinePassed && await isTournamentRegistrationReviewOpen(registration.tournamentId)) continue;
     try {
-      await updateTeamRegistrationStatus(registration.id, {
+      await withTournamentRegistrationReviewLock(registration.tournamentId, () => updateTeamRegistrationStatus(registration.id, {
         status: "REJECTED",
+        expectedStatus: registration.status,
+        expectedVersion: registration.version,
         notes: deadlinePassed
           ? "Hết hạn bổ sung hồ sơ mà đội chưa gửi phiên bản hoàn thiện; kết thúc xét duyệt và giải phóng quyền giữ chỗ cầu thủ."
           : "Hồ sơ chưa hoàn thành bổ sung trước khi giải đấu đóng đăng ký. Hồ sơ hết hiệu lực, lịch sử được lưu và quyền giữ chỗ cầu thủ được giải phóng.",
-      }, systemActorId);
+      }, systemActorId));
     } catch (error) {
-      if (!(error instanceof AppError) || error.code !== "REGISTRATION_ALREADY_DECIDED") {
+      if (!(error instanceof AppError) || !["REGISTRATION_ALREADY_DECIDED", "REGISTRATION_VERSION_CONFLICT"].includes(error.code)) {
         console.error("[organization-service] could not expire an incomplete supplement", registration.id, error);
       }
     }

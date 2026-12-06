@@ -1,6 +1,6 @@
 # Hướng dẫn kiểm thử bộ chính thức Sân Cỏ
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261204072238385. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261206074056034. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
@@ -117,11 +117,11 @@ Mật khẩu fixture: **123456789**. Chỉ dùng trên bộ demo riêng. Các đ
 
 Liên kết của bộ dữ liệu đang được xuất:
 
-- [BTC quản lý TEST04](http://localhost:5173/btc?section=managedTournaments&manageTournament=9abb7b61-50f6-4ba6-995a-210da15aadb0).
-- [Trọng tài tác nghiệp chung kết](http://localhost:5173/referee/matches/af03a92d-2fad-4444-951c-b83247fdb2a5/operation) — chỉ có quyền sau công bố phân công.
+- [BTC quản lý TEST04](http://localhost:5173/btc?section=managedTournaments&manageTournament=f3b8be6e-ff51-43dd-9f63-7456107350d3).
+- [Trọng tài tác nghiệp chung kết](http://localhost:5173/referee/matches/4d53fc7a-83a9-490e-8f14-f0f96c88ee98/operation) — chỉ có quyền sau công bố phân công.
 - [Lịch của đội](http://localhost:5173/team?section=myTeamMatches).
 - [Giải đấu của đội](http://localhost:5173/team?section=myTeamTournaments).
-- [BTC quản lý TEST02](http://localhost:5173/btc?section=managedTournaments&manageTournament=887e13a3-8b1d-43a2-9e1f-255f7c7c0637).
+- [BTC quản lý TEST02](http://localhost:5173/btc?section=managedTournaments&manageTournament=a34c9cef-a86c-4df1-a8c4-fb05d1538920).
 
 Đổi host nếu demo trên domain triển khai. Sau reset mới, không dùng URL chứa mã giải/trận từ lượt trước; mở lại bằng menu hoặc lấy liên kết mới từ tài liệu sinh lại.
 

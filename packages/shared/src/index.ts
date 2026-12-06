@@ -84,3 +84,4 @@ export * from "./matchSquad";
 export * from "./matchTiming";
 export * from './matchEventState';
 export * from './matchOutcome';
+export * from "./tournamentRegistrationRoster";

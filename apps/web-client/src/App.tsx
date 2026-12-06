@@ -67,6 +67,7 @@ import { MatchPauseRequestPanel } from "./components/MatchPauseRequestPanel";
 import { MatchOperationsPanel } from "./components/MatchOperationsPanel";
 import {EntityProfileBoundary} from './components/EntityProfilePage';
 import {ProfileLink,PROFILE_OPEN_EVENT} from './components/ProfileLink';
+import { AchievementAction } from "./components/AchievementAction";
 import {MyAchievementLink} from './components/MyAchievementLink';
 import { LiveMatchCenterPanel } from "./components/LiveMatchCenterPanel";
 import { GuestHomePage } from "./components/GuestHomePage";
@@ -1024,8 +1025,9 @@ function App() {
           {section === "teamRequests" && user?.roles.includes("TEAM_CAPTAIN") ? <>
             <ActorTabs label="Nhóm hồ sơ đội trưởng" value={captainRequestTab} onChange={setCaptainRequestTab} items={[["club","Thành lập CLB"],["members","Gia nhập / rời đội & lịch sử"]]} />
             <div hidden={captainRequestTab !== "club"}>
-            <ClubRequestsPanel roles={user.roles} mode="applicant" institutionId={profile?.institutionId ?? user.institutionId ?? null} institutionName={institutions.find(item => item.id === (profile?.institutionId ?? user.institutionId))?.name ?? null} institutions={institutions} email={profile?.email ?? user.email} onNotice={setNotice} /></div>
-            <div hidden={captainRequestTab !== "members"}><PlayerTeamRequestsPanel embedded scopeTeamId={actorTeamId} mode="captain" ownedTeams={managedTeams} fullName={profile?.fullName ?? user.fullName ?? ""} studentId={profile?.studentId ?? ""} profileData={profile?.profileData} institutionId={profile?.institutionId ?? user.institutionId ?? null} onNotice={setNotice} /></div>
+            <ClubRequestsPanel roles={user.roles} mode="applicant" institutionId={user.institutionId ?? null} institutionName={institutions.find(item => item.id === user.institutionId)?.name ?? null} institutions={institutions} email={profile?.email ?? user.email} captainName={user.fullName} onNotice={setNotice} /></div>
+            <div hidden={captainRequestTab !== "members"}><PlayerTeamRequestsPanel embedded scopeTeamId={actorTeamId} mode="captain" ownedTeams={managedTeams} fullName={profile?.fullName ?? user.fullName ?? ""} studentId={profile?.studentId ?? ""} profileData={profile?.profileData} institutionId={profile?.institutionId ?? user.institutionId ?? null} onNotice={setNotice}
+              onMembershipChanged={() => setReload(value => value + 1)} /></div>
           </> : null}
           {section === "playerRequests" && user?.roles.includes("PLAYER") ? <>
             <ActorTabs label="Nhóm lời mời và yêu cầu cá nhân" value={playerRequestTab} onChange={value=>{if(hasUnfinishedForm()){setNotice('Hãy gửi hoặc hủy biểu mẫu đang nhập trước khi đổi nhóm yêu cầu.');return;}setPlayerRequestTab(value);}} items={[["invitations","Lời mời dự giải"],["membership","Gia nhập / rời đội"],["withdrawals","Rút khỏi giải & lịch sử"]]} />
@@ -2050,7 +2052,7 @@ function TeamsView(props: {
           {!isDirectory && selectedTeam ? (
             <section className="panel data-panel actor-team-workspace" aria-label="Không gian đội bóng">
               <header className="actor-team-header"><span className="actor-team-crest">{selectedTeam.logoUrl ? <img src={selectedTeam.logoUrl} alt="" /> : <NavigationIcon name="teams" />}</span><div><span className="eyebrow">{canManageSelectedTeam ? "ĐỘI BẠN QUẢN LÝ" : "ĐỘI BẠN THAM GIA"}</span><h2>{selectedTeam.name}</h2><p>{props.institutions.find(item => item.id === selectedTeam.institutionId)?.name ?? "Chưa liên kết trường"} · Đại diện: {selectedTeam.representativeName || "Chưa cập nhật"}</p><span className="status-pill">{selectedTeam.isActive ? "Đang hoạt động" : "Tạm ngưng"}</span></div><label className="field">Đội cần làm việc<select value={selectedTeam.id} onChange={event => { if(hasUnfinishedForm()) { props.onNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi đổi đội."); return; } setSelectedTeamId(event.target.value); setTeamPanelAction("overview"); }}>{displayedTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label></header>
-              <p><ProfileLink kind="teams" id={selectedTeam.id} tab="achievements" className="button button-secondary">Xem thành tích đội bóng</ProfileLink></p>
+              <p><AchievementAction kind="teams" id={selectedTeam.id} /></p>
               <ActorTabs label="Chức năng đội bóng" value={teamPanelAction === "add" ? "members" : teamPanelAction} onChange={value=>{if(hasUnfinishedForm()){props.onNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi đổi mục.");return;}setTeamPanelAction(value);}} items={[["overview","Tổng quan"],["members","Thành viên"],["requests","Yêu cầu gia nhập / rời đội"],["tournaments","Giải đấu của đội"],["schedule","Lịch thi đấu"],["info","Thông tin đội"]]} />
               {teamPanelAction === "overview" ? <div className="actor-team-overview"><h3>{selectedTeam.name}</h3><p>{selectedTeam.description || "Đội chưa cập nhật giới thiệu."}</p><div className="actor-fact-strip"><span>Thành viên CLB <strong>{playersLoading || playerError ? "—" : players.length}</strong></span><span>Tư cách của bạn <strong>{canManageSelectedTeam ? "Đội trưởng / đại diện" : "Thành viên"}</strong></span></div><p className="actor-context-note">Thành viên CLB là danh sách của đội. Roster giải là hồ sơ riêng của từng giải; đội hình trận được chuẩn bị riêng cho từng trận.</p><button type="button" className="button-secondary" onClick={()=>setTeamPanelAction("members")}>Xem thành viên</button></div> : null}
               {teamPanelAction === "members" && canManageSelectedTeam ? <button className="primary-button" type="button" onClick={()=>setTeamPanelAction("add")}>Thêm cầu thủ</button> : null}

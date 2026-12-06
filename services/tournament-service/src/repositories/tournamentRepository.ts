@@ -17,6 +17,7 @@ import type {
   InstitutionTeamLimit,
 } from "../models/tournament";
 import { AppError } from "../lib/errors";
+import { isRosterGoalkeeper, type TournamentRegistrationPlayer } from "@sfl/shared";
 import { getPool } from "../lib/db";
 import { config } from "../config";
 import { canWithdrawRegistrationBeforeDraw, removeTeamFromRosterSnapshot } from "../services/rosterWithdrawal";
@@ -375,14 +376,14 @@ export async function reserveTournamentRegistration(input: {
   institutionId: string;
   isResubmission?: boolean;
   requireConfirmedRoster?: boolean;
-  roster: Array<{ playerId: string; lineupRole: "STARTER" | "SUBSTITUTE"; isGoalkeeper: boolean }>;
+  roster: TournamentRegistrationPlayer[];
 }): Promise<"PENDING" | "WAITLIST"> {
   const tournament = await findTournamentById(input.tournamentId);
   if (!tournament) throw new AppError(404, "Tournament not found", "TOURNAMENT_NOT_FOUND");
   if (!Array.isArray(input.roster) || input.roster.length < tournament.minPlayers || input.roster.length > tournament.maxPlayersPerTeam) {
     throw new AppError(409, `Roster must contain ${tournament.minPlayers}–${tournament.maxPlayersPerTeam} players under this tournament's rules`, "TOURNAMENT_ROSTER_SIZE_INVALID");
   }
-  const goalkeeperCount = input.roster.filter((player) => player.isGoalkeeper).length;
+  const goalkeeperCount = input.roster.filter(player => isRosterGoalkeeper(player.position, player.isGoalkeeper)).length;
   if (goalkeeperCount < tournament.minGoalkeepers) {
     throw new AppError(409, `Roster must include at least ${tournament.minGoalkeepers} goalkeeper(s) under this tournament's rules`, "TOURNAMENT_ROSTER_GOALKEEPERS_INVALID");
   }

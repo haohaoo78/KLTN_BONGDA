@@ -1,0 +1,71 @@
+.achievement-action {
+  --achievement-background: #fff6ed;
+  --achievement-foreground: #6f2b0d;
+  --achievement-border: #ee9e68;
+  --achievement-hover: #ffeddf;
+  --achievement-icon-background: #ffe0c8;
+  --achievement-icon-color: #a33812;
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 48px;
+  padding: .4rem .8rem .4rem .45rem;
+  border: 1px solid var(--achievement-border);
+  border-radius: 12px;
+  background: var(--achievement-background);
+  box-shadow: 0 2px 6px rgb(78 32 11 / 10%);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.achievement-action--team {
+  --achievement-background: #24201d;
+  --achievement-foreground: #fff5ed;
+  --achievement-border: #f28a48;
+  --achievement-hover: #3c261a;
+  --achievement-icon-background: #ffe0c8;
+}
+
+.achievement-action:is(a, button),
+.achievement-action:is(a, button):is(:hover, :focus-visible) {
+  color: var(--achievement-foreground);
+  text-decoration: none;
+}
+
+.achievement-action:hover {
+  background: var(--achievement-hover);
+  border-color: #e57231;
+  box-shadow: 0 4px 12px rgb(161 62 11 / 19%);
+}
+
+.achievement-action:focus-visible {
+  outline: 2px solid #b94316;
+  outline-offset: 3px;
+}
+
+.achievement-action__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--achievement-icon-background);
+  color: var(--achievement-icon-color);
+}
+
+.achievement-action__arrow {
+  margin-inline-start: .25rem;
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achievement-action { transition: none; }
+}

@@ -179,7 +179,7 @@ export const tournamentInvitationController = {
         ...item,
         tournamentStartDate: tournament.startDate!, tournamentEndDate: tournament.endDate!, tournamentName: tournament.name,
       })));
-      await queueOrganizationNotifications(created.map((invite) => ({
+      const notificationQueued = await queueOrganizationNotifications(created.map((invite) => ({
         userId: invite.player_user_id,
         type: "TOURNAMENT_INVITATION" as const,
         title: `Lời mời tham gia giải từ ${team.name}`,
@@ -194,8 +194,14 @@ export const tournamentInvitationController = {
           tournamentEndDate: tournament.endDate,
           expiresAt: new Date(invite.expires_at).toISOString(),
         },
-      })));
-      res.status(201).json({ invitations: created, notificationQueued: true });
+      }))).then(() => true, (error: unknown) => {
+        console.error("[organization-service] invitations saved but notification enqueue failed", {
+          teamId, tournamentId, count: created.length,
+          code: error instanceof AppError ? error.code : "NOTIFICATION_ENQUEUE_FAILED",
+        });
+        return false;
+      });
+      res.status(201).json({ invitations: created, notificationQueued });
     } catch (error) { next(error); }
   },
 

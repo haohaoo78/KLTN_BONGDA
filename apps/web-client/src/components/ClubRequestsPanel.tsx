@@ -1,5 +1,8 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { UserRole } from "@sfl/shared";
+import { Modal } from "./Modal";
+import { matchesRequestSearch, RequestStatus } from "./playerRequestPresentation";
+import { RequestAvatar, RequestFacts, RequestReload, teamRequestDate, teamRequestFact } from "./teamRequestPresentation";
 import {
   getClubRequests,
   getMyClubRequests,
@@ -15,6 +18,7 @@ type Props = {
   institutionName: string | null;
   institutions: Array<{ id: string; name: string }>;
   email: string;
+  captainName?: string | null;
   onNotice: (message: string) => void;
 };
 
@@ -31,11 +35,15 @@ export function ClubRequestsPanel({
   institutionName,
   institutions,
   email,
+  captainName,
   onNotice,
 }: Props) {
   const reviewer = roles.includes("BTC") && mode !== "applicant";
   const applicant = roles.includes("TEAM_CAPTAIN");
+  const canApply = applicant && Boolean(institutionId && captainName?.trim());
   const [formOpen, setFormOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const writing = useRef(false);
   const [applicantStatus, setApplicantStatus] = useState("ALL");
   const [requests, setRequests] = useState<ClubRequest[]>([]);
   const [status, setStatus] = useState<ClubRequest["status"]>("PENDING");
@@ -81,19 +89,21 @@ export function ClubRequestsPanel({
   }, [email]);
 
   const visibleRequests = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("vi");
     const scoped = requests.filter(request => reviewer || applicantStatus === "ALL" || request.status === applicantStatus);
-    if (!term) return scoped;
-    return scoped.filter((request) =>
-      [request.name, request.shortName, request.captainName, request.contactEmail]
-        .some((value) => value?.toLocaleLowerCase("vi").includes(term)),
-    );
-  }, [requests, search, applicantStatus, reviewer]);
+    return scoped.filter(request => matchesRequestSearch(search, request.name, request.shortName, request.captainName,
+      request.contactEmail, institutions.find(school => school.id === request.institutionId)?.name));
+  }, [requests, search, applicantStatus, reviewer, institutions]);
+
+  const schoolName = (request: ClubRequest) => institutions.find(school => school.id === request.institutionId)?.name
+    ?? (institutionId === request.institutionId ? institutionName : null) ?? "Chưa có tên trường";
+  const selected = requests.find(request => request.id === selectedId);
 
   if (!reviewer && !applicant) return null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canApply || writing.current) return;
+    writing.current = true;
     const initialMembers = initialMembersText
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -122,11 +132,13 @@ export function ClubRequestsPanel({
       setLogoUrl("");
       setContactPhone("");
       setInitialMembersText("");
+      setFormOpen(false);
       onNotice("Đã gửi yêu cầu tạo CLB đến BTC trường để xét duyệt.");
       await load();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Không gửi được yêu cầu tạo CLB.");
     } finally {
+      writing.current = false;
       setSubmitting(false);
     }
   }
@@ -154,18 +166,10 @@ export function ClubRequestsPanel({
     }
   }
 
-  return (
-    <div className="institution-manager">
-      {applicant ? (
-        <div className="actor-club-apply"><div className="panel-heading"><div><h2>Hồ sơ thành lập CLB</h2><p>Gửi hồ sơ theo phạm vi trường và theo dõi quyết định của BTC.</p></div><button type="button" className="primary-button" onClick={()=>setFormOpen(value=>!value)}>{formOpen ? "Thu gọn biểu mẫu" : "Đề nghị thành lập CLB"}</button></div><form hidden={!formOpen} className="create-panel" onSubmit={(event) => void handleSubmit(event)}>
-          <div className="panel-title-row">
-            <div>
-              <span className="eyebrow">ĐĂNG KÝ CÂU LẠC BỘ</span>
-              <h2>Gửi yêu cầu tạo CLB</h2>
-            </div>
-          </div>
-          <p>Trường trực thuộc: <strong>{institutionName ?? institutionId ?? "Chưa có trường được xác minh"}</strong></p>
-          {!institutionId ? <p className="form-error">Tài khoản cần được BTC xác minh trường trước khi gửi yêu cầu.</p> : null}
+  const applicationForm = <Modal open={formOpen && canApply} title="Đề nghị thành lập CLB" eyebrow="HỒ SƠ THÀNH LẬP"
+    className="team-request-modal" onClose={() => { if (!submitting) { setFormOpen(false); setError(null); } }}>
+        <form className="team-request-detail" onSubmit={(event) => void handleSubmit(event)}>
+          <p>Trường trực thuộc: <strong>{institutionName ?? "Trường đã được xác minh"}</strong></p>
           <div className="form-grid">
             <label className="field">Tên CLB
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={255} required />
@@ -193,12 +197,71 @@ export function ClubRequestsPanel({
               <small>Danh sách chỉ được lưu để BTC xét duyệt; thành viên chưa được tự động thêm vào đội.</small>
             </label>
           </div>
-          <button className="primary-button" disabled={submitting || !institutionId}>
-            {submitting ? "Đang gửi…" : "Gửi BTC xét duyệt"} <span>↗</span>
-          </button>
-        </form></div>
-      ) : null}
+          {error ? <p className="message-banner message-error" role="alert">{error}</p> : null}
+          <div className="button-row team-request-detail-actions">
+            <button className="secondary-button" type="button" disabled={submitting} onClick={() => { setFormOpen(false); setError(null); }}>Đóng</button>
+            <button className="primary-button" type="submit" disabled={submitting || !canApply}>{submitting ? "Đang gửi…" : "Gửi BTC xét duyệt"}</button>
+          </div>
+        </form>
+      </Modal>;
 
+  if (!reviewer) return <section className="panel data-panel team-request-workspace">
+    <header className="panel-heading"><h2>Hồ sơ thành lập CLB</h2>
+      {canApply ? <button type="button" className="primary-button" onClick={() => { setError(null); setFormOpen(true); }}>Đề nghị thành lập CLB</button> : null}
+    </header>
+    {!canApply ? <p className="muted-copy">Cần có họ tên và được xác minh trường trước khi gửi đề nghị thành lập CLB.</p> : null}
+    <div className="team-request-filters team-request-club-filters">
+      <label className="field">Tìm kiếm<input type="search" maxLength={150} value={search} onChange={event => setSearch(event.target.value)} placeholder="Tên CLB, trường hoặc đội trưởng" /></label>
+      <label className="field">Trạng thái hồ sơ<select value={applicantStatus} onChange={event => setApplicantStatus(event.target.value)}>
+        <option value="ALL">Tất cả trạng thái</option>
+        {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
+      <RequestReload busy={loading || submitting} onClick={() => void load()} />
+    </div>
+    {error && !formOpen ? <p className="message-banner message-error" role="alert">{error}</p> : null}
+    {loading ? <p className="loading-state" role="status">Đang tải hồ sơ…</p> : visibleRequests.length ? <ul className="team-request-list">
+      {visibleRequests.map(request => <li key={request.id} className="team-request-row">
+        <div className="team-request-identity"><RequestAvatar url={request.logoUrl} icon="teams" />
+          <div><h3>{request.name}</h3><small>{schoolName(request)}</small></div>
+        </div>
+        <div className="team-request-row-meta"><time dateTime={request.createdAt}>{teamRequestDate(request.createdAt)}</time></div>
+        <RequestStatus status={request.status}>{statusLabels[request.status]}</RequestStatus>
+        <button type="button" className="secondary-button" onClick={() => setSelectedId(request.id)}>Xem chi tiết</button>
+      </li>)}
+    </ul> : !error ? <div className="pr-empty"><h3>{requests.length ? "Không có hồ sơ phù hợp" : "Chưa có hồ sơ thành lập CLB"}</h3></div> : null}
+    {applicationForm}
+    <Modal open={Boolean(selected)} title={selected?.name ?? "Chi tiết hồ sơ"} description={selected ? schoolName(selected) : undefined}
+      eyebrow="HỒ SƠ THÀNH LẬP CLB" className="team-request-modal" onClose={() => setSelectedId(null)}>
+      {selected ? <div className="team-request-detail">
+        <RequestStatus status={selected.status}>{statusLabels[selected.status]}</RequestStatus>
+        <section><h3>Thông tin CLB</h3><RequestFacts items={[
+          ["Tên CLB", selected.name], ["Tên viết tắt", selected.shortName], ["Trường", schoolName(selected)], ["Khoa / đơn vị", selected.unitName],
+        ]} />{selected.description ? <p>{selected.description}</p> : null}</section>
+        <section><h3>Đội trưởng & liên hệ</h3><RequestFacts items={[
+          ["Đội trưởng", selected.captainName], ["Email", selected.contactEmail], ["Điện thoại", selected.contactPhone],
+        ]} /></section>
+        <section><h3>Thành viên ban đầu ({selected.initialMembers.length})</h3>
+          {selected.initialMembers.length ? <div className="team-request-table-scroll"><table className="team-request-people">
+            <thead><tr><th scope="col">Họ và tên</th><th scope="col">MSSV</th><th scope="col">Vị trí</th></tr></thead>
+            <tbody>{selected.initialMembers.map((member, index) => <tr key={index}>
+              <td>{typeof member.fullName === "string" ? member.fullName : "—"}</td>
+              <td>{typeof member.studentId === "string" && member.studentId ? member.studentId : "—"}</td>
+              <td>{typeof member.position === "string" ? teamRequestFact("playingPosition", member.position) ?? "—" : "—"}</td>
+            </tr>)}</tbody>
+          </table></div> : <p>Không có thành viên được khai báo.</p>}
+        </section>
+        <section><h3>Xét duyệt & phản hồi</h3><RequestFacts items={[
+          ["Ngày gửi", teamRequestDate(selected.createdAt)], ["Trạng thái", statusLabels[selected.status]],
+          ["Ngày xử lý", selected.reviewedAt ? teamRequestDate(selected.reviewedAt) : null],
+          ["Phản hồi của BTC", selected.decisionNote ?? (selected.status === "PENDING" ? "Chưa có phản hồi" : "Không có ghi chú kèm theo")],
+        ]} /></section>
+      </div> : null}
+    </Modal>
+  </section>;
+
+  return (
+    <div className="institution-manager">
+      {canApply ? <><button className="primary-button" type="button" onClick={() => setFormOpen(true)}>Đề nghị thành lập CLB</button>{applicationForm}</> : null}
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
       <section className="panel data-panel">{!reviewer ? <label className="field actor-team-filter">Trạng thái hồ sơ CLB<select value={applicantStatus} onChange={event=>setApplicantStatus(event.target.value)}><option value="ALL">Tất cả / lịch sử</option><option value="PENDING">Chờ xử lý</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Đã từ chối</option></select></label> : null}
         <div className="panel-heading panel-heading-wrap">

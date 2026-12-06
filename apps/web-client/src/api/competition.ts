@@ -842,6 +842,7 @@ export type TeamRegistration = {
   submissionSequence: number;
   supplementDeadline: string | null;
   supplementCompletedAt: string | null;
+  supplementSubmissionCount?: number;
   isNextInQueue?: boolean;
   rosterCount?: number;
   confirmedRosterCount?: number;
@@ -1403,7 +1404,7 @@ export type TournamentOperationsMatch = {
  slotType:string|null;openCases:number;administrativeCases:MatchAdministrationCase[];preparationIssues:number;pendingPause:number;crew:Array<{position:string;fullName:string;isFinalAuthority:boolean}>;
  scheduleStatus:string|null;scheduleOperationStatus:string|null;hasLockedSchedule:boolean;
 };
-export type TournamentOperationsBlocker={code:string;message:string;matchId?:string};
+export type TournamentOperationsBlocker={code:string;message:string;matchId?:string;deadlineAt?:string};
 export type TournamentOperationsWorkspaceData={
  tournamentId:string;governance:{status:string;values:Record<string,unknown>;baseRegulationVersion:number|null;supplementId:string|null};
  stats:{total:number;notStarted:number;inProgress:number;fieldFinished:number;official:number;missingReports:number;needsOrganizer:number;resolved:number;byes:number};
@@ -1795,10 +1796,11 @@ export function updateTeamRegistration(
   notes?: string,
   supplementDeadline?: string,
   resubmissionAllowed?: boolean,
+  reviewDetails?: { expectedVersion?: number; supplementPlayerNotes?: Array<{ playerId: string; reason: string }> },
 ): Promise<{ registration: TeamRegistration }> {
   return apiFetch(`/registrations/${encodeURIComponent(registrationId)}`, {
     method: "PUT",
-    body: JSON.stringify({ status, notes, supplementDeadline, resubmissionAllowed }),
+    body: JSON.stringify({ status, notes, supplementDeadline, resubmissionAllowed, ...reviewDetails }),
   });
 }
 

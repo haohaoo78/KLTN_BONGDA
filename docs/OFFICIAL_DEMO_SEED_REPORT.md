@@ -1,13 +1,13 @@
 # Báo cáo khởi tạo bộ kiểm thử chính thức Sân Cỏ
 
-**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261204072238385. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
+**ĐÃ ĐỐI SOÁT DỮ LIỆU** theo lần chạy 20261206074056034. Đăng nhập thực tế: 524/524. Xem phạm vi và giới hạn trong báo cáo.
 
 [Tài khoản](./OFFICIAL_DEMO_ACCOUNTS.md) · [Hướng dẫn kiểm thử](./OFFICIAL_DEMO_TEST_GUIDE.md) · [Hướng dẫn seed](./OFFICIAL_DEMO_SEED_GUIDE.md) · [Báo cáo](./OFFICIAL_DEMO_SEED_REPORT.md)
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Run | 20261204072238385 |
-| Ngày D / múi giờ | 2026-12-04 / Asia/Ho_Chi_Minh |
+| Run | 20261206074056034 |
+| Ngày D / múi giờ | 2026-12-06 / Asia/Ho_Chi_Minh |
 | Trạng thái runner | HOÀN TẤT BỘ KIỂM THỬ CHÍNH THỨC |
 | Stage hiện tại | permissions |
 | Stage hoàn thành | preflight, reset, identities, organizations, tournaments, registrations, test04-history, invariants, mail-drain, demo-on, access, permissions |
@@ -40,10 +40,10 @@ Cột Quan sát chỉ lấy từ verification.initial.counts, không lấy manif
 
 | Giải | Mục tiêu | Trạng thái quan sát | Hồ sơ quan sát (PENDING / APPROVED) | Roster quan sát | Đội / lượt cầu thủ mục tiêu | Ngày thi đấu |
 | --- | --- | --- | --- | --- | --- | --- |
-| TEST01 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 14 (14 / 0) | 252 | 14 / 252 | 2026-12-09 → 2026-12-19 |
-| TEST02 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 7 (7 / 0) | 126 | 7 / 126 | 2026-12-23 → 2027-01-11 |
-| TEST03 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 16 (16 / 0) | 288 | 16 / 288 | 2027-01-15 → 2027-01-29 |
-| TEST04 | IN_PROGRESS; 7/8 hoàn tất; chung kết UNASSIGNED | IN_PROGRESS · đã đối soát | 8 (0 / 8) | 144 | 8 / 144 | 2026-11-26 → 2026-12-06 |
+| TEST01 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 14 (14 / 0) | 252 | 14 / 252 | 2026-12-11 → 2026-12-21 |
+| TEST02 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 7 (7 / 0) | 126 | 7 / 126 | 2026-12-25 → 2027-01-13 |
+| TEST03 | OPEN_REGISTRATION; PENDING; dừng Bước 2 | OPEN_REGISTRATION · đã đối soát | 16 (16 / 0) | 288 | 16 / 288 | 2027-01-17 → 2027-01-31 |
+| TEST04 | IN_PROGRESS; 7/8 hoàn tất; chung kết UNASSIGNED | IN_PROGRESS · đã đối soát | 8 (0 / 8) | 144 | 8 / 144 | 2026-11-28 → 2026-12-08 |
 
 TEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/144. Đây là tổng mục tiêu, không thay cột quan sát.
 
@@ -53,10 +53,10 @@ TEST 01: 14 hồ sơ/252 lượt; TEST 02: 7/126; TEST 03: 16/288; TEST 04: 8/14
 | --- | --- | --- |
 | Sao lưu dữ liệu | KHÔNG BACKUP THEO YÊU CẦU | Xóa dữ liệu cũ, không tạo dump/archive; giữ schema và database ngoài phạm vi |
 | Reset / giữ schema | ĐẠT | Lưu digest schema/migration; không công bố secret snapshot |
-| Số lượng và bất biến | ĐẠT | 2026-12-04T07:35:17.452Z |
+| Số lượng và bất biến | ĐẠT | 2026-12-06T07:52:11.882Z |
 | Kiểm thử mã nguồn liên quan | CHƯA XÁC MINH | CHƯA XÁC MINH |
 | Đăng nhập thật | ĐẠT | 524/524 |
-| Phân quyền | ĐẠT | 2026-12-04T07:39:18.521Z |
+| Phân quyền | ĐẠT | 2026-12-06T07:56:45.364Z |
 | Không còn email seed queue/uncertain | ĐẠT | Không giả SENT; disabled không phải thư đã giao |
 | Cấu hình runtime/SMTP gốc | ĐẠT | Đã đối chiếu môi trường gốc; chưa chứng minh inbox |
 | Bản sửa source khi tiếp tục run | Không có bản build phục hồi được ghi nhận |  |
