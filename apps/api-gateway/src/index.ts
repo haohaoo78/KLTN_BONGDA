@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import express from "express";
 import { createProxyMiddleware } from "http-proxy-middleware";
-import { ServiceName, type HealthResponse } from "@sfl/shared";
+import { isLoopbackHostname, ServiceName, type HealthResponse } from "@sfl/shared";
 import { config } from "./config";
 import { createCorsMiddleware } from "./middleware/cors";
 import {
@@ -136,12 +136,19 @@ function resolveTarget(req: IncomingMessage): string {
   return config.authServiceUrl;
 }
 
+const demoOnlyPath = /^\/api\/(?:matches\/[^/]+\/demo-time|tournaments\/[^/]+\/(?:demo-time|draw-management\/test-(?:state|configuration))|schedules\/(?:test-workflow|test-resource-presets|engine\/test))(?:\/|$)/i;
+
 function apiSession(
   req: express.Request,
   res: express.Response,
   next: express.NextFunction,
 ): void {
   const path = req.originalUrl.split("?")[0] ?? "";
+  // A tunnel can remain connected after APP_PUBLIC_URL is switched back to Localhost.
+  if (demoOnlyPath.test(path) && (config.publicDeployment || !isLoopbackHostname(req.hostname ?? ""))) {
+    res.status(404).json({ error: { code: "NOT_FOUND", message: "Not found" } });
+    return;
+  }
   if (
     path.startsWith("/api/institutions") &&
     (req.method !== "GET" || !/^\/api\/institutions\/?$/.test(path))

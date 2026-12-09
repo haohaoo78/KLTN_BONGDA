@@ -37,7 +37,7 @@ Tài khoản demo development và ma trận kiểm tra quyền: **[docs/DEMO_ACC
 ## Chạy toàn bộ hệ thống bằng Docker
 
 ```powershell
-docker compose --profile apps up --build -d
+docker compose --env-file .env -f docker-compose.yml -p student-football-league --profile apps up -d --build --wait web-client
 docker compose ps
 ```
 
@@ -45,6 +45,22 @@ Compose reads the root `.env` automatically. The local `.env` in this workspace 
 
 Giao diện: `http://localhost:5173`  
 API Gateway: `http://localhost:8080/health`
+
+### Đổi địa chỉ công khai
+
+Sửa **`APP_PUBLIC_URL` trong `.env` ở thư mục gốc**, rồi chạy lại lệnh `up` trên từ thư mục gốc. Giá trị chỉ gồm giao thức, tên miền và cổng nếu có, không thêm đường dẫn hay hash. Nếu PowerShell đã có biến `APP_PUBLIC_URL`, bỏ biến đó khỏi phiên shell để Compose dùng giá trị trong file (biến của shell có ưu tiên cao hơn).
+
+| Môi trường | Ví dụ `APP_PUBLIC_URL` | Điểm tiếp nhận |
+| --- | --- | --- |
+| Localhost | `http://localhost:5173` | Mở URL trực tiếp trên máy chạy Docker. |
+| Cloudflare Tunnel | URL HTTPS mà tunnel đang cấp cho bạn | Nếu chạy connector trên máy chủ, trỏ tới `http://127.0.0.1:5173`. Connector trong Docker Desktop hiện tại dùng `http://host.docker.internal:5173`. Khi URL tunnel đổi, cập nhật lại `.env`. |
+| VPS với tên miền riêng | `https://sanco.vn` | DNS và TLS tại reverse proxy trên VPS; chuyển toàn bộ website và `/api/` tới `http://127.0.0.1:5173`, không buffer các luồng SSE. |
+
+Frontend gọi API và luồng cập nhật SSE theo origin của trang; không cần build lại với một base URL khác hoặc cấu hình WebSocket riêng. Gateway dùng origin công khai cho CORS; liên kết trong **email gửi mới** dùng origin đó. Cookie có thuộc tính `Secure` khi cấu hình HTTPS; điều này không đổi `NODE_ENV`. Các cổng Docker chỉ bind vào loopback của máy chủ; các service tiếp tục gọi nhau qua Docker Network.
+
+Cloudflare Quick Tunnel (`*.trycloudflare.com`) dùng được để thử giao diện, API và đăng nhập, nhưng [không hỗ trợ SSE](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#limitations). Để thử luồng trực tiếp, dùng Localhost, Cloudflare Tunnel có hostname riêng hoặc reverse proxy trên VPS có hỗ trợ SSE.
+
+Demo vẫn do các cờ riêng và quyền hiện tại kiểm soát. Gateway chỉ phục vụ các API Demo/Test khi cả `APP_PUBLIC_URL` và hostname thực tế của yêu cầu đều là loopback. Reverse proxy/tunnel cần giữ hostname mà người dùng truy cập khi chuyển tiếp. Không dùng tài khoản/dữ liệu demo làm dữ liệu triển khai công khai.
 
 Năm job migration là one-shot runners, không phải backend runtime thứ sáu trở đi. Auth migration runner nâng cấp cả `sfl_auth` và `sfl_user`; Match runner nâng cấp `sfl_match`, `sfl_scheduling` và `sfl_discipline`. Các database cũ được giữ nguyên và vẫn do runtime đích tương ứng sử dụng; không có thao tác gộp hoặc xóa dữ liệu.
 
@@ -75,8 +91,7 @@ Cấu hình trong `.env` (không đưa file này vào Git):
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`
 - `SMTP_USER`, `SMTP_PASS` (có thể để trống nếu nhà cung cấp không yêu cầu xác thực)
 - `MAIL_FROM` (địa chỉ đã được nhà cung cấp xác thực; nếu bỏ trống, dùng `EMAIL_FROM` cũ hoặc `SMTP_USER`), `MAIL_FROM_NAME`
-- `CLIENT_URL` (URL HTTPS của website)
-- `CORS_ORIGIN` (origin website production)
+- `APP_PUBLIC_URL` (origin HTTPS của website; CORS và mọi liên kết email được dẫn xuất từ đây)
 - `NODE_ENV=production`, `COOKIE_SECURE=true`, và các secret mạnh `SESSION_SECRET`, `INTERNAL_API_KEY`
 - `COMPOSE_PROFILES=apps`, `SEED_DEMO_USERS=false`
 
@@ -86,7 +101,7 @@ Các file `.env` bị loại khỏi Git và Docker build context; chỉ các fil
 
 ```powershell
 # Cập nhật các biến môi trường production trước khi chạy.
-docker compose --profile apps up --build -d
+docker compose --env-file .env -f docker-compose.yml -p student-football-league --profile apps up -d --build --wait web-client
 ```
 
 Luồng tài khoản: đăng ký → email xác minh → đăng nhập. Tính năng quên mật khẩu gửi liên kết có hạn một giờ; token xác minh và reset được hash khi lưu, chỉ sử dụng một lần.

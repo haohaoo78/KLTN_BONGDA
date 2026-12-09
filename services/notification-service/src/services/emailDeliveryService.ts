@@ -94,7 +94,7 @@ function getMailConfiguration(recipient: string) {
   } catch {
     throw new AppError(
       503,
-      "CLIENT_URL must be a valid HTTP(S) URL",
+      "APP_PUBLIC_URL must be a valid HTTP(S) URL",
       "EMAIL_DELIVERY_NOT_CONFIGURED",
     );
   }
@@ -104,7 +104,7 @@ function getMailConfiguration(recipient: string) {
   ) {
     throw new AppError(
       503,
-      "CLIENT_URL must use HTTPS in production",
+      "APP_PUBLIC_URL must use HTTPS in production",
       "EMAIL_DELIVERY_NOT_CONFIGURED",
     );
   }

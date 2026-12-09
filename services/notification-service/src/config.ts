@@ -1,3 +1,5 @@
+import { resolveAppPublicUrl } from "@sfl/shared";
+
 function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (value === undefined || value === "") {
@@ -25,5 +27,5 @@ export const config = {
   smtpPassword: process.env.SMTP_PASS ?? process.env.SMTP_PASSWORD ?? "",
   mailFrom: process.env.MAIL_FROM ?? process.env.EMAIL_FROM ?? process.env.SMTP_USER ?? "",
   mailFromName: process.env.MAIL_FROM_NAME ?? "Sân Cỏ",
-  clientUrl: process.env.CLIENT_URL ?? "http://localhost:5173",
+  clientUrl: resolveAppPublicUrl(process.env.APP_PUBLIC_URL ?? process.env.CLIENT_URL),
 };

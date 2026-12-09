@@ -1,3 +1,5 @@
+import { isLoopbackAppUrl, resolveAppPublicUrl } from "@sfl/shared";
+
 function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (value === undefined || value === "") {
@@ -5,6 +7,9 @@ function requireEnv(name: string, fallback?: string): string {
   }
   return value;
 }
+
+const configuredPublicUrl = process.env.APP_PUBLIC_URL || undefined;
+const publicOrigin = resolveAppPublicUrl(configuredPublicUrl);
 
 export const config = {
   port: Number(process.env.PORT ?? 8080),
@@ -18,7 +23,8 @@ export const config = {
   matchServiceUrl: requireEnv("MATCH_SERVICE_URL", "http://localhost:3005"),
   notificationServiceUrl: requireEnv("NOTIFICATION_SERVICE_URL", "http://localhost:3006"),
   internalApiKey: process.env.INTERNAL_API_KEY ?? "",
-  corsOrigins: (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+  publicDeployment: !isLoopbackAppUrl(publicOrigin),
+  corsOrigins: (configuredPublicUrl ? publicOrigin : process.env.CORS_ORIGIN ?? publicOrigin)
     .split(",")
     .map((o) => o.trim())
     .filter(Boolean),
