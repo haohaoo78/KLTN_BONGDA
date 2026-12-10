@@ -195,10 +195,11 @@
 }
 @media (max-width: 980px) {
   .account-shell > .main-content { width: 100%; margin-left: 0; }
-  .account-sidebar { width: 272px; max-width: calc(100vw - 48px); transform: translateX(-100%); }
-  .account-sidebar.is-mobile-open { transform: translateX(0); }
+  .account-sidebar { width: 272px; max-width: calc(100vw - 48px); transform: translateX(-100%); visibility: hidden; }
+  .account-sidebar.is-mobile-open { transform: translateX(0); visibility: visible; }
   .account-nav-overlay { position: fixed; z-index: 49; inset: 0; display: block; border: 0; background: #0008; }
   .account-menu-button, .account-sidebar-close { display: inline-flex; }
+  .account-menu-button, .account-sidebar-close { min-width: 44px; min-height: 44px; }
   .account-sidebar.is-collapsed .account-brand > span, .account-sidebar.is-collapsed .account-role-label, .account-sidebar.is-collapsed .account-nav-item > span, .account-sidebar.is-collapsed .account-sidebar-name, .account-sidebar.is-collapsed .account-sidebar-footer > .account-avatar { display: block; }
   .account-sidebar.is-collapsed .account-role-label > span { display: block; }
   .account-sidebar.is-collapsed .account-sidebar-brand, .account-sidebar.is-collapsed .account-sidebar-footer { justify-content: space-between; padding: 20px; }

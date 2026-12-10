@@ -33,10 +33,18 @@ export function AccountSidebar({ role, roles, section, name, onNavigate, onSwitc
   collapsed: boolean; onCollapse: () => void; mobileOpen: boolean; onClose: () => void;
 }) {
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [onClose]);
+    if (!mobileOpen) return;
+    const drawerViewport = window.matchMedia("(max-width: 980px)");
+    const closeOnDesktop = () => { if (!drawerViewport.matches) onClose(); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    closeOnDesktop();
+    drawerViewport.addEventListener("change", closeOnDesktop);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      drawerViewport.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen, onClose]);
   useEffect(() => {
     if (!mobileOpen) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -66,9 +74,9 @@ export function AccountSidebar({ role, roles, section, name, onNavigate, onSwitc
   </>;
 }
 
-export function AccountHeader({ role, title, group, name, notification, onMenu, onAccount, onRefresh }: {
-  role: UserRole; title: string; group: string; name: string; notification: ReactNode; onMenu: () => void; onAccount: () => void; onRefresh: () => void;
+export function AccountHeader({ role, title, group, name, notification, mobileOpen, onMenu, onAccount, onRefresh }: {
+  role: UserRole; title: string; group: string; name: string; notification: ReactNode; mobileOpen: boolean; onMenu: () => void; onAccount: () => void; onRefresh: () => void;
 }) {
   const demoEnabled = useDemoRuntime()?.enabled && ["ADMIN", "BTC", "REFEREE"].includes(role);
-  return <header className="account-header"><button className="account-menu-button" type="button" onClick={onMenu} aria-label="Mở menu điều hướng" aria-controls="account-sidebar"><NavigationIcon name="menu" /></button><div className="account-header-context"><nav aria-label="Breadcrumb"><span>SÂN CỎ</span><span aria-hidden="true">/</span><span>{roleTitles[role]}</span>{group ? <><span aria-hidden="true">/</span><span>{group.toLocaleLowerCase("vi-VN")}</span></> : null}</nav><strong>{title}</strong></div><div className="account-header-actions">{demoEnabled && <span className="system-demo-badge">Chế độ Demo</span>}<button className="account-refresh" type="button" onClick={onRefresh} aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu"><NavigationIcon name="refresh" /></button>{notification}<button className="account-user-button" type="button" onClick={onAccount}><span className="account-avatar">{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><span>{name}</span></button></div></header>;
+  return <header className="account-header"><button className="account-menu-button" type="button" onClick={onMenu} aria-label={mobileOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"} aria-expanded={mobileOpen} aria-controls="account-sidebar"><NavigationIcon name="menu" /></button><div className="account-header-context"><nav aria-label="Breadcrumb"><span>SÂN CỎ</span><span aria-hidden="true">/</span><span>{roleTitles[role]}</span>{group ? <><span aria-hidden="true">/</span><span>{group.toLocaleLowerCase("vi-VN")}</span></> : null}</nav><strong>{title}</strong></div><div className="account-header-actions">{demoEnabled && <span className="system-demo-badge">Chế độ Demo</span>}<button className="account-refresh" type="button" onClick={onRefresh} aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu"><NavigationIcon name="refresh" /></button>{notification}<button className="account-user-button" type="button" onClick={onAccount}><span className="account-avatar">{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><span>{name}</span></button></div></header>;
 }
