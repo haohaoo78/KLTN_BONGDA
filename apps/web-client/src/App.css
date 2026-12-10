@@ -4769,6 +4769,11 @@ input[type="time"]:focus {
 .modal-content .field input:focus, .modal-content .field select:focus { border-color: #4b9871; background: #fff; box-shadow: 0 0 0 3px rgb(21 116 73 / 11%); outline: 0; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 17px; border-top: 1px solid #edf1ed; }
 .modal-actions .primary-button, .modal-actions .secondary-button { min-width: 132px; min-height: 42px; }
+/* Keep the shared confirmation usable when mobile form actions switch to a column. */
+@media (max-width: 640px) {
+  .confirm-dialog .modal-actions { flex-direction: row; flex-wrap: wrap; }
+  .confirm-dialog .modal-actions > button { flex: 1 1 auto; width: auto; min-height: 44px; }
+}
 
 .institution-manager { display: grid; gap: 18px; }
 .institution-overview-panel { overflow: hidden; border-color: #d9e8dd; background: linear-gradient(115deg, #f4faf5 0%, #fff 74%); }

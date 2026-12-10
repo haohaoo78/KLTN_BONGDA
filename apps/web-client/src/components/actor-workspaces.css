@@ -169,3 +169,17 @@
 
 .actor-detail-modal .my-tournament-detail > .form-actions { justify-content: flex-end; margin-top: 22px; }
 .actor-detail-modal .my-tournament-detail > .form-actions > .primary-button { flex: 0 1 auto; width: auto; padding-right: 18px; padding-left: 18px; }
+.actor-task-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 205px),1fr)); gap: 8px 16px; margin: 12px 0 4px; }
+.actor-task-facts dt { color: #565d64; font-size: .79rem; }
+.actor-task-facts dd { margin: 3px 0 0; color: #222; font-size: .86rem; font-weight: 600; }
+.actor-overview-list .actor-task-action { color: #a33400; font-weight: 700; }
+.actor-active-participations { grid-column: 1 / -1; }
+.notification-attention { margin: 0 0 14px; padding: 12px; background: #fff3eb; border-left: 3px solid #ff5000; border-radius: 6px; }
+.notification-attention h3 { margin: 0 0 6px; font-size: 1rem; }
+.notification-attention .notification-item { text-align: left; width: 100%; margin-top: 4px; }
+.actor-metrics-secondary { margin-top: 14px; }
+.admin-approval-overview dl { display: grid; gap: 0; margin: 0; }
+.admin-approval-overview dl div { display: flex; align-items: baseline; justify-content: space-between; gap: .7rem; padding: .7rem 0; border-bottom: 1px solid #e5e7eb; }
+.admin-approval-overview dd { flex-shrink: 0; margin: 0; font-variant-numeric: tabular-nums; font-weight: 750; }
+.admin-approval-overview .shared-empty-copy { margin-top: .65rem; }
+@media (min-width: 641px) { .actor-metrics.admin-overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

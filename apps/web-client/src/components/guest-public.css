@@ -307,3 +307,60 @@
   .guest-public .guest-match-tabs button { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .guest-public .guest-skeleton-row { animation: none; } .guest-public .guest-button { transition: none; } }
+.guest-public .guest-hero { height: auto; min-height: 295px; }
+.guest-public .guest-hero-copy { padding-block: 22px; }
+.guest-public .guest-hero-image { min-height: 0; }
+.guest-public .guest-hero-image img { position: absolute; inset: 0; }
+.guest-public .guest-hero-actions { margin-top: 16px; }
+.guest-public .guest-match-section { margin-top: 14px; }
+.guest-public .guest-match-fallback { margin: 6px 0 0; color: #ddd; font-size: .85rem; }
+.public-season-card { display: flex; flex-direction: column; min-width: 0; }
+.public-season-cover { position: relative; height: 105px; background: #141414; overflow: hidden; }
+.public-season-cover img { width: 100%; height: 100%; object-fit: cover; object-position: 55% 48%; opacity: .68; }
+.public-season-cover .status-pill { position: absolute; left: 12px; bottom: 10px; background: white; color: #141414; }
+.public-season-cover [data-season-status="IN_PROGRESS"] { background: #d8f7e5; color: #145631; }
+.public-season-cover [data-season-status="OPEN_REGISTRATION"] { background: #ffebdf; color: #8d2e00; }
+.public-season-content { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.public-season-content h3 { margin: 0 0 6px; }
+.public-season-content p { font-size: .86rem; margin: 0 0 6px; }
+.public-season-content .public-season-organizer { color: #454c55; font-weight: 650; }
+.public-season-content .tournament-card-action { align-self: flex-start; margin-top: auto; }
+.public-season-title { padding: 0; border: 0; background: transparent; color: #141414; font: inherit; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.public-season-title:hover { text-decoration: underline; text-decoration-color: #ff5000; }
+.public-bracket-summary h3 { margin: 0; }
+.public-bracket-summary .primary-button { flex: 0 0 auto; }
+.public-bracket-rounds { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); gap: 12px; margin: 12px 0; }
+.public-bracket-rounds section { background: #f7f8f9; border-radius: 8px; padding: 10px; }
+.public-bracket-rounds h4 { margin: 0 0 8px; }
+.public-bracket-rounds article { padding: 8px; margin: 8px 0; border: 1px solid #e3e6e9; border-radius: 6px; background: white; }
+.public-bracket-rounds small { display: block; margin-top: 3px; color: #4f5965; }
+/* The guest page already has the schedule title. Keep only its connection and reload controls here. */
+.guest-public .live-center-heading > div > :is(.eyebrow,h2,p) { display: none; }
+.guest-public .live-center-heading { margin-block: 0 8px; }
+.public-schedule-day-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; margin-block: 8px; color: #4a4e55; }
+.public-schedule-day { padding: 0; margin-bottom: 16px; }
+.public-schedule-day > h3 { margin: 0; padding: 8px 0; border-bottom: 1px solid #e3e6e9; text-transform: capitalize; }
+.public-schedule-day .shared-schedule-tournament { padding: 3px 0 10px; margin: 0; }
+.public-schedule-day .shared-schedule-tournament h4 { margin: 6px 0; }
+.live-center .public-schedule-row, .public-schedule-fixture .public-schedule-row {
+  display: grid; grid-template-columns: minmax(95px,.65fr) minmax(160px,2fr) minmax(120px,1fr) auto; align-items: center; gap: 10px;
+}
+.public-schedule-row .live-fixture-event { display: grid; gap: 4px; }
+.public-schedule-row .live-team-identity { min-width: 0; justify-content: flex-start; }
+.public-schedule-row :is(small,.live-team-identity > span) { display: block; min-width: 0; overflow-wrap: anywhere; }
+.public-schedule-result { display: grid; justify-items: start; gap: 3px; min-width: 0; }
+.public-schedule-result .status-pill { white-space: normal; }
+.public-schedule-row > button { justify-self: start; }
+.public-detail-pending { min-height: 150px; padding: 26px; border-radius: 10px; background: #f5f6f7; }
+.public-identity-skeleton { display: inline-block; padding: 4px 12px; border-radius: 5px; background: #eee; color: #41464b; }
+.live-detail-scoreboard .public-match-competition-title { margin: 0 0 10px; font-size: clamp(.95rem, 2vw, 1.25rem); color: inherit; line-height: 1.3; }
+@media (max-width: 680px) {
+  .guest-public .guest-hero { min-height: 0; }
+  .guest-public .guest-hero-copy { min-height: 0; }
+  .guest-public .guest-hero-image { height: 155px; }
+  .public-schedule-fixture .public-schedule-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 9px; }
+  .public-schedule-row > :first-child { grid-column: 1 / -1; }
+  .public-schedule-row .live-fixture-event { grid-row: auto; }
+  .guest-public nav.public-match-detail-tabs { flex-wrap: wrap; overflow: visible; gap: 4px; }
+  .guest-public nav.public-match-detail-tabs button { flex: 1 1 29%; }
+}

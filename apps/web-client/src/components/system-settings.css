@@ -1,0 +1,12 @@
+.system-settings { display: grid; gap: 16px; max-width: 940px; }
+.system-settings-panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: clamp(16px, 3vw, 26px); }
+.system-settings-title, .system-settings-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.system-settings-title { justify-content: space-between; }
+.system-settings-panel h2 { margin: 0; font-size: 1.15rem; }
+.system-settings-panel p { margin-block: 12px 18px; color: #515660; }
+.system-demo-badge, .system-settings-off { font-size: .75rem; line-height: 1.3; padding: 4px 8px; border: 1px solid #e9c4b2; border-radius: 6px; color: #8c2d08; background: #fff4ed; white-space: nowrap; font-weight: 700; }
+.system-settings-off { border-color: #e5e7eb; color: #515660; background: #f4f5f7; }
+.system-settings-notice { margin: 0; color: #216039; }
+.system-settings-environment { display: flex; flex-wrap: wrap; gap: 14px 30px; margin: 14px 0; }
+.system-settings-environment dd { margin: 3px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.system-settings-environment dt { color: #515660; font-size: .85rem; }

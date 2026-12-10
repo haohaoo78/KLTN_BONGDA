@@ -4,6 +4,7 @@ import { RefereeCorrectionHistory } from './RefereeCorrectionHistory';
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import { dateLabel, timeLabel, EmptyState, RefereeIcon, RefereeLink, StatusBadge, TeamMark, roundDescription } from "./RefereeShared";
 import { refereePaths } from "./refereeRoutes";
+import { assignmentAction } from "./refereeWorkspacePresentation";
 import { MATCH_LAW_PROFILES, RULE_VALUE_LABELS } from "../../../../../packages/shared/src/matchOperationRules";
 
 export function MatchIdentity({ context, compact = false }: { context: RefereeMatchContext; compact?: boolean }) {
@@ -39,6 +40,8 @@ function OperationRulesSource({ context }: { context: RefereeMatchContext }) {
   </div>;
 }
 export function RefereeMatchDetailPage({ context, refresh }: { context: RefereeMatchContext; refresh: () => void }) {
-  const playable = !["CANCELLED", "POSTPONED", "VERIFIED", "LOCKED"].includes(context.match.status);
-  return <><RefereeBreadcrumb current="Chi tiết trận" /><header className="rf-page-heading"><div><span className="rf-eyebrow">{context.tournament.name}</span><h1>Chi tiết trận được phân công</h1><p>{roundDescription(context)}</p></div><StatusBadge status={context.match.status} /></header><MatchIdentity context={context} /><div className="rf-duty-banner"><div><RefereeIcon name="whistle" /><div><span>Nhiệm vụ của bạn</span><strong>{context.assignment.label}{context.assignment.isFinalAuthority ? " · Xác nhận kết quả cuối cùng" : ""}</strong></div></div>{playable ? <RefereeLink className="rf-button primary" href={refereePaths.operation(context.match.id)}>{context.match.status === "IN_PROGRESS" ? "Vào trận" : context.match.status === "FINISHED" ? "Hoàn thiện biên bản" : "Vào không gian tác nghiệp"}<RefereeIcon name="arrow" size={16} /></RefereeLink> : <RefereeLink className="rf-button" href={refereePaths.report(context.match.id)}>Xem biên bản</RefereeLink>}</div><div className="rf-two-columns rf-section-gap"><RefereeRulesCard context={context} /><RefereeCrewCard context={context} /></div><section className="rf-section-gap"><h2 className="rf-section-title">Đội hình thi đấu</h2><RefereeLineups context={context} /></section><RefereeIncidentCases context={context} refresh={refresh}/><RefereeCorrectionHistory context={context}/></>;
+  const action = assignmentAction(context);
+  return <><RefereeBreadcrumb current="Chi tiết trận" /><header className="rf-page-heading"><div><span className="rf-eyebrow">{context.tournament.name}</span><h1>Chi tiết trận được phân công</h1><p>{roundDescription(context)}</p></div><StatusBadge status={context.match.status} /></header><MatchIdentity context={context} /><div className="rf-duty-banner"><div><RefereeIcon name="whistle" /><div><span>Nhiệm vụ của bạn</span><strong>{context.assignment.label}{context.assignment.isFinalAuthority ? " · Xác nhận kết quả cuối cùng" : ""}</strong></div></div>{action.href && action.href !== refereePaths.assignment(context.match.id)
+    ? <RefereeLink className={action.priority == null ? "rf-button" : "rf-button primary"} href={action.href}>{action.label}<RefereeIcon name="arrow" size={16} /></RefereeLink>
+    : action.note ? <small>{action.note}</small> : null}</div><div className="rf-two-columns rf-section-gap"><RefereeRulesCard context={context} /><RefereeCrewCard context={context} /></div><section className="rf-section-gap"><h2 className="rf-section-title">Đội hình thi đấu</h2><RefereeLineups context={context} /></section><RefereeIncidentCases context={context} refresh={refresh}/><RefereeCorrectionHistory context={context}/></>;
 }

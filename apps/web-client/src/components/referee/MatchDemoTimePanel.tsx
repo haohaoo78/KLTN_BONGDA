@@ -5,6 +5,7 @@ import { getMatchClock } from "../../api/competition";
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import { useDialog } from "../DialogProvider";
 import "../demo-time.css";
+import { useDemoRuntime } from "../../utils/demoRuntime";
 import { periodTiming } from "../../../../../packages/shared/src/matchTiming";
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = false, refresh, disabled = false, actions }: Props) {
+  const demoEnabled = useDemoRuntime()?.enabled;
   const { confirm } = useDialog();
   const id = context?.match.id ?? matchId ?? "";
   const [data, setData] = useState<{ id: string; workspace: DemoTimeWorkspace; clockVersion: number; receivedAt: number } | null>(null);
@@ -23,6 +25,7 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
     let active = true;
     setData(null);
     setError("");
+    if (demoEnabled === false) return;
     const load = () => {
       if (!id) return;
       void Promise.all([getDemoTime(id, complaintId), context ? Promise.resolve({ clock: context.clock }) : getMatchClock(id)])
@@ -43,14 +46,14 @@ export function MatchDemoTimePanel({ context, matchId, complaintId, organizer = 
     const timer = window.setInterval(load, 5000);
     window.addEventListener("focus", load);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", load); };
-  }, [id, complaintId, context?.clock?.version, context?.match.status, context?.schedule.scheduledDate, context?.operationRules?.rules.values.lineupSubmissionMinutes, context?.operationRules?.rules.values.lineupEditMinutes]);
+  }, [id, complaintId, demoEnabled, context?.clock?.version, context?.match.status, context?.schedule.scheduledDate, context?.operationRules?.rules.values.lineupSubmissionMinutes, context?.operationRules?.rules.values.lineupEditMinutes]);
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(value => value + 1), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
   const canControl = organizer || Boolean(context?.assignment.isFinalAuthority && context.assignment.capabilities.includes("FINALIZE") && context.readiness?.crewPublished !== false);
-  if (!canControl) return null;
+  if (!canControl || demoEnabled === false) return null;
   if (data?.id !== id) return error ? <section className="rf-card rf-demo-time-card" aria-label="Khu vực Demo thời gian">
     <header className="rf-card-header"><h2>Demo thời gian</h2></header>
     <p className="rf-inline-error" role="alert">Không tải được trạng thái Demo: {error}</p>

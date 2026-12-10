@@ -1,0 +1,179 @@
+.schedule-filter-bar {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px;
+}
+
+.schedule-filter-primary,
+.schedule-filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.schedule-filter-bar .field { min-width: 0; margin: 0; }
+.schedule-filter-fields .field { flex: 1 1 130px; }
+.schedule-filter-primary .field { flex: 1; max-width: 400px; }
+.schedule-filter-primary .schedule-filter-toggle { display: none; }
+
+.squad-fixture-item.schedule-display-row:is(.public-schedule-fixture, .captain-match-row) {
+  display: grid;
+  grid-template-columns: minmax(100px, .78fr) minmax(120px, 1.8fr) auto minmax(120px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+  background: white;
+  border: 0;
+  border-bottom: 1px solid #e7e9ed;
+  border-radius: 0;
+}
+
+.schedule-display-row.captain-match-row.is-next { box-shadow: inset 3px 0 #ff5000; background: #fffaf7; }
+.schedule-display-meta,
+.schedule-display-state,
+.schedule-display-teams,
+.schedule-display-actions { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.schedule-display-meta { color: #555b65; font-size: .8rem; }
+.schedule-display-meta strong, .schedule-display-meta time { color: #141414; }
+.schedule-display-teams { color: #141414; font-weight: 650; }
+.schedule-display-teams .is-owned-team { color: #a33400; }
+.schedule-display-identity { display: flex; align-items: center; gap: 8px; color: inherit; text-align: left; }
+.schedule-display-identity img,
+.schedule-display-monogram {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.schedule-display-monogram { display: grid; place-items: center; background: #f1f2f4; font-size: .68rem; }
+.schedule-display-score {
+  display: grid;
+  gap: 3px;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: #f4f5f7;
+  color: #141414;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+button.schedule-display-score { cursor: pointer; }
+.schedule-display-score b { font-size: 1.12rem; white-space: nowrap; }
+.schedule-display-score small { font-size: .7rem; }
+.schedule-display-score.is-live { color: #a33400; background: #fff1e9; }
+.schedule-display-state { font-size: .82rem; justify-items: start; }
+.schedule-display-state .status-pill { white-space: normal; }
+.schedule-display-actions { align-content: center; }
+.schedule-display-actions .squad-fixture-actions { display: grid; gap: 6px; margin: 0; padding: 0; }
+.schedule-display-actions .button-secondary,
+.schedule-display-actions .primary-button { min-height: 36px; white-space: normal; }
+
+.public-match-timeline-display {
+  min-width: 0;
+  background: white;
+  border: 1px solid #e7e9ed;
+  border-radius: 12px;
+}
+.public-event-list,
+.public-event-milestones ol { list-style: none; margin: 0; padding: 0; }
+.public-event-list > li {
+  display: grid;
+  grid-template-columns: 3.4rem 2rem minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #eceef1;
+}
+.public-event-list > li.is-new-event { background: #fff3eb; }
+.public-event-minute { font-size: .82rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
+.public-event-symbol {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  background: #f4f5f7;
+  border-radius: 50%;
+}
+.public-event-list > li + li .public-event-symbol::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  height: 26px;
+  border-inline-start: 1px solid #d6dae1;
+}
+.public-event-content { display: grid; gap: 3px; min-width: 0; }
+.public-event-content small { color: #555b65; }
+.public-event-team { min-width: 0; justify-self: start; font-size: .82rem; }
+.public-event-team .public-match-identity { justify-content: start; font-size: inherit; flex-wrap: nowrap; text-align: start; }
+.public-event-team .public-match-identity img,
+.public-event-team .public-match-avatar { width: 24px; height: 24px; flex: 0 0 24px; }
+.public-event-team[data-side="away"] { border-inline-start: 2px solid #ff5000; padding-inline-start: 7px; }
+.public-event-empty, .public-event-milestones { margin: 0; padding: 12px 16px; }
+.public-event-milestones summary { cursor: pointer; font-weight: 650; }
+.public-event-milestones li { display: flex; gap: 10px; padding-block: 6px; }
+.public-event-milestones time { flex: 0 0 auto; color: #555b65; }
+
+.notifications-page .notification-inbox { display: grid; gap: 16px; background: none; }
+.notification-inbox-group { min-width: 0; }
+.notification-inbox-group h3 { margin: 0 0 7px; font-size: .95rem; }
+.notification-inbox-group ul { list-style: none; display: grid; gap: 7px; padding: 0; margin: 0; }
+.notification-inbox-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 14px;
+  border: 1px solid #e7e9ed;
+  border-radius: 8px;
+  background: white;
+  color: #141414;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.notification-inbox-item:hover { border-color: #e8af91; background: #fffaf7; }
+.notification-inbox-item.is-unread { border-inline-start: 3px solid #ff5000; }
+.notification-inbox-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.notification-inbox-title i { display: none; }
+.notification-inbox-item.is-unread i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff5000; }
+.notification-inbox-unread { color: #a33400; font-size: .74rem; }
+.notification-inbox-item time,
+.notification-inbox-context { color: #555b65; font-size: .8rem; }
+.notification-inbox-body,
+.notification-inbox-context { grid-column: 1 / -1; }
+.notification-inbox-body { color: #3e424a; }
+.notification-inbox-invitation { margin-block-start: 7px; }
+.notification-inbox-invitation small { grid-column: 1 / -1; }
+.notification-inbox-detail { overflow-wrap: anywhere; }
+.notification-inbox-detail p { white-space: pre-line; }
+
+@media (max-width: 1100px) {
+  .squad-fixture-item.schedule-display-row:is(.public-schedule-fixture, .captain-match-row) {
+    grid-template-columns: minmax(95px, .72fr) minmax(0, 1.4fr) auto minmax(100px, 1fr);
+  }
+  .schedule-display-actions { grid-column: 2 / -1; justify-self: end; }
+}
+
+@media (max-width: 760px) {
+  .schedule-filter-primary .field { max-width: none; }
+  .schedule-filter-primary .schedule-filter-toggle { display: inline-flex; }
+  .schedule-filter-fields[data-expanded="false"] { display: none; }
+  .squad-fixture-item.schedule-display-row:is(.public-schedule-fixture, .captain-match-row) { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .schedule-display-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px 9px; }
+  .schedule-display-state { grid-column: 1; align-self: center; }
+  .schedule-display-actions { grid-column: 2; max-width: 140px; }
+  .public-event-list > li { grid-template-columns: 2.5rem 2rem minmax(0, 1fr); gap: 4px 8px; padding: 9px 8px; }
+  .public-event-minute, .public-event-symbol { align-self: start; }
+  .public-event-team { grid-column: 3; }
+  .notification-inbox-item { grid-template-columns: minmax(0, 1fr); padding: 9px 11px; }
+  .notification-inbox-item time { grid-row: 2; }
+}

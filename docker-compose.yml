@@ -1,6 +1,7 @@
 name: student-football-league
 
 x-app-public-url: &app-public-url ${APP_PUBLIC_URL:-http://localhost:5173}
+x-demo-runtime: &demo-runtime ${DEMO_RUNTIME_MANAGEMENT_ENABLED:-false}
 
 x-migration-job: &migration-job
   profiles: [apps]
@@ -57,6 +58,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-internal-api-key-change-in-production}
       APP_PUBLIC_URL: *app-public-url
+      DEMO_RUNTIME_MANAGEMENT_ENABLED: *demo-runtime
+      MATCH_SERVICE_URL: http://match-service:3005
+      DEMO_TIME_ENABLED: ${DEMO_TIME_ENABLED:-false}
+      DEMO_TIME_TOURNAMENT_IDS: ${DEMO_TIME_TOURNAMENT_IDS:-}
       CLIENT_URL: *app-public-url
       NOTIFICATION_SERVICE_URL: http://notification-service:3006
       ORGANIZATION_SERVICE_URL: http://organization-service:3004
@@ -297,6 +302,7 @@ services:
     environment:
       PORT: 3003
       APP_PUBLIC_URL: *app-public-url
+      DEMO_RUNTIME_MANAGEMENT_ENABLED: *demo-runtime
       NODE_ENV: ${NODE_ENV:-development}
       DEMO_TIME_ENABLED: ${DEMO_TIME_ENABLED:-false}
       DEMO_TIME_TOURNAMENT_IDS: ${DEMO_TIME_TOURNAMENT_IDS:-}
@@ -375,6 +381,7 @@ services:
     environment:
       PORT: 3005
       APP_PUBLIC_URL: *app-public-url
+      DEMO_RUNTIME_MANAGEMENT_ENABLED: *demo-runtime
       NODE_ENV: ${NODE_ENV:-development}
       SCHEDULING_TEST_API_ENABLED: ${SCHEDULING_TEST_API_ENABLED:-true}
       DEMO_TIME_ENABLED: ${DEMO_TIME_ENABLED:-false}
@@ -470,6 +477,8 @@ services:
       MATCH_SERVICE_URL: http://match-service:3005
       NOTIFICATION_SERVICE_URL: http://notification-service:3006
       APP_PUBLIC_URL: *app-public-url
+      DEMO_RUNTIME_MANAGEMENT_ENABLED: *demo-runtime
+      DEMO_TIME_TOURNAMENT_IDS: ${DEMO_TIME_TOURNAMENT_IDS:-}
     depends_on:
       auth-service:
         condition: service_healthy

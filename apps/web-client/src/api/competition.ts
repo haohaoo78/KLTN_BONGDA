@@ -315,6 +315,7 @@ export type LiveMatchSummary = Match & {
 };
 
 export type PublicMatchLiveState = {
+  identities?: { teams: Array<{ id: string; name: string; logoUrl: string | null }>; players: Array<{ id: string; fullName: string | null }> } | null;
   realtimeCursor:string;
   clockTimeline:Array<{id:number;kind:string;label:string;phase:string|null;nextPhase:string|null;occurredAt:string}>;
   shootout?: {homeId:string;awayId:string;firstTeamId:string;initialKicks:number;attempts:Array<{id:string;turn:number;attempt:number;teamId:string;playerId:string;scored:boolean}>;score:{home:number;away:number};taken:{home:number;away:number};winnerTeamId:string|null;nextTeamId:string|null;nextTurn:number;suddenDeath:boolean}|null;
@@ -407,6 +408,7 @@ export type MatchReport = {
 
 export type MatchReportDraft = { attendance?: number | null; weather?: string | null; notes?: string | null; requiresOrganizerReview?: boolean };
 export type MatchReportSnapshotContext = {
+  submittedByName?: string | null;
   home?: { id: string | null; name: string; logoUrl: string | null };
   away?: { id: string | null; name: string; logoUrl: string | null };
   tournament?: { id: string; name: string; footballFormat?: number; competitionFormat?: string };
@@ -680,6 +682,7 @@ export type PublicTeam = Pick<
 export type PublicTeamPlayer = {
   id: string;
   fullName: string | null;
+  avatarUrl?: string | null;
   jerseyNumber: number | null;
   position: string | null;
   teamRole: "CAPTAIN" | "PLAYER";
@@ -959,6 +962,8 @@ export type TournamentPlayerInvitation = {
   expires_at: string; responded_at: string | null; team_name?: string; tournament_name?: string | null;
   tournament_start_date?: string | null; tournament_end_date?: string | null; full_name?: string; student_id?: string;
   registration_status?: string | null; can_request_withdrawal?: boolean;
+  in_approved_roster?: boolean; tournament_status?: string | null;
+  can_accept?: boolean; can_decline?: boolean; response_block?: string | null;
   conflict_tournament_id?: string | null; conflict_tournament_name?: string | null; status_reason?: string | null;
 };
 

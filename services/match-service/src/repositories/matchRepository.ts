@@ -24,7 +24,7 @@ import type { PoolClient } from "pg";
 import { createKnockoutBracket, createThirdPlaceBracketDefinition } from "../services/knockoutBracket";
 import type { GroupLotDrawResolution } from "../services/hybridQualification";
 import { publishMatchUpdate } from "../realtime/matchRealtime";
-import { config } from "../config";
+import { demoTournamentIds, matchDemoEnabled } from "../services/demoRuntime";
 
 export type AuditableGroupLotDraw = GroupLotDrawResolution & { groupId: string; resultSignature?: string };
 export type GroupLotDrawAudit = AuditableGroupLotDraw & {
@@ -458,7 +458,7 @@ export async function listLiveMatchSummaries(): Promise<Array<Match & {
             AND EXISTS (SELECT 1 FROM match_bracket_slots slot WHERE slot.match_id=m.id))))
     GROUP BY m.id, clock.match_id, demo.match_id,active_interruption.id
     ORDER BY m.match_date ASC NULLS LAST, m.id
-  `, [["development", "test"].includes(config.nodeEnv) && config.matchDemoModeEnabled, config.matchDemoTournamentIds]);
+  `, [await matchDemoEnabled(), demoTournamentIds()]);
   return Promise.all(result.rows.map(async row=>{
     let rules:Awaited<ReturnType<typeof getEffectiveMatchRules>>|null=null;try{rules=await getEffectiveMatchRules(row.id);}catch{/* Keep the live match visible if an old fixture needs rules review. */}
     const phase=row.clock_phase as import('@sfl/shared').MatchClockPhase|null,period=phase&&rules?periodTiming(phase,Number(rules.rules.values.periodMinutes),rules.extraTimeMinutes):null;

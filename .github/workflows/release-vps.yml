@@ -1,0 +1,130 @@
+name: Release Sân Cỏ to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the built revision to the VPS
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ghcr-${{ matrix.service }}-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: auth-service, directory: services/auth-service }
+          - { service: organization-service, directory: services/organization-service }
+          - { service: tournament-service, directory: services/tournament-service }
+          - { service: match-service, directory: services/match-service }
+          - { service: notification-service, directory: services/notification-service }
+          - { service: api-gateway, directory: apps/api-gateway }
+          - { service: web-client, directory: apps/web-client }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and publish commit image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERVICE: ${{ matrix.service }}
+          DOCKERFILE: ${{ matrix.directory }}/Dockerfile
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$SERVICE:$GITHUB_SHA"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            printf 'Reused `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          docker buildx build --platform linux/amd64 --file "$DOCKERFILE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image" --push .
+          printf 'Published `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.deploy) || (github.event_name == 'push' && vars.VPS_AUTO_DEPLOY == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: vps
+    concurrency:
+      group: sanco-vps
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve immutable image references and prepare release
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          bundle="$(mktemp -d)"
+          cp docker-compose.yml docker-compose.vps.yml "$bundle/"
+          cp scripts/deploy-vps.sh "$bundle/"
+          printf '%s\n' "$GITHUB_SHA" > "$bundle/release-commit"
+          mkdir -p "$bundle/infrastructure/postgres"
+          cp -R infrastructure/postgres/init "$bundle/infrastructure/postgres/"
+          node -e 'const {buildManifest}=require("./scripts/system-test-data/manifest.cjs");for(const a of buildManifest(process.cwd()).accounts)console.log(a.id)' > "$bundle/demo-account-ids.txt"
+          git ls-files -z -- infrastructure/postgres/init ':(glob)services/*/src/db/**' ':(glob)packages/shared/src/**Migration*' \
+            | xargs -0 sha256sum | sha256sum | cut -d' ' -f1 > "$bundle/migrations.sha256"
+          for service in auth-service organization-service tournament-service match-service notification-service api-gateway web-client; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}/$service"
+            digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:$GITHUB_SHA")"
+            [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf '%s %s@%s\n' "$service" "$image" "$digest" >> "$bundle/images.lock"
+          done
+          tar -C "$bundle" -czf "$RUNNER_TEMP/sanco-release.tar.gz" .
+      - name: Deploy with pinned SSH host identity
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_RELEASE_SIGNING_KEY: ${{ secrets.VPS_RELEASE_SIGNING_KEY }}
+          VPS_PORT: ${{ vars.VPS_SSH_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$GITHUB_SHA" ]] ||
+            { echo "A newer revision is on main. Run the latest workflow."; exit 1; }
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$VPS_PORT" =~ ^[0-9]{1,5}$ ]]
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          printf '%s\n' "$VPS_RELEASE_SIGNING_KEY" > "$ssh_dir/signing"
+          archive="$RUNNER_TEMP/sanco-release.tar.gz"
+          ssh-keygen -Y sign -f "$ssh_dir/signing" -n sanco-release "$archive"
+          { base64 -w0 "$archive.sig"; printf '\n'; cat "$archive"; } | ssh -T -p "$VPS_PORT" -i "$ssh_dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "root@$VPS_HOST" "deploy $GITHUB_SHA"
+      - name: Record deployment result
+        if: always()
+        env:
+          DEPLOY_RESULT: ${{ job.status }}
+        run: |
+          printf 'VPS deploy `%s`: **%s**\n' "$GITHUB_SHA" "$DEPLOY_RESULT" >> "$GITHUB_STEP_SUMMARY"

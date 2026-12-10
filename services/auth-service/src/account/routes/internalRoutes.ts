@@ -4,8 +4,12 @@ import { findUserById, listBtcAssignedInstitutionIds, listUsers } from "../repos
 import { AppError } from "../lib/errors";
 import { requireTrustedGateway } from "../middleware/gatewayUser";
 import { refereeAccountController } from "../controllers/refereeAccountController";
+import { commitDemoChange, readDemoState } from "../controllers/demoRuntimeController";
 
 const router = Router();
+
+router.get("/system-demo", requireTrustedGateway, readDemoState);
+router.put("/system-demo", requireTrustedGateway, commitDemoChange);
 
 router.get(
   "/referee-accounts",

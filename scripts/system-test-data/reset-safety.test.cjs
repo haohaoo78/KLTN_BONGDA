@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const fs = require("node:fs");
+const path = require("node:path");
 const childProcess = require("node:child_process");
 const resetPath = require.resolve("./reset.cjs");
 const reset = require(resetPath);
@@ -71,6 +72,57 @@ test("matching backed-up PostgreSQL and Redis targets pass using read-only inspe
   await reset.assertResetTarget(ctx);
   assert.deepEqual(calls.docker.map(args => args[0]), ["compose", "inspect", "compose", "inspect"]);
   noMutations(calls);
+});
+
+test("Ubuntu private target allows the local stack but rejects public URLs, ports and a foreign database", async () => {
+  const root = path.resolve(__dirname, "../..");
+  const names = ["postgres", "redis", "auth-service", "organization-service", "tournament-service",
+    "match-service", "notification-service", "api-gateway", "web-client"];
+  const database = name => `postgresql://fixture:local@postgres:5432/${name}`;
+  const containers = Object.fromEntries(names.map(name => {
+    const item = container(name, name);
+    Object.assign(item.Config.Labels, {
+      "com.docker.compose.service": name,
+      "com.docker.compose.project.working_dir": root,
+      "com.docker.compose.project.config_files": path.join(root, "docker-compose.yml"),
+    });
+    item.State = { Running: true };
+    item.HostConfig = { PortBindings: {}, NetworkMode: "fixture" };
+    item.NetworkSettings = { Networks: { fixture: { Aliases: [name] } }, Ports: {} };
+    return [name, item];
+  }));
+  containers.postgres.Config.Env.push("POSTGRES_USER=fixture", "POSTGRES_PASSWORD=local");
+  containers["auth-service"].Config.Env.push("CLIENT_URL=http://localhost:5173", "REDIS_URL=redis://redis:6379/0",
+    "DATABASE_URL=" + database("sfl_auth"), "ACCOUNT_DATABASE_URL=" + database("sfl_user"));
+  for (const [service, key] of [["organization-service", "team"], ["tournament-service", "tournament"],
+    ["notification-service", "notification"], ["match-service", "match"]]) {
+    containers[service].Config.Env.push("DATABASE_URL=" + database("sfl_" + key));
+  }
+  containers["match-service"].Config.Env.push("SCHEDULING_DATABASE_URL=" + database("sfl_scheduling"),
+    "DISCIPLINE_DATABASE_URL=" + database("sfl_discipline"));
+  containers.postgres.NetworkSettings.Ports["5432/tcp"] = [{ HostIp: "127.0.0.1", HostPort: "5432" }];
+  containers["api-gateway"].NetworkSettings.Ports["8080/tcp"] = [{ HostIp: "127.0.0.1", HostPort: "8080" }];
+  containers["web-client"].HostConfig.PortBindings["80/tcp"] = [{ HostIp: "127.0.0.1", HostPort: "5173" }];
+
+  const inspect = change => {
+    const actual = structuredClone(containers);
+    change?.(actual);
+    return reset.inspectTarget({
+      root, ubuntu: true,
+      docker: async args => {
+        if (args[0] === "compose" && args[1] === "ps") return args[3];
+        if (args[0] === "inspect") return JSON.stringify([actual[args[1]]]);
+        if (args[0] === "ps") return names.join("\n");
+        throw Error("Unexpected Docker mutation");
+      },
+    });
+  };
+  assert.equal((await inspect()).project, "student-football-league");
+  await assert.rejects(inspect(a => a["api-gateway"].Config.Env.push("APP_PUBLIC_URL=https://demo.example")), /public URL/);
+  await assert.rejects(inspect(a => { a["api-gateway"].NetworkSettings.Ports["8080/tcp"][0].HostIp = "0.0.0.0"; }), /non-loopback/);
+  await assert.rejects(inspect(a => {
+    a["match-service"].Config.Env = a["match-service"].Config.Env.map(v => v.replace("@postgres:", "@outside:"));
+  }), /does not use the backed-up official/);
 });
 
 for (const [label, change, expected] of [

@@ -4,6 +4,7 @@ import { config } from "../config";
 export type TournamentSummary = {
   id: string;
   name: string;
+  status?: string;
   startDate: string | null;
   endDate: string | null;
   minPlayers: number;
@@ -36,6 +37,7 @@ export async function getTournamentSummary(tournamentId: string): Promise<Tourna
   return {
     id: tournament.id,
     name: tournament.name,
+    status: typeof tournament.status === "string" ? tournament.status : undefined,
     startDate: typeof tournament.startDate === "string" ? tournament.startDate : null,
     endDate: typeof tournament.endDate === "string" ? tournament.endDate : null,
     minPlayers: Number.isInteger(tournament.minPlayers) ? Number(tournament.minPlayers) : 0,

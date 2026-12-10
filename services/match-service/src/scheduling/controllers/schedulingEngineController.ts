@@ -20,6 +20,7 @@ import {
 } from "@sfl/shared";
 import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { config } from "../../config";
+import { matchDemoEnabled } from "../../services/demoRuntime";
 import { AppError } from "../../lib/errors";
 import { assertCanManageTournament } from "../authorization";
 import type { AutoRefereePlannerInput } from "@sfl/shared";
@@ -35,8 +36,8 @@ type EngineSnapshot = {
   pitchType: 5 | 7 | 11;
 };
 
-function assertSandboxEnabled(): void {
-  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !config.matchDemoModeEnabled) {
+async function assertSandboxEnabled(): Promise<void> {
+  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !await matchDemoEnabled()) {
     // Keep the development-only capability undiscoverable in production.
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
@@ -145,8 +146,8 @@ function parseSnapshot(body: unknown): EngineSnapshot {
   return { tournamentId: body.tournamentId, diagramVersion: body.diagramVersion, fixtures: body.fixtures as DemoFixture[], entries: body.entries as Record<string, DemoScheduleEntry>, resources: parseScheduleResources(body.resources), pitchType: Number(body.pitchType) as 5 | 7 | 11 };
 }
 
-function assertTestStateEnabled(): void {
-  assertSandboxEnabled();
+async function assertTestStateEnabled(): Promise<void> {
+  await assertSandboxEnabled();
 }
 
 function parseWorkflowState(tournamentId: string, body: unknown): { state: Record<string, unknown>; diagramVersion: string; expectedRevision: number | null; fixtures: DemoFixture[] } {
@@ -273,7 +274,7 @@ function assertWithinTournamentSetup(context: ScheduleSetupTournamentContext, re
 }
 
 async function authorize(req: AuthenticatedRequest, snapshot: EngineSnapshot): Promise<void> {
-  assertSandboxEnabled();
+  await assertSandboxEnabled();
   await assertCanManageTournament(req, snapshot.tournamentId);
 }
 
@@ -382,7 +383,7 @@ export const schedulingEngineController = {
 
   async testState(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestStateEnabled();
+      await assertTestStateEnabled();
       await assertCanManageTournament(req, req.params.tournamentId);
       const saved = await getScheduleTestSnapshot(req.params.tournamentId);
       // Step 5 has no authoritative input until Step 4 publishes its fixture
@@ -412,7 +413,7 @@ export const schedulingEngineController = {
 
   async saveTestState(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestStateEnabled();
+      await assertTestStateEnabled();
       await assertCanManageTournament(req, req.params.tournamentId);
       if (!req.userId) throw new AppError(401, "Missing user authentication", "UNAUTHENTICATED");
       const parsed = parseWorkflowState(req.params.tournamentId, req.body);
@@ -524,7 +525,7 @@ export const schedulingEngineController = {
 
   async resetTestState(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestStateEnabled();
+      await assertTestStateEnabled();
       await assertCanManageTournament(req, req.params.tournamentId);
       const expectedRevision = Number(req.body?.expectedRevision);
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw new AppError(400, "Expected revision is required", "INVALID_TEST_WORKFLOW_REVISION");
@@ -536,7 +537,7 @@ export const schedulingEngineController = {
 
   async reopenPublishedTestSchedule(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const tournamentId = req.params.tournamentId;
       await assertCanManageTournament(req, tournamentId);
       if (!req.userId) throw new AppError(401, "Missing user authentication", "UNAUTHENTICATED");
@@ -584,7 +585,7 @@ export const schedulingEngineController = {
 
   async publicTestState(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestStateEnabled();
+      await assertTestStateEnabled();
       const saved = await getScheduleTestSnapshot(req.params.tournamentId);
       if (!saved) {
         res.json({ revision: 0, diagramVersion: null, state: null });
@@ -621,7 +622,7 @@ export const schedulingEngineController = {
 
   async publishTestSchedule(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestStateEnabled();
+      await assertTestStateEnabled();
       if (!object(req.body) || typeof req.body.diagramVersion !== "string" || !Array.isArray(req.body.fixtures)
         || !Number.isSafeInteger(Number(req.body.expectedRevision)) || typeof req.body.acceptWarnings !== "boolean") {
         throw new AppError(400, "Cần phiên bản sơ đồ, danh sách fixture, revision và lựa chọn xác nhận cảnh báo.", "INVALID_SCHEDULE_PUBLICATION_REQUEST");
@@ -694,7 +695,7 @@ export const schedulingEngineController = {
 
   async validate(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       await assertDiagramAuthority(snapshot.tournamentId, snapshot.diagramVersion, snapshot.fixtures);
@@ -714,14 +715,14 @@ export const schedulingEngineController = {
 
   async validateSimulation(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       if (!object(req.body) || typeof req.body.tournamentId !== "string" || typeof req.body.diagramVersion !== "string"
         || !Array.isArray(req.body.fixtures) || !Number.isSafeInteger(Number(req.body.expectedRevision))) {
         throw new AppError(400, "Simulation validation requires its tournament, diagram, fixtures and revision", "INVALID_SIMULATION_VALIDATION_REQUEST");
       }
       const tournamentId = req.body.tournamentId;
       const diagramVersion = req.body.diagramVersion;
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       await assertCanManageTournament(req, tournamentId);
       if (!req.userId) throw new AppError(401, "Missing user authentication", "UNAUTHENTICATED");
       await assertDiagramAuthority(tournamentId, diagramVersion, req.body.fixtures as DemoFixture[]);
@@ -768,7 +769,7 @@ export const schedulingEngineController = {
 
   async resourceImpact(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       await assertDiagramAuthority(snapshot.tournamentId, snapshot.diagramVersion, snapshot.fixtures);
@@ -794,7 +795,7 @@ export const schedulingEngineController = {
 
   async setupAnalysis(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -813,7 +814,7 @@ export const schedulingEngineController = {
 
   async manualCandidates(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -833,7 +834,7 @@ export const schedulingEngineController = {
 
   async automaticPreview(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       const snapshot = parseSnapshot(req.body);
       await authorize(req, snapshot);
       const authority = await getPublishedTestDraw(snapshot.tournamentId);
@@ -905,14 +906,14 @@ export const schedulingEngineController = {
 
   async refereePreview(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       if (!object(req.body) || typeof req.body.tournamentId !== "string" || typeof req.body.diagramVersion !== "string" || !object(req.body.input)) {
         throw new AppError(400, "Referee scheduling snapshot is incomplete", "INVALID_REFEREE_SNAPSHOT");
       }
       if (req.body.tournamentId.length > 128 || req.body.diagramVersion.length > 16_000) {
         throw new AppError(400, "Referee scheduling snapshot identifier is too large", "INVALID_REFEREE_SNAPSHOT");
       }
-      assertSandboxEnabled();
+      await assertSandboxEnabled();
       await assertCanManageTournament(req, req.body.tournamentId);
       const input = req.body.input as unknown as AutoRefereePlannerInput;
       if (!Array.isArray(input.fixtures) || input.fixtures.length > 512 || !object(input.roster)

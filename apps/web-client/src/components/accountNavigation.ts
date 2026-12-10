@@ -1,6 +1,6 @@
 import type { UserRole } from "@sfl/shared";
 
-export type Section = "overview" | "myAccount" | "accounts" | "roleApplications" | "notifications" | "tournaments" | "managedTournaments" | "myTeamTournaments" | "myTeamMatches" | "playerWorkspace" | "playerSchedule" | "playerRequests" | "teamRequests" | "myTeams" | "matches" | "standings" | "teams" | "institutions" | "refereeAssignments" | "refereeReports";
+export type Section = "overview" | "myAccount" | "accounts" | "systemSettings" | "roleApplications" | "notifications" | "tournaments" | "managedTournaments" | "myTeamTournaments" | "myTeamMatches" | "playerWorkspace" | "playerSchedule" | "playerRequests" | "teamRequests" | "myTeams" | "matches" | "standings" | "teams" | "institutions" | "refereeAssignments" | "refereeReports";
 export type NavItem = { id: Section; label: string; icon: string };
 export type NavGroup = { title: string; items: NavItem[] };
 export const roleLandingPaths: Record<UserRole, string> = { ADMIN: "/admin", BTC: "/btc", TEAM_CAPTAIN: "/team", PLAYER: "/player", REFEREE: "/referee", VIEWER: "/viewer" };
@@ -17,7 +17,7 @@ const lookup = (title: string, tournament = "Giải đấu", directory = "Đội
 export function accountNavigation(role: UserRole, roles: UserRole[]): NavGroup[] {
   const overview = { title: "", items: [item("overview", role === "VIEWER" ? "Trang chủ" : "Tổng quan", "home")] };
   switch (role) {
-    case "ADMIN": return [overview, { title: "QUẢN TRỊ HỆ THỐNG", items: [item("accounts", "Quản lý tài khoản", "users"), item("institutions", "Quản lý trường học", "school"), item("roleApplications", "Duyệt yêu cầu", "request")] }, lookup("TRA CỨU"), account()];
+    case "ADMIN": return [overview, { title: "QUẢN TRỊ HỆ THỐNG", items: [item("accounts", "Quản lý tài khoản", "users"), item("systemSettings", "Cấu hình hệ thống", "settings"), item("institutions", "Quản lý trường học", "school"), item("roleApplications", "Duyệt yêu cầu", "request")] }, lookup("TRA CỨU"), account()];
     case "BTC": return [overview, { title: "KHÔNG GIAN QUẢN LÝ", items: [...(!roles.includes("ADMIN") ? [item("managedTournaments", "Giải đấu của tôi", "trophy")] : []), item("roleApplications", "Duyệt yêu cầu", "request")] }, lookup("KHÁM PHÁ", "Tất cả giải đấu"), account()];
     case "TEAM_CAPTAIN": return [overview, { title: "QUẢN LÝ ĐỘI", items: [item("myTeams", "Đội bóng của tôi", "teams"), item("myTeamTournaments", "Giải đấu của đội", "trophy"), item("myTeamMatches", "Lịch của đội", "calendar"), item("teamRequests", "Yêu cầu & hồ sơ", "request")] }, lookup("KHÁM PHÁ", "Giải đấu", "Danh bạ đội bóng"), account(true)];
     case "PLAYER": return [overview, { title: "KHÔNG GIAN CÁ NHÂN", items: [item("myTeams", "Đội bóng của tôi", "teams"), item("playerWorkspace", "Giải đấu của tôi", "trophy"), item("playerSchedule", "Lịch thi đấu của tôi", "calendar"), item("playerRequests", "Lời mời & yêu cầu", "request")] }, lookup("KHÁM PHÁ", "Giải đấu", "Danh bạ đội bóng"), account(true)];

@@ -41,6 +41,24 @@
 .rf-table-scroll { overflow: auto; max-width: 100%; }.rf-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }.rf-table th { padding: 13px 18px; background: #fafbfc; color: var(--rf-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }.rf-table td { padding: 16px 18px; border-top: 1px solid #f0f1f3; vertical-align: middle; }.rf-table td small { display: block; margin-top: 5px; color: var(--rf-muted); font-size: 10px; }.rf-match-link { color: #202b38; font-weight: 600; text-decoration: none; }.rf-match-link:hover { color: var(--rf-accent); }.rf-vs-small { font-weight: 400; color: var(--rf-muted); }
 .rf-guide-step { position: relative; display: flex; align-items: start; gap: 12px; padding: 17px 22px; }.rf-guide-step + .rf-guide-step { padding-top: 0; }.rf-guide-step > span { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; color: #a85c2e; background: #fff2e8; font-size: 12px; font-weight: 700; }.rf-guide-step p { font-size: 12px; color: var(--rf-muted); margin: 5px 0 0; }
 .rf-notifications { list-style: none; margin: 0; padding: 0 22px; }.rf-notifications li { padding: 15px 0; border-bottom: 1px solid #eff1f4; }.rf-notifications strong { font-size: 12px; }.rf-notifications .is-unread strong::before { content: ""; display: inline-block; margin-right: 7px; width: 6px; height: 6px; background: var(--rf-accent); border-radius: 50%; }.rf-notifications p { font-size: 12px; color: var(--rf-muted); margin: 6px 0; overflow-wrap: anywhere; }.rf-notifications small { font-size: 10px; color: #8c96a2; }.rf-card-bottom-link { display: block; padding: 15px 22px; }
+/* Work queue and compact assignment list. */
+.rf-overview-metrics { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 15px; font-size: 13px; color: var(--rf-muted); }
+.rf-overview-metrics strong { color: #141414; margin-right: 3px; }
+.rf-assignment-day > header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; background: #f4f5f7; padding: 10px 16px; }
+.rf-assignment-day h3 { margin: 0; font-size: .89rem; }
+.rf-assignment-day > header span { font-size: .77rem; color: var(--rf-muted); }
+.rf-assignment-rows { margin: 0; padding: 0; list-style: none; }
+.rf-assignment-rows > li { display: grid; grid-template-columns: 72px minmax(0, 1.45fr) minmax(0, 1fr) minmax(95px, auto); align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--rf-line); font-size: .83rem; }
+.rf-assignment-rows .rf-team-mark { width: 25px; height: 25px; font-size: .7rem; }
+.rf-assignment-rows .rf-button { justify-self: start; white-space: normal; text-align: center; }
+.rf-assignment-rows small { display: block; color: var(--rf-muted); margin-top: 4px; overflow-wrap: anywhere; }
+.rf-assignment-identity .rf-table-teams { display: grid; gap: 4px; font-weight: 650; overflow-wrap: anywhere; }
+.rf-notice-link { display: block; margin-top: 5px; }
+@media (max-width: 700px) {
+  .rf-assignment-rows > li { grid-template-columns: 64px minmax(0, 1fr); padding-inline: 12px; }
+  .rf-assignment-state { grid-column: 2; }
+  .rf-assignment-rows .rf-button { grid-column: 2; }
+}
 .rf-empty { text-align: center; padding: 44px 24px; color: var(--rf-muted); }.rf-empty h3 { margin: 10px 0 5px; color: #465467; }.rf-empty p { margin: 0 auto; max-width: 420px; font-size: 13px; }.rf-loading,.rf-card-padding { padding: 24px; }.rf-muted { color: var(--rf-muted); }.rf-error,.rf-inline-error { padding: 16px; border: 1px solid #f1b8b8; border-radius: 8px; color: #a02c2c; background: #fff4f4; }.rf-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (max-width: 1200px) { .rf-overview-grid { grid-template-columns: minmax(0, 2fr) minmax(245px, 1fr); gap: 18px; }.rf-metric { padding: 17px 13px; gap: 10px; }.rf-metric-icon { width: 36px; height: 36px; } }
 @media (max-width: 1000px) { .rf-overview-grid { grid-template-columns: 1fr; }.rf-metrics { gap: 12px; }.rf-metric div > span { font-size: 11px; } }

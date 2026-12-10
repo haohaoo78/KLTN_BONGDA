@@ -30,6 +30,7 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   if (code === "EMAIL_NOT_VERIFIED") return "Email chưa được xác minh. Hãy kiểm tra hộp thư của bạn.";
   if (status === 0) return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
   if (status === 401) return "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.";
+  if ((code?.startsWith("DEMO_RUNTIME_") || code === "DEMO_CLOCK_ACTIVE") && message) return message;
   if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
   if (status === 404) return "Không tìm thấy dữ liệu yêu cầu.";
   if (status === 408 || status === 429) return "Yêu cầu đang bận hoặc quá thời gian. Vui lòng thử lại sau.";

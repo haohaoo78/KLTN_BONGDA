@@ -9,9 +9,11 @@ coverage
 /output
 /backups
 /.local-legacy-config
+/.deploy
 /docs/archive
 /Microsoft
 /backup-*.sql
 /cookies.txt
 **/.env
+**/.env.*
 !**/.env.example

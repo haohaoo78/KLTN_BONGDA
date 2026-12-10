@@ -343,16 +343,7 @@ async function volumeHelper(ctx, source, command) {
     "--entrypoint", "sh", effectiveImageReference(ctx, "postgres"), "-ec", command], { timeout: 1800000 });
 }
 
-async function preflight(ctx) {
-  invariant(ctx && ctx.root && ctx.runId && typeof ctx.sql === "function" && typeof ctx.save === "function",
-    "Incomplete orchestrator context");
-  invariant(/^[A-Za-z0-9._-]+$/.test(ctx.runId), "Unsafe run identifier");
-  invariant(!ctx.state.resetSafety?.resetStarted, "This run has already begun resetting; do not silently reset again");
-  ctx.privateDir = prepareDirectory(ctx, ctx.privateDir);
-  const noBackup=isNoBackupReset(ctx);
-  if(!noBackup)ctx.backupDir = prepareDirectory(ctx, ctx.backupDir);
-  invariant(path.relative(ctx.root, ctx.privateDir).replace(/\\/g, "/").startsWith(".local-legacy-config/system-test-data/"),
-    "Runtime secrets must be stored in the ignored private configuration directory");
+async function inspectTarget(ctx) {
   const pgId=(await docker(ctx,['compose','ps','-q','postgres'])).trim();
   const redisId=(await docker(ctx,['compose','ps','-q','redis'])).trim();
   invariant(pgId&&redisId,'The current Compose PostgreSQL/Redis must be running');
@@ -374,6 +365,24 @@ async function preflight(ctx) {
   for (const name of [...APPLICATIONS, "postgres", "redis"]) {
     invariant(services[name]?.State.Running, `Official container ${name} is not running`);
     envMap(services[name]);
+  }
+  if (ctx.ubuntu) {
+    for (const [name, service] of Object.entries(services)) {
+      const settings = envMap(service);
+      for (const key of ['APP_PUBLIC_URL', 'CLIENT_URL']) {
+        if (settings[key]) invariant(
+          ['localhost', '127.0.0.1', '[::1]'].includes(new URL(settings[key]).hostname),
+          `${name} has a public URL; official shared-password data is private only`);
+      }
+      invariant(service.HostConfig.NetworkMode !== "host", `${name} uses host networking`);
+      invariant(Object.values(service.NetworkSettings.Ports ?? {}).flat().filter(Boolean)
+        .every(binding => ['127.0.0.1', '::1'].includes(binding.HostIp)), `${name} exposes a non-loopback port`);
+    }
+    invariant(services['api-gateway'].NetworkSettings.Ports['8080/tcp']?.some(
+      binding => binding.HostIp === '127.0.0.1' && binding.HostPort === '8080'),
+    'Expected API gateway on this host at 127.0.0.1:8080');
+    invariant(pg.NetworkSettings.Ports['5432/tcp']?.some(binding => binding.HostIp === '127.0.0.1'),
+      'Expected PostgreSQL IPv4 loopback binding on this host');
   }
   const webBindings = services["web-client"].HostConfig.PortBindings ?? {};
   invariant(Object.values(webBindings).flat().some((binding) => binding.HostPort === "5173"),
@@ -414,8 +423,24 @@ async function preflight(ctx) {
     invariant(fs.existsSync(file), "An actual Compose source file is no longer available");
     insideRoot(ctx, file);
   }
-  invariant(path.resolve(workingDirectory).toLowerCase() === path.resolve(ctx.root).toLowerCase(),
+  const comparePath = directory => process.platform === 'win32' ? path.resolve(directory).toLowerCase() : path.resolve(directory);
+  invariant(comparePath(workingDirectory) === comparePath(ctx.root),
     "Actual Compose project directory differs from this repository");
+  return { project, workingDirectory, configFiles, services };
+}
+
+async function preflight(ctx) {
+  invariant(ctx && ctx.root && ctx.runId && typeof ctx.sql === "function" && typeof ctx.save === "function",
+    "Incomplete orchestrator context");
+  invariant(/^[A-Za-z0-9._-]+$/.test(ctx.runId), "Unsafe run identifier");
+  invariant(!ctx.state.resetSafety?.resetStarted, "This run has already begun resetting; do not silently reset again");
+  ctx.privateDir = prepareDirectory(ctx, ctx.privateDir);
+  const noBackup=isNoBackupReset(ctx);
+  if(!noBackup)ctx.backupDir = prepareDirectory(ctx, ctx.backupDir);
+  invariant(path.relative(ctx.root, ctx.privateDir).replace(/\\/g, "/").startsWith(".local-legacy-config/system-test-data/"),
+    "Runtime secrets must be stored in the ignored private configuration directory");
+  const { project, workingDirectory, configFiles, services } = await inspectTarget(ctx);
+  const { postgres: pg, redis } = services;
   ctx.state.runtimeSnapshot = { project, workingDirectory, configFiles, services,
     capturedAt: new Date().toISOString(), configFileDigests: Object.fromEntries(configFiles.map((file) =>
       [file, crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")])) };
@@ -527,8 +552,12 @@ async function backupCurrentData(ctx) {
     schemaDigest: ctx.state.resetSafety.schemaDigest,
   });
   await ctx.save();
-  await startApplications(ctx);
-  ctx.state.resetSafety.applicationsStopped=false;
+  // The confirmed Ubuntu run proceeds directly into reset. Do not reopen the
+  // application between taking the backup and removing the old data.
+  if (!ctx.ubuntu) {
+    await startApplications(ctx);
+    ctx.state.resetSafety.applicationsStopped=false;
+  }
   ctx.state.resetSafety.backupOnlyCompleted=true;
   await ctx.save();
   return {backupDir:ctx.backupDir,files:ctx.state.resetSafety.backups.length,project:ctx.state.runtimeSnapshot.project,databases:[...DATABASES]};
@@ -877,4 +906,4 @@ async function abortSeedMail(ctx){
   await ctx.save();return cancelled;
 }
 
-module.exports = { preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, rebuildMatchForResume, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime, checkSeedWorkerRuntime, isNoBackupReset };
+module.exports = { inspectTarget, preflight, backupCurrentData, resetData, resetConfirmationPhrase, assertResetTarget, verifyEmptyBusinessData, backupAndReset, rebuildMatchForResume, enterSeedMode, drainSeedMail, abortSeedMail, restoreRuntime, checkSeedWorkerRuntime, isNoBackupReset };

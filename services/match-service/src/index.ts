@@ -18,10 +18,13 @@ import {
 import { startMatchRealtimeListener, stopMatchRealtimeListener } from "./realtime/matchRealtime";
 import { startRefereeAssignmentDeliveryWorker, stopRefereeAssignmentDeliveryWorker } from "./scheduling/services/refereePublicationDelivery";
 import { startAdministrativeDelivery, stopAdministrativeDelivery } from "./services/matchAdministrationDelivery";
+import { requireTrustedService } from "./middleware/requireTrustedService";
+import { applyDemoRuntime } from "./services/demoRuntime";
 
 const app = express();
 
 app.use(express.json());
+app.put("/internal/system-demo", requireTrustedService, applyDemoRuntime);
 
 app.get("/health", (_req, res) => {
   const body: HealthResponse = {

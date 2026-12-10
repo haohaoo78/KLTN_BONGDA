@@ -25,7 +25,9 @@ export function ParticipationProgress({tournament,registration,invitation,roster
     ["Hồ sơ",registration?"Đã có hồ sơ đăng ký":"Xem hồ sơ / bản nháp"],
     ["Xác nhận cầu thủ",invitation==="ACCEPTED"?"Bạn đã xác nhận":invitation==="PENDING"?"Chờ bạn phản hồi":"Xem danh sách xác nhận"],
     ["Nộp & xét duyệt",registration==="APPROVED"?"BTC đã duyệt":registration==="PENDING"?"Chờ BTC xét duyệt":guidance.title],
-    ["Danh sách chính thức",rosterKnown===true?"Có dữ liệu roster":rosterKnown===false?"Chưa có tên / dữ liệu roster":"Xem roster và tình trạng khóa"],
+    ["Danh sách chính thức", invitation
+      ? rosterKnown === true ? "Bạn có tên trong danh sách chính thức" : rosterKnown === false ? "Bạn chưa có tên trong danh sách chính thức" : "Chưa xác minh được"
+      : rosterKnown === true ? "Đã có danh sách" : rosterKnown === false ? "Chưa có danh sách" : "Xem danh sách và tình trạng chốt"],
     ["Bốc thăm",drawKnown===true?"Đã công bố":drawKnown===false?"Chưa có kết quả công bố":"Xem dữ liệu công bố"],
     ["Lịch thi đấu",scheduleKnown===true?"Có lịch đã công bố":scheduleKnown===false?"Chưa có lịch công bố":"Xem lịch của đội"],
     ["Thi đấu & kết thúc",actorTournamentStatus[tournament?.status??""]??"Chưa tải được tiến độ giải"],

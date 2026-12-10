@@ -18,6 +18,7 @@ import { getEffectiveMatchRules } from "./matchOperationRulesService";
 import { assertOperationActor, getMatchOperationReadiness } from "./matchOperationReadinessService";
 import { readOperationSchedule } from "../scheduling/repositories/matchOperationReadinessRepository";
 import { preparation } from "./matchSquadService";
+import { matchOperationNow } from "./matchOperationTime";
 
 type TeamDetail = { team: { id: string; name: string; logoUrl: string | null }; players: Array<{ id: string; fullName: string | null }> };
 export async function teamDetail(id: string): Promise<TeamDetail> {
@@ -107,10 +108,43 @@ async function rows(actor: AuthenticatedRequest, schedules: Schedule[]) {
   }));
 }
 
+/** Read-only navigation hints; all writes still use their original gates. */
+function projectAssignmentWorkflow(
+  readiness: Awaited<ReturnType<typeof getMatchOperationReadiness>>,
+  effectiveNow: string,
+  rules: Awaited<ReturnType<typeof getEffectiveMatchRules>>,
+) {
+  return {
+    effectiveNow, checkedAt: new Date().toISOString(),
+    canPrepare: readiness.canPrepare && readiness.tournamentStatus !== "PAUSED",
+    canStart: readiness.canStart,
+    canOperate: readiness.canPrepare && readiness.tournamentStatus === "IN_PROGRESS",
+    canWorkOnReport: readiness.crewPublished && readiness.fixturePublished && readiness.teamsResolved
+      && ["PREPARING", "IN_PROGRESS"].includes(readiness.tournamentStatus) && rules.missing.FINALIZE?.length === 0,
+    lineupConfirmed: readiness.lineupsConfirmed,
+    preparationMinutes: rules.rules?.values.lineupEditMinutes ?? rules.rules?.values.lineupSubmissionMinutes ?? null,
+    note: readiness.issues?.find(issue => !["MATCH_KICKOFF_NOT_REACHED", "MATCH_LINEUPS_NOT_READY", "MATCH_OPERATION_MATCH_STATE"].includes(issue.code))?.message ?? null,
+  };
+}
+
+async function assignmentWorkflow(item: Pick<Awaited<ReturnType<typeof rows>>[number], "match" | "assignment">) {
+  if (!item.assignment.capabilities.includes("READ") || !["SCHEDULED", "LINEUP_CONFIRMED", "IN_PROGRESS", "FINISHED"].includes(item.match.status)) return null;
+  try {
+    const [readiness, effectiveNow, rules] = await Promise.all([
+      getMatchOperationReadiness(item.match.id), matchOperationNow(item.match.id), getEffectiveMatchRules(item.match.id),
+    ]);
+    return projectAssignmentWorkflow(readiness, effectiveNow.toISOString(), rules);
+  } catch {
+    // An unavailable task hint must not hide an assignment or advertise a write.
+    return null;
+  }
+}
+
 export async function getRefereePortalAssignments(actor: AuthenticatedRequest) {
   const userId = identity(actor);
   const items = await rows(actor, await listSchedulesByReferee(userId));
-  return { items: items.map(({ rules: _rules, playerNames: _players, crew: _crew, ...item }) => item) };
+  return { items: await Promise.all(items.map(async ({ rules: _rules, playerNames: _players, crew: _crew, ...item }) =>
+    ({ ...item, workflow: await assignmentWorkflow(item) }))) };
 }
 
 export async function getRefereeMatchContext(actor: AuthenticatedRequest, matchId: string) {
@@ -124,7 +158,7 @@ export async function getRefereeMatchContext(actor: AuthenticatedRequest, matchI
   const [item] = await rows(actor, schedules);
   if (!item.assignment.capabilities.includes("READ")) throw new AppError(403, "Vị trí được phân công không còn quyền truy cập trận.", "REFEREE_MATCH_FORBIDDEN");
   const [clock, lineups, events, operationRules, readiness] = await Promise.all([getMatchClock(matchId), listLineups(matchId), listMatchEvents(matchId,undefined,true), getEffectiveMatchRules(matchId), getMatchOperationReadiness(matchId)]);
-  return { ...item, clock, shootout:await getShootoutWorkspace(matchId), operationRules, readiness, preparation:await preparation(matchId),
+  return { ...item, workflow: projectAssignmentWorkflow(readiness, clock.serverNow ?? new Date().toISOString(), operationRules), clock, shootout:await getShootoutWorkspace(matchId), operationRules, readiness, preparation:await preparation(matchId),
     rules: operationRules.base.rules ? { ...operationRules.base.rules, publishedVersion: operationRules.base.regulationVersion } : null,
     lineups: lineups.map((lineup) => ({ ...lineup, fullName: item.playerNames[lineup.playerId] ?? "Chưa cập nhật tên cầu thủ" })),
     events: events.map((event) => ({ ...event, playerName: event.playerId ? item.playerNames[event.playerId] ?? "Chưa cập nhật tên cầu thủ" : null })),

@@ -1,0 +1,114 @@
+.public-standings-bracket { min-width: 0; margin-top: 1rem; }
+.public-standings-bracket h3 { margin: 0; }
+.public-knockout-tree { min-width: 0; max-width: 100%; margin-block: .75rem; color: #141414; }
+.public-ko-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  margin-bottom: .7rem;
+}
+.public-ko-header h3 { margin: 0; font-size: 1rem; }
+.public-ko-header p { margin: .3rem 0 0; color: #545a64; font-size: .8rem; }
+.public-ko-controls, .public-ko-zoom { display: flex; align-items: center; gap: .4rem; }
+.public-ko-controls { flex-wrap: wrap; }
+.public-ko-controls select, .public-ko-zoom button, .public-ko-fullscreen {
+  min-height: 40px;
+  padding-inline: .65rem;
+  color: #141414;
+  background: #fff;
+  border: 1px solid #d7dae0;
+  border-radius: 7px;
+  font-size: .85rem;
+}
+.public-knockout-tree:fullscreen { overflow: auto; margin: 0; padding: 1rem; background: #fff; }
+.public-knockout-tree:fullscreen .public-ko-viewport { max-height: calc(100dvh - 12rem); }
+.public-ko-zoom { gap: 0; }
+.public-ko-zoom button { min-width: 40px; border-radius: 0; font-weight: 650; }
+.public-ko-zoom button + button { border-left: 0; }
+.public-ko-zoom button:first-child { border-radius: 7px 0 0 7px; }
+.public-ko-zoom button:last-child { border-radius: 0 7px 7px 0; }
+.public-ko-zoom button:disabled { color: #777c85; background: #f4f5f7; }
+.public-ko-viewport {
+  max-width: 100%;
+  max-height: min(68vh, 690px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid #dfe1e7;
+  border-radius: 10px;
+  background: #f4f5f7;
+  scrollbar-color: #a1a6af #f4f5f7;
+}
+.public-ko-viewport:focus-visible, .public-ko-controls :focus-visible { outline: 2px solid #b53a00; outline-offset: 2px; }
+.public-ko-viewport .draw-viz-knockout {
+  gap: 36px;
+  margin-inline: auto;
+  transform: none;
+  zoom: var(--diagram-zoom);
+}
+.public-ko-viewport .draw-viz-ko-column { flex-basis: 254px; width: 254px; }
+.public-ko-viewport .draw-viz-ko-column h4 {
+  align-items: center;
+  min-height: 32px;
+  padding: 0 .65rem;
+  border-radius: 6px;
+  background: #141414;
+  color: #fff;
+  font-size: .83rem;
+}
+.public-ko-viewport .draw-viz-ko-column h4 small { color: #e0e2e6; }
+.public-ko-viewport .draw-viz-connectors path { stroke: #ad714f; }
+.public-ko-match { min-width: 0; padding: .55rem; border: 1px solid #dfe1e7; border-radius: 9px; background: #fff; }
+.public-ko-match-teams { display: grid; gap: 3px; }
+.public-ko-team {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) auto;
+  gap: .4rem;
+  align-items: center;
+  min-height: 34px;
+  padding: .22rem .35rem;
+  border-radius: 5px;
+}
+.public-ko-team.is-winner { background: #fff1e9; box-shadow: inset 3px 0 #ff5000; }
+.public-ko-name { min-width: 0; font-size: .81rem; line-height: 1.2; overflow-wrap: anywhere; }
+.public-ko-name strong, .public-ko-name small { display: block; }
+.public-ko-name small { margin-top: .12rem; color: #5f626c; font-size: .7rem; }
+.public-ko-team.is-winner small { color: #953100; font-weight: 700; }
+.public-ko-mark {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #f0f1f4;
+  color: #3d434b;
+  font-size: .65rem;
+  font-weight: 700;
+}
+.public-ko-mark img { width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }
+.public-ko-score { min-width: 20px; text-align: center; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.public-ko-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .18rem .55rem;
+  margin-top: .38rem;
+  padding-top: .35rem;
+  border-top: 1px solid #eceef1;
+  color: #545a64;
+  font-size: .72rem;
+}
+.public-ko-meta .is-official { color: #24613c; font-weight: 650; }
+.public-ko-details { min-height: 30px; margin-top: .15rem; font-size: .75rem; }
+.public-ko-third { max-width: 330px; margin-top: 1rem; }
+.public-ko-third h4 { margin: 0 0 .5rem; font-size: .9rem; }
+.public-tournament-recap .public-recap-awards:not(.has-champion) { background: #fff; border-color: #e0e2e6; }
+.public-tournament-recap .public-recap-awards:not(.has-champion) .public-recap-champion { grid-template-columns: minmax(0, 1fr); }
+.public-tournament-recap .public-recap-awards:not(.has-champion) .public-recap-podium { border-color: #e0e2e6; }
+@media (max-width: 550px) {
+  .shared-standings > .panel-heading:first-child { display: grid; }
+  .shared-standings > .panel-heading:first-child .select-wrap,
+  .shared-standings > .panel-heading:first-child select { width: 100%; max-width: 100%; }
+  .public-ko-viewport { max-height: min(62vh, 480px); }
+  .public-ko-controls select, .public-ko-zoom button { min-height: 42px; }
+}

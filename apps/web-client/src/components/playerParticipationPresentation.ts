@@ -16,11 +16,15 @@ export function personalLineupLabel(state: Pick<PublicMatchLiveState, "lineups">
   return selected.isStarting ? "Có tên trong đội hình xuất phát" : "Có tên trong danh sách dự bị";
 }
 
-export function personalInvitationLabel(item: Pick<TournamentPlayerInvitation, "status" | "registration_status">): string {
+export function personalInvitationLabel(item: Pick<TournamentPlayerInvitation, "status" | "registration_status" | "in_approved_roster">): string {
   const labels: Record<string, string> = { PENDING: "Chờ phản hồi lời mời", DECLINED: "Đã từ chối lời mời", WITHDRAWN: "Đã rút xác nhận", EXPIRED: "Lời mời hết hạn", CANCELLED: "Lời mời đã hủy", INVALIDATED: "Lời mời không còn hiệu lực" };
   if (item.status !== "ACCEPTED") return labels[item.status] ?? "Chưa xác minh được lời mời";
-  if (item.registration_status === "APPROVED") return "Đã xác nhận · hồ sơ đội đã duyệt";
-  if (["PENDING", "WAITLIST"].includes(item.registration_status ?? "")) return "Đã xác nhận · chờ BTC xét duyệt";
+  if (item.in_approved_roster === true) return "Đã có tên trong danh sách dự giải chính thức";
+  if (item.registration_status === "APPROVED") return item.in_approved_roster === false
+    ? "Hồ sơ đội đã duyệt · bạn chưa có tên trong danh sách chính thức"
+    : "Hồ sơ đội đã duyệt · chưa xác minh tên trong danh sách chính thức";
+  if (["PENDING", "WAITLIST", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(item.registration_status ?? ""))
+    return "Đội đã nộp hồ sơ · chưa được công nhận chính thức";
   if (["WITHDRAWN", "REJECTED", "APPROVAL_REVOKED"].includes(item.registration_status ?? "")) return "Đã xác nhận · hồ sơ đội không còn được duyệt";
-  return "Đã xác nhận · theo dõi hồ sơ của đội";
+  return "Đã xác nhận lời mời · đội chưa nộp hồ sơ";
 }

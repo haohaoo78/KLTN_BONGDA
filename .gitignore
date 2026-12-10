@@ -21,3 +21,4 @@ backups/demo-support/
 /.local-*.txt
 /cookies.txt
 /Microsoft/
+/.deploy/

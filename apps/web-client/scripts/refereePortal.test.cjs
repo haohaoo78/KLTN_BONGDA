@@ -193,10 +193,11 @@ test('six referee routes resolve without matching an invalid or unrelated path',
   assert.equal(parseRefereeRoute('/referee/assignments/not-a-match').page, 'notFound');
   assert.equal(parseRefereeRoute('/btc').page, 'notFound');
 });
-test('overview has four real-data metric cards and no match operation inputs', () => {
+test('overview prioritizes assignments and actionable matches without operation inputs', () => {
   const { RefereeOverviewPage } = modules('RefereeOverviewPage.tsx');
   const html = renderToStaticMarkup(React.createElement(RefereeOverviewPage, { items: [item], fullName: 'Tên trọng tài' }));
-  assert.equal((html.match(/class="rf-metric"/g) || []).length, 4);
+  assert.match(html, /<strong>1<\/strong> trận được phân công/);
+  assert.match(html, /<strong>0<\/strong> trận có việc cần xử lý/);
   assert.match(html, /Tên trọng tài/); assert.match(html, /Đội A/);
   assert.doesNotMatch(html, /<(form|input|select|textarea)\b/);
   assert.doesNotMatch(html, /Bắt đầu trận|Ghi nhận bàn thắng|LINEUP_CONFIRMED|PUBLISHED/);
@@ -220,7 +221,7 @@ test('assignments stay grouped by tournament before local calendar day', () => {
   const other = {...first,tournament:{...item.tournament,id:'b',name:'Giải B'},match:{...item.match,id:'other'}};
   const inputs=[nextDay,other,first];
   const html=renderToStaticMarkup(React.createElement(RefereeAssignmentsPage,{items:inputs}));
-  const groups=[...html.matchAll(/<tr class="rf-assignment-group">([\s\S]*?)<\/tr>/g)].map(match=>match[1]);
+  const groups=[...html.matchAll(/<section class="rf-assignment-day"><header>(.*?)<\/header>/g)].map(match=>match[1]);
   assert.equal(groups.length,3);
   assert.match(groups[0],/Giải A/);assert.match(groups[0],/18\/12\/2026/);
   assert.match(groups[1],/Giải A/);assert.match(groups[1],/19\/12\/2026/);
@@ -229,10 +230,10 @@ test('assignments stay grouped by tournament before local calendar day', () => {
 });
 test('match details show identity, rules, lineup and own duty without operation forms', () => {
   const { RefereeMatchDetailPage } = modules('RefereeMatchDetailPage.tsx');
-  const context = {...item, rules:{matchDurationMinutes:50,knockoutDecisionMethod:'PENALTIES_ONLY'}, crew:[{refereeId:'u',fullName:'Trọng tài thử',label:'Trọng tài chính',isFinalAuthority:true,isMe:true}],lineups:[]};
+  const context = {...item, clock:{serverNow:'2026-12-17T17:30:00Z'}, rules:{matchDurationMinutes:50,knockoutDecisionMethod:'PENALTIES_ONLY'}, crew:[{refereeId:'u',fullName:'Trọng tài thử',label:'Trọng tài chính',isFinalAuthority:true,isMe:true}],lineups:[]};
   const html=renderToStaticMarkup(React.createElement(RefereeMatchDetailPage,{context}));
   for (const text of ['Điều lệ áp dụng','Tổ trọng tài','Đội hình thi đấu','Nhiệm vụ của bạn']) assert.match(html,new RegExp(text));
-  assert.match(html,/Vào không gian tác nghiệp/); assert.doesNotMatch(html,/<(form|input|select)\b|Bắt đầu trận/);
+  assert.doesNotMatch(html,/Bắt đầu trận|Ghi nhận bàn thắng|\/operation"/);
 });
 test('operation permissions come from capabilities and final authority, never from a role selector', () => {
   const {clockActions,canRecordEvents}=modules('refereeOperation.ts');
@@ -393,10 +394,46 @@ test('no-assignment overview and list show genuine empty states without operatio
   const {RefereeOverviewPage}=modules('RefereeOverviewPage.tsx');const {RefereeAssignmentsPage}=modules('RefereeAssignmentsPage.tsx');
   const overview=renderToStaticMarkup(React.createElement(RefereeOverviewPage,{items:[],fullName:'Trọng tài chưa được giao trận'}));
   const list=renderToStaticMarkup(React.createElement(RefereeAssignmentsPage,{items:[]}));
-  assert.match(overview,/Chưa có trận đấu sắp tới/);assert.match(list,/Chưa có phân công chính thức/);
+  assert.match(overview,/Không có trận cần tác nghiệp ngay/);assert.match(list,/Chưa có phân công chính thức/);
   assert.doesNotMatch(overview+list,/Chấp nhận nhiệm vụ|Từ chối nhiệm vụ|Bắt đầu trận|rf-event-form/);
 });
 module.exports = { load, modules, item, matchId };
+
+test('assignment navigation follows the field-check window, match state and published capabilities', () => {
+  const { assignmentAction } = modules('refereeWorkspacePresentation.ts');
+  const now = Date.parse('2026-12-17T18:10:00Z');
+  const at = effectiveNow => ({ effectiveNow, checkedAt: new Date(now).toISOString(), preparationMinutes: 30,
+    canPrepare: true, canStart: false, canOperate: true, canWorkOnReport: true });
+  const prep = { ...item, workflow: at(new Date(now).toISOString()) };
+  assert.equal(assignmentAction(prep, now).label, 'Kiểm tra đội hình trước trận');
+  for (const time of ['2026-12-17T17:59:59Z', '2026-12-17T18:45:00Z']) {
+    assert.equal(assignmentAction({ ...prep, workflow: at(time) }, now).label, 'Xem phân công');
+  }
+  assert.match(assignmentAction({ ...prep, workflow: { ...prep.workflow, canPrepare: false } }, now).href, /\/assignments\//);
+  const live = { ...prep, match: { ...item.match, status: 'IN_PROGRESS' } };
+  assert.equal(assignmentAction(live, now).label, 'Điều hành trận đấu');
+  const reader = { ...item.assignment, capabilities: ['READ'], isFinalAuthority: false };
+  assert.equal(assignmentAction({ ...live, assignment: reader }, now).label, 'Xem phân công');
+  const post = { ...prep, match: { ...item.match, status: 'FINISHED' } };
+  assert.equal(assignmentAction({ ...post, assignment: { ...reader, capabilities: ['READ', 'MANAGE_REPORT'] } }, now).label, 'Hoàn thiện biên bản');
+  const pending = { status: 'PENDING', requiresOrganizerReview: false };
+  assert.equal(assignmentAction({ ...post, report: pending }, now).label, 'Kiểm tra & xác nhận biên bản');
+  assert.match(assignmentAction({ ...post, report: { ...pending, requiresOrganizerReview: true } }, now).href, /\/reports\//);
+  assert.equal(assignmentAction({ ...post, workflow: null }, now).label, 'Xem phân công');
+  assert.equal(assignmentAction({ ...post, match: { ...item.match, status: 'VERIFIED' }, report: { status: 'APPROVED' } }, now).label, 'Xem biên bản đã hoàn thành');
+});
+
+test('referee notices resolve assigned match names and suppress invalid or revoked destinations', () => {
+  const { refereeNotice } = modules('refereeWorkspacePresentation.ts');
+  const payload = { title: 'Phân công trọng tài', body: `Trận ${matchId}`, data: { matchId } };
+  assert.match(refereeNotice(payload, [item]).body, /Đội A – Đội B/);
+  assert.match(refereeNotice(payload, [item]).href, /\/assignments\//);
+  for (const [notice, rows] of [[payload, []], [{ ...payload, data: { matchId, kind: 'REPLACED_OUT' } }, [item]]]) {
+    const view = refereeNotice(notice, rows);
+    assert.equal(view.href, null);
+    assert.doesNotMatch(view.body, new RegExp(matchId));
+  }
+});
 
 test('shootout selection posts a real API command with both versions and an operation ID',async()=>{
  const api=load(path.join(root,'api/matchShootout.ts')),saved=api.changeMatchShootout,originals=Object.fromEntries(['useState','useRef','useEffect'].map(k=>[k,React[k]])),slots=[];let cursor=0,refreshes=0;

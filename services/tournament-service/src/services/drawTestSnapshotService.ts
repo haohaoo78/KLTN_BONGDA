@@ -1,17 +1,17 @@
 import { AppError } from "../lib/errors";
-import { config } from "../config";
+import { localDrawDemoEnabled } from "./tournamentTime";
 import { getDrawManagement } from "./drawWorkflowService";
 import { getTournament } from "./tournamentService";
 import { deleteDrawTestSnapshot, getDrawTestSnapshot, saveDrawTestSnapshot } from "../repositories/drawTestSnapshotRepository";
 
-function ensureTestEnvironment(): void {
-  if (!config.demoTimeEnabled || (config.nodeEnv !== "development" && config.nodeEnv !== "test")) {
+async function ensureTestEnvironment(): Promise<void> {
+  if (!await localDrawDemoEnabled()) {
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
 }
 
 async function ensureTestTournament(tournamentId: string): Promise<void> {
-  ensureTestEnvironment();
+  await ensureTestEnvironment();
   const tournament = await getTournament(tournamentId);
   if (!["ROSTER_LOCKED", "PREPARING", "IN_PROGRESS", "PAUSED"].includes(tournament.status)) {
     throw new AppError(404, "Test workflow storage is not available", "NOT_FOUND");

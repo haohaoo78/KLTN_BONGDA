@@ -1,6 +1,10 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react');
 const settle=()=>new Promise(r=>setImmediate(r));
+const presentation={exports:{}};
+new Function('exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/components/operationsPresentation.ts'),'utf8'),{
+ compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+}).outputText)(presentation.exports);
 function nodes(tree){const list=[];function visit(n){if(Array.isArray(n))return n.forEach(visit);if(!n||typeof n!=='object')return;list.push(n);visit(n.props?.children)}visit(tree);return list}
 function harness(file,imports,props,exportName){
  const names=['useState','useEffect','useRef','useCallback','useMemo'],original=Object.fromEntries(names.map(k=>[k,React[k]])),slots=[];let cursor=0,effects=[];
@@ -12,7 +16,7 @@ function harness(file,imports,props,exportName){
  const prevWindow=global.window,listeners=new Map();global.window={location:{search:'?manageTournament=t1'},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},addEventListener:(event,fn)=>listeners.set(event,fn),removeEventListener:event=>listeners.delete(event)};
  const source=fs.readFileSync(path.join(__dirname,'../src/components',file),'utf8'),mod={exports:{}};
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText+(file==='MatchOperationsPanel.tsx'?'\nexports.ReportTabForTest = BtcStep7OperationsTab;':'');
- new Function('require','module','exports',code)(name=>name==='react'?React:name==='react/jsx-runtime'?require(name):imports[name]??(name.includes('DialogProvider')?{useDialog:()=>({confirm:async()=>true})}:name.includes('api/client')?{NOTIFICATION_REALTIME_EVENT:'notify'}:name.includes('useMatchFeedInvalidation')?{useMatchFeedInvalidation(){}}:new Proxy({},{get:(_,key)=>String(key)})),mod,mod.exports);
+ new Function('require','module','exports',code)(name=>name==='react'?React:name==='react/jsx-runtime'?require(name):name==='./operationsPresentation'?presentation.exports:imports[name]??(name.includes('DialogProvider')?{useDialog:()=>({confirm:async()=>true})}:name.includes('api/client')?{NOTIFICATION_REALTIME_EVENT:'notify'}:name.includes('useMatchFeedInvalidation')?{useMatchFeedInvalidation(){}}:new Proxy({},{get:(_,key)=>String(key)})),mod,mod.exports);
  const component=mod.exports[exportName??file.replace('.tsx','')];
  const render=()=>{cursor=0;effects=[];const tree=component(props);effects.forEach(fn=>fn());return tree};
  return{render,props,notify:()=>listeners.get('notify')?.(),load:async()=>{let tree;for(let i=0;i<8;i++){tree=render();await settle()}return render()},close(){slots.forEach(s=>s?.cleanup?.());Object.assign(React,original);global.window=prevWindow}};
@@ -32,14 +36,14 @@ test('late responses and old selections cannot leak into another tournament',asy
 test('report tab excludes empty future fixtures but retains results, reports and completed matches awaiting reports',()=>{
  const row=(id,status,report=null,result=null)=>({match:{id,status,tournamentId:'t1'},report,result,tournamentName:'Tournament 1'});
  const props={activePanel:'reports',items:[row('future','SCHEDULED'),row('live','IN_PROGRESS'),row('result','SCHEDULED',null,{homeScore:0,awayScore:0}),row('report','VERIFIED',{status:'APPROVED',submittedAt:'2026-12-03'}),row('ended','FINISHED')],reportFilter:'ALL',teamNames:new Map(),matchLookup:new Map(),complaints:[],appeals:[],correctionRequests:[]};
- const h=harness('MatchOperationsPanel.tsx',{},props,'ReportTabForTest');try{let tree=h.render();assert.deepEqual(nodes(tree).filter(x=>x.type==='tr'&&x.key).map(x=>x.key),['result','report','ended']);
+ const h=harness('MatchOperationsPanel.tsx',{},props,'ReportTabForTest');try{let tree=h.render();assert.deepEqual(nodes(tree).filter(x=>x.type==='tr'&&x.key).map(x=>x.key),['ended','result','report']);
  props.reportFilter='OFFICIAL';tree=h.render();assert.deepEqual(nodes(tree).filter(x=>x.type==='tr'&&x.key).map(x=>x.key),['report']);
  }finally{h.close()}
 });
 function workflowHarness(){
  let step=6,readiness={allAssignmentsPublished:false,canOpenOperations:false,stats:{total:2,published:0,ready:0,inProgress:0}};const writes=[];
  const tournament={id:'t1',name:'Tournament 1',status:'PREPARING',competitionFormat:'ROUND_ROBIN',maxTeams:4,minTeams:2};
- const api={getTournament:async()=>({tournament}),getTournamentWorkflowState:async()=>({workflow:{currentStep:step}}),updateTournamentWorkflowStep:async(id,value)=>{writes.push([id,value]);step=value;return{workflow:{currentStep:step}}},getTournamentRegistrations:async()=>({registrations:[]}),getTournamentWithdrawalRequests:async()=>({withdrawalRequests:[]}),getTournamentRegistrationReviewSummary:async()=>({pendingApprovalReviewCount:0}),getDrawManagement:async()=>({latestVersion:{id:'draw',status:'PUBLISHED'}}),getManagedTournamentFixtures:async()=>({stages:[{drawVersionId:'draw',status:'PUBLISHED',matches:[{}]}]}),getAllMatches:async()=>({items:[{id:'match'}]}),getManagedTournamentSchedules:async()=>({schedules:[{matchId:'match',status:'PUBLISHED'}]}),getTournamentOperationsSummary:async()=>({stats:{total:1,resolved:0,needsOrganizer:0},synchronization:{pending:0,disciplinePending:0}})};
+ const api={getTournament:async()=>({tournament}),getTournamentWorkflowState:async()=>({workflow:{currentStep:step}}),updateTournamentWorkflowStep:async(id,value)=>{writes.push([id,value]);step=value;return{workflow:{currentStep:step}}},getTournamentRegistrations:async()=>({registrations:[]}),getTournamentWithdrawalRequests:async()=>({withdrawalRequests:[]}),getTournamentRegistrationReviewSummary:async()=>({pendingApprovalReviewCount:0}),getDrawManagement:async()=>({latestVersion:{id:'draw',status:'PUBLISHED'}}),getManagedTournamentFixtures:async()=>({stages:[{drawVersionId:'draw',status:'PUBLISHED',matches:[{}]}]}),getAllMatches:async()=>({items:[{id:'match'}]}),getManagedTournamentSchedules:async()=>({schedules:[{matchId:'match',status:'PUBLISHED'}]}),getTournamentOperationsSummary:async()=>({stats:{total:1,resolved:0,needsOrganizer:0},blockers:[{code:'MATCH_UNRESOLVED',matchId:'match'}],canComplete:false,synchronization:{pending:0,disciplinePending:0}})};
  let response;
  const readinessApi={getTournamentOperationReadiness:async()=>response?response:({readiness})};
  const h=harness('BtcTournamentWorkspace.tsx',{'../api/competition':api,'../api/matchOperationReadiness':readinessApi},{view:'mine',assignedTournaments:[tournament],institutions:[],userInstitutionId:null,creating:false,onCreateTournament:async()=>{},teamNames:new Map(),onNotice(){},onOpenSection(){}});
@@ -58,3 +62,19 @@ test('notification refresh during publication cannot put the workspace back on s
  const publication=step6.props.onPublished();h.notify();h.render();resolve({readiness:{canOpenOperations:true,allAssignmentsPublished:false,stats:{total:2,published:1,ready:1,inProgress:0}}});await publication;
  const after=await h.load();assert(nodes(after).some(x=>x.type==='MatchAdministrationWorkspace'));assert(h.writes.every(x=>x[1]===7));
 }finally{h.close()}});
+
+test('completion reasons preserve real blockers, distinguish deadlines and open the exact related dossier',()=>{
+ const {completionChecks,blockerDossiers,blockerFocus,focusDossier,waitingForDeadline,operationRoundLabel}=presentation.exports;
+ const wait={code:'COMPLAINT_WINDOW_OPEN',matchId:'m',deadlineAt:'2026-12-10T12:00:00Z'};
+ const caseBlocker={code:'CORRECTIONS_PENDING'};
+ const checks=completionChecks({blockers:[wait,caseBlocker,{code:'NEW_SERVER_REASON'}]});
+ assert.equal(checks.filter(check=>!check.blockers.length).length,5);
+ assert.equal(checks.find(check=>check.blockers[0]===wait).blockers.every(waitingForDeadline),true);
+ assert.deepEqual(blockerFocus(wait,{id:'m'}),{tab:'matches',matchId:'m',complaintWindow:true});
+ const correction={id:'specific',matchId:'m',kind:'CORRECTION'};
+ assert.deepEqual(blockerDossiers(caseBlocker,[correction,{id:'other',matchId:'m',kind:'REPORT'}]),[correction]);
+ assert.deepEqual(focusDossier(correction),{tab:'cases',matchId:'m',kind:'CORRECTION',dossierId:'specific'});
+ assert.equal(operationRoundLabel({stage:'KNOCKOUT',roundNumber:3},3),'Chung kết');
+ assert.equal(operationRoundLabel({stage:'KNOCKOUT',roundNumber:2},3),'Bán kết');
+ assert.equal(operationRoundLabel({stage:'KNOCKOUT',roundNumber:3,slotType:'THIRD_PLACE'},3),'Tranh hạng ba');
+});

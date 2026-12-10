@@ -1,0 +1,85 @@
+.player-public-profile {
+  --player-warn: #ffc02d;
+  --player-red: #bb2825;
+}
+.player-public-heading { grid-template-columns: 88px minmax(0, 1fr); }
+.player-public-heading .team-public-image { width: 88px; height: 88px; font-size: 1.6rem; }
+.player-identity-details { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; margin-top: 8px; font-size: .88rem; color: var(--team-muted); }
+.player-role { color: #a63300; }
+.player-profile-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; padding: 14px 0 6px; }
+.player-profile-filters label { color: var(--team-ink); font-size: .86rem; font-weight: 650; min-width: 0; }
+.player-profile-filters label:first-child { display: grid; gap: 5px; width: min(100%, 365px); }
+.player-profile-filters .player-played-only { display: flex; align-items: center; min-height: 42px; gap: 8px; }
+.player-public-profile .player-played-only input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #a63300; }
+.player-profile-content { margin-top: 10px; }
+.player-profile-content h2 { margin: 0 0 10px; font-size: 1.14rem; }
+.player-profile-content > section + section { margin-top: 20px; }
+.player-playing-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
+.player-public-profile dd.player-unknown { font-size: .86rem; }
+.player-discipline-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; gap: 8px; }
+.player-discipline-stats > div { padding: 10px; border: 1px solid var(--team-line); border-radius: 8px; }
+.player-discipline-stats dt { display: flex; gap: 6px; align-items: baseline; color: var(--team-muted); font-size: .83rem; }
+.player-discipline-stats dd { margin: 4px 0 0; font-size: 1.35rem; font-weight: 800; }
+.player-card-mark { display: inline-block; flex: 0 0 9px; width: 9px; height: 13px; border: 1px solid #14141442; border-radius: 2px; }
+.player-card-yellow { background: var(--player-warn); }
+.player-card-red { background: var(--player-red); }
+.player-card-second-yellow { background: linear-gradient(155deg, var(--player-warn) 49%, var(--player-red) 51%); }
+.player-season-list, .player-season-teams, .player-match-cards { list-style: none; padding: 0; margin: 0; }
+.player-season-list > li { border-top: 1px solid var(--team-line); padding: 14px 0; }
+.player-season-heading h3 { margin: 0; font-size: 1rem; }
+.player-season-heading .text-button { text-align: left; padding: 0; }
+.player-season-heading p, .player-season-list > li > .team-caption { margin-top: 4px; font-size: .84rem; }
+.player-season-teams { display: grid; gap: 6px; margin-top: 10px; }
+.player-season-teams > li, .player-season-contributions { display: flex; gap: 4px 14px; flex-wrap: wrap; }
+.player-season-teams > li > span { color: #a63300; font-weight: 650; }
+.player-season-teams small { color: var(--team-muted); font-weight: 400; }
+.player-season-contributions { margin: 8px 0 0; font-size: .87rem; }
+.player-match-table { width: 100%; border-collapse: collapse; font-size: .85rem; line-height: 1.4; }
+.player-match-table th, .player-match-table td { padding: 9px 8px; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.player-match-table th { color: var(--team-muted); background: #f5f6f7; }
+.player-match-table td { border-bottom: 1px solid var(--team-line); }
+.player-match-table small { display: block; margin-top: 3px; color: var(--team-muted); font-size: .79rem; }
+.player-match-table small:empty { display: none; }
+.player-match-table .player-match-mobile-competition { display: none; }
+.player-match-cards { display: grid; gap: 6px; margin-top: 8px; }
+.player-match-cards li { display: flex; align-items: baseline; gap: 6px; }
+.player-match-link a { display: inline-block; color: #a63300; font-weight: 650; text-decoration: underline; }
+.player-match-score strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 680px) {
+  .player-public-heading { grid-template-columns: 58px minmax(0, 1fr); gap: 12px; }
+  .player-public-heading .team-public-image { width: 58px; height: 58px; font-size: 1.15rem; }
+  .player-public-profile .player-public-tabs { gap: 0 12px; }
+  .player-public-tabs button { font-size: .86rem; }
+  .player-profile-filters { gap: 4px 14px; }
+  .player-playing-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .player-playing-stats > div:nth-child(3) { border-left: 0; }
+  .player-playing-stats > div:nth-child(n+3) { border-top: 1px solid var(--team-line); }
+  .player-discipline-stats > div { padding: 7px 5px; }
+  .player-discipline-stats dt { font-size: .75rem; line-height: 1.3; }
+  .player-match-table, .player-match-table tbody { display: block; }
+  .player-match-table thead {
+    position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .player-match-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(76px, .32fr) minmax(0, 1fr);
+    grid-template-areas: "date opponents" "score score" "minutes role" "events events" "link link";
+    gap: 7px 9px;
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--team-line);
+    border-radius: 8px;
+  }
+  .player-match-table td { display: block; padding: 0; border: 0; }
+  .player-match-date { grid-area: date; }
+  .player-match-opponents { grid-area: opponents; }
+  .player-match-table .player-match-desktop-competition { display: none; }
+  .player-match-table .player-match-mobile-competition { display: block; }
+  .player-match-table .player-match-score { grid-area: score; background: #f5f6f7; padding: 5px 8px; border-radius: 4px; }
+  .player-match-role { grid-area: role; }
+  .player-match-minutes { grid-area: minutes; }
+  .player-match-events { grid-area: events; }
+  .player-match-link { grid-area: link; }
+  .player-match-link a { display: inline-flex; align-items: center; min-height: 36px; }
+}

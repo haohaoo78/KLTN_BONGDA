@@ -15,6 +15,7 @@ const clockRepository = require('../dist/repositories/matchClockRepository');
 const lineupRepository = require('../dist/repositories/lineupRepository');
 const operationRules = require('../dist/services/matchOperationRulesService');
 const operationReadiness = require('../dist/services/matchOperationReadinessService');
+const operationTime = require('../dist/services/matchOperationTime');
 const operationSchedule = require('../dist/scheduling/repositories/matchOperationReadinessRepository');
 const matchSquad = require('../dist/services/matchSquadService');
 const shootoutRepository=require('../dist/repositories/matchShootoutRepository');
@@ -48,10 +49,13 @@ async function withProjection(run, overrides={}) {
   patch(lineupRepository,'listLineups',async()=>[]);
   patch(lineupRepository,'listMatchEvents',async()=>[]);
   patch(matchSquad,'preparation',async()=>({squads:[],issues:[],ready:false,inconsistent:false}));
-  patch(clockRepository,'getMatchClock',async()=>({phase:'NOT_STARTED',isRunning:false}));
+  patch(clockRepository,'getMatchClock',async()=>({phase:'NOT_STARTED',isRunning:false,serverNow:'2026-12-18T01:00:00Z'}));
+  patch(operationTime,'matchOperationNow',async()=>new Date('2026-12-18T01:00:00Z'));
   patch(operationSchedule,'readOperationSchedule',async()=>null);
-  patch(operationReadiness,'getMatchOperationReadiness',async()=>({canPrepare:true,canStart:false,crewPublished:true}));
-  patch(operationRules,'getEffectiveMatchRules',async()=>({base:{regulationVersion:1,rules:{matchDurationMinutes:90,pointsForWin:3}},supplement:null,bindingRevision:0,missing:{}}));
+  patch(operationReadiness,'getMatchOperationReadiness',async()=>({canPrepare:true,canStart:false,crewPublished:true,
+    fixturePublished:true,teamsResolved:true,lineupsConfirmed:false,tournamentStatus:'IN_PROGRESS',issues:[]}));
+  patch(operationRules,'getEffectiveMatchRules',async()=>({base:{regulationVersion:1,rules:{matchDurationMinutes:90,pointsForWin:3}},
+    rules:{values:{lineupEditMinutes:30}},supplement:null,bindingRevision:0,missing:{FINALIZE:[]}}));
   const originalFetch=global.fetch;
   global.fetch=async(url)=>({ok:true,json:async()=>{const id=decodeURIComponent(new URL(url).pathname.split('/').pop());return {team:{id,name:id==='home'?'Official home':'Official away',logoUrl:null},players:[]};}});
   try { await run({patch,positions,...overrides}); }
@@ -68,6 +72,17 @@ test('match detail reads published regulation and capability snapshots, not newe
   const detail=await getRefereeMatchContext(actor,matchId);
   assert.equal(detail.rules.publishedVersion,1);assert.equal(detail.rules.matchDurationMinutes,90);assert.equal(detail.rules.pointsForWin,3);
   assert.deepEqual(detail.assignment.capabilities,['READ','RECORD_EVENT','MANAGE_REPORT','FINALIZE']);assert.equal(detail.crew[0].isMe,true);assert.equal(detail.crew[0].fullName,'Actual referee');
+}));
+test('assignment task hints use the effective time and degrade to read-only if unavailable',async()=>withProjection(async({patch})=>{
+  const [item] = (await getRefereePortalAssignments(actor)).items;
+  const detail = await getRefereeMatchContext(actor,matchId);
+  assert.equal(item.workflow.effectiveNow, '2026-12-18T01:00:00.000Z');
+  assert.equal(item.workflow.preparationMinutes, 30);
+  assert.equal(item.workflow.canPrepare, true);
+  assert.equal(item.workflow.canStart, false);
+  assert.equal(detail.workflow.preparationMinutes, item.workflow.preparationMinutes);
+  patch(operationTime,'matchOperationNow',async()=>{throw new Error('Time service unavailable');});
+  assert.equal((await getRefereePortalAssignments(actor)).items[0].workflow,null);
 }));
 test('knockout metadata comes from the published structure and remains independent of group labels',async()=>withProjection(async({patch})=>{
   patch(matchRepository,'listManagedTournamentFixtures',async()=>({stages:[{status:'PUBLISHED',matches:[{...match,stage:'KNOCKOUT',groupId:null,round:'Tu ket',roundNumber:1,leg:1}]}]}));

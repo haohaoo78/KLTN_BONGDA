@@ -1,0 +1,4 @@
+scripts/demo-setup.sh text eol=lf
+scripts/deploy-vps.sh text eol=lf
+scripts/receive-vps-release.sh text eol=lf
+scripts/bootstrap-first-admin.sh text eol=lf

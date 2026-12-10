@@ -1,5 +1,6 @@
 import { periodTiming,clockBreakSeconds } from "@sfl/shared";
 import { getPool } from "../lib/db";
+import { matchDemoEnabled } from "./demoRuntime";
 import { AppError } from "../lib/errors";
 import { demoTimeAllowed,matchOperationNow } from "./matchOperationTime";
 import { getEffectiveMatchRules } from "./matchOperationRulesService";
@@ -42,7 +43,7 @@ export async function demoDeadlineTarget(matchId: string, action: "COMPLAINT_END
 export async function demoTimeWorkspace(matchId: string, complaintId?: string) {
  const row=(await getPool().query("SELECT m.tournament_id,m.status AS match_status,d.*,c.phase AS clock_phase,c.phase_started_at AS clock_phase_started_at FROM matches m LEFT JOIN match_demo_times d ON d.match_id=m.id LEFT JOIN match_clock_states c ON c.match_id=m.id WHERE m.id=$1",[matchId])).rows[0];
  if(!row)throw new AppError(404,"Không tìm thấy trận.","MATCH_NOT_FOUND");
- if(!demoTimeAllowed(row.tournament_id))return {available:false as const};
+ if(!demoTimeAllowed(row.tournament_id, await matchDemoEnabled()))return {available:false as const};
  const lastAction=row.enabled===true?(await getPool().query("SELECT action FROM match_demo_time_history WHERE match_id=$1 ORDER BY revision DESC LIMIT 1",[matchId])).rows[0]?.action:null;
  const activeAction=["LINEUP","PREMATCH","KICKOFF","WAIT_END"].includes(lastAction)?lastAction as "LINEUP"|"PREMATCH"|"KICKOFF"|"WAIT_END":null;
  const deadlines:Record<string,{allowed:boolean;reason?:string}>={};
@@ -80,7 +81,7 @@ export async function changeDemoTime(matchId:string,actorId:string,input:{action
   try {
    await client.query("BEGIN");
    const match=(await client.query("SELECT * FROM matches WHERE id=$1 FOR UPDATE",[matchId])).rows[0];
-   if(!match||!demoTimeAllowed(match.tournament_id))throw new AppError(403,"Demo Mode chỉ dành cho giải được cho phép trong Development/Test.","DEMO_TIME_DISABLED");
+   if(!match||!demoTimeAllowed(match.tournament_id, await matchDemoEnabled()))throw new AppError(403,"Demo Mode chỉ dành cho giải được cho phép trong Development/Test.","DEMO_TIME_DISABLED");
    const tournament=await getTournamentScheduleSettings(match.tournament_id);
    if(!["PREPARING","IN_PROGRESS"].includes(tournament.status)||!(deadlineAction?["FINISHED","VERIFIED","LOCKED"]:["SCHEDULED","LINEUP_CONFIRMED","IN_PROGRESS"]).includes(match.status))throw new AppError(409,"Trạng thái giải hoặc trận không cho phép kiểm thử thời gian.","DEMO_TIME_MATCH_LOCKED");
    const before=(await client.query("SELECT * FROM match_demo_times WHERE match_id=$1 FOR UPDATE",[matchId])).rows[0];

@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from "react";
 import type { UserRole } from "@sfl/shared";
 import { accountNavigation, roleTitles, type Section } from "./accountNavigation";
+import { useDemoRuntime } from "../utils/demoRuntime";
+import "./system-settings.css";
 
 export function NavigationIcon({ name }: { name: string }) {
   const paths: Record<string, ReactNode> = {
@@ -20,6 +22,7 @@ export function NavigationIcon({ name }: { name: string }) {
     collapse: <><path d="M4 3v18m14-15-6 6 6 6" /></>,
     logout: <><path d="M10 3H4v18h6m-1-9h12m-4-4 4 4-4 4" /></>,
     refresh: <><path d="M20 10a8 8 0 1 0-1 7M20 3v7h-7" /></>,
+    settings: <><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="currentColor" /><circle cx="15" cy="12" r="2" fill="currentColor" /><circle cx="9" cy="18" r="2" fill="currentColor" /></>,
   };
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.document}</svg>;
 }
@@ -66,5 +69,6 @@ export function AccountSidebar({ role, roles, section, name, onNavigate, onSwitc
 export function AccountHeader({ role, title, group, name, notification, onMenu, onAccount, onRefresh }: {
   role: UserRole; title: string; group: string; name: string; notification: ReactNode; onMenu: () => void; onAccount: () => void; onRefresh: () => void;
 }) {
-  return <header className="account-header"><button className="account-menu-button" type="button" onClick={onMenu} aria-label="Mở menu điều hướng" aria-controls="account-sidebar"><NavigationIcon name="menu" /></button><div className="account-header-context"><nav aria-label="Breadcrumb"><span>SÂN CỎ</span><span aria-hidden="true">/</span><span>{roleTitles[role]}</span>{group ? <><span aria-hidden="true">/</span><span>{group.toLocaleLowerCase("vi-VN")}</span></> : null}</nav><strong>{title}</strong></div><div className="account-header-actions"><button className="account-refresh" type="button" onClick={onRefresh} aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu"><NavigationIcon name="refresh" /></button>{notification}<button className="account-user-button" type="button" onClick={onAccount}><span className="account-avatar">{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><span>{name}</span></button></div></header>;
+  const demoEnabled = useDemoRuntime()?.enabled && ["ADMIN", "BTC", "REFEREE"].includes(role);
+  return <header className="account-header"><button className="account-menu-button" type="button" onClick={onMenu} aria-label="Mở menu điều hướng" aria-controls="account-sidebar"><NavigationIcon name="menu" /></button><div className="account-header-context"><nav aria-label="Breadcrumb"><span>SÂN CỎ</span><span aria-hidden="true">/</span><span>{roleTitles[role]}</span>{group ? <><span aria-hidden="true">/</span><span>{group.toLocaleLowerCase("vi-VN")}</span></> : null}</nav><strong>{title}</strong></div><div className="account-header-actions">{demoEnabled && <span className="system-demo-badge">Chế độ Demo</span>}<button className="account-refresh" type="button" onClick={onRefresh} aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu"><NavigationIcon name="refresh" /></button>{notification}<button className="account-user-button" type="button" onClick={onAccount}><span className="account-avatar">{name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("")}</span><span>{name}</span></button></div></header>;
 }

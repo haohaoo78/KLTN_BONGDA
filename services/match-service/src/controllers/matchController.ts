@@ -33,6 +33,7 @@ import { getLineups, getMatchEvents,getPublicMatchEvents,getPublicMatchLineups }
 import { getMatchReport } from "../services/lineupService";
 import { getMatchClock as getStoredMatchClock } from "../repositories/matchClockRepository";
 import { teamDetail } from "../services/refereePortalService";
+import { sportingIdentities } from "../services/officialStatisticsService";
 import { getMatchRealtimeCursor,subscribeToMatch } from "../realtime/matchRealtime";
 import type { MatchClockAction } from "../models/match";
 import { getFixtureGroupStandings, generateHybridKnockoutStage, generateTournamentFixtures, getHybridLotDrawHistory, getPublishedDraw, publishGeneratedFixtureStructure } from "../services/fixtureGenerationService";
@@ -128,6 +129,16 @@ export const matchController = {
       const publicResult=result?.status==='APPROVED'?{id:result.id,matchId:result.matchId,homeScore:result.homeScore,awayScore:result.awayScore,
         homeExtraTimeScore:result.homeExtraTimeScore,awayExtraTimeScore:result.awayExtraTimeScore,homePenaltyScore:result.homePenaltyScore,
         awayPenaltyScore:result.awayPenaltyScore,recordedAt:result.recordedAt,status:'APPROVED'}:null;
+      const playerIds = new Set<string>();
+      for (const event of visibleEvents) {
+        if (event.playerId) playerIds.add(event.playerId);
+        if (event.relatedPlayerId) playerIds.add(event.relatedPlayerId);
+      }
+      for (const lineup of lineups) playerIds.add(lineup.playerId);
+      for (const attempt of shootoutView?.attempts ?? []) playerIds.add(attempt.playerId);
+      const teamIds = [match.homeTeamId, match.awayTeamId].filter((id): id is string => Boolean(id));
+      // Names only, restricted to the teams and players in the public projection above.
+      const identities = await sportingIdentities([...playerIds], teamIds).catch(() => null);
       const publicClock=clock?{phase:clock.phase,elapsedSeconds:clock.elapsedSeconds,elapsedMilliseconds:clock.elapsedMilliseconds,
         totalElapsedSeconds:clock.totalElapsedSeconds,totalElapsedMilliseconds:clock.totalElapsedMilliseconds,isRunning:clock.isRunning,
         startedAt:clock.startedAt,serverNow:clock.serverNow,phaseStartedAt:clock.phaseStartedAt,actualStartedAt:clock.actualStartedAt,
@@ -135,6 +146,7 @@ export const matchController = {
       res.json({
         match,
         realtimeCursor,
+        identities: identities ? { teams: identities.teams, players: identities.players.map(({ id, fullName }) => ({ id, fullName })) } : null,
         events:visibleEvents,
         lineups:lineups.map(({id,matchId,teamId,playerId,position,jerseyNumber,isStarting})=>({id,matchId,teamId,playerId,position,jerseyNumber,isStarting})),
         result:publicResult,

@@ -8,9 +8,11 @@ type Props = {
   children: ReactNode;
   className?: string;
   eyebrow?: string;
+  headerIcon?: ReactNode;
+  headerDetails?: ReactNode;
 };
 
-export function Modal({ open, title, description, onClose, children, className = "", eyebrow = "CỬA SỔ THAO TÁC" }: Props) {
+export function Modal({ open, title, description, onClose, children, className = "", eyebrow = "CỬA SỔ THAO TÁC", headerIcon, headerDetails }: Props) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -80,10 +82,12 @@ export function Modal({ open, title, description, onClose, children, className =
         tabIndex={-1}
       >
         <header className="modal-header">
+          {headerIcon}
           <div>
             <span className="eyebrow">{eyebrow}</span>
             <h2 id={titleId}>{title}</h2>
             {description ? <p id={descriptionId}>{description}</p> : null}
+            {headerDetails}
           </div>
           <button className="modal-close" type="button" onClick={onClose} aria-label="Đóng cửa sổ">×</button>
         </header>

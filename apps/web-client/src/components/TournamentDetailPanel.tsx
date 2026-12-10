@@ -523,6 +523,7 @@ export function TournamentDetailPanel({
       <div className={publicView ? "public-competition-tab" : undefined} id={`tournament-tab-${publicTab === "standings" ? "standings" : "draw"}`} data-view={publicView ? publicTab : "all"} hidden={publicView && !["draw", "groups", "schedule"].includes(publicTab)}>
       {publicView && publicTab === "standings" && !fixturesLoading && !fixturesError && !publicFixtures?.stages.length ? <p className="shared-empty-copy">{publishedDraw ? "Chưa có lịch hoặc kết quả chính thức để hiển thị." : "Sơ đồ thi đấu và bảng xếp hạng chưa được công bố."}</p> : null}
       {tournament ? <PublicTournamentCompetitionPanel
+        enhancePublicBracket={publicView && !hidePublicNavigation}
         view={publicView ? publicTab === "draw" ? "draw" : publicTab === "groups" ? "groups" : publicTab === "schedule" ? "schedule" : "all" : "all"}
         tournament={tournament}
         draw={publishedDraw}

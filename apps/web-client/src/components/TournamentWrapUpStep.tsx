@@ -23,7 +23,7 @@ type PublishedFixtures = Awaited<ReturnType<typeof getManagedTournamentFixtures>
 type DrawManagement = Awaited<ReturnType<typeof getDrawManagement>>;
 type PublishedDraw = NonNullable<DrawManagement["latestVersion"]>;
 type SummaryTeam = Pick<DrawCandidate, "teamId" | "name" | "logoUrl" | "institutionName">;
-type Step7Focus = { tab?: "cases" | "reports" | "discipline"; matchId?: string; kind?: string };
+import { blockerDossiers, blockerFocus, blockerText, completionChecks, dateTime, dossierLabels, focusDossier, matchTitle, waitingForDeadline, type Step7Focus } from "./operationsPresentation";
 
 function teamRecord(teamId: string, matches: TournamentOperationsMatch[]) {
   const relevant = matches.filter((match) => match.homeTeamId === teamId || match.awayTeamId === teamId);
@@ -133,7 +133,7 @@ export function TournamentWrapUpStep({
   }, [tournament.id]);
 
   async function finishTournament() {
-    if (!workspace) return;
+    if (!workspace?.canComplete || loading || busy || tournament.status === "COMPLETED") return;
     const continuation = workspace.fence?.state === "PREPARED" || workspace.disciplineFence?.state === "PREPARED";
     if (!await confirm({
       title: continuation ? "Tiếp tục đối soát kết thúc giải?" : "Xác nhận kết thúc giải?",
@@ -247,17 +247,10 @@ export function TournamentWrapUpStep({
     ? (workspace?.matches ?? []).filter((match) => match.homeTeamId === championId || match.awayTeamId === championId).sort((left, right) =>
       left.stage === right.stage ? (left.roundNumber ?? 0) - (right.roundNumber ?? 0) : left.stage === "GROUP" ? -1 : 1)
     : [];
-  const openCaseCount = workspace?.dossiers.queue.length ?? 0;
-  const completionChecks = workspace ? [
-    { label: "Tất cả trận bắt buộc đã được giải quyết", done: workspace.stats.resolved >= workspace.stats.total },
-    { label: "Đồng bộ kết quả và quyết định đã hoàn tất", done: workspace.synchronization.pending + workspace.synchronization.disciplinePending === 0 },
-    { label: "Biên bản bắt buộc đã hoàn thành", done: workspace.stats.missingReports === 0 },
-    { label: "Không còn hồ sơ cần BTC xử lý", done: openCaseCount === 0 },
-    { label: "Đã xác định đội vô địch theo dữ liệu chính thức", done: Boolean(championId) },
-  ] : [];
-  const completedChecks = completionChecks.filter(check => check.done).length;
+  const checks = workspace ? completionChecks(workspace) : [];
+  const completedChecks = checks.filter(check => !check.blockers.length).length;
   const canContinueCompletion = workspace?.fence?.state === "PREPARED" || workspace?.disciplineFence?.state === "PREPARED";
-  const canSubmitCompletion = Boolean(workspace && tournament.status !== "COMPLETED" && (workspace.canComplete || canContinueCompletion));
+  const canSubmitCompletion = Boolean(workspace?.canComplete && tournament.status !== "COMPLETED");
   const completedAt = workspace?.fence?.completed_at ?? workspace?.disciplineFence?.completed_at ?? null;
   const officialData: OfficialFixtureData | undefined = presentation ? {
     legs: tournament.rules?.roundRobinLegs ?? tournament.roundRobinLegs ?? 1,
@@ -274,6 +267,38 @@ export function TournamentWrapUpStep({
     {loading ? <p className="muted">Đang tổng hợp dữ liệu chính thức…</p> : null}
     {!loading && workspace ? <>
       {sourceError ? <p className="message-banner message-warning" role="status">Một số dữ liệu bổ trợ chưa tải được: {sourceError}</p> : null}
+      <section className="tournament-summary-section tournament-completion-section">
+        <div className="tournament-summary-section-heading">
+          <div><h3>Kiểm tra trước khi kết thúc giải</h3><p>{completedChecks}/{checks.length} nhóm điều kiện đã đạt</p></div>
+          <button type="button" className="text-button" disabled={busy} onClick={() => void load()}>Kiểm tra lại</button>
+        </div>
+        <ul className="sc-completion-checklist">{[...checks].sort((a,b) => Number(!a.blockers.length) - Number(!b.blockers.length)).map(check => {
+          const waiting = check.blockers.length > 0 && check.blockers.every(waitingForDeadline);
+          const dossiers = [...new Map(check.blockers.flatMap(blocker => blockerDossiers(blocker, workspace.dossiers.queue)).map(item => [item.id,item])).values()];
+          return <li key={check.label} className={waiting ? "is-waiting" : check.blockers.length ? "is-blocked" : "is-done"}>
+            <div className="sc-check-heading"><strong>{check.label}</strong><span>{waiting ? "Đang chờ hết hạn" : check.blockers.length ? "Chưa đạt" : "Đã đạt"}</span></div>
+            {check.blockers.length > 0 && <ul className="sc-check-reasons">{check.blockers.map((blocker,index) => {
+              const match = blocker.matchId ? matchById.get(blocker.matchId) : undefined;
+              const focus = blockerFocus(blocker,match);
+              return <li key={index}><div>{match && <strong>{matchTitle(match)}{match.round ? " · " + match.round : ""}</strong>}
+                <span>{blockerText(blocker)}</span>{blocker.deadlineAt && <small>Hết hạn: {dateTime(blocker.deadlineAt)}</small>}</div>
+                {focus && <button type="button" className="text-button" onClick={() => onGoToStep(7,focus)}>{focus.tab === "reports" ? "Mở biên bản" : focus.tab === "discipline" ? "Xem kỷ luật" : "Mở trận liên quan"} →</button>}
+              </li>;
+            })}</ul>}
+            {dossiers.length > 0 && <div className="sc-completion-dossiers"><strong>{dossiers.length} hồ sơ liên quan</strong><ul className="sc-check-reasons">{dossiers.map(item => <li key={item.id}>
+              <div><strong>{dossierLabels[item.kind] ?? "Hồ sơ"} · {matchTitle(matchById.get(item.matchId))}</strong>{item.description && <span>{item.description}</span>}</div>
+              <button type="button" className="text-button" onClick={() => onGoToStep(7,focusDossier(item))}>Mở hồ sơ →</button>
+            </li>)}</ul></div>}
+          </li>;
+        })}</ul>
+        {tournament.status === "COMPLETED" ? <p className="message-banner message-success">Giải đã kết thúc{completedAt ? " · " + dateTime(completedAt) : ""}.</p>
+          : <div className="tournament-completion-action">
+            {canSubmitCompletion ? <button className="primary-button" type="button" disabled={busy || loading} onClick={() => void finishTournament()}>{busy ? "Đang cập nhật…" : canContinueCompletion ? "Tiếp tục xác nhận kết thúc" : "Kết thúc giải"}</button>
+              : <p className="form-help">Chưa thể kết thúc giải. Hệ thống sẽ kiểm tra lại khi bạn quay lại Bước 8 hoặc bấm Kiểm tra lại.</p>}
+          </div>}
+      </section>
+
+      <div className="tournament-summary-section-heading sc-summary-heading"><div><h3>Kết quả tổng kết</h3><p>{tournament.name}</p></div></div>
       <section className={`tournament-awards${championId ? " has-champion" : ""}`}>
         <div className="tournament-awards-main">
           <div className="tournament-awards-cup" aria-hidden="true">🏆</div>
@@ -300,7 +325,7 @@ export function TournamentWrapUpStep({
         <article><strong>{workspace.stats.total}</strong><span>Trận hợp lệ</span></article>
         <article><strong>{workspace.stats.official}</strong><span>Kết quả chính thức</span></article>
         <article><strong>{Math.max(0, workspace.stats.total - workspace.stats.resolved)}</strong><span>Trận chưa hoàn tất</span></article>
-        <article><strong>{openCaseCount}</strong><span>Hồ sơ cần xử lý</span></article>
+
         <article><strong>{statistics?.fieldGoals ?? "—"}</strong><span>Bàn thắng ghi nhận</span>{statistics ? <small>{statistics.administrativeScoreGoals} bàn từ kết quả hành chính, tách riêng</small> : null}</article>
       </section>
 
@@ -318,12 +343,6 @@ export function TournamentWrapUpStep({
         return <li key={match.id}><span>{roundLabel}</span><strong>{match.homeTeam?.name ?? "Chưa xác định"} <b>{formatResult(match)}</b> {match.awayTeam?.name ?? "Chưa xác định"}</strong><small>{match.venue ?? "Chưa cập nhật sân"}{match.matchDate ? ` · ${new Date(match.matchDate).toLocaleString("vi-VN")}` : ""}</small></li>;
       })}</ol></section> : null}
 
-      <section className="tournament-summary-section tournament-completion-section"><div className="tournament-summary-section-heading"><div><span className="eyebrow">ĐIỀU KIỆN HOÀN TẤT</span><h3>Kiểm tra trước khi kết thúc giải</h3><p>{completedChecks}/{completionChecks.length} điều kiện đã hoàn thành</p></div><span className={`tournament-wrap-up-status${tournament.status === "COMPLETED" ? " is-complete" : workspace.canComplete ? " is-ready" : ""}`}>{tournament.status === "COMPLETED" ? "Đã kết thúc" : workspace.canComplete ? "Đủ điều kiện" : "Còn thiếu điều kiện"}</span></div>
-        <ul className="tournament-completion-checks">{completionChecks.map((check) => <li className={check.done ? "is-done" : "is-pending"} key={check.label}><span aria-hidden="true">{check.done ? "✓" : "!"}</span>{check.label}<strong>{check.done ? "Hoàn thành" : "Chưa hoàn thành"}</strong></li>)}</ul>
-{workspace.blockers.length ? <div className="tournament-blocker-list"><h4>Còn {workspace.blockers.length} điều kiện/hồ sơ cần xử lý</h4>{workspace.blockers.map((blocker, index) => { const kind = blocker.code.includes("COMPLAINT") ? "COMPLAINT" : blocker.code.includes("APPEAL") ? "APPEAL" : blocker.code.includes("CORRECTION") ? "CORRECTION" : blocker.code.includes("REPORT") ? "REPORT" : undefined; const remaining = blocker.deadlineAt ? Math.max(0, Math.ceil((Date.parse(blocker.deadlineAt) - Date.now()) / 3600000)) : null; return <article key={`${blocker.code}-${blocker.matchId ?? index}`}><p>{blocker.message.replace(/: \d{4}-\d{2}-\d{2}T[^.]+\.\d{3}Z\.?$/, ".")}</p>{blocker.matchId ? <small>Trận liên quan: {matchById.get(blocker.matchId) ? `${matchById.get(blocker.matchId)!.homeTeam?.name ?? "Chưa xác định"} – ${matchById.get(blocker.matchId)!.awayTeam?.name ?? "Chưa xác định"}` : "Đang cập nhật"}</small> : null}{blocker.deadlineAt ? <small>Hết hạn: {new Date(blocker.deadlineAt).toLocaleString("vi-VN")} · còn khoảng {remaining} giờ</small> : null}<button type="button" className="text-button" onClick={() => onGoToStep(7,{tab:kind ? "cases" : "cases",matchId:blocker.matchId,kind})}>Mở hồ sơ cần xử lý →</button></article>;})}</div> : null}
-        {tournament.status === "COMPLETED" ? <p className="message-banner message-success">Giải đã kết thúc{completedAt ? ` · ${new Date(completedAt).toLocaleString("vi-VN")}` : ""}. Bước 8 đang ở chế độ xem tổng kết.</p> : null}
-{canSubmitCompletion ? <div className="tournament-completion-action"><button className="primary-button" type="button" disabled={busy || loading} onClick={() => void finishTournament()}>{busy ? "Đang cập nhật…" : canContinueCompletion ? "Tiếp tục đối soát kết thúc giải" : "Kết thúc giải"}</button><span>Hệ thống sẽ kiểm tra lại các điều kiện và đồng bộ trước khi chốt.</span></div> : tournament.status !== "COMPLETED" ? <p className="form-help">Chưa thể kết thúc giải. Xử lý các điều kiện còn thiếu ở Bước 7; hệ thống sẽ kiểm tra lại khi thực hiện.</p> : null}
-      </section>
     </> : !loading && !error ? <p className="muted">Không có dữ liệu tổng kết.</p> : null}
   </section>;
 }

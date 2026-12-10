@@ -1,11 +1,12 @@
 import type { Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { config } from "../../config";
+import { matchDemoEnabled } from "../../services/demoRuntime";
 import { AppError } from "../../lib/errors";
 import { getScheduleResourcePreset, saveScheduleResourcePreset } from "../repositories/resourcePresetRepository";
 
-function assertTestApiEnabled(): void {
-  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !config.matchDemoModeEnabled) {
+async function assertTestApiEnabled(): Promise<void> {
+  if (!["development", "test"].includes(config.nodeEnv) || !config.schedulingTestApiEnabled || !await matchDemoEnabled()) {
     throw new AppError(404, "Not found", "NOT_FOUND");
   }
 }
@@ -17,7 +18,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 export const resourcePresetController = {
   async get(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestApiEnabled();
+      await assertTestApiEnabled();
       if (!req.userId) throw new AppError(401, "Cần đăng nhập tài khoản BTC.", "UNAUTHENTICATED");
       const preset = await getScheduleResourcePreset(req.userId);
       res.json({ state: preset?.state ?? null, version: preset?.version ?? 0, updatedAt: preset?.updatedAt ?? null });
@@ -26,7 +27,7 @@ export const resourcePresetController = {
 
   async save(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      assertTestApiEnabled();
+      await assertTestApiEnabled();
       if (!req.userId) throw new AppError(401, "Cần đăng nhập tài khoản BTC.", "UNAUTHENTICATED");
       const state = req.body?.state;
       const expectedVersion = Number(req.body?.expectedVersion);

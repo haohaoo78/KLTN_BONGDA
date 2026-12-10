@@ -1,0 +1,164 @@
+.team-participation-modal.modal-card {
+  width: min(1200px, calc(100vw - 32px));
+  max-width: none;
+  height: min(860px, calc(100dvh - 32px));
+  overflow: hidden;
+  border-radius: 14px;
+  background: #f4f5f7;
+}
+
+.team-participation-modal.modal-card > .modal-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #141414;
+  color: #fff;
+  border: 0;
+}
+
+.team-participation-modal .modal-header h2 {
+  color: #fff;
+  font-size: clamp(1.05rem, 2.4vw, 1.65rem);
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+}
+
+.team-participation-modal .modal-header .eyebrow { color: #ffa478; }
+.team-participation-modal .modal-header p { color: #eee; margin: 5px 0 0; font-weight: 600; }
+.team-participation-modal .modal-header .modal-close { position: static; background: #292929; color: #fff; border-color: #626262; }
+.participation-tab-bar { display: flex; min-width: 0; background: #fff; }
+.participation-tab-scroll, .participation-full-title { display: none; }
+.participation-emblem { display: grid; place-items: center; width: 52px; aspect-ratio: 1; border-radius: 12px; color: #ff925b; background: #42271b; }
+.participation-emblem svg { width: 26px; height: 26px; }
+.participation-header-status { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 11px; font-size: .84rem; }
+.participation-header-status > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; border: 1px solid #505050; border-radius: 6px; padding: 4px 8px; color: #dedede; }
+.participation-header-status > span:last-child { background: #42271b; border-color: #78452e; }
+.participation-header-status strong { color: #fff; }
+
+.team-participation-modal.modal-card > .modal-content { display: flex; flex: 1; overflow: hidden; padding: 0; }
+.team-participation-modal .my-tournament-detail { display: flex; flex: 1; flex-direction: column; min-height: 0; width: 100%; gap: 0; }
+.team-participation-modal.modal-card .actor-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+  padding: 0 16px;
+  background: #fff;
+}
+.team-participation-modal .actor-tabs > button { flex: 0 0 auto; white-space: nowrap; }
+.team-participation-modal .actor-tabs > button[aria-selected="true"] { color: #853008; }
+.team-participation-modal .actor-tabs > button[aria-selected="true"]::after { bottom: 0; }
+.participation-tab-content { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 20px 24px 26px; }
+.participation-tab-content > div > section + section { margin-top: 16px; }
+.participation-tab-content :is(.actor-history, .withdraw-registration-box) {
+  padding: 14px 16px;
+  border: 1px solid #e1e3e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.participation-tab-content .withdraw-registration-box { margin-top: 16px; }
+.participation-tab-content .withdraw-registration-box label { display: grid; max-width: 680px; gap: 6px; margin-bottom: 10px; font-weight: 600; }
+.participation-tab-content .withdraw-registration-box textarea { width: 100%; min-height: 76px; padding: 8px; }
+.participation-tab-content .withdraw-registration-box > p:last-child { margin-bottom: 0; }
+.participation-tab-content > div > .text-button:first-child { margin-bottom: 8px; }
+.participation-tab-content .participation-roster + .protected-workspace { margin-top: 20px; }
+.participation-roster {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e1e3e7;
+  border-radius: 12px;
+}
+
+.participation-section-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.participation-section-heading h3 { margin: 0; color: #141414; font-size: 1.2rem; }
+.participation-roster-scope { margin: 4px 0 0; color: #515865; font-size: .85rem; }
+.participation-roster-status { padding: 5px 9px; border-radius: 6px; background: #fff1e8; color: #703317; font-size: .85rem; }
+.participation-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.participation-counts > div { display: grid; gap: 2px; padding: 9px 12px; border: 1px solid #e4e6ea; border-radius: 8px; background: #fafafa; }
+.participation-counts dt { font-size: .84rem; color: #49515b; }
+.participation-counts dd { margin: 0; font-size: 1.3rem; font-weight: 750; color: #141414; font-variant-numeric: tabular-nums; }
+.participation-notes { margin: 8px 0; }
+.participation-notes summary { width: fit-content; cursor: pointer; padding-block: 3px; color: #853008; font-size: .82rem; font-weight: 650; }
+.participation-notes dl { display: grid; gap: 8px; margin: 5px 0 0; }
+.participation-notes dl > div { border-inline-start: 3px solid #ff5000; padding: 8px 12px; background: #fff6ef; }
+.participation-notes dt { font-weight: 700; }
+.participation-notes dd { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.participation-roster-filters { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 3fr); align-items: end; gap: 10px; margin-bottom: 10px; }
+.participation-roster-advanced { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.participation-filter-toggle { display: none; }
+.participation-roster-filters .field { min-width: 0; margin: 0; }
+.participation-roster-filters :is(input, select) { min-width: 0; width: 100%; min-height: 40px; }
+.participation-result-count { margin: 10px 0; color: #515865; font-size: .86rem; }
+.participation-result-count:empty { margin: 0; }
+.participation-table-wrap { border: 1px solid #e1e3e7; border-radius: 8px; }
+.participation-table { width: 100%; border-collapse: collapse; color: #202124; font-size: .9rem; }
+.participation-table :is(th, td) { padding: 9px 11px; text-align: left; vertical-align: middle; }
+.participation-table thead { background: #f2f3f5; color: #454a52; }
+.participation-table tr + tr, .participation-table tbody { border-top: 1px solid #eaebee; }
+.participation-table tbody tr:nth-child(even) { background: #fafafa; }
+.participation-shirt span { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; background: #f3f0ec; border-radius: 6px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.participation-person > div { display: flex; align-items: center; gap: 9px; }
+.participation-person span { min-width: 0; }
+.participation-person :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.participation-person small { color: #515865; font-size: .83rem; font-weight: 400; }
+.participation-person .team-person-image { flex: 0 0 34px; width: 34px; height: 34px; font-size: .75rem; background: #f1ede9; color: #763718; }
+.participation-confirmed { color: #246143; font-weight: 700; }
+.participation-history .participation-section-heading > span { color: #545a64; font-size: .8rem; }
+.participation-tab-content .participation-timeline { list-style: none; margin: 14px 0 0 4px; padding-inline-start: 16px; border-inline-start: 2px solid #e4e6ea; }
+.participation-tab-content .participation-timeline li { position: relative; display: block; padding: 0 0 17px; background: none; border: 0; }
+.participation-tab-content .participation-timeline li:last-child { padding-bottom: 0; }
+.participation-timeline li::before { content: ""; position: absolute; inset-inline-start: -22px; top: .3rem; width: 10px; height: 10px; border-radius: 50%; background: #aeb3bc; border: 2px solid #fff; }
+.participation-timeline li:first-child::before { background: #ff5000; }
+.participation-timeline-heading, .participation-timeline-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.participation-timeline-heading small { background: #fff1e8; color: #853008; padding: 2px 6px; border-radius: 5px; font-weight: 650; }
+.participation-timeline-meta { color: #545a64; font-size: .83rem; margin-block: 3px; }
+.participation-timeline li p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.participation-withdraw-form { max-width: 680px; }
+.participation-complaint-panel .panel-heading { flex-wrap: wrap; gap: 10px; }
+.participation-complaint-panel .panel-heading h2 { font-size: 1.18rem; margin: 0; }
+.participation-complaint-panel .team-complaint-card-heading { align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; }
+.participation-complaint-panel .team-complaint-card-heading h4 { font-size: 1rem; margin: 0; }
+.participation-complaint-panel .team-complaint-card-heading p, .participation-deadline { font-size: .82rem; color: #545a64; margin: 4px 0; }
+.participation-complaint-panel .form-grid > label { min-width: 0; }
+.participation-complaint-panel select { max-width: 100%; }
+
+@media (max-width: 740px) {
+  .participation-roster-filters { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .participation-filter-toggle { display: inline-block; min-height: 40px; white-space: nowrap; }
+  .participation-roster-advanced { display: none; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .participation-roster-advanced.is-open { display: grid; background: #f4f5f7; border-radius: 6px; padding: 8px; }
+  .participation-table-wrap { border: 0; }
+  .participation-table, .participation-table tbody { display: block; border: 0; }
+  .participation-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .participation-table tbody { display: grid; gap: 8px; }
+  .participation-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; border: 1px solid #e1e3e7; border-radius: 8px; padding: 10px; }
+  .participation-table tbody :is(th, td) { min-width: 0; padding: 0; }
+  .participation-table .participation-person { grid-row: 1; grid-column: 1 / -1; margin-inline-start: 42px; }
+  .participation-table .participation-shirt { grid-row: 1; grid-column: 1; align-self: start; justify-self: start; }
+  .participation-table td[data-label]::before { display: block; color: #515865; font-size: .77rem; content: attr(data-label); }
+}
+
+@media (max-width: 600px) {
+  .team-participation-modal.modal-card { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
+  .team-participation-modal.modal-card > .modal-header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 9px 12px; }
+  .team-participation-modal .modal-header h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1rem; }
+  .team-participation-modal .modal-header .eyebrow, .participation-emblem { display: none; }
+  .participation-full-title { display: block; margin: 0 0 8px; }
+  .participation-header-status { font-size: .76rem; margin-top: 6px; }
+  .participation-header-status > span { padding: 2px 5px; }
+  .participation-tab-scroll { display: grid; place-items: center; flex: 0 0 28px; min-height: 42px; padding: 0; background: #fff; border: 1px solid #e1e3e7; border-width: 0 1px 1px; color: #141414; font-size: 1.25rem; }
+  .team-participation-modal.modal-card .actor-tabs { padding-inline: 3px; }
+  .team-participation-modal .actor-tabs > button { padding-inline: 9px; font-size: .81rem; }
+  .participation-tab-content { padding: 12px; }
+  .participation-roster { padding: 12px; }
+  .participation-counts { gap: 5px; margin: 9px 0; }
+  .participation-counts > div { padding: 6px; }
+  .participation-counts dt { font-size: .75rem; }
+  .participation-counts dd { font-size: 1.12rem; }
+  .participation-complaint-panel .dossier-toolbar { grid-template-columns: minmax(0, 1fr); }
+}

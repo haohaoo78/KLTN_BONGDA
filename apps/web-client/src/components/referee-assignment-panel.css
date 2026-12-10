@@ -70,3 +70,42 @@
 .referee-assignment .draw-viz-referee-status.is-unassigned{color:#66766b;background:#f1f4f2}.referee-assignment .draw-viz-referee-status.is-unassigned::before{content:"○ "}.referee-assignment .draw-viz-referee-status.is-partial{color:#866220;background:#fff6df}.referee-assignment .draw-viz-referee-status.is-partial::before{content:"◐ "}.referee-assignment .draw-viz-referee-status.is-complete{color:#326541;background:#edf8ef}.referee-assignment .draw-viz-referee-status.is-complete::before{content:"✓ "}.referee-assignment .draw-viz-referee-status.is-conflict{color:#a13e2e;background:#fff0eb}.referee-assignment .draw-viz-referee-status.is-conflict::before{content:"⚠ "}.referee-assignment .draw-viz-referee-status.is-published{color:#71509a;background:#f4eefb}.referee-assignment .draw-viz-referee-status.is-published::before{content:"📣 "}
 @media(max-width:1150px){.step6-referee-workspace .referee-assignment-layout{grid-template-columns:minmax(0,1fr)}.step6-referee-workspace .referee-assignment-editor{position:static;max-height:none}.step6-referee-workspace .referee-match-views{max-height:600px}}
 @media(max-width:600px){.step6-referee-workspace .referee-match-browser>header{align-items:start;padding:.75rem}.step6-referee-workspace .referee-match-browser .step5-ws-view-tabs button{min-width:80px;font-size:.65rem}.step6-referee-workspace .referee-match-browser table{min-width:600px}.step6-referee-workspace .referee-assignment-actions>div{display:grid;grid-template-columns:minmax(0,1fr)}.step6-referee-workspace .referee-assignment-match-info dl>div{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+
+@media (max-width: 720px) {
+  .step6-referee-workspace .referee-assignment,
+  .step6-referee-workspace .referee-assignment-layout { gap: .65rem; }
+  .step6-referee-workspace .referee-match-browser .step5-ws-view-tabs { margin: .35rem .5rem 0; }
+  .step6-referee-workspace .referee-match-browser .step5-ws-view-tabs button { min-width: 0; padding: .45rem .3rem; }
+  .step6-referee-workspace .referee-match-filters { padding: .45rem .5rem; }
+  .step6-referee-workspace .referee-match-filters:has(details[open]) { flex-wrap: wrap; }
+  .step6-referee-workspace .referee-match-filters > details[open] { flex: 1 0 100%; max-width: none; }
+  .step6-referee-workspace .referee-match-filters details > div { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+  .step6-referee-workspace .referee-review-date-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; padding: 0 .5rem .45rem; }
+  .step6-referee-workspace .referee-review-date-filter .form-error { grid-column: 1 / -1; }
+  .step6-referee-workspace .referee-match-views { padding-inline: .5rem; }
+  .step6-referee-workspace .referee-assignment .referee-match-browser .step5-ws-table-wrap :is(table, tbody) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .step6-referee-workspace .referee-match-browser .step5-ws-table-wrap thead { display: none; }
+  .step6-referee-workspace .referee-match-browser .step5-ws-table-wrap tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .22rem .45rem;
+    padding: .55rem .5rem;
+    border-bottom: 1px solid #e8ece9;
+  }
+  .step6-referee-workspace .referee-match-browser .step5-ws-match-group .step5-ws-table-wrap td {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .step6-referee-workspace .referee-match-browser .step5-ws-table-wrap tr.is-selected { background: #fff7ed; box-shadow: inset 3px 0 #e87532; }
+  .step6-referee-workspace .referee-match-browser .step5-ws-table-wrap tr.is-selected td { box-shadow: none; }
+  .step6-referee-workspace .referee-match-browser :is(.referee-fixture-teams, .referee-fixture-time, .referee-fixture-crew) { grid-column: 1 / -1; }
+  .step6-referee-workspace .referee-fixture-teams > span { font-size: .79rem; font-weight: 700; }
+  .step6-referee-workspace .referee-match-browser td small { margin-top: .16rem; }
+  .step6-referee-workspace .referee-fixture-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .35rem; }
+  .step6-referee-workspace .referee-match-browser .referee-fixture-actions { max-width: 146px; }
+}

@@ -22,7 +22,7 @@ import { getPool } from "../lib/db";
 import { config } from "../config";
 import { canWithdrawRegistrationBeforeDraw, removeTeamFromRosterSnapshot } from "../services/rosterWithdrawal";
 import type { PoolClient } from "pg";
-import { persistedDemoTimeReadable, tournamentNow, withTournamentDemoTime } from "../services/tournamentTime";
+import { persistedDemoTimeReadable, runtimeDemoConfigured, tournamentDemoEnabled, tournamentDemoIds, tournamentNow, withTournamentDemoTime } from "../services/tournamentTime";
 
 function mapTournament(row: {
   id: string;
@@ -193,7 +193,9 @@ export async function closeExpiredTournamentRegistrations(tournamentId?: string,
          ),0) * INTERVAL '1 millisecond'
        )
      RETURNING t.id`,
-    [tournamentId ?? null, persistedDemoTimeReadable(), config.demoTimeTournamentIds],
+    [tournamentId ?? null, runtimeDemoConfigured
+      ? Boolean(tournamentId) && await tournamentDemoEnabled()
+      : persistedDemoTimeReadable(), tournamentDemoIds()],
   );
   return result.rowCount ?? 0;
 }

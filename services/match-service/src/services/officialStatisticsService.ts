@@ -50,7 +50,7 @@ export async function readOfficialStatisticsSource(tournamentId:string){
  const draw=await getPublishedDraw(tournamentId),q=await getPool().connect();
  let matches:Row[],events:Row[],lineups:Row[],periods:Row[];
  try{await q.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
- matches=(await q.query(`SELECT m.*,r.status AS result_status,r.home_score,r.away_score,r.home_extra_time_score,r.away_extra_time_score,r.result_origin,
+ matches=(await q.query(`SELECT m.*,r.status AS result_status,r.home_score,r.away_score,r.home_extra_time_score,r.away_extra_time_score,r.home_penalty_score,r.away_penalty_score,r.result_origin,
   COALESCE(r.winner_team_id,slot.winner_team_id) AS winner_team_id,slot.slot_type,slot.round_number AS bracket_round,
   c.actual_started_at,EXISTS(SELECT 1 FROM match_forfeit_decisions f WHERE f.match_id=m.id) AS forfeit
   FROM matches m JOIN match_fixture_generations g ON g.draw_version_id=m.draw_version_id AND g.stage=m.stage AND g.publication_status='PUBLISHED'

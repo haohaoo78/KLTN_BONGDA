@@ -12,7 +12,6 @@ import { DrawDemoFixtureWorkspace, type OfficialFixtureData } from "./DrawDemoFi
 import { TournamentStandingsTable } from "./TournamentStandingsTable";
 import { officialThirdPlaceTeamId } from "../utils/tournamentPodium";
 import {ProfileLink} from "./ProfileLink";
-import {TournamentStatisticsPanel} from "./TournamentStatisticsPanel";
 
 type Props = {
   tournament: Tournament;
@@ -195,7 +194,7 @@ export function PublicTournamentRecap({
 
   return <section className="public-tournament-recap" aria-label="Tổng kết giải đấu">
     {!focusTeamId ? <><header className="public-recap-heading">
-      <div><span className="eyebrow">KẾT QUẢ ĐÃ CÔNG BỐ</span><h3>Tổng kết · {tournament.name}</h3></div>
+      <h3>Tổng kết giải đấu</h3>
       <span className={`status-pill ${championIsOfficial ? "status-success" : "status-warning"}`}>
         {championIsOfficial ? "Đã xác định nhà vô địch" : tournament.status === "COMPLETED" ? "Chưa đủ căn cứ xác định vô địch" : "Đang chờ hoàn tất giải"}
       </span>
@@ -203,19 +202,18 @@ export function PublicTournamentRecap({
 
     <section className={`public-recap-awards${championTeam ? " has-champion" : ""}`}>
       <div className="public-recap-champion">
-        <span className="public-recap-cup" aria-hidden="true">🏆</span>
+        {championId && <span className="public-recap-cup" aria-hidden="true">🏆</span>}
         <div>
           <span className="eyebrow">{championTeam ? "ĐỘI VÔ ĐỊCH" : "CHƯA CÔNG BỐ ĐỘI VÔ ĐỊCH"}</span>
           <h4><ProfileLink kind="teams" id={championId}>{championTeam?.name ?? "Kết quả chung cuộc đang chờ xác lập"}</ProfileLink></h4>
           <p>{championTeam?.institutionName ?? (championIsOfficial ? "Đã xác lập theo dữ liệu chính thức" : "Chỉ công bố sau khi kết quả quyết định chức vô địch hợp lệ")}</p>
-          <strong>{tournament.name}</strong>
         </div>
         {championTeam?.logoUrl ? <img src={championTeam.logoUrl} alt={`Logo ${championTeam.name}`} /> : null}
-        <div className="public-recap-record">
+        {championRecord && <div className="public-recap-record">
           <article><strong>{championRecord?.played ?? "—"}</strong><span>Trận đã đấu</span></article>
           <article><strong>{championRecord ? `${championRecord.won}–${championRecord.drawn}–${championRecord.lost}` : "—"}</strong><span>Thắng · Hòa · Thua</span></article>
           <article><strong>{championRecord?.goalsComplete ? `${championRecord.goalsFor}–${championRecord.goalsAgainst}` : "—"}</strong><span>Bàn thắng · Bàn thua</span></article>
-        </div>
+        </div>}
       </div>
       <div className="public-recap-podium">
         {[
@@ -235,7 +233,6 @@ export function PublicTournamentRecap({
       </div>
     </section>
 
-    <TournamentStatisticsPanel tournamentId={tournament.id} awardsOnly/>
     <div className="public-recap-metrics" aria-label="Thống kê giải đấu">
       <article><strong>{teams.length}</strong><span>Đội tham gia</span></article>
       <article><strong>{publishedMatches.length}</strong><span>Trận hợp lệ</span></article>
@@ -255,6 +252,10 @@ export function PublicTournamentRecap({
         officialData={officialData}
         officialMode
         summaryMode
+        publicBracket={fixtures?.bracket}
+        scheduleByFixture={Object.fromEntries(publishedMatches.filter(match => match.matchDate).map(match => [match.id, {
+          scheduledAt: match.matchDate!, durationMinutes: null, venue: match.venue ?? "", refereeNames: [], notes: "",
+        }]))}
         diagramOnly
         focusTeamId={focusTeamId}
         onOpenMatch={onOpenMatch}

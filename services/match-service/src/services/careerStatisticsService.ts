@@ -55,7 +55,11 @@ export async function getCareerStatistics(kind:'players'|'teams',id:string,tourn
   for(const match of matches){
    const official=stats.officialMatchIds.includes(match.id);
    const base={matchId:match.id,tournamentId:tournament.id,tournamentName:tournament.name,homeTeamId:match.home_team_id,awayTeamId:match.away_team_id,
-    matchDate:match.match_date,round:match.round,status:match.status,official,homeScore:official?Number(match.home_score??0)+Number(match.home_extra_time_score??0):null,awayScore:official?Number(match.away_score??0)+Number(match.away_extra_time_score??0):null};
+    matchDate:match.match_date,round:match.round,status:match.status,official,homeScore:official?Number(match.home_score??0)+Number(match.home_extra_time_score??0):null,awayScore:official?Number(match.away_score??0)+Number(match.away_extra_time_score??0):null,
+    winnerTeamId: official ? match.winner_team_id ?? null : null,
+    homePenaltyScore: official ? match.home_penalty_score ?? null : null,
+    awayPenaltyScore: official ? match.away_penalty_score ?? null : null,
+   };
    if(kind==='teams'&&(match.home_team_id===id||match.away_team_id===id))matchHistory.push(base);
    else for(const p of playerRows.filter(p=>p.matchId===match.id))matchHistory.push({...base,...p});
   }

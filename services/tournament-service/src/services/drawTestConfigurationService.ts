@@ -1,6 +1,6 @@
 import { AppError } from "../lib/errors";
 import { getPool } from "../lib/db";
-import { config as runtimeConfig } from "../config";
+import { localDrawDemoEnabled } from "./tournamentTime";
 import { getTournament } from "./tournamentService";
 import { getDrawManagement } from "./drawWorkflowService";
 
@@ -20,8 +20,8 @@ export type DrawTestConfiguration = {
   method: "DIRECT" | "RANDOM" | "MANUAL";
 };
 
-function assertDemoEnvironment(): void {
-  if (!runtimeConfig.demoTimeEnabled || (runtimeConfig.nodeEnv !== "development" && runtimeConfig.nodeEnv !== "test")) {
+async function assertDemoEnvironment(): Promise<void> {
+  if (!await localDrawDemoEnabled()) {
     throw new AppError(404, "Draw test configuration is not available", "NOT_FOUND");
   }
 }
@@ -33,7 +33,7 @@ function assertDemoEnvironment(): void {
  * route middleware before this service runs. Production never exposes it.
  */
 async function assertDrawTestTournament(tournamentId: string): Promise<void> {
-  assertDemoEnvironment();
+  await assertDemoEnvironment();
   const tournament = await getTournament(tournamentId);
   if (tournament.status !== "ROSTER_LOCKED") {
     throw new AppError(404, "Draw test configuration is not available", "NOT_FOUND");

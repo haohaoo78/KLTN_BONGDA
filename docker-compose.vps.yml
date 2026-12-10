@@ -1,0 +1,58 @@
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    volumes:
+      - ${SFL_RELEASE_DIR:-.}/infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    logging: *logs
+  redis:
+    logging: *logs
+  auth-service:
+    image: ${SFL_AUTH_IMAGE:-sfl/auth-service:local}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  organization-service:
+    image: ${SFL_ORGANIZATION_IMAGE:-sfl/organization-service:local}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  tournament-service:
+    image: ${SFL_TOURNAMENT_IMAGE:-sfl/tournament-service:local}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  match-service:
+    image: ${SFL_MATCH_IMAGE:-sfl/match-service:local}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  notification-service:
+    image: ${SFL_NOTIFICATION_IMAGE:-sfl/notification-service:local}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  api-gateway:
+    image: ${SFL_GATEWAY_IMAGE:-student-football-league-api-gateway}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  web-client:
+    image: ${SFL_WEB_IMAGE:-student-football-league-web-client}
+    build: !reset null
+    restart: unless-stopped
+    logging: *logs
+  auth-migrate:
+    image: ${SFL_AUTH_IMAGE:-sfl/auth-service:local}
+  organization-migrate:
+    image: ${SFL_ORGANIZATION_IMAGE:-sfl/organization-service:local}
+  tournament-migrate:
+    image: ${SFL_TOURNAMENT_IMAGE:-sfl/tournament-service:local}
+  match-migrate:
+    image: ${SFL_MATCH_IMAGE:-sfl/match-service:local}
+  notification-migrate:
+    image: ${SFL_NOTIFICATION_IMAGE:-sfl/notification-service:local}

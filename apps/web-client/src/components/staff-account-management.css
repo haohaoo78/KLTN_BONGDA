@@ -1,0 +1,151 @@
+.actor-workspace .account-management {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.account-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.account-status-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 0;
+  padding: 4px 10px;
+  border-block: 1px solid #e5e7eb;
+  color: #505661;
+  font-size: .8rem;
+}
+.account-status-summary div { display: flex; align-items: baseline; gap: 6px; padding-block: 4px; }
+.account-status-summary dd { margin: 0; color: #141414; font-weight: 750; font-variant-numeric: tabular-nums; }
+
+.account-list-filters { display: grid; gap: 8px; min-width: 0; }
+.account-quick-search { display: flex; align-items: end; gap: 6px; }
+.account-quick-search .field { flex: 1; min-width: 0; }
+.account-list-filters .field { margin: 0; }
+.account-advanced-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.account-list-filters .account-filters-toggle,
+.account-mobile-sort { display: none; }
+.account-active-filters { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 10px; min-width: 0; }
+.account-active-filters[data-active="false"] { display: none; }
+.account-active-filters > span { color: #505661; font-size: .8rem; overflow-wrap: anywhere; }
+
+.account-table-wrap { background: white; border: 1px solid #e5e7eb; border-radius: 8px; min-width: 0; }
+.account-management .staff-account-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .85rem;
+}
+.account-management .staff-account-table th,
+.account-management .staff-account-table td { text-align: left; padding: 9px 10px; overflow-wrap: anywhere; }
+.account-management .staff-account-table th { color: #505661; font-size: .8rem; background: #f4f5f7; }
+.account-management .staff-account-table td { border-top: 1px solid #e5e7eb; vertical-align: top; }
+.account-management .staff-account-table th:first-child { width: 29%; }
+.account-management .staff-account-table th:nth-child(4) { width: 12%; }
+.account-management .staff-account-table th:last-child { width: 16%; }
+.account-row-identity { display: flex; align-items: start; gap: 8px; }
+.account-row-identity > div { display: grid; min-width: 0; gap: 2px; }
+.account-row-identity small { display: block; color: #505661; }
+.account-initials {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff0e8;
+  color: #9a3100;
+  font-size: .76rem;
+  font-weight: 750;
+}
+.account-row-roles, .account-row-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 9px; }
+.account-row-badge { display: inline-block; padding: 3px 6px; border-radius: 4px; font-size: .75rem; font-weight: 650; }
+.account-cell-label { display: none; }
+.account-more-actions { color: #3d4654; min-width: 0; }
+.account-more-actions summary { cursor: pointer; font-weight: 650; }
+.account-more-actions[open] { flex: 1 0 100%; }
+.account-more-actions > div { display: grid; justify-items: start; gap: 6px; padding-top: 5px; }
+.account-more-actions button { white-space: normal; text-align: left; }
+
+.account-edit-dialog .account-edit-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.account-edit-roles { grid-column: 1 / -1; min-inline-size: 0; padding: 0; border: 0; margin: 0; }
+.account-edit-roles legend { padding: 0; margin-bottom: 6px; font-size: .875rem; font-weight: 650; }
+.account-role-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 9px; }
+.account-edit-dialog .account-role-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 5px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.account-edit-dialog .account-role-options input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
+  min-height: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: #ca4100;
+}
+.account-role-options label:has(:checked) { background: #fff6f0; border-color: #e9af91; }
+.account-edit-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  padding-block: 7px;
+}
+
+@media (max-width: 1000px) {
+  .account-advanced-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .account-list-filters .account-filters-toggle { display: inline-flex; }
+  .account-advanced-filters[data-expanded="false"] { display: none; }
+  .account-mobile-sort { display: flex; grid-column: 1 / -1; gap: 10px; align-items: center; }
+  .account-management .staff-account-table,
+  .account-management .staff-account-table tbody { display: block; }
+  .account-management .staff-account-table thead { display: none; }
+  .account-management .staff-account-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,auto);
+    align-items: start;
+    gap: 6px 9px;
+    padding: 9px 10px;
+  }
+  .account-management .staff-account-table tbody tr + tr { border-top: 1px solid #e5e7eb; }
+  .account-management .staff-account-table td { padding: 0; border: 0; min-width: 0; }
+  .account-cell-label { display: inline-block; margin-right: 5px; color: #505661; font-size: .76rem; }
+  .account-identity-cell { grid-area: 1 / 1; }
+  .account-state-cell { grid-area: 1 / 2; justify-self: end; max-width: 105px; }
+  .account-roles-cell { grid-area: 2 / 1 / auto / -1; display: flex; align-items: baseline; }
+  .account-school-cell { grid-area: 3 / 1; }
+  .account-management .staff-account-table .account-date-cell { grid-area: 3 / 2; text-align: right; }
+  .account-actions-cell { grid-column: 1 / -1; }
+}
+
+@media (max-width: 520px) {
+  .account-advanced-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .account-status-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .account-quick-search button { padding-inline: 8px; }
+  .account-edit-dialog .account-edit-form { grid-template-columns: minmax(0,1fr); gap: 9px; }
+  .account-edit-dialog .account-role-options label { font-size: .84rem; }
+}

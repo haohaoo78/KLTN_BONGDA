@@ -51,7 +51,10 @@ export async function createTournamentInvitations(input: TournamentInvitationInp
 export async function listTournamentInvitationsForPlayer(userId: string) {
   await getPool().query(`UPDATE tournament_player_invitations SET status='EXPIRED',updated_at=NOW() WHERE player_user_id=$1 AND status='PENDING' AND expires_at<=NOW()`, [userId]);
   const result = await getPool().query(
-    `SELECT i.*, t.name AS team_name, p.full_name, p.student_id, registration.status AS registration_status
+    `SELECT i.*, t.name AS team_name, p.full_name, p.student_id, registration.status AS registration_status,
+      (registration.status='APPROVED' AND EXISTS(
+        SELECT 1 FROM rosters r WHERE r.team_id=i.team_id AND r.tournament_id=i.tournament_id AND r.player_id=i.player_id
+      )) IS TRUE AS in_approved_roster
      FROM tournament_player_invitations i
      JOIN teams t ON t.id=i.team_id JOIN players p ON p.id=i.player_id
      LEFT JOIN team_registrations registration ON registration.team_id=i.team_id AND registration.tournament_id=i.tournament_id

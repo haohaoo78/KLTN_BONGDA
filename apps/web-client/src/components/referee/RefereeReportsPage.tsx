@@ -1,26 +1,86 @@
-﻿import { useEffect, useState } from "react";
+﻿import { useEffect, useId, useState } from "react";
 import type { RefereeAssignment, RefereeMatchContext } from "../../api/refereePortal";
-import { dateLabel, timeLabel, EmptyState, MetricCards, RefereeLink, StatusBadge, reportStatusLabels } from "./RefereeShared";
+import { dateLabel, timeLabel, EmptyState, RefereeLink, StatusBadge, TeamMark, reportStatusLabels } from "./RefereeShared";
 import { emptyAssignmentFilters, filterRefereeAssignments } from "./RefereeAssignmentsPage";
 import { refereePaths } from "./refereeRoutes";
 import { RefereeReportDocument } from "./RefereeReportDocument";
 import { canConfirmReport, canPrepareReport, reportDocumentFromCurrent, reportDocumentFromSubmission } from "./reportDocumentModel";
 
+import "./referee-reports-list.css";
+
 export const reportableAssignments = (items: RefereeAssignment[]) => items.filter(item => item.report || ["FINISHED","VERIFIED","LOCKED"].includes(item.match.status));
 export function RefereeReportsPage({ items }: { items: RefereeAssignment[] }) {
-  const [filters,setFilters]=useState({...emptyAssignmentFilters}),[status,setStatus]=useState("");
-  const reports=reportableAssignments(items);
-  const tournaments=[...new Map(reports.map(item=>[item.tournament.id,item.tournament])).values()];
-  const positions=[...new Map(reports.map(item=>[item.assignment.position,item.assignment])).values()];
-  const visible=filterRefereeAssignments(reports,filters).filter(item=>!status||(item.report?.status??"NOT_SUBMITTED")===status);
-  return <><header className="rf-page-heading"><div><span className="rf-eyebrow">KẾT QUẢ & HỒ SƠ TRẬN ĐẤU</span><h1>Biên bản trận đấu</h1><p>Biên bản của các trận được công bố phân công cho bạn.</p></div></header>
-  <MetricCards items={[{label:"Trận cần biên bản",value:reports.length,icon:"whistle"},{label:"Chưa gửi biên bản",value:reports.filter(item=>!item.report||item.report.status==="DRAFT").length,icon:"calendar"},{label:"Chờ xác nhận",value:reports.filter(item=>item.report?.status==="PENDING").length,icon:"clock"},{label:"Đã xác nhận",value:reports.filter(item=>item.report?.status==="APPROVED").length,icon:"check"}]} />
-  <section className="rf-card"><div className="rf-filters" role="search" aria-label="Lọc biên bản"><label className="rf-search-field">Tìm kiếm<input type="search" placeholder="Tên đội, giải đấu hoặc vòng…" value={filters.search} onChange={e=>setFilters(old=>({...old,search:e.target.value}))}/></label><label>Giải đấu<select value={filters.tournamentId} onChange={e=>setFilters(old=>({...old,tournamentId:e.target.value}))}><option value="">Tất cả giải đấu</option>{tournaments.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Nhiệm vụ<select value={filters.position} onChange={e=>setFilters(old=>({...old,position:e.target.value}))}><option value="">Tất cả nhiệm vụ</option>{positions.map(position=><option key={position.position} value={position.position}>{position.label}</option>)}</select></label><label>Trạng thái biên bản<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tất cả trạng thái</option><option value="NOT_SUBMITTED">Chưa gửi</option>{Object.entries(reportStatusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label>Từ ngày<input type="date" value={filters.from} max={filters.to||undefined} onChange={e=>setFilters(old=>({...old,from:e.target.value}))}/></label><label>Đến ngày<input type="date" value={filters.to} min={filters.from||undefined} onChange={e=>setFilters(old=>({...old,to:e.target.value}))}/></label><button className="rf-button" type="button" onClick={()=>{setFilters({...emptyAssignmentFilters});setStatus("");}}>Đặt lại bộ lọc</button></div>
-  <header className="rf-card-header"><h2>Danh sách biên bản <span className="rf-count">{visible.length}</span></h2></header>{filters.from&&filters.to&&filters.from>filters.to?<p role="alert" className="rf-inline-error">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</p>:visible.length?<div className="rf-table-scroll"><table className="rf-table"><thead><tr><th>Ngày thi đấu</th><th>Trận đấu</th><th>Giải đấu / vòng</th><th>Tỷ số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visible.map(item=>{
-    const prepare=item.match.status==="FINISHED"&&item.assignment.capabilities.includes("MANAGE_REPORT")&&(!item.report||["DRAFT","REVISION_REQUIRED"].includes(item.report.status));
-    const confirm=item.match.status==="FINISHED"&&item.assignment.isFinalAuthority&&item.assignment.capabilities.includes("FINALIZE")&&item.report?.status==="PENDING"&&!item.report.requiresOrganizerReview;
-    return <tr key={item.match.id}><td><strong>{dateLabel(item.schedule.scheduledDate)}</strong><small>{timeLabel(item.schedule.scheduledDate)} · {item.venueName}</small></td><td><strong>{item.home.name} — {item.away.name}</strong></td><td>{item.tournament.name}<small>{item.roundLabel} · {item.assignment.label}</small></td><td>{item.result?`${item.result.homeScore+(item.result.homeExtraTimeScore??0)} – ${item.result.awayScore+(item.result.awayExtraTimeScore??0)}`:"Chưa ghi nhận"}{item.result?.homePenaltyScore!=null?<small>Luân lưu {item.result.homePenaltyScore} – {item.result.awayPenaltyScore}</small>:null}</td><td>{item.report?<><StatusBadge status={item.report.status} report/>{item.report.status==="PENDING"?<small>{item.report.requiresOrganizerReview?"BTC xử lý ngoại lệ":"Người xác nhận cuối"}</small>:null}</>:<span className="rf-badge">Chưa gửi biên bản</span>}</td><td><RefereeLink className="rf-button" href={refereePaths.report(item.match.id)}>Xem biên bản</RefereeLink>{prepare||confirm?<RefereeLink className="rf-text-link" href={refereePaths.operation(item.match.id)}>{confirm?"Kiểm tra & xác nhận":"Tiếp tục hoàn thiện"}</RefereeLink>:null}</td></tr>;
-  })}</tbody></table></div>:<EmptyState title={reports.length?"Không có biên bản phù hợp bộ lọc":"Chưa có biên bản trận đấu"}>Biên bản xuất hiện khi trận được điều hành và hoàn tất.</EmptyState>}</section></>;
+  const [filters, setFilters] = useState({...emptyAssignmentFilters});
+  const [status, setStatus] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const filtersId = useId();
+  const reports = reportableAssignments(items);
+  const tournaments = [...new Map(reports.map(item=>[item.tournament.id,item.tournament])).values()];
+  const positions = [...new Map(reports.map(item=>[item.assignment.position,item.assignment])).values()];
+  const visible = filterRefereeAssignments(reports,filters).filter(item=>!status||(item.report?.status??"NOT_SUBMITTED")===status);
+  const counts = [
+    ["Chưa gửi", reports.filter(item=>!item.report||item.report.status==="DRAFT").length],
+    ["Chờ xác nhận", reports.filter(item=>item.report?.status==="PENDING").length],
+    ["Đã xác nhận", reports.filter(item=>item.report?.status==="APPROVED").length],
+  ] as const;
+  const otherStatuses = reports.length-counts.reduce((sum,[,count])=>sum+count,0);
+
+  return <section className="rf-report-list">
+    <header className="rf-page-heading"><h1>Biên bản trận đấu</h1></header>
+    <dl className="rf-report-counts" aria-label="Tổng hợp trạng thái biên bản">
+      {counts.map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}
+      {otherStatuses>0&&<div><dt>Trạng thái khác</dt><dd>{otherStatuses}</dd></div>}
+    </dl>
+    <div className="rf-report-search" role="search" aria-label="Lọc biên bản">
+      <div className="rf-report-search-line">
+        <label className="rf-field">Tìm kiếm<input type="search" placeholder="Tên đội, giải đấu hoặc vòng…" value={filters.search} onChange={e=>setFilters(old=>({...old,search:e.target.value}))}/></label>
+        <button className="rf-button rf-report-toggle" type="button" aria-expanded={expanded} aria-controls={filtersId} onClick={()=>setExpanded(open=>!open)}>Bộ lọc</button>
+      </div>
+      <div id={filtersId} className="rf-report-advanced" data-expanded={expanded}>
+        <label className="rf-field">Giải đấu<select value={filters.tournamentId} onChange={e=>setFilters(old=>({...old,tournamentId:e.target.value}))}><option value="">Tất cả giải đấu</option>{tournaments.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="rf-field">Nhiệm vụ<select value={filters.position} onChange={e=>setFilters(old=>({...old,position:e.target.value}))}><option value="">Tất cả nhiệm vụ</option>{positions.map(position=><option key={position.position} value={position.position}>{position.label}</option>)}</select></label>
+        <label className="rf-field">Trạng thái biên bản<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">Tất cả trạng thái</option><option value="NOT_SUBMITTED">Chưa gửi</option>{Object.entries(reportStatusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        <label className="rf-field">Từ ngày<input type="date" value={filters.from} max={filters.to||undefined} onChange={e=>setFilters(old=>({...old,from:e.target.value}))}/></label>
+        <label className="rf-field">Đến ngày<input type="date" value={filters.to} min={filters.from||undefined} onChange={e=>setFilters(old=>({...old,to:e.target.value}))}/></label>
+        <button className="rf-button" type="button" onClick={()=>{setFilters({...emptyAssignmentFilters});setStatus("");}}>Đặt lại bộ lọc</button>
+      </div>
+    </div>
+    <section className="rf-card rf-report-results" aria-label="Danh sách biên bản">
+      <header className="rf-card-header"><h2>Danh sách biên bản <span className="rf-count">{visible.length}</span></h2></header>
+      {filters.from&&filters.to&&filters.from>filters.to
+        ? <p role="alert" className="rf-inline-error">Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.</p>
+        : visible.length ? <ul>{visible.map(item=>{
+          const prepare=item.match.status==="FINISHED"&&item.assignment.capabilities.includes("MANAGE_REPORT")&&(!item.report||["DRAFT","REVISION_REQUIRED"].includes(item.report.status));
+          const confirm=item.match.status==="FINISHED"&&item.assignment.isFinalAuthority&&item.assignment.capabilities.includes("FINALIZE")&&item.report?.status==="PENDING"&&!item.report.requiresOrganizerReview;
+          return <li className="rf-report-row" key={item.match.id}>
+            <div className="rf-report-match">
+              <small>{item.tournament.name} · {item.roundLabel}</small>
+              <strong><TeamMark team={item.home}/>{item.home.name}</strong>
+              <strong><TeamMark team={item.away}/>{item.away.name}</strong>
+            </div>
+            <div className="rf-report-meta">
+              <time dateTime={item.schedule.scheduledDate}>{dateLabel(item.schedule.scheduledDate)} · {timeLabel(item.schedule.scheduledDate)}</time>
+              {item.venueName&&<small>{item.venueName}</small>}
+              <small>{item.assignment.label}</small>
+            </div>
+            <div className="rf-report-list-score">
+              {item.result ? <strong>{item.result.homeScore+(item.result.homeExtraTimeScore??0)} – {item.result.awayScore+(item.result.awayExtraTimeScore??0)}</strong> : <small>Chưa ghi nhận tỷ số</small>}
+              {item.result?.homePenaltyScore!=null&&<small>Luân lưu {item.result.homePenaltyScore} – {item.result.awayPenaltyScore}</small>}
+            </div>
+            <div className="rf-report-list-status">
+              {item.report?<StatusBadge status={item.report.status} report/>:<span className="rf-badge">Chưa gửi biên bản</span>}
+              {item.report?.status==="PENDING"&&<small>{item.report.requiresOrganizerReview?"BTC xử lý ngoại lệ":"Người xác nhận cuối"}</small>}
+            </div>
+            <div className="rf-report-list-actions">
+              <RefereeLink className="rf-button" href={refereePaths.report(item.match.id)}>Xem biên bản</RefereeLink>
+              {(prepare||confirm)&&<RefereeLink className="rf-text-link" href={refereePaths.operation(item.match.id)}>{confirm?"Kiểm tra & xác nhận":"Tiếp tục hoàn thiện"}</RefereeLink>}
+            </div>
+          </li>;
+        })}</ul> : <EmptyState title={reports.length?"Không có biên bản phù hợp bộ lọc":"Chưa có biên bản trận đấu"}>
+          {reports.length?"Hãy thay đổi hoặc đặt lại bộ lọc.":"Biên bản xuất hiện khi trận được điều hành và hoàn tất."}
+        </EmptyState>}
+    </section>
+  </section>;
 }
 
 export function RefereeReportDetailPage({ context }: { context: RefereeMatchContext }) {

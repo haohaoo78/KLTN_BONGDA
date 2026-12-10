@@ -4,6 +4,7 @@ import { getEffectiveMatchRules } from "../api/matchOperationRules";
 import {
   createMatchAdministrativeCase,
   decideMatchAdministrativeCase,
+  getLiveMatches,
   getMatchAdministrationWorkspace,
   getMatchPauseRequests,
   getTournamentOperationsWorkspace,
@@ -27,7 +28,7 @@ import {downloadReportCsv,printAdministrationReport} from '../utils/administrati
 
 type WorkspaceTab = "matches" | "cases" | "reports" | "discipline" | "history";
 type DetailTab = "overview" | "lineups" | "events" | "crew" | "report" | "related";
-type MetricFilter = "all" | "notStarted" | "inProgress" | "finished" | "official";
+type MetricFilter = "all" | "unfinished" | "official";
 type MatchStageFilter = "GROUP" | "KNOCKOUT";
 type CaseQueueRow = {
   key: string;
@@ -47,7 +48,9 @@ type MatchRoundGroup = {
   completed: number;
   activeOrNeedsAttention: number;
 };
-export type Step7Focus = { tab?: "cases" | "reports" | "discipline"; matchId?: string; kind?: string };
+import { blockerFocus, blockerText, dateTime, dossierLabels as dossierText, focusDossier, matchTitle, operationRoundLabel, recordLabels as dossierStateText, waitingForDeadline, type Step7Focus } from "./operationsPresentation";
+import "./operations-workspace.css";
+export type { Step7Focus } from "./operationsPresentation";
 
 const workspaceTabs: Array<[WorkspaceTab, string]> = [
   ["matches", "Trận đấu"],
@@ -107,8 +110,7 @@ const decisionText: Record<string, string> = {
   DISMISS: "Không chấp thuận / đóng hồ sơ",
   DISCIPLINE: "Ban hành quyết định kỷ luật",
 };
-const dossierText: Record<string,string> = {ADMINISTRATIVE:"Báo cáo sự cố / vi phạm",PREPARATION:"Vấn đề kiểm tra trước trận",PAUSE:"Yêu cầu tạm dừng",REPORT:"Biên bản cần BTC kiểm tra",COMPLAINT:"Khiếu nại",APPEAL:"Kháng nghị",CORRECTION:"Đính chính",DISCIPLINE:"Quyết định kỷ luật",SUSPENSION_REVIEW:"Điều chỉnh án treo giò",CONFLICT:"Xung đột kết quả / nhánh đấu",FORFEIT:"Quyết định xử thua"};
-const dossierStateText: Record<string,string> = {PENDING:"Chờ xử lý",NEEDS_SUPPLEMENT:"Cần bổ sung",SUPPLEMENTED:"Đã bổ sung",UNDER_REVIEW:"Đang xem xét",APPROVED:"Chấp thuận",REJECTED:"Từ chối",CLOSED:"Đã đóng",RECORDED:"Đã ghi nhận",MANUALLY_LIFTED:"Đã gỡ theo quyết định"};
+
 
 const eventText: Record<string, string> = {
   GOAL: "Bàn thắng",
@@ -312,6 +314,7 @@ export function Step7MatchAdministrationWorkspace({
 }) {
   const { confirm, prompt } = useDialog();
   const [data, setData] = useState<TournamentOperationsWorkspaceData | null>(null);
+  const [liveScores, setLiveScores] = useState(new Map<string, { homeScore: number; awayScore: number }>());
   const [detail, setDetail] = useState<MatchAdministrationWorkspaceData | null>(null);
   const [effectiveRules, setEffectiveRules] = useState<EffectiveMatchRules | null>(null);
   const [pauseRequests, setPauseRequests] = useState<MatchPauseRequest[]>([]);
@@ -343,6 +346,7 @@ export function Step7MatchAdministrationWorkspace({
   const [rulesError, setRulesError] = useState<string | null>(null);
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [historyKind, setHistoryKind] = useState("");
+  const [panelFocus, setPanelFocus] = useState<Step7Focus | null>(null);
   const [historyFrom, setHistoryFrom] = useState("");
   const [historyTo, setHistoryTo] = useState("");
   const [recordTeam,setRecordTeam]=useState("");
@@ -356,17 +360,24 @@ export function Step7MatchAdministrationWorkspace({
   const selected = data?.matches.find((match) => match.id === selectedId) ?? null;
   const caseRows = useMemo(() => data ? buildCaseRows(data) : [], [data]);
   const dossierQueue = data?.dossiers.queue ?? [];
+  const matchById = new Map(data?.matches.map(match => [match.id,match]));
+  const waiting = (data?.blockers ?? []).filter(blocker => waitingForDeadline(blocker) && blocker.deadlineAt)
+    .sort((a,b) => Date.parse(a.deadlineAt!) - Date.parse(b.deadlineAt!));
+  const finalRound = Math.max(0, ...(data?.matches ?? []).filter(match => match.stage === "KNOCKOUT" && match.slotType !== "THIRD_PLACE").map(match => match.roundNumber ?? 0));
+  const roundName = (match: TournamentOperationsMatch) => operationRoundLabel(match,finalRound);
   const dossierHistory: TournamentDossier[] = [...(data?.dossiers.history??[]),...(data?.administrativeHistory??[]).map(item=>({id:item.id,kind:"ADMINISTRATIVE",matchId:item.match_id,teamId:null,playerId:null,submittedBy:item.actor_id,createdAt:item.created_at,state:"RECORDED",description:[item.case_description,item.reason].filter(Boolean).join(String.fromCharCode(10)),evidence:item.case_evidence??null,decision:decisionText[item.action]??item.action,basis:item.basis,before:item.before_snapshot,after:item.after_snapshot,panel:"related"}))].sort((a,b)=>(b.createdAt??"").localeCompare(a.createdAt??""));
   const records=workspaceTab==="history"?dossierHistory:dossierQueue;
-  const filteredRecords=records.filter(item=>{
-    const match=data?.matches.find(m=>m.id===item.matchId);
-    const date=item.createdAt?new Date(item.createdAt).toLocaleDateString("en-CA"):"";
-    return (!historyKind||item.kind===historyKind)&&(!recordState||item.state===recordState)
-      &&(!recordTeam||item.teamId===recordTeam||!item.teamId&&[match?.homeTeamId,match?.awayTeamId].includes(recordTeam))
-      &&(!recordMatch||item.matchId===recordMatch)&&(!recordStage||match?.stage===recordStage)&&(!recordRound||match?.round===recordRound)
-      &&(!historyFrom||date>=historyFrom)&&(!historyTo||date<=historyTo)
-      &&(!recordSearch||`${item.playerId??""} ${item.description} ${item.decision??""}`.toLocaleLowerCase("vi").includes(recordSearch.toLocaleLowerCase("vi")));
-  });
+  const filteredRecords = records.filter(item => {
+    const match = matchById.get(item.matchId);
+    const date = item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-CA", { timeZone:"Asia/Ho_Chi_Minh" }) : "";
+    return (!historyKind || item.kind === historyKind) && (!recordState || item.state === recordState)
+      && (!recordTeam || item.teamId === recordTeam || !item.teamId && [match?.homeTeamId,match?.awayTeamId].includes(recordTeam))
+      && (!recordMatch || item.matchId === recordMatch) && (!recordStage || match?.stage === recordStage) && (!recordRound || match?.round === recordRound)
+      && (!historyFrom || date >= historyFrom) && (!historyTo || date <= historyTo)
+      && (!recordSearch || [item.playerId ? data?.dossiers.playerNames[item.playerId] : "", matchTitle(match,teamNames), item.description, item.decision]
+        .join(" ").toLocaleLowerCase("vi").includes(recordSearch.trim().toLocaleLowerCase("vi")));
+  }).sort((a,b) => workspaceTab !== "history" ? Number(a.state === "NEEDS_SUPPLEMENT") - Number(b.state === "NEEDS_SUPPLEMENT")
+    || (a.createdAt ?? "").localeCompare(b.createdAt ?? "") : 0);
   const focusedCase = detail?.administration.cases.find((incident) => incident.id === focusedCaseId) ?? null;
 
   const refresh = useCallback(async () => {
@@ -386,6 +397,16 @@ export function Step7MatchAdministrationWorkspace({
 
   const invalidate = useCallback(() => void refresh(), [refresh]);
   useMatchFeedInvalidation(invalidate);
+
+  useEffect(() => {
+    if (workspaceTab !== "matches" || !data?.matches.some(match => match.status === "IN_PROGRESS")) return;
+    let active = true;
+    const ids = new Set(data.matches.map(match => match.id));
+    getLiveMatches().then(({ items }) => {
+      if (active) setLiveScores(new Map(items.filter(match => ids.has(match.id)).map(match => [match.id,match])));
+    }).catch(() => { if (active) setLiveScores(new Map()); });
+    return () => { active = false; };
+  }, [data, workspaceTab]);
 
   useEffect(() => {
     setLoading(true);
@@ -430,13 +451,7 @@ export function Step7MatchAdministrationWorkspace({
   }, [drawerOpen, selectedId, data]);
 
   useEffect(() => {
-    if (!initialFocus) return;
-    setWorkspaceTab(initialFocus.tab ?? "cases");
-    if (initialFocus.kind) setHistoryKind(initialFocus.kind);
-    if (initialFocus.matchId) {
-      setSelectedId(initialFocus.matchId);
-      setDrawerOpen(true);
-    }
+    if (initialFocus) visitFocus(initialFocus);
   }, [initialFocus]);
 
   useEffect(() => {
@@ -461,38 +476,35 @@ export function Step7MatchAdministrationWorkspace({
     ? matchStageFilter
     : hasKnockoutMatches ? "KNOCKOUT" : "GROUP";
   const stageMatches = (data?.matches ?? []).filter((match) => match.stage === activeMatchStage);
-  const rounds = useMemo(() => [...new Set(stageMatches.map((match) => match.round).filter((value): value is string => Boolean(value)))].sort(), [data, activeMatchStage]);
+  const rounds = [...new Set(stageMatches.map(roundName))].sort((a,b) => a.localeCompare(b,"vi",{ numeric:true }));
   const groups = useMemo(() => [...new Set(stageMatches.map((match) => match.groupName).filter((value): value is string => Boolean(value)))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true })), [data, activeMatchStage]);
   const venues = useMemo(() => [...new Set((data?.matches ?? []).map((match) => match.venue).filter((value): value is string => Boolean(value)))].sort(), [data]);
   const filteredMatches = useMemo(() => {
     const needle = teamSearch.trim().toLocaleLowerCase("vi");
     const rows = [...stageMatches].filter((match) => {
-      const notStarted = ["UNSCHEDULED", "SCHEDULED", "LINEUP_CONFIRMED"].includes(match.status);
       const metricMatches = metricFilter === "all"
-        || metricFilter === "notStarted" && notStarted
-        || metricFilter === "inProgress" && match.status === "IN_PROGRESS"
-        || metricFilter === "finished" && match.status === "FINISHED"
+        || metricFilter === "unfinished" && !match.resolved
         || metricFilter === "official" && match.resultStatus === "APPROVED";
       const matchDate = match.matchDate?.slice(0, 10) ?? "";
       return metricMatches
         && (!statusFilter || match.status === statusFilter)
-        && (!roundFilter || match.round === roundFilter)
+        && (!roundFilter || roundName(match) === roundFilter)
         && (!groupFilter || match.groupName === groupFilter)
         && (!venueFilter || match.venue === venueFilter)
         && (!dateFilter || matchDate === dateFilter)
         && (!needle || [teamName(match, "home", teamNames), teamName(match, "away", teamNames)].some((name) => name.toLocaleLowerCase("vi").includes(needle)));
     });
     return rows.sort((a, b) => (a.matchDate ?? "9999").localeCompare(b.matchDate ?? "9999"));
-  }, [dateFilter, groupFilter, metricFilter, roundFilter, stageMatches, statusFilter, teamNames, teamSearch, venueFilter]);
+  }, [dateFilter, groupFilter, metricFilter, roundFilter, stageMatches, statusFilter, teamNames, teamSearch, venueFilter, finalRound]);
   const roundGroups = useMemo<MatchRoundGroup[]>(() => {
     const grouped = new Map<string, MatchRoundGroup>();
     for (const match of filteredMatches) {
       const groupKey = match.stage === "GROUP" ? match.groupName ?? "" : "";
-      const title = match.round ?? (match.stage === "KNOCKOUT" ? `Vòng ${match.roundNumber ?? "—"}` : match.groupName ?? "Vòng bảng");
+      const title = roundName(match);
       const key = `${match.stage ?? "UNKNOWN"}:${groupKey}:${title}:${match.leg ?? 1}`;
       const entry = grouped.get(key) ?? { key, title, matches: [], completed: 0, activeOrNeedsAttention: 0 };
       entry.matches.push(match);
-      if (["FINISHED", "VERIFIED", "LOCKED"].includes(match.status) || match.resultStatus === "APPROVED") entry.completed += 1;
+      if (match.resolved) entry.completed += 1;
       if (match.status === "IN_PROGRESS" || match.needsOrganizer) entry.activeOrNeedsAttention += 1;
       grouped.set(key, entry);
     }
@@ -502,7 +514,7 @@ export function Step7MatchAdministrationWorkspace({
         || (aMatch.roundNumber ?? Number.MAX_SAFE_INTEGER) - (bMatch.roundNumber ?? Number.MAX_SAFE_INTEGER)
         || a.title.localeCompare(b.title, "vi", { numeric: true });
     });
-  }, [filteredMatches]);
+  }, [filteredMatches, finalRound]);
 
   function showMetric(filter: MetricFilter) {
     setWorkspaceTab("matches");
@@ -515,6 +527,19 @@ export function Step7MatchAdministrationWorkspace({
     setDetailTab(nextTab);
     setFocusedCaseId(incidentId);
     setDrawerOpen(true);
+  }
+
+  function visitFocus(focus: Step7Focus) {
+    setPanelFocus(focus);
+    setWorkspaceTab(focus.tab ?? "cases");
+    setHistoryKind(focus.kind ?? "");
+    setRecordMatch("");
+    setDrawerOpen(false);
+    if (!focus.matchId) return;
+    if (focus.tab === "matches") openMatch(focus.matchId, "overview");
+    else if (["ADMINISTRATIVE","PREPARATION","PAUSE","CONFLICT"].includes(focus.kind ?? "")) {
+      openMatch(focus.matchId, "related", focus.kind === "ADMINISTRATIVE" ? focus.dossierId : "");
+    } else if (!focus.kind && focus.tab === "cases") openMatch(focus.matchId, "related");
   }
 
   async function startOperations() {
@@ -683,16 +708,16 @@ export function Step7MatchAdministrationWorkspace({
         const match=data?.matches.find(m=>m.id===item.matchId);
         return <tr key={`${item.kind}:${item.id}`}><td><strong>{dossierText[item.kind]??item.kind}</strong></td>
           <td>{match?`${teamName(match,"home",teamNames)} – ${teamName(match,"away",teamNames)}`:"Trận liên quan chưa xác định"}<small>{match?.round}{item.teamId?` · ${teamNames.get(item.teamId)??"Đội liên quan"}`:""}{item.playerId?` · ${data?.dossiers.playerNames[item.playerId]??"Cầu thủ liên quan"}`:""}</small></td>
-          <td>{history ? (item.decision ?? "Đã ghi nhận") : "BTC cần xử lý"}</td><td>{item.createdAt?displayDate(item.createdAt):"Chưa ghi nhận"}</td>
+          <td>{history ? (item.decision ?? "Đã ghi nhận") : item.state === "NEEDS_SUPPLEMENT" ? "Chờ người gửi bổ sung" : "Ban tổ chức"}</td><td>{item.createdAt ? displayDate(item.createdAt) : "Chưa ghi nhận"}</td>
           <td><strong>{item.decision??item.description}</strong>{item.decision?<small>{item.description}</small>:null}</td><td>{dossierStateText[item.state]??item.state}</td>
-          <td>{history?<button className="sc-button sc-button-secondary" type="button" onClick={()=>setSelectedHistory(item)}>Xem lịch sử</button>:<button className="sc-button sc-button-secondary" type="button" onClick={()=>{setHistoryKind(item.kind);if(item.kind==="ADMINISTRATIVE"||item.kind==="PREPARATION"||item.kind==="PAUSE"||item.kind==="CONFLICT")openMatch(item.matchId,"related",item.kind==="ADMINISTRATIVE"?item.id:"");}}>Mở hồ sơ</button>}</td></tr>;
+          <td>{history?<button className="sc-button sc-button-secondary" type="button" onClick={()=>setSelectedHistory(item)}>Xem lịch sử</button>:<button className="sc-button sc-button-secondary" type="button" onClick={() => visitFocus(focusDossier(item))}>Mở hồ sơ</button>}</td></tr>;
       })}</tbody></table></div>:<div className="empty-state step7-empty"><p>{history?"Không có lịch sử phù hợp bộ lọc.":"Không có hồ sơ cần xử lý phù hợp bộ lọc."}</p></div>}
     </section>;
   }
 
   const metrics: Array<{ key: string; value: number; label: string; filter?: MetricFilter; tab?: WorkspaceTab }> = [
     { key: "total", value: data?.stats.total ?? 0, label: "Tổng số trận", filter: "all" },
-    { key: "active", value: (data?.stats.notStarted ?? 0) + (data?.stats.inProgress ?? 0), label: "Trận chưa hoàn tất", filter: "notStarted" },
+    { key: "active", value: data ? Math.max(0,data.stats.total - data.stats.resolved) : 0, label: "Trận chưa hoàn tất", filter: "unfinished" },
     { key: "official", value: data?.stats.official ?? 0, label: "Kết quả chính thức", filter: "official" },
     { key: "needsOrganizer", value: dossierQueue.length, label: "Hồ sơ chờ BTC", tab: "cases" },
   ];
@@ -722,13 +747,23 @@ export function Step7MatchAdministrationWorkspace({
             aria-pressed={metric.filter ? workspaceTab === "matches" && metricFilter === metric.filter : workspaceTab === metric.tab}
             onClick={() => metric.filter ? showMetric(metric.filter) : metric.tab ? setWorkspaceTab(metric.tab) : undefined}
           >
-            <strong>{metric.value}</strong>
+            <strong>{data ? metric.value : "–"}</strong>
             <span>{metric.label}</span>
           </button>
         ))}
       </div>
 
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
+      {data && (dossierQueue.length > 0 || waiting.length > 0) && <section className="sc-operation-priority" aria-label="Việc cần theo dõi">
+        {dossierQueue.length > 0 && <button type="button" className="text-button" onClick={() => visitFocus({ tab:"cases" })}>Mở {dossierQueue.length} hồ sơ cần xử lý →</button>}
+        {waiting.slice(0, 2).map((blocker,index) => {
+          const match = matchById.get(blocker.matchId ?? "");
+          const focus = blockerFocus(blocker,match);
+          return <div key={index}><strong>{blockerText(blocker)}</strong> <span>{matchTitle(match,teamNames)} · Hết hạn: {dateTime(blocker.deadlineAt!)}</span>
+            {focus && <button type="button" className="text-button" onClick={() => visitFocus(focus)}>Xem →</button>}
+          </div>;
+        })}
+      </section>}
 
       <nav className="step7-workspace-tabs" aria-label="Phân hệ điều hành giải">
         {workspaceTabs.map(([id, label]) => {
@@ -807,17 +842,23 @@ export function Step7MatchAdministrationWorkspace({
                   </summary>
                   <div className="match-admin-table-wrap">
                     <table className="data-table step7-match-table">
-                      <thead><tr><th>Mã trận / vòng</th><th>Ngày giờ</th><th>Hai đội</th><th>Sân</th><th>Trọng tài</th><th>Tỷ số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                      <thead><tr><th>Vòng đấu</th><th>Hai đội</th><th>Giờ · sân</th><th>Kết quả</th><th>Trạng thái · Việc còn thiếu</th><th>Thao tác</th></tr></thead>
                       <tbody>
                         {group.matches.map((match) => (
                           <tr key={match.id}>
-<td><strong>{match.round ?? "Trận đấu"}</strong><small>{match.groupName ?? (match.stage === "KNOCKOUT" ? "Loại trực tiếp" : "Vòng đấu")}{match.leg ? ` · Lượt ${match.leg}` : ""}</small></td>
-                            <td>{displayDate(match.matchDate)}</td>
+                            <td><strong>{roundName(match)}</strong>{match.leg ? <small>Lượt {match.leg}</small> : null}</td>
                             <td><div className="step7-match-team-pair"><TeamIdentity match={match} side="home" names={teamNames} /><span className="step7-match-vs">vs</span><TeamIdentity match={match} side="away" names={teamNames} /></div></td>
-                            <td>{match.venue ?? "Chưa xác định"}</td>
-                            <td>{match.crew.length ? match.crew.map((member) => member.fullName).join(", ") : "Chưa công bố"}</td>
-                            <td>{match.resultStatus === "APPROVED" ? `${match.homeScore ?? 0}–${match.awayScore ?? 0}` : "—"}{match.homePenaltyScore != null ? <small>Luân lưu {match.homePenaltyScore}–{match.awayPenaltyScore}</small> : null}</td>
-                            <td><span className="status-pill">{statusText[match.status] ?? match.status}</span>{match.reportStatus && match.reportStatus !== "APPROVED" ? <small>Biên bản chưa chính thức</small> : null}</td>
+                            <td>{displayDate(match.matchDate)}<small>{match.venue ?? "Chưa xác định sân"}</small></td>
+                            <td>{match.status === "IN_PROGRESS" && liveScores.has(match.id)
+                              ? <><strong>{liveScores.get(match.id)!.homeScore}–{liveScores.get(match.id)!.awayScore}</strong><small>Tỷ số trên sân</small></>
+                              : match.homeScore != null && match.awayScore != null
+                              ? <><strong>{match.homeScore + (match.homeExtraTimeScore ?? 0)}–{match.awayScore + (match.awayExtraTimeScore ?? 0)}</strong><small>{match.resultStatus === "APPROVED" ? "Chính thức" : "Chờ công nhận"}</small></>
+                              : match.resolved ? "Đã có quyết định" : "Chưa có kết quả"}{match.homePenaltyScore != null && match.awayPenaltyScore != null ? <small>Luân lưu {match.homePenaltyScore}–{match.awayPenaltyScore}</small> : null}</td>
+                            <td><span className="status-pill">{statusText[match.status] ?? "Chưa cập nhật"}</span>
+                              {match.needsOrganizer && <small className="sc-operation-attention">Cần BTC xử lý</small>}
+                              {match.missingReport && <small>Chưa hoàn tất biên bản</small>}
+                              {!match.resolved && !match.missingReport && ["FINISHED","VERIFIED","LOCKED"].includes(match.status) && <small>Chưa đủ kết quả hoặc quyết định</small>}
+                            </td>
                             <td><button className="sc-button sc-button-secondary" type="button" onClick={() => openMatch(match.id)}>Xem chi tiết</button></td>
                           </tr>
                         ))}
@@ -831,7 +872,7 @@ export function Step7MatchAdministrationWorkspace({
         </section>
       ) : null}
 
-      {workspaceTab === "cases" && data ? <>{renderDossiers(false)}{["REPORT","COMPLAINT","APPEAL","CORRECTION"].includes(historyKind) ? <MatchOperationsPanel key={`${tournamentId}:case:${historyKind}`} mode="btc" activePanel={({REPORT:"reports",COMPLAINT:"complaints",APPEAL:"appeals",CORRECTION:"corrections"} as Record<string,BtcOperationsPanel>)[historyKind]} tournaments={[{ id: tournamentId, name: tournamentName }]} teamNames={teamNames} onNotice={(message)=>{onNotice(message);void refresh();}} matchLookup={new Map((data.matches ?? []).map((match) => [match.id, match]))}/> : null}</> : null}
+      {workspaceTab === "cases" && data ? <>{renderDossiers(false)}{["REPORT","COMPLAINT","APPEAL","CORRECTION"].includes(historyKind) ? <MatchOperationsPanel key={`${tournamentId}:case:${historyKind}`} mode="btc" initialFocus={panelFocus?.kind === historyKind ? panelFocus : null} activePanel={({REPORT:"reports",COMPLAINT:"complaints",APPEAL:"appeals",CORRECTION:"corrections"} as Record<string,BtcOperationsPanel>)[historyKind]} tournaments={[{ id: tournamentId, name: tournamentName }]} teamNames={teamNames} onNotice={(message)=>{onNotice(message);void refresh();}} matchLookup={new Map((data.matches ?? []).map((match) => [match.id, match]))}/> : null}</> : null}
 
       {workspaceTab === "cases" ? rosterRequests : null}
       {workspaceTab === "discipline" && data ? <TournamentDisciplineSection data={data} teamNames={teamNames} refresh={refresh} onNotice={onNotice}/> : null}
@@ -841,6 +882,7 @@ export function Step7MatchAdministrationWorkspace({
           key={`${tournamentId}:${workspaceTab}`}
           mode="btc"
           activePanel={workspaceTab as BtcOperationsPanel}
+          initialFocus={panelFocus?.tab === "reports" ? panelFocus : null}
           tournaments={[{ id: tournamentId, name: tournamentName }]}
           teamNames={teamNames}
           onNotice={(message)=>{onNotice(message);void refresh();}}
@@ -1022,10 +1064,12 @@ export function Step7MatchAdministrationWorkspace({
                 </section>
               ) : null}
 
-              {selected.preparationIssues > 0 ? <BtcPreparationPanel matchId={selected.id} /> : null}
+              {selected.preparationIssues > 0 ? <BtcPreparationPanel matchId={selected.id} focusIssueId={panelFocus?.kind === "PREPARATION" ? panelFocus.dossierId : undefined}
+                onChanged={() => { invalidate(); onNotice("Đã cập nhật hồ sơ chuẩn bị trận."); }} /> : null}
               {pauseError ? <p className="form-error" role="alert">{pauseError}</p> : null}
-              {pauseRequests.filter((request) => request.status === "PENDING").map((request) => (
-                <article className="step7-pause-request" key={request.id}>
+              {pauseRequests.filter(request => request.status === "PENDING")
+                .sort((a,b) => Number(b.id === panelFocus?.dossierId) - Number(a.id === panelFocus?.dossierId)).map((request) => (
+                <article className={`step7-pause-request${request.id === panelFocus?.dossierId ? " sc-focused-dossier" : ""}`} key={request.id}>
                   <strong>Yêu cầu tạm dừng · {displayDate(request.createdAt)}</strong>
                   <p>{request.reason}</p>
 <small>Yêu cầu đã được ghi nhận trong hồ sơ</small>

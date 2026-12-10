@@ -1,13 +1,13 @@
 import type { Response, NextFunction } from "express";
 import type { AuthenticatedRequest } from "../middleware/gatewayUser";
 import { advanceTournamentDemoTime, tournamentDemoWorkspace } from "../services/tournamentDemoTimeService";
-import { config } from "../config";
+import { tournamentDemoEnabled } from "../services/tournamentTime";
 import { AppError } from "../lib/errors";
 
 export const tournamentDemoTimeController = {
   async get(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      if (!config.demoTimeEnabled || !["development", "test"].includes(config.nodeEnv)) throw new AppError(403, "Demo thời gian đang tắt.", "DEMO_TIME_DISABLED");
+      if (!await tournamentDemoEnabled()) throw new AppError(403, "Demo thời gian đang tắt.", "DEMO_TIME_DISABLED");
       res.json(await tournamentDemoWorkspace(req.params.tournamentId));
     } catch (error) { next(error); }
   },

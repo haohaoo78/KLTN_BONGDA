@@ -1,0 +1,209 @@
+.team-directory-page,
+.team-public-profile {
+  --team-line: #e3e6e9;
+  --team-muted: #505965;
+  --team-ink: #141414;
+  --team-accent: #ff5000;
+  min-width: 0;
+  color: var(--team-ink);
+}
+.team-directory-heading,
+.team-members-heading,
+.team-members-entry,
+.team-directory-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.team-directory-heading { margin-bottom: 16px; }
+.team-directory-heading h1,
+.team-public-heading h1 {
+  margin: 0;
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.team-directory-heading p,
+.team-caption { color: var(--team-muted); margin: 0; }
+.team-directory-search,
+.team-member-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(112px, .7fr) minmax(108px, .7fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--team-line);
+  border-radius: 10px;
+  background: #fff;
+}
+.team-directory-search label,
+.team-member-filters label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.team-directory-search :is(select, input),
+.team-public-profile :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 7px 9px;
+  border: 1px solid #cdd2d8;
+  border-radius: 6px;
+  background: white;
+  color: var(--team-ink);
+  font: inherit;
+}
+.team-directory-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.team-directory-grid,
+.team-member-list,
+.team-form-results,
+.team-season-list { margin: 0; padding: 0; list-style: none; }
+.team-directory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.team-directory-card,
+.team-member-row,
+.team-match-row { color: var(--team-ink); text-decoration: none; }
+.team-directory-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 92px;
+  height: 100%;
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--team-line);
+  border-radius: 8px;
+}
+.team-directory-card:hover,
+.team-member-row:hover,
+.team-match-row:hover { background: #fff8f3; color: var(--team-ink); text-decoration: none; }
+.team-directory-card:hover { border-color: var(--team-accent); }
+.team-directory-identity { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.team-directory-identity strong { font-size: 1rem; }
+.team-directory-identity > span,
+.team-directory-identity small { font-size: .82rem; line-height: 1.35; color: var(--team-muted); }
+.team-directory-identity .team-inactive { color: #923200; font-weight: 700; }
+.team-public-image {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  color: #942f00;
+  background: #fff0e7;
+  font-weight: 800;
+}
+.team-public-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.team-person-image { border-radius: 50%; }
+.team-person-image img { object-fit: cover; }
+.team-list-arrow { color: #a63300; font-size: 24px; line-height: 1; }
+.team-directory-pages { justify-content: center; margin-top: 16px; font-size: .9rem; }
+.team-directory-page :focus-visible,
+.team-public-profile :focus-visible { outline: 2px solid #a63300; outline-offset: 2px; }
+.team-empty { margin: 14px 0 0; padding: 12px; color: var(--team-muted); background: #f5f6f7; border-radius: 6px; }
+.team-public-profile { padding: 18px 22px; background: white; border: 1px solid var(--team-line); border-radius: 12px; }
+.team-back { margin-bottom: 12px; }
+.team-public-heading { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; align-items: center; padding: 4px 0 16px; }
+.team-public-heading .team-public-image { width: 72px; height: 72px; font-size: 1.4rem; }
+.team-public-heading p { margin: 5px 0 0; color: var(--team-muted); overflow-wrap: anywhere; }
+.team-public-heading a { color: #a63300; text-decoration: underline; }
+.team-public-tabs { display: flex; flex-wrap: wrap; gap: 0 20px; border-bottom: 1px solid var(--team-line); }
+.team-public-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 8px 2px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.team-public-tabs button[aria-current] { border-color: var(--team-accent); color: #a63300; font-weight: 750; }
+.team-public-content { padding-top: 16px; }
+.team-public-content h2 { margin: 12px 0 8px; font-size: 1.11rem; }
+.team-public-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #f5f6f7;
+  border-radius: 8px;
+  margin: 0 0 12px;
+}
+.team-public-stats > div { padding: 12px; }
+.team-public-stats > div + div { border-left: 1px solid var(--team-line); }
+.team-public-stats dt { color: var(--team-muted); font-size: .82rem; }
+.team-public-stats dd { margin: 4px 0 0; font-size: clamp(18px, 3vw, 26px); font-weight: 800; }
+.team-form-section { margin-bottom: 14px; }
+.team-form-results { display: flex; flex-wrap: wrap; gap: 6px; }
+.team-form-results a { display: block; padding: 5px 9px; border-radius: 5px; font-size: .85rem; text-decoration: none; font-weight: 700; }
+.team-form-won { background: #e5f3e9; color: #145631; }
+.team-form-drawn { background: #eff1f4; color: #424a56; }
+.team-form-lost { background: #fbe9e7; color: #8a2821; }
+.team-overview-fixtures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.team-overview-fixtures > section { border-top: 1px solid var(--team-line); min-width: 0; }
+.team-overview-fixtures .team-empty { margin-top: 0; }
+.team-match-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 8px; padding: 10px; border: 1px solid var(--team-line); border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.team-match-row span { display: grid; gap: 4px; }
+.team-match-row small,
+.team-season-list small { color: var(--team-muted); font-size: .81rem; }
+.team-match-summary { text-align: right; max-width: 140px; }
+.team-match-list { display: grid; gap: 6px; margin-bottom: 12px; }
+.team-members-entry { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--team-line); }
+.team-profile-description p { margin: 0; color: var(--team-muted); overflow-wrap: anywhere; }
+.team-members-heading h2 { margin: 0; }
+.team-members-heading span { color: var(--team-muted); font-size: .86rem; }
+.team-caption { margin-top: 8px; }
+.team-member-filters { grid-template-columns: minmax(0, 1fr) minmax(130px, 220px); margin: 10px 0; padding: 0; border: 0; }
+.team-member-row {
+  display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) minmax(90px, 140px) auto;
+  gap: 10px; align-items: center; padding: 8px 6px; min-height: 48px; border-bottom: 1px solid var(--team-line);
+}
+.team-member-row .team-person-image { width: 36px; height: 36px; font-size: .77rem; }
+.team-member-name { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.team-member-name small { color: #a63300; font-weight: 700; }
+.team-member-position, .team-shirt-number { color: var(--team-muted); font-size: .85rem; }
+.team-schedule-filter { display: grid; max-width: 460px; gap: 4px; }
+.team-season-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(0, auto);
+  gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--team-line);
+}
+.team-season-list small { display: block; margin-top: 4px; }
+.team-season-list button { text-align: left; padding: 0; white-space: normal; }
+@media (max-width: 1180px) {
+  .team-directory-search { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .team-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .team-directory-heading { align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
+  .team-directory-search { gap: 8px; padding: 10px; }
+  .team-directory-search label:first-child,
+  .team-directory-actions { grid-column: 1 / -1; }
+  .team-directory-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .team-directory-card { min-height: 72px; }
+  .team-public-profile { padding: 12px; }
+  .team-public-heading { grid-template-columns: 50px minmax(0, 1fr); gap: 10px; }
+  .team-public-heading .team-public-image { width: 50px; height: 50px; }
+  .team-public-tabs { gap: 0 10px; }
+  .team-public-tabs button { font-size: .85rem; }
+  .team-public-stats > div { padding: 8px 6px; }
+  .team-overview-fixtures { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .team-member-row { grid-template-columns: 21px 30px minmax(0, 1fr) auto; gap: 6px 8px; }
+  .team-member-row .team-person-image { width: 30px; height: 30px; grid-row: span 2; }
+  .team-member-position { grid-row: 2; grid-column: 3; }
+  .team-member-row .team-list-arrow { grid-row: 1 / span 2; grid-column: 4; }
+  .team-shirt-number { grid-row: span 2; }
+  .team-member-filters { grid-template-columns: minmax(0, 1fr) minmax(105px, .7fr); }
+  .team-season-list li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

@@ -14,7 +14,7 @@ import { isRosterGoalkeeper } from "@sfl/shared";
 import { AppError } from "../lib/errors";
 import { config } from "../config";
 import { isWithinAnyRegistrationPeriod, toRegistrationTimestamp } from "./registrationPeriod";
-import { tournamentNow, tournamentDemoTimeAllowed } from "./tournamentTime";
+import { tournamentNow, tournamentDemoActiveFor } from "./tournamentTime";
 import { isTeamRosterReady } from "./rosterReadiness";
 import { assertLockedTeamCountFitsFormat, assertRegistrationQueueCanBeLocked } from "./registrationQueueReadiness";
 import { getPublishedDrawVersion } from "../repositories/drawWorkflowRepository";
@@ -53,7 +53,7 @@ export async function manuallyControlRegistration(input: {
   actorId: string;
   action: "TEST_CLOSE" | "TEST_REOPEN";
 }): Promise<Tournament> {
-  if (!isManualRegistrationControlEnabled() || !tournamentDemoTimeAllowed(input.tournamentId)) {
+  if (!await tournamentDemoActiveFor(input.tournamentId)) {
     throw new AppError(404, "Test registration controls are unavailable", "TEST_REGISTRATION_CONTROL_DISABLED");
   }
   if (input.action === "TEST_CLOSE") {

@@ -1,4 +1,6 @@
 import { MatchDemoTimePanel } from "./referee/MatchDemoTimePanel";
+import { dateTime, matchTitle, recordLabels, type Step7Focus } from "./operationsPresentation";
+import { matchStageScores } from "../../../../packages/shared/src/matchOutcome";
 import { BtcPreparationQueue } from "./BtcPreparationPanel";
 import { Modal } from "./Modal";
 import { ComplaintHistory } from "./ComplaintHistory";
@@ -59,6 +61,7 @@ type Props = {
   teamNames: Map<string, string>;
   onNotice: (message: string) => void;
   matchLookup?: Map<string, TournamentOperationsMatch>;
+  initialFocus?: Step7Focus | null;
 };
 
 type MatchWork = { match: Match; result: MatchResult | null; report: MatchReport | null; tournamentName: string };
@@ -76,7 +79,7 @@ function matchSideLabel(teamId: string | null, side: "home" | "away", names: Map
   return teamId ? names.get(teamId) ?? teamId.slice(0, 8) : side === "home" ? "Đang chờ đội vào nhánh" : "Đang chờ đối thủ ở nhánh";
 }
 
-export function MatchOperationsPanel({ mode, activePanel, schedules = [], tournaments = [], teamNames, onNotice, matchLookup = new Map() }: Props) {
+export function MatchOperationsPanel({ mode, activePanel, schedules = [], tournaments = [], teamNames, onNotice, matchLookup = new Map(), initialFocus }: Props) {
   const { confirm, prompt } = useDialog();
   const [items, setItems] = useState<MatchWork[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -468,6 +471,7 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
   if (mode === "btc" && activePanel) {
     return <BtcStep7OperationsTab
       activePanel={activePanel}
+      initialFocus={initialFocus}
       loading={loading || loadedScope !== scopeKey}
       busy={busy}
       error={error}
@@ -542,6 +546,7 @@ export function MatchOperationsPanel({ mode, activePanel, schedules = [], tourna
 
 type BtcStep7OperationsTabProps = {
   activePanel: BtcOperationsPanel;
+  initialFocus?: Step7Focus | null;
   loading: boolean;
   busy: boolean;
   error: string | null;
@@ -582,6 +587,17 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
   const [appealId, setAppealId] = useState("");
   const [correctionId, setCorrectionId] = useState("");
   const [reviewTouched,setReviewTouched]=useState<Record<string,boolean>>({});
+  const { initialFocus, activePanel, loading, items, setSelectedId } = props;
+  const appliedFocus = useRef<Step7Focus | null>(null);
+  useEffect(() => {
+    if (!initialFocus || loading || appliedFocus.current === initialFocus) return;
+    appliedFocus.current = initialFocus;
+    if (activePanel === "reports" && initialFocus.matchId && items.some(({match}) => match.id === initialFocus.matchId)) setSelectedId(initialFocus.matchId);
+    if (activePanel === "complaints") setComplaintId(initialFocus.dossierId ?? "");
+    if (activePanel === "appeals") setAppealId(initialFocus.dossierId ?? "");
+    if (activePanel === "corrections") setCorrectionId(initialFocus.dossierId ?? "");
+    // Opening a dossier is a navigation event, not a polling side effect.
+  }, [initialFocus, activePanel, loading]);
   const reportItems = props.items.filter(({ match, report, result }) => {
     // The match browser already contains the full schedule. Keep this tab for
     // actual dossiers and completed matches still awaiting their report.
@@ -591,7 +607,9 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
     if (props.reportFilter === "NEEDS_REVIEW") return report?.status === "PENDING" && report.requiresOrganizerReview !== false;
     if (props.reportFilter === "OFFICIAL") return report?.status === "APPROVED";
     return true;
-  });
+  }).sort((a,b) => Number(!!b.report?.requiresOrganizerReview && b.report.status === "PENDING")
+    - Number(!!a.report?.requiresOrganizerReview && a.report.status === "PENDING")
+    || Number(b.match.status === "FINISHED" && b.report?.status !== "APPROVED") - Number(a.match.status === "FINISHED" && a.report?.status !== "APPROVED"));
   const title: Record<BtcOperationsPanel, string> = {
     reports: "Biên bản và kết quả",
     complaints: "Khiếu nại",
@@ -600,6 +618,29 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
     history: "Lịch sử xử lý",
   };
   const ended = (matchId: string) => ["FINISHED", "VERIFIED", "LOCKED"].includes(props.matchLookup.get(matchId)?.status ?? "");
+  const nameOf = (id?: string) => matchTitle(props.matchLookup.get(id ?? ""),props.teamNames);
+  const recordState = (status: string) => recordLabels[status] ?? "Chưa cập nhật";
+  const deadlineComplaints = activePanel === "appeals" && initialFocus?.matchId && !initialFocus.dossierId
+    ? props.decidedComplaints.filter(({complaint}) => complaint.matchId === initialFocus.matchId && ended(complaint.matchId)) : [];
+  const scoreView = ({result,report,match}: MatchWork) => {
+    const snapshots = report?.submissionSnapshots ?? [];
+    const latest = snapshots.at(-1);
+    const field = latest && matchStageScores(latest.events,match.homeTeamId,match.awayTeamId).total;
+    const hasField = !!field && (field.home + field.away > 0 || Boolean(latest?.events.length && latest.result?.homeScore === 0 && latest.result.awayScore === 0));
+    const score = result ? [result.homeScore + (result.homeExtraTimeScore ?? 0),result.awayScore + (result.awayExtraTimeScore ?? 0)] : null;
+    const changed = props.correctionRequests.some(({request}) => request.matchId === match.id && request.status === "PENDING");
+    return <>{hasField && field && <small>Tỷ số trên sân: {field.home}–{field.away}</small>}
+      <strong>{result?.status === "APPROVED" ? "Chính thức: " : "Chờ công nhận: "}{score?.join("–") ?? "chưa có"}</strong>
+      {result?.homePenaltyScore != null && result.awayPenaltyScore != null && <small>Luân lưu: {result.homePenaltyScore}–{result.awayPenaltyScore}</small>}
+      {changed && <small className="sc-operation-attention">Có yêu cầu đính chính</small>}
+      {hasField && field && score && (score[0] !== field.home || score[1] !== field.away) && <small className="sc-operation-attention">Khác tỷ số trên sân</small>}
+    </>;
+  };
+  const reportAuthor = (report: MatchReport) => {
+    const snapshot = report.submissionSnapshots?.at(-1);
+    const context = snapshot?.context;
+    return context?.submittedByName || context?.crew?.find(member => member.refereeId === (snapshot?.submittedBy ?? report.submittedBy))?.fullName || "Chưa ghi nhận tên";
+  };
   const selectedComplaint = props.complaints.find((item) => item.complaint.id === complaintId) ?? null;
   const selectedAppeal = props.appeals.find((item) => item.appeal.id === appealId) ?? null;
   const selectedCorrection = props.correctionRequests.find((item) => item.request.id === correctionId) ?? null;
@@ -627,23 +668,25 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
         </label>
       </div>
       {reportItems.length ? <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
-        <thead><tr><th>Trận đấu</th><th>Ngày giờ</th><th>Kết quả</th><th>Biên bản</th><th>Trạng thái trận</th><th /></tr></thead>
-        <tbody>{reportItems.map(({ match, report, result, tournamentName }) => <tr key={match.id} className={match.id === props.selectedId ? "selected" : ""}>
-          <td><strong>{tournamentName} · {matchSideLabel(match.homeTeamId, "home", props.teamNames)} – {matchSideLabel(match.awayTeamId, "away", props.teamNames)}</strong><small>{match.round ?? "Trận đấu"} · {match.id.slice(0, 8)}</small></td>
-          <td>{match.matchDate ? new Date(match.matchDate).toLocaleString("vi-VN") : "Chưa xếp lịch"}</td>
-          <td>{result ? `${result.homeScore}–${result.awayScore}` : "Chưa có"}</td>
-          <td>{report?.status ?? "Chưa hoàn thành"}{report ? <small>{new Date(report.submittedAt).toLocaleString("vi-VN")}</small> : null}</td>
-          <td>{match.status}</td>
-          <td><button className="sc-button sc-button-secondary" type="button" onClick={() => props.setSelectedId(match.id)}>Xem</button></td>
-        </tr>)}</tbody>
+        <thead><tr><th>Trận đấu</th><th>Biên bản · trọng tài</th><th>Kết quả</th><th /></tr></thead>
+        <tbody>{reportItems.map(item => {
+          const { match, report } = item;
+          return <tr key={match.id} className={match.id === props.selectedId ? "selected" : ""}>
+            <td><strong>{nameOf(match.id)}</strong><small>{match.round ?? "Trận đấu"} · {match.matchDate ? dateTime(match.matchDate) : "Chưa xếp lịch"}</small></td>
+            <td><strong>{report ? recordState(report.status) : "Chưa có biên bản"}</strong>{report && <small>{reportAuthor(report)}{report.submittedAt ? " · " + dateTime(report.submittedAt) : ""}</small>}</td>
+            <td>{scoreView(item)}</td>
+            <td><button className="sc-button sc-button-secondary" type="button" onClick={() => props.setSelectedId(match.id)}>Xem biên bản</button></td>
+          </tr>;
+        })}</tbody>
       </table></div> : <div className="empty-state step7-empty"><p>Không có biên bản hoặc kết quả của giải đang quản lý thuộc bộ lọc này.</p><small>Các trận chưa có hồ sơ được theo dõi tại tab Trận đấu.</small></div>}
       {props.selected && reportItems.some((item) => item.match.id === props.selected!.match.id) ? <article className="match-operation-detail">
         <h3>{matchSideLabel(props.selected.match.homeTeamId, "home", props.teamNames)} – {matchSideLabel(props.selected.match.awayTeamId, "away", props.teamNames)}</h3>
         {props.selected.report ? <>
           <dl className="match-report-summary">
-            <div><dt>Trạng thái</dt><dd>{props.selected.report.status}</dd></div>
+            <div><dt>Trạng thái</dt><dd>{recordState(props.selected.report.status)}</dd></div>
+            <div><dt>Trọng tài lập biên bản</dt><dd>{reportAuthor(props.selected.report)}</dd></div>
             <div><dt>Thời điểm gửi</dt><dd>{new Date(props.selected.report.submittedAt).toLocaleString("vi-VN")}</dd></div>
-            <div><dt>Tỷ số</dt><dd>{props.selected.result ? `${props.selected.result.homeScore}–${props.selected.result.awayScore}` : "Chưa có"}</dd></div>
+            <div><dt>Kết quả đối chiếu</dt><dd>{scoreView(props.selected)}</dd></div>
             <div><dt>Hiệp một</dt><dd>{props.selected.report.homeScoreAtHalfTime ?? "—"}–{props.selected.report.awayScoreAtHalfTime ?? "—"}</dd></div>
             <div><dt>Khán giả / thời tiết</dt><dd>{props.selected.report.attendance ?? "—"} · {props.selected.report.weather ?? "—"}</dd></div>
             <div><dt>Ghi chú</dt><dd>{props.selected.report.notes || "Không có"}</dd></div>
@@ -664,18 +707,17 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
 
     {props.activePanel === "complaints" && !props.loading ? props.complaints.length ? <>
       <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
-        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người / đội gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <thead><tr><th>Trận đấu</th><th>Đội gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>{props.complaints.map((item) => <tr key={item.complaint.id}>
-          <td>{item.complaint.id.slice(0, 8)}</td>
-          <td>{item.complaint.matchId.slice(0, 8)}</td>
-          <td>{props.teamNames.get(item.complaint.teamId) ?? item.complaint.submittedBy.slice(0, 8)}</td>
+          <td>{nameOf(item.complaint.matchId)}</td>
+          <td>{props.teamNames.get(item.complaint.teamId) ?? "Đội khiếu nại"}</td>
           <td><strong>{item.complaint.complaintType}</strong><small>{item.complaint.description}</small></td>
           <td>{new Date(item.complaint.submittedAt).toLocaleString("vi-VN")}</td>
-          <td>{item.complaint.status}</td>
+          <td>{recordState(item.complaint.status)}</td>
           <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setComplaintId(item.complaint.id)}>Xem / xử lý</button></td>
         </tr>)}</tbody>
       </table></div>
-      <Modal open={Boolean(selectedComplaint)} title="Khiếu nại" description={selectedComplaint?.complaint.id} onClose={() => setComplaintId("")} eyebrow="HỒ SƠ KHIẾU NẠI">
+      <Modal open={Boolean(selectedComplaint)} title="Khiếu nại" description={nameOf(selectedComplaint?.complaint.matchId)} onClose={() => setComplaintId("")} eyebrow="HỒ SƠ KHIẾU NẠI">
         {selectedComplaint ? (() => {
           const item = selectedComplaint;
           const draft = props.complaintDrafts[item.complaint.id] ?? { decision: "", reason: "" };
@@ -686,7 +728,7 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
             {item.complaint.evidence ? <p><b>Chứng cứ:</b> {item.complaint.evidence}</p> : null}
             <ComplaintHistory complaint={item.complaint}/>
             <ComplaintDecisionEffectForm key={item.complaint.id} complaint={item.complaint} onChange={setComplaintEffect}/>
-            <small>Gửi lúc {new Date(item.complaint.submittedAt).toLocaleString("vi-VN")} · người gửi {item.complaint.submittedBy.slice(0, 8)} · trận {item.complaint.matchId.slice(0, 8)}</small>
+            <small>Gửi lúc {new Date(item.complaint.submittedAt).toLocaleString("vi-VN")}</small>
             <label className="field">Kết luận / biện pháp<input maxLength={2000} value={draft.decision} onChange={(event) => props.setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, decision: event.target.value } }))} placeholder="Bắt buộc khi chấp thuận" /></label>
             <label className="field">Lý do / căn cứ<textarea rows={2} maxLength={2000} value={draft.reason} onBlur={()=>setReviewTouched(old=>({...old,[item.complaint.id]:true}))} aria-invalid={!!(reviewTouched[item.complaint.id]&&draft.reason.trim().length<5)} onChange={(event) => props.setComplaintDrafts((current) => ({ ...current, [item.complaint.id]: { ...draft, reason: event.target.value } }))} />{reviewTouched[item.complaint.id]&&draft.reason.trim().length<5?<small className="form-error">Nhập lý do và căn cứ xử lý ít nhất 5 ký tự.</small>:null}</label>
             <div className="button-row">
@@ -701,32 +743,32 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
       </Modal>
     </> : <div className="empty-state step7-empty"><p>Không có khiếu nại đang chờ kết luận.</p></div> : null}
 
+    {deadlineComplaints.length > 0 && <div className="sc-operation-priority">{deadlineComplaints.map(({complaint}) => <div key={complaint.id}><strong>{nameOf(complaint.matchId)}</strong><p>{complaint.description}</p><MatchDemoTimePanel matchId={complaint.matchId} complaintId={complaint.id} organizer refresh={props.refresh} disabled={props.appealBusy} actions={["APPEAL_END"]} /></div>)}</div>}
     {props.activePanel === "appeals" && !props.loading ? props.appeals.length ? <>
       <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
-        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <thead><tr><th>Trận đấu</th><th>Đội gửi</th><th>Nội dung</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>{props.appeals.map((item) => {
           const complaint = props.decidedComplaints.find(({ complaint: record }) => record.id === item.appeal.complaintId)?.complaint;
           return <tr key={item.appeal.id}>
-            <td>{item.appeal.id.slice(0, 8)}</td>
-            <td>{complaint?.matchId.slice(0, 8) ?? item.appeal.complaintId.slice(0, 8)}</td>
-            <td>{item.appeal.submittedBy.slice(0, 8)}</td>
-            <td><strong>Kháng nghị khiếu nại {item.appeal.complaintId.slice(0, 8)}</strong><small>{item.appeal.description}</small></td>
+            <td>{nameOf(complaint?.matchId)}</td>
+            <td>{props.teamNames.get(complaint?.teamId ?? "") ?? "Đội kháng nghị"}</td>
+            <td>{item.appeal.description}</td>
             <td>{new Date(item.appeal.submittedAt).toLocaleString("vi-VN")}</td>
-            <td>{item.appeal.status}</td>
+            <td>{recordState(item.appeal.status)}</td>
             <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setAppealId(item.appeal.id)}>Xem / xử lý</button></td>
           </tr>;
         })}</tbody>
       </table></div>
-      <Modal open={Boolean(selectedAppeal)} title="Kháng nghị" description={selectedAppeal?.appeal.id} onClose={() => setAppealId("")} eyebrow="HỒ SƠ KHÁNG NGHỊ">
+      <Modal open={Boolean(selectedAppeal)} title="Kháng nghị" onClose={() => setAppealId("")} eyebrow="HỒ SƠ KHÁNG NGHỊ">
         {selectedAppeal ? (() => {
           const item = selectedAppeal;
           return <div className="step7-record-detail">
             {props.error?<p className="form-error" role="alert">{props.error}</p>:null}
-            <p><strong>Kháng nghị hồ sơ {item.appeal.complaintId.slice(0, 8)} · {item.appeal.status}</strong></p>
+            <p><strong>{nameOf(props.decidedComplaints.find(({complaint}) => complaint.id === item.appeal.complaintId)?.complaint.matchId)} · {recordState(item.appeal.status)}</strong></p>
             <p>{item.appeal.description}</p>
             <AppealDecisionSummary appeal={item.appeal}/>
             {item.appeal.evidence ? <p><b>Chứng cứ:</b> {item.appeal.evidence}</p> : null}
-            <small>Gửi lúc {new Date(item.appeal.submittedAt).toLocaleString("vi-VN")} · người gửi {item.appeal.submittedBy.slice(0, 8)}</small>
+            <small>Gửi lúc {new Date(item.appeal.submittedAt).toLocaleString("vi-VN")}</small>
             {item.appeal.status === "PENDING" ? <>
               <label className="field">Lý do quyết định<input maxLength={2000} value={props.appealReasons[item.appeal.id] ?? ""} onBlur={()=>setReviewTouched(old=>({...old,[item.appeal.id]:true}))} aria-invalid={!!(reviewTouched[item.appeal.id]&&(props.appealReasons[item.appeal.id]?.trim().length??0)<5)} onChange={(event) => props.setAppealReasons((current) => ({ ...current, [item.appeal.id]: event.target.value }))} placeholder="Bắt buộc cho cả hai quyết định" />{reviewTouched[item.appeal.id]&&(props.appealReasons[item.appeal.id]?.trim().length??0)<5?<small className="form-error">Nhập căn cứ quyết định ít nhất 5 ký tự.</small>:null}</label>
               <div className="button-row">
@@ -742,24 +784,22 @@ function BtcStep7OperationsTab(props: BtcStep7OperationsTabProps) {
 
     {props.activePanel === "corrections" && !props.loading ? props.correctionRequests.length ? <>
       <div className="match-admin-table-wrap"><table className="data-table step7-queue-table">
-        <thead><tr><th>Mã hồ sơ</th><th>Trận đấu</th><th>Người gửi</th><th>Kết quả đề xuất</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
+        <thead><tr><th>Trận đấu</th><th>Kết quả đề xuất</th><th>Thời gian</th><th>Trạng thái</th><th /></tr></thead>
         <tbody>{props.correctionRequests.map((item) => <tr key={item.request.id}>
-          <td>{item.request.id.slice(0, 8)}</td>
-          <td>{item.match ? `${matchSideLabel(item.match.homeTeamId, "home", props.teamNames)} – ${matchSideLabel(item.match.awayTeamId, "away", props.teamNames)}` : item.request.matchId.slice(0, 8)}</td>
-          <td>{item.request.requestedBy.slice(0, 8)}</td>
+          <td>{nameOf(item.request.matchId)}</td>
           <td>{item.request.originalResult.homeScore}–{item.request.originalResult.awayScore} → <strong>{item.request.proposedResult.homeScore}–{item.request.proposedResult.awayScore}</strong></td>
           <td>{new Date(item.request.createdAt).toLocaleString("vi-VN")}</td>
-          <td>{item.request.status}</td>
+          <td>{recordState(item.request.status)}</td>
           <td><button className="sc-button sc-button-secondary" type="button" onClick={() => setCorrectionId(item.request.id)}>Xem / xử lý</button></td>
         </tr>)}</tbody>
       </table></div>
-      <Modal open={Boolean(selectedCorrection)} title="Yêu cầu đính chính" description={selectedCorrection?.request.id} onClose={() => setCorrectionId("")} eyebrow="HỒ SƠ ĐÍNH CHÍNH">
+      <Modal open={Boolean(selectedCorrection)} title="Yêu cầu đính chính" description={nameOf(selectedCorrection?.request.matchId)} onClose={() => setCorrectionId("")} eyebrow="HỒ SƠ ĐÍNH CHÍNH">
         {selectedCorrection ? (() => {
           const item = selectedCorrection;
           const professional=Boolean(item.request.proposedResult.eventChanges?.length||item.request.proposedResult.lineupChanges?.length||item.request.proposedResult.reportChanges);
           return <div className="step7-record-detail">
             {props.error?<p className="form-error" role="alert">{props.error}</p>:null}
-            <strong>{item.match ? `${matchSideLabel(item.match.homeTeamId, "home", props.teamNames)} – ${matchSideLabel(item.match.awayTeamId, "away", props.teamNames)}` : `Trận ${item.request.matchId.slice(0, 8)}`} · {item.request.status}</strong>
+            <strong>{recordState(item.request.status)}</strong>
             <p>Kết quả: {item.request.originalResult.homeScore}–{item.request.originalResult.awayScore} → <b>{item.request.proposedResult.homeScore}–{item.request.proposedResult.awayScore}</b></p>
             {item.request.originalResult.homeExtraTimeScore!=null||item.request.proposedResult.homeExtraTimeScore!=null?<p>Hiệp phụ: {item.request.originalResult.homeExtraTimeScore??'—'}–{item.request.originalResult.awayExtraTimeScore??'—'} → <b>{item.request.proposedResult.homeExtraTimeScore??'—'}–{item.request.proposedResult.awayExtraTimeScore??'—'}</b></p>:null}
             {item.request.originalResult.homePenaltyScore!=null||item.request.proposedResult.homePenaltyScore!=null?<p>Luân lưu: {item.request.originalResult.homePenaltyScore??'—'}–{item.request.originalResult.awayPenaltyScore??'—'} → <b>{item.request.proposedResult.homePenaltyScore??'—'}–{item.request.proposedResult.awayPenaltyScore??'—'}</b></p>:null}

@@ -11,7 +11,6 @@ import {
   createNewTournament,
   updateTournamentInfo,
   manuallyControlRegistration,
-  isManualRegistrationControlEnabled,
   removeTournament,
   getRegistrationPeriods,
   createNewRegistrationPeriod,
@@ -30,7 +29,7 @@ import {
 } from "../repositories/organizerRepository";
 import { config } from "../config";
 import { isRegistrationReviewEligible, isWithinAnyRegistrationPeriod } from "../services/registrationPeriod";
-import { tournamentNow, tournamentDemoTimeAllowed } from "../services/tournamentTime";
+import { tournamentNow, tournamentDemoActiveFor } from "../services/tournamentTime";
 import { getWorkflowState, saveWorkflowStep } from "../repositories/workflowStateRepository";
 import { listOperationRuleVersions } from "../repositories/matchOperationRulesRepository";
 import {
@@ -868,7 +867,7 @@ export const tournamentController = {
   async getRegistrationControlAvailability(req: Request, res: Response, next: NextFunction) {
     try {
       const tournament = await getTournament(req.params.id);
-      const enabled = isManualRegistrationControlEnabled() && tournamentDemoTimeAllowed(tournament.id);
+      const enabled = await tournamentDemoActiveFor(tournament.id);
       const now = (await tournamentNow(tournament.id)).getTime();
       const activePeriod = tournament.registrationPeriods?.some((period) =>
         isWithinAnyRegistrationPeriod([period], now),

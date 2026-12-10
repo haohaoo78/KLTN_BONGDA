@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { UserRole } from "@sfl/shared";
 import { userController } from "../controllers/userController";
+import { readDemoSettings, readDemoState, requestDemoChange } from "../controllers/demoRuntimeController";
 import {
   requireGatewayUser,
   requireRoles,
@@ -11,6 +12,10 @@ const router = Router();
 
 // Protected routes
 router.use(requireGatewayUser);
+
+router.get("/system-demo/status", requireRoles(UserRole.ADMIN, UserRole.BTC, UserRole.REFEREE), readDemoState);
+router.get("/system-demo", requireRoles(UserRole.ADMIN), readDemoSettings);
+router.put("/system-demo", requireRoles(UserRole.ADMIN), requestDemoChange);
 
 router.get("/me", userController.getMe);
 router.get("/me/profile-history", userController.listMyProfileHistory);

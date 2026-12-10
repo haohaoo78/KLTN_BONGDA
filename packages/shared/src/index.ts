@@ -86,3 +86,4 @@ export * from './matchEventState';
 export * from './matchOutcome';
 export * from "./tournamentRegistrationRoster";
 export * from "./appPublicUrl";
+export * from "./demoRuntime";

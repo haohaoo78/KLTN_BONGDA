@@ -10,6 +10,7 @@ import {
   type RoleApplication,
 } from "../api/users";
 import { getInstitutions, type Institution } from "../api/institutions";
+import { useDialog } from "./DialogProvider";
 
 type RequestType = "PLAYER" | "TEAM_CAPTAIN" | "CLUB";
 type RequestStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
@@ -36,8 +37,10 @@ const statusLabels: Record<Exclude<RequestStatus, "ALL">, string> = {
 };
 
 const pageSize = 10;
+const vietnamTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 
 export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }: Props) {
+  const { confirm } = useDialog();
   const [requestType, setRequestType] = useState<RequestType>("PLAYER");
   const [status, setStatus] = useState<RequestStatus>("PENDING");
   const [requestTypeDraft, setRequestTypeDraft] = useState<RequestType>("PLAYER");
@@ -57,12 +60,14 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     setError(null);
     try {
       if (requestType === "CLUB") {
@@ -91,7 +96,9 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
         setTotal(result.pagination.total);
       }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Không tải được danh sách yêu cầu.");
+      setLoadFailed(true);
+      setItems([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
@@ -154,6 +161,14 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
       setError("Cần nhập lý do khi từ chối.");
       return;
     }
+    if (item.kind === "role" && !await confirm({
+      title: decision === "APPROVED" ? "Xác nhận cấp vai trò?" : "Xác nhận từ chối yêu cầu?",
+      description: decision === "APPROVED"
+        ? `${item.request.fullName} sẽ có thêm quyền ${item.request.requestedRole === "PLAYER" ? "Cầu thủ" : "Đội trưởng"}. Việc cấp vai trò không tự tạo đội hoặc duyệt CLB.`
+        : `Yêu cầu của ${item.request.fullName} sẽ bị từ chối. Quyền hiện tại của tài khoản không thay đổi.`,
+      confirmLabel: decision === "APPROVED" ? "Cấp vai trò" : "Từ chối yêu cầu",
+      danger: decision === "REJECTED",
+    })) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -191,7 +206,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
       <section className="panel data-panel">
         <div className="panel-heading panel-heading-wrap">
           <div><span className="eyebrow">THEO THẨM QUYỀN VÀ PHẠM VI TRƯỜNG</span><h2>Danh sách yêu cầu xét duyệt</h2></div>
-          <span className="status-pill">{total} yêu cầu</span>
+          {!loading && !loadFailed && <span className="status-pill">{total} yêu cầu</span>}
         </div>
         <p>Yêu cầu vai trò và thành lập CLB là các quy trình riêng. Cấp vai trò Đội trưởng không tự phê duyệt CLB hoặc tạo đội bóng.</p>
         {requestType === "CLUB" && !canReviewClub ? <p className="form-help">Bạn chỉ tra cứu hồ sơ CLB; quyền xét duyệt thuộc Ban tổ chức theo phạm vi trường.</p> : null}
@@ -255,7 +270,9 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
         {(error || notice) ? (
           <div className={`message-banner ${error ? "message-error" : "message-success"}`} role={error ? "alert" : "status"}>{error ?? notice}</div>
         ) : null}
-        {loading ? <div className="loading-state">Đang tải yêu cầu…</div> : items.length ? (
+        {loading ? <div className="loading-state" role="status">Đang tải yêu cầu…</div> : loadFailed ? (
+          <div className="empty-state" role="alert"><h3>Không tải được danh sách yêu cầu</h3><button type="button" className="text-button" onClick={() => void load()}>Thử lại</button></div>
+        ) : items.length ? (
           <>
             <div style={{ overflowX: "auto", borderRadius: 14, border: "1px solid #e6efeb", background: "#fff" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
@@ -287,7 +304,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
                             ? item.request.name
                             : institutions.find((institution) => institution.id === item.request.institutionId)?.name ?? item.request.institutionId}
                         </td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top", color: "#4c5d59" }}>{new Date(request.createdAt).toLocaleString("vi-VN")}</td>
+                        <td style={{ padding: "14px 12px", verticalAlign: "top", color: "#4c5d59" }}>{vietnamTime.format(new Date(request.createdAt))}</td>
                         <td style={{ padding: "14px 12px", verticalAlign: "top" }}>
                           <span className="status-pill" style={{ background: request.status === "PENDING" ? "#fff5db" : request.status === "APPROVED" ? "#dcfce7" : "#fee2e2", color: request.status === "PENDING" ? "#92400e" : request.status === "APPROVED" ? "#14532d" : "#991b1b" }}>{statusLabel}</span>
                         </td>
@@ -324,15 +341,15 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
               </div>
             </div>
           </>
-        ) : <div className="empty-state"><h3>Không có yêu cầu phù hợp</h3></div>}
+        ) : <div className="empty-state"><h3>{status === "PENDING" && !search && !institutionId && !createdFrom && !createdTo ? "Không có yêu cầu chờ duyệt" : "Không có yêu cầu phù hợp"}</h3></div>}
 
         {selected ? (
           <section className="panel data-panel">
             <div className="panel-heading"><div><span className="eyebrow">CHI TIẾT VÀ LỊCH SỬ XÉT DUYỆT</span><h3>{selected.kind === "role" ? selected.request.fullName : selected.request.name}</h3></div></div>
-            <p>Ngày gửi: {new Date(selected.request.createdAt).toLocaleString("vi-VN")}</p>
+            <p>Ngày gửi: {vietnamTime.format(new Date(selected.request.createdAt))}</p>
             <p>Trạng thái: {statusLabels[selected.request.status]}</p>
             <p>Người xét duyệt: {selected.request.reviewedBy ?? "Chưa có"}</p>
-            <p>Thời điểm xét duyệt: {selected.request.reviewedAt ? new Date(selected.request.reviewedAt).toLocaleString("vi-VN") : "Chưa có"}</p>
+            <p>Thời điểm xét duyệt: {selected.request.reviewedAt ? vietnamTime.format(new Date(selected.request.reviewedAt)) : "Chưa có"}</p>
             <p>Lý do / ghi chú: {selected.request.decisionNote || "Không có"}</p>
             <pre className="request-detail">
               {JSON.stringify(

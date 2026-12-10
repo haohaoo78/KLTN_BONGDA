@@ -8,8 +8,10 @@ import { NavigationIcon } from "./AccountLayout";
 import { ScheduleMatchGroups } from "./ScheduleMatchGroups";
 import type { DemoFixture, DemoScheduleEntry } from "../utils/drawTestStorage";
 import { buildOfficialFixturePresentation, type OfficialFixtureMatch } from "../utils/officialFixtureViewState";
+import "./public-fixture-list.css";
 
 type Props = {
+  enhancePublicBracket?: boolean;
   view?: "all" | "draw" | "groups" | "schedule";
   tournament: Tournament;
   draw: DrawVersion | null;
@@ -57,7 +59,7 @@ function formatDate(value: string, timeZone?: string) {
   }).format(date);
 }
 
-export function PublicTournamentCompetitionPanel({ view = "all", tournament, draw, drawLoading, drawError, liveDraw, liveConnection, fixtures, fixturesLoading, fixturesError, teams, results, fixtureStandings, fixtureStandingsLoading = false, fixtureStandingsError = "", drawTestState, onOpenMatch }: Props) {
+export function PublicTournamentCompetitionPanel({ view = "all", enhancePublicBracket = false, tournament, draw, drawLoading, drawError, liveDraw, liveConnection, fixtures, fixturesLoading, fixturesError, teams, results, fixtureStandings, fixtureStandingsLoading = false, fixtureStandingsError = "", drawTestState, onOpenMatch }: Props) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [scheduleMode, setScheduleMode] = useState<"diagram" | "list">("diagram");
   const [scheduleSearch, setScheduleSearch] = useState("");
@@ -367,14 +369,14 @@ export function PublicTournamentCompetitionPanel({ view = "all", tournament, dra
       {view !== "groups" && activeLive && liveDraw ? <article className="public-live-callout"><span className="status-pill status-warning">{liveStatusLabel[liveDraw.status]}</span><strong>Buổi lễ đang diễn ra</strong><button type="button" className="button button-primary" onClick={() => setViewerOpen(true)}>Theo dõi bốc thăm trực tiếp</button></article> : null}
     </section>
 
-    <section className="tournament-detail-section public-fixtures-section" hidden={view === "draw" || view === "groups"}>
+    <section className={`tournament-detail-section public-fixtures-section${enhancePublicBracket && view === "schedule" && scheduleMode === "list" ? " public-fixture-list-compact" : ""}`} hidden={view === "draw" || view === "groups"}>
       <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">LỊCH THI ĐẤU CÔNG KHAI</span><h3>{view === "schedule" ? "Sơ đồ & Lịch thi đấu" : "Sơ đồ thi đấu"}</h3></div>{fixtures?.stages.length ? <span className="status-pill status-success">Đã công bố</span> : null}</div>
       {view === "schedule" ? <>
         <div className="public-schedule-mode" role="tablist" aria-label="Chế độ xem lịch thi đấu">
           <button type="button" role="tab" aria-selected={scheduleMode === "diagram"} onClick={() => setScheduleMode("diagram")}>Sơ đồ</button>
           <button type="button" role="tab" aria-selected={scheduleMode === "list"} onClick={() => setScheduleMode("list")}>Danh sách</button>
         </div>
-        {fixturesLoading ? <p className="muted" role="status">Đang tải lịch thi đấu…</p> : fixturesError ? <div className="public-data-error" role="alert"><strong>Không thể tải lịch thi đấu</strong><p>{fixturesError}</p></div> : !publishedStages.length ? <p className="public-draw-empty-text">Lịch và sơ đồ thi đấu sẽ xuất hiện sau khi BTC công bố.</p> : scheduleMode === "diagram" ? officialPresentation && draw ? <DrawDemoFixtureWorkspace tournamentId={tournament.id} tournamentName={tournament.name} readOnly officialMode diagramOnly publishedState={officialPresentation.state} teams={officialTeams} officialData={officialData} scheduleByFixture={officialSchedule} scheduleDisplayByFixture={officialScheduleDisplay} schedulePublished showOfficialResults onOpenMatch={onOpenMatch} /> : <p className="public-draw-empty-text">Sơ đồ công khai đang được chuẩn bị từ dữ liệu lịch thi đấu đã công bố.</p> : <>
+        {fixturesLoading ? <p className="muted" role="status">Đang tải lịch thi đấu…</p> : fixturesError ? <div className="public-data-error" role="alert"><strong>Không thể tải lịch thi đấu</strong><p>{fixturesError}</p></div> : !publishedStages.length ? <p className="public-draw-empty-text">Lịch và sơ đồ thi đấu sẽ xuất hiện sau khi BTC công bố.</p> : scheduleMode === "diagram" ? officialPresentation && draw ? <DrawDemoFixtureWorkspace tournamentId={tournament.id} tournamentName={tournament.name} readOnly officialMode diagramOnly publicBracket={enhancePublicBracket ? fixtures?.bracket : undefined} publishedState={officialPresentation.state} teams={officialTeams} officialData={officialData} scheduleByFixture={officialSchedule} scheduleDisplayByFixture={officialScheduleDisplay} schedulePublished showOfficialResults onOpenMatch={onOpenMatch} /> : <p className="public-draw-empty-text">Sơ đồ công khai đang được chuẩn bị từ dữ liệu lịch thi đấu đã công bố.</p> : <>
         <div className="public-fixture-toolbar">
           <label><span>Tìm đội hoặc mã trận</span><input value={scheduleSearch} onChange={(event) => setScheduleSearch(event.target.value)} placeholder="Tên đội, mã trận" /></label>
           {publishedGroups.length ? <label><span>Bảng</span><select value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)}><option value="all">Tất cả bảng</option>{publishedGroups.map((group) => <option key={group.id} value={group.name}>{group.name}</option>)}</select></label> : null}

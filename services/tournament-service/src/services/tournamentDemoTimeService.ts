@@ -1,7 +1,7 @@
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
 import { closeExpiredTournamentRegistrations, findTournamentById } from "../repositories/tournamentRepository";
-import { tournamentDemoTimeAllowed, tournamentNow } from "./tournamentTime";
+import { tournamentDemoActiveFor, tournamentNow } from "./tournamentTime";
 import { toRegistrationTimestamp } from "./registrationPeriod";
 
 export type TournamentDemoAction = "REGISTRATION_OPEN" | "REGISTRATION_CLOSE" | "DRAW_START";
@@ -38,7 +38,7 @@ export function tournamentDemoTarget(action: TournamentDemoAction, input: {
 }
 
 export async function tournamentDemoWorkspace(tournamentId: string) {
-  if (!tournamentDemoTimeAllowed(tournamentId)) return { available: false as const };
+  if (!await tournamentDemoActiveFor(tournamentId)) return { available: false as const };
   const tournament = await findTournamentById(tournamentId);
   if (!tournament) throw new AppError(404, "Không tìm thấy giải.", "TOURNAMENT_NOT_FOUND");
   const [time, draw, clock] = await Promise.all([
@@ -55,7 +55,7 @@ export async function tournamentDemoWorkspace(tournamentId: string) {
 }
 
 export async function advanceTournamentDemoTime(tournamentId: string, actorId: string, action: TournamentDemoAction, expectedRevision: number) {
-  if (!tournamentDemoTimeAllowed(tournamentId)) throw new AppError(403, "Demo thời gian đang tắt hoặc giải không được cho phép.", "DEMO_TIME_DISABLED");
+  if (!await tournamentDemoActiveFor(tournamentId)) throw new AppError(403, "Demo thời gian đang tắt hoặc giải không được cho phép.", "DEMO_TIME_DISABLED");
   if (!(action in labels) || !Number.isInteger(expectedRevision) || expectedRevision < 0) throw new AppError(400, "Cần thao tác và phiên bản thời gian hiện hành.", "DEMO_TIME_INVALID");
   const c = await getPool().connect();
   try {
@@ -72,6 +72,7 @@ export async function advanceTournamentDemoTime(tournamentId: string, actorId: s
     const realNow = (await c.query<{ now: Date }>("SELECT NOW() AS now")).rows[0].now;
     const now = await tournamentNow(tournamentId, c);
     const target = tournamentDemoTarget(action, { status: row.status, periods, scheduledDraw: draw ? { status: draw.status, scheduledAt: draw.scheduled_at.toISOString() } : null }, now.getTime());
+    if (!await tournamentDemoActiveFor(tournamentId)) throw new AppError(403, "Demo disabled", "DEMO_TIME_DISABLED");
     const offset = Math.max(Number(clock?.offset_milliseconds ?? 0), target - realNow.getTime());
     const after = (await c.query(`INSERT INTO tournament_demo_times(tournament_id,offset_milliseconds,revision,updated_by) VALUES($1,$2,1,$3)
       ON CONFLICT(tournament_id) DO UPDATE SET offset_milliseconds=$2,revision=tournament_demo_times.revision+1,updated_by=$3,updated_at=NOW() RETURNING revision`, [tournamentId, offset, actorId])).rows[0];

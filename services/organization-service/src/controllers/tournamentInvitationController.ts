@@ -25,6 +25,28 @@ import {
 import { deleteTournamentRegistrationDraft, getTournamentRegistrationDraft, saveTournamentRegistrationDraft } from "../repositories/tournamentRegistrationDraftRepository";
 import { normalizeStartingGoalkeeper } from "../services/tournamentInvitationLineup";
 
+async function checkInvitationResponse(invitation: { team_id: string; tournament_id: string; player_id: string }, accept: boolean) {
+  try {
+    const registration = await getTeamRegistration(invitation.team_id, invitation.tournament_id);
+    const draft = await getTournamentRegistrationDraft(invitation.team_id, invitation.tournament_id);
+    const tournament = await getTournamentRegistrationReviewState(invitation.tournament_id);
+    const lockedAddition = registration.status === "APPROVED" && ["ROSTER_LOCKED", "PREPARING", "IN_PROGRESS"].includes(tournament.status);
+    const amendment = registration.status === "APPROVED" && ["OPEN_REGISTRATION", "REGISTRATION_CLOSED"].includes(tournament.status);
+    if (!["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(registration.status)
+      && !(registration.status === "PENDING" && draft?.editingSubmitted) && !lockedAddition && !amendment) {
+      throw new AppError(409, "Danh sách cầu thủ đã được gửi cho BTC và đang khóa", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
+    }
+    if (lockedAddition && accept) {
+      const eligibility = await getLockedRosterAdditionEligibility(invitation.tournament_id, [invitation.player_id]);
+      if (!eligibility.eligible || (eligibility.alreadyAppearedPlayerIds ?? []).length) {
+        throw new AppError(409, eligibility.reason ?? "Không còn đủ điều kiện bổ sung cầu thủ", "LOCKED_ROSTER_ADDITION_NOT_ALLOWED");
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof AppError && error.code === "REGISTRATION_NOT_FOUND")) throw error;
+  }
+}
+
 export const tournamentInvitationController = {
   async getDraft(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
@@ -219,15 +241,34 @@ export const tournamentInvitationController = {
         catch { editableByTournament.set(id, false); }
       }));
       const summaryById = new Map(summaries);
-      res.json({ invitations: invitations.map((item) => ({
-        ...item,
+      const projected = await Promise.all(invitations.map(async item => {
+        let canAccept = false;
+        let canDecline = false;
+        let responseBlock: string | null = null;
+        if (item.status === "PENDING" && Date.parse(item.expires_at) > Date.now()) {
+          try {
+            await checkInvitationResponse(item, true);
+            canAccept = canDecline = true;
+          } catch (error) {
+            if (error instanceof AppError && error.code === "LOCKED_ROSTER_ADDITION_NOT_ALLOWED") canDecline = true;
+            responseBlock = error instanceof AppError && error.status === 409 ? error.message : "Chưa xác minh được quyền phản hồi. Hãy tải lại.";
+          }
+        }
+        return {
+          ...item,
+          can_accept: canAccept,
+          can_decline: canDecline,
+          response_block: responseBlock,
+          tournament_status: summaryById.get(String(item.tournament_id))?.status ?? null,
         tournament_name: summaryById.get(String(item.tournament_id))?.name ?? null,
         tournament_start_date: summaryById.get(String(item.tournament_id))?.startDate ?? null,
         tournament_end_date: summaryById.get(String(item.tournament_id))?.endDate ?? null,
         can_request_withdrawal: item.status === "ACCEPTED"
           && (!item.registration_status || ["PENDING","REVISION_REQUIRED","NEEDS_SUPPLEMENT","CONFLICT_ADJUSTMENT_REQUIRED"].includes(item.registration_status))
           && editableByTournament.get(String(item.tournament_id)) === true,
-      })) });
+        };
+      }));
+      res.json({ invitations: projected });
     }
     catch (error) { next(error); }
   },
@@ -245,21 +286,7 @@ export const tournamentInvitationController = {
       if (status !== "ACCEPTED" && status !== "DECLINED") throw new AppError(400, "Cầu thủ rút xác nhận phải gửi yêu cầu để đội trưởng xem xét", "INVALID_INVITATION_RESPONSE");
       const before = await getInvitationWithCaptain(req.params.id);
       if (!before || before.player_user_id !== requireUserId(req)) throw new AppError(404, "Invitation not found", "INVITATION_NOT_FOUND");
-      try {
-        const registration = await getTeamRegistration(before.team_id, before.tournament_id);
-      const draft = await getTournamentRegistrationDraft(before.team_id, before.tournament_id);
-      const tournamentState = await getTournamentRegistrationReviewState(before.tournament_id);
-      const lockedAdditionMode = registration.status === "APPROVED" && ["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(tournamentState.status);
-      const approvedAmendmentMode = registration.status === "APPROVED" && ["OPEN_REGISTRATION","REGISTRATION_CLOSED"].includes(tournamentState.status);
-      if (!["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(registration.status)
-        && !(registration.status === "PENDING" && draft?.editingSubmitted) && !lockedAdditionMode && !approvedAmendmentMode) throw new AppError(409, "Danh sách cầu thủ đã được gửi cho BTC và đang khóa", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
-      if (lockedAdditionMode && status === "ACCEPTED") {
-        const eligibility = await getLockedRosterAdditionEligibility(before.tournament_id,[before.player_id]);
-        if (!eligibility.eligible || (eligibility.alreadyAppearedPlayerIds ?? []).length) throw new AppError(409,eligibility.reason ?? "Không còn đủ điều kiện bổ sung cầu thủ","LOCKED_ROSTER_ADDITION_NOT_ALLOWED");
-      }
-      } catch (error) {
-        if (error instanceof AppError && error.code !== "REGISTRATION_NOT_FOUND") throw error;
-      }
+      await checkInvitationResponse(before, status === "ACCEPTED");
       if (status === "ACCEPTED") {
         try {
           await reserveTournamentInvitationParticipation({ invitationId: before.id, tournamentId: before.tournament_id, teamId: before.team_id, playerId: before.player_id });

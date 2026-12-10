@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+die() { printf 'Deploy: %s\n' "$*" >&2; exit 1; }
+mode=${1:-}
+[[ "$mode" =~ ^(deploy|rollback|health)$ && -n "${2:-}" ]] || die 'usage: deploy-vps.sh deploy ROOT SHA BUNDLE | rollback ROOT | health ROOT'
+[[ "$(uname -s)" == Linux && -S /var/run/docker.sock ]] || die 'run on the Linux Docker host, not via a remote Docker context'
+root=$(realpath -e -- "$2")
+[[ -f "$root/.env" ]] || die 'the server .env must already exist'
+state="$root/.deploy"
+mkdir -p -- "$state/releases" "$root/.local-legacy-config/system-test-data"
+# Also serialize against the operator's Ubuntu seed/reset command.
+exec 9>"$root/.local-legacy-config/system-test-data/ubuntu-seed.lock"
+flock -n 9 || die 'a deployment or seed is already in progress'
+
+project=student-football-league
+docker_local() { env -i PATH="$PATH" HOME="$HOME" docker --host unix:///var/run/docker.sock "$@"; }
+services=(auth-service organization-service tournament-service match-service notification-service api-gateway web-client)
+jobs=(auth-migrate organization-migrate tournament-migrate match-migrate notification-migrate)
+image_keys=(SFL_AUTH_IMAGE SFL_ORGANIZATION_IMAGE SFL_TOURNAMENT_IMAGE SFL_MATCH_IMAGE SFL_NOTIFICATION_IMAGE SFL_GATEWAY_IMAGE SFL_WEB_IMAGE)
+valid_sha() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
+read_pointer() {
+  local result
+  result=$(cat -- "$1") || return 1
+  valid_sha "$result" || return 1
+  printf '%s\n' "$result"
+}
+set_pointer() { printf '%s\n' "$2" > "$state/$1.tmp"; mv -f -- "$state/$1.tmp" "$state/$1"; }
+
+release_compose() {
+  local revision=$1 directory key image index
+  shift
+  valid_sha "$revision" || return 1
+  directory="$state/releases/$revision"
+  local -a image_environment=()
+  for index in "${!services[@]}"; do
+    key=${services[index]}
+    image=$(awk -v service="$key" '$1==service {print $2}' "$directory/images.lock") || return 1
+    [[ "$image" =~ ^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+/$key@sha256:[0-9a-f]{64}$ ]] || return 1
+    image_environment+=("${image_keys[index]}=$image")
+  done
+  env -i PATH="$PATH" HOME="$HOME" "SFL_RELEASE_DIR=$directory" "${image_environment[@]}" \
+    docker --host unix:///var/run/docker.sock compose --project-directory "$root" --project-name "$project" \
+    --env-file "$root/.env" -f "$directory/docker-compose.yml" -f "$directory/docker-compose.vps.yml" --profile apps "$@"
+}
+
+check_model() {
+  # Never print rendered Compose: it contains production secrets.
+  release_compose "$1" config --format json | jq -er '
+    def nondefault: type == "string" and length >= 24 and (test("^(dev-|replace-with-|sfl_dev_password)") | not);
+    .services as $s | $s["auth-service"].environment as $auth
+    | $auth.APP_PUBLIC_URL as $url
+    | select($url | test("^https://[a-zA-Z0-9.-]+(:[0-9]+)?$|^http://localhost:5173$"))
+    | select($auth.NODE_ENV == "production" or $auth.NODE_ENV == "development" or $auth.NODE_ENV == "test")
+    | select(if $auth.NODE_ENV == "production" then
+        ($url | startswith("https://")) and $auth.COOKIE_SECURE == "true"
+        and ($auth.SESSION_SECRET | nondefault) and ($auth.INTERNAL_API_KEY | nondefault)
+        and ($s.postgres.environment.POSTGRES_PASSWORD | nondefault)
+      else $url == "http://localhost:5173" end)
+    | select(all($s[] | (.ports // [])[]; .host_ip == "127.0.0.1" or .host_ip == "::1"))
+    | select(all(["auth-service","notification-service","tournament-service","match-service","api-gateway"][];
+        $s[.].environment.APP_PUBLIC_URL == $url))
+    | select($s["auth-service"].environment.CLIENT_URL == $url and $s["notification-service"].environment.CLIENT_URL == $url)
+    | select(($auth.SEED_DEMO_USERS // "false") == "false")
+    | $url'
+}
+
+infra_healthy() {
+  local service container
+  for service in postgres redis; do
+    container=$(release_compose "$1" ps -q "$service") || return 1
+    [[ -n "$container" && "$(docker_local inspect --format '{{.State.Health.Status}}' "$container")" == healthy ]] || return 1
+  done
+}
+
+health() {
+  local revision=$1 origin=$2 service directory code stream_origin=$2
+  infra_healthy "$revision" || return 1
+  for service in "${services[@]}"; do
+    local container
+    container=$(release_compose "$revision" ps -q "$service") || return 1
+    [[ -n "$container" ]] || return 1
+    [[ "$(docker_local inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container")" =~ ^(healthy|running)$ ]] || return 1
+  done
+  for service in auth-service tournament-service match-service notification-service api-gateway; do
+    release_compose "$revision" exec -T "$service" node -e 'const e=process.env,[origin,service]=process.argv.slice(1); const aliasRequired=["auth-service","notification-service"].includes(service); if(e.APP_PUBLIC_URL!==origin || ((aliasRequired || e.CLIENT_URL!==undefined) && e.CLIENT_URL!==origin))process.exit(1)' "$origin" "$service" || return 1
+  done
+  curl --fail --silent --show-error --max-time 10 http://127.0.0.1:5173/health >/dev/null || return 1
+  [[ "$origin" != https://* ]] || curl --fail --silent --show-error --max-time 12 "$origin/health" >/dev/null || return 1
+  [[ "$origin" != http://localhost:5173 ]] || stream_origin=http://127.0.0.1:5173
+  directory=$(mktemp -d) || return 1
+  code=0
+  curl --silent --show-error --no-buffer --max-time 5 -D "$directory/headers" -o "$directory/body" "$stream_origin/api/matches/live/stream" 2>/dev/null || code=$?
+  if [[ "$code" != 0 && "$code" != 28 ]] || ! grep -Eq '^HTTP/[^ ]+ 200([[:space:]]|$)' "$directory/headers" ||
+     ! grep -qi '^content-type: text/event-stream' "$directory/headers" || [[ ! -s "$directory/body" ]]; then
+    rm -f -- "$directory/headers" "$directory/body"; rmdir -- "$directory"; return 1
+  fi
+  rm -f -- "$directory/headers" "$directory/body"; rmdir -- "$directory"
+}
+
+activate() {
+  local revision=$1 origin=$2
+  release_compose "$revision" up -d --no-deps --no-build --pull never --wait --wait-timeout 180 "${services[@]}" &&
+    health "$revision" "$origin"
+}
+
+active=''
+if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
+if [[ "$mode" != deploy ]]; then
+  [[ -n "$active" ]] || die 'no verified release'
+  if [[ "$mode" == health ]]; then
+    origin=$(check_model "$active") || die 'invalid runtime configuration'
+    health "$active" "$origin" || die 'health verification failed'
+    printf 'Healthy release %s\n' "$active"
+    exit 0
+  fi
+  wanted=$(read_pointer "$state/previous") || die 'no previous verified release'
+else
+  wanted=${3:-}
+  valid_sha "$wanted" || die 'invalid commit SHA'
+  [[ "$wanted" == "$active" || ! -e "$state/verified/$wanted" ]] ||
+    die 'this release was already replaced; use the local rollback command'
+  incoming=$(realpath -e -- "${4:?missing bundle}")
+  [[ "$incoming" == "$state"/incoming.* && ! -L "$state/releases/$wanted" ]] || die 'invalid release path'
+  [[ -f "$incoming/migrations.sha256" && -f "$incoming/images.lock" ]] || die 'incomplete release'
+  if [[ -d "$state/releases/$wanted" ]]; then
+    diff -qr -- "$incoming" "$state/releases/$wanted" >/dev/null || die 'this SHA already has a different immutable release bundle'
+  else
+    mv -- "$incoming" "$state/releases/$wanted"
+  fi
+fi
+
+origin=$(check_model "$wanted") || die 'Compose configuration invalid: check origin, secrets, ports and seed flags'
+fingerprint="$state/releases/$wanted/migrations.sha256"
+grep -Eq '^[0-9a-f]{64}$' "$fingerprint" || die 'invalid migration fingerprint'
+if [[ -n "$active" ]]; then
+  cmp -s "$state/releases/$active/migrations.sha256" "$fingerprint" ||
+    die 'database files changed; take a backup and use a reviewed migration/recovery plan before deploying'
+  infra_healthy "$active" || die 'the current database or Redis is not healthy'
+  recovery_origin=$(check_model "$active") || die 'cannot resolve current release for recovery'
+  # A fallback must be locally available before replacing any running application.
+  while read -r _ image; do docker_local image inspect --format '{{.Id}}' "$image" >/dev/null || die 'download current images before updating'; done < "$state/releases/$active/images.lock"
+else
+  if [[ -e "$state/initial" ]]; then
+    [[ "$(read_pointer "$state/initial")" == "$wanted" ]] || die 'an earlier first install is incomplete; inspect it before changing releases'
+  else
+    [[ -z "$(docker_local ps -aq --filter "label=com.docker.compose.project=$project")" ]] || die 'refusing to adopt an existing Compose project without a verified release'
+    [[ -z "$(docker_local volume ls -q --filter "label=com.docker.compose.project=$project")" ]] || die 'refusing automatic migrations on existing volumes'
+    set_pointer initial "$wanted"
+  fi
+  release_compose "$wanted" pull postgres redis
+fi
+
+if [[ "$mode" == rollback ]]; then
+  while read -r service image; do
+    docker_local image inspect --format '{{.Id}}' "$image" >/dev/null 2>&1 ||
+      release_compose "$wanted" pull "$service"
+  done < "$state/releases/$wanted/images.lock"
+else
+  release_compose "$wanted" pull "${services[@]}"
+fi
+if [[ -z "$active" ]]; then
+  release_compose "$wanted" up -d --no-recreate --no-build --pull never --wait --wait-timeout 120 postgres redis
+  for job in "${jobs[@]}"; do
+    release_compose "$wanted" run --rm --no-deps --pull never "$job"
+  done
+fi
+
+if [[ "$origin" == https://* ]]; then
+  demo_ids="$state/releases/$wanted/demo-account-ids.txt"
+  [[ -s "$demo_ids" ]] && ! grep -qvE '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' "$demo_ids" ||
+    die 'official Demo account manifest is absent or invalid'
+  sql_ids=$(awk '{if(NR>1)printf ","; printf "\047%s\047",$0}' "$demo_ids")
+  demo_query="SELECT count(*) FROM users WHERE id IN ($sql_ids) OR lower(email) LIKE 'sancodemo.%@gmail.com' OR EXISTS(SELECT 1 FROM demo_account_registry r WHERE r.user_id=users.id)"
+  demo_accounts=$(release_compose "$wanted" exec -T postgres sh -ec 'psql -X -U "$POSTGRES_USER" -d sfl_user -Atc "$1"' sh "$demo_query") ||
+    die 'could not verify that the public database has no shared-password Demo accounts'
+  [[ "$demo_accounts" == 0 ]] || die 'public deploy blocked: official Demo fixture accounts are still in the database'
+fi
+
+if activate "$wanted" "$origin"; then
+  mkdir -p -- "$state/verified"
+  touch -- "$state/verified/$wanted"
+  if [[ -n "$active" && "$active" != "$wanted" ]]; then set_pointer previous "$active"; fi
+  set_pointer current "$wanted"
+  printf 'Verified release %s\n' "$wanted"
+elif [[ -n "$active" ]] && activate "$active" "$recovery_origin"; then
+  die "release $wanted failed; previous verified release $active restored without database rollback"
+else
+  # Do not leave an unverified mix of applications serving traffic.
+  release_compose "${active:-$wanted}" stop "${services[@]}" || true
+  die "release $wanted failed and no healthy rollback was verified; inspect the VPS without deleting volumes"
+fi

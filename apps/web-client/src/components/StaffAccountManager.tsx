@@ -12,6 +12,7 @@ import { getInstitutions, type Institution } from "../api/institutions";
 import { InstitutionSelector } from "./InstitutionSelector";
 import { useDialog } from "./DialogProvider";
 import { roleTitles } from "./accountNavigation";
+import "./staff-account-management.css";
 
 type StaffRole = "BTC" | "REFEREE";
 type StatusFilter = "" | "pending" | "active" | "inactive" | "disabled";
@@ -92,6 +93,7 @@ export function StaffAccountManager() {
   const [institutionInput, setInstitutionInput] = useState("");
   const [createdFromInput, setCreatedFromInput] = useState("");
   const [createdToInput, setCreatedToInput] = useState("");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [filters, setFilters] = useState({
     search: "",
     role: "" as UserRole | "",
@@ -192,7 +194,7 @@ export function StaffAccountManager() {
   const activeFilterList = useMemo(() => {
     const list: string[] = [];
     if (filters.search) list.push(`Từ khóa: ${filters.search}`);
-    if (filters.role) list.push(`Vai trò: ${filters.role}`);
+    if (filters.role) list.push(`Vai trò: ${roleTitles[filters.role]}`);
     if (filters.status) {
       const label = filters.status === "active" ? "Đang hoạt động" :
         filters.status === "pending" ? "Chưa xác minh" :
@@ -200,13 +202,15 @@ export function StaffAccountManager() {
       list.push(`Trạng thái: ${label}`);
     }
     if (filters.institutionId) {
-      list.push(`Trường: ${institutions.find((item) => item.id === filters.institutionId)?.name ?? filters.institutionId}`);
+      list.push(`Trường: ${institutions.find((item) => item.id === filters.institutionId)?.name ?? "Trường đã chọn"}`);
     }
     if (filters.createdFrom || filters.createdTo) {
       list.push(`Ngày tạo: ${filters.createdFrom || "đầu"} – ${filters.createdTo || "nay"}`);
     }
     return list;
   }, [filters, institutions]);
+  const showFilterReset = activeFilterList.length>0 || filtersExpanded
+    || Boolean(searchInput || roleInput || statusInput || institutionInput || createdFromInput || createdToInput);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -295,8 +299,24 @@ export function StaffAccountManager() {
       return;
     }
     const original = accounts.find((account) => account.userId === editingAccountId);
-    if (original && JSON.stringify([...original.roles].sort()) !== JSON.stringify([...saveDraft.roles].sort()) &&
-      !await confirm({ title: `Thay đổi vai trò của ${original.fullName}?`, description: "Quyền truy cập tài khoản sẽ được cập nhật ngay sau khi lưu.", confirmLabel: "Cập nhật vai trò" })) return;
+    if (!original) {
+      setError("Không còn thông tin tài khoản gốc để xác nhận thay đổi. Hãy mở lại tài khoản.");
+      return;
+    }
+    const added = saveDraft.roles.filter(role => !original.roles.includes(role));
+    const removed = original.roles.filter(role => !saveDraft.roles.includes(role));
+    const statusChanged = original.accountStatus !== saveDraft.accountStatus;
+    if (statusChanged || added.length || removed.length) {
+      const changes = [
+        added.length ? `Cấp quyền: ${added.map(role => roleTitles[role]).join(", ")}.` : "",
+        removed.length ? `Thu hồi quyền: ${removed.map(role => roleTitles[role]).join(", ")}.` : "",
+        statusChanged && saveDraft.accountStatus === "ACTIVE" ? "Mở khóa tài khoản, giữ nguyên trạng thái xác minh email." : "",
+        statusChanged && saveDraft.accountStatus === "LOCKED" ? "Khóa tài khoản; người dùng không thể tiếp tục đăng nhập." : "",
+        statusChanged && saveDraft.accountStatus === "DISABLED" ? "Vô hiệu hóa tài khoản; dữ liệu lịch sử được giữ lại." : "",
+      ].filter(Boolean);
+      if (!await confirm({ title: `Xác nhận thay đổi tài khoản ${original.fullName}?`, description: changes.join(" "), confirmLabel: "Xác nhận thay đổi",
+        danger: removed.length > 0 || (statusChanged && saveDraft.accountStatus !== "ACTIVE") })) return;
+    }
 
     setBusy(true);
     setError(null);
@@ -403,32 +423,49 @@ export function StaffAccountManager() {
     }
   }
 
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (createdFromInput && createdToInput && createdFromInput > createdToInput) {
+      setError("Ngày bắt đầu không được sau ngày kết thúc.");
+      return;
+    }
+    setFilters({
+      search: searchInput.trim(), role: roleInput, status: statusInput,
+      institutionId: institutionInput, createdFrom: createdFromInput, createdTo: createdToInput,
+    });
+    setOffset(0);
+    setFiltersExpanded(false);
+  }
+
+  function toggleSort(field: SortField) {
+    setSortField(field);
+    setSortDirection(direction => sortField === field && direction === "asc" ? "desc" : "asc");
+  }
+
   return (
-    <section className="panel data-panel account-management" style={{ display: "grid", gap: 20 }}>
-      <div className="panel-heading" style={{ alignItems: "center" }}>
-        <div>
-          <span className="eyebrow">QUẢN TRỊ HỆ THỐNG</span>
-          <h2>Quản lý tài khoản</h2>
-        </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <span className="status-pill">{total} tài khoản</span>
-          <button className="primary-button" type="button" onClick={() => setCreateOpen(true)}>+ Tạo tài khoản</button>
-        </div>
+    <section className="panel data-panel account-management" aria-label="Danh sách tài khoản">
+      <div className="account-list-heading">
+        <strong aria-live="polite">{activeFilterList.length ? `${total} / ${stats.total}` : stats.total} tài khoản</strong>
+        <button className="primary-button" type="button" onClick={() => setCreateOpen(true)}>+ Tạo tài khoản</button>
       </div>
 
-      <div className="stats-grid account-stats-grid">
-        <div className="stat-card"><span>Tổng tài khoản</span><strong>{stats.total}</strong></div>
-        <div className="stat-card"><span>Đang hoạt động</span><strong>{stats.active}</strong></div>
-        <div className="stat-card"><span>Bị khóa</span><strong>{stats.locked}</strong></div>
-        <div className="stat-card"><span>Chưa kích hoạt</span><strong>{stats.pending}</strong></div>
-        <div className="stat-card"><span>Đã vô hiệu hóa</span><strong>{stats.disabled}</strong></div>
-      </div>
+      <dl className="account-status-summary" aria-label="Tổng hợp trạng thái tài khoản">
+        <div><dt>Đang hoạt động</dt><dd>{stats.active}</dd></div>
+        <div><dt>Bị khóa</dt><dd>{stats.locked}</dd></div>
+        <div><dt>Chưa kích hoạt</dt><dd>{stats.pending}</dd></div>
+        <div><dt>Đã vô hiệu hóa</dt><dd>{stats.disabled}</dd></div>
+      </dl>
 
-      <div className="account-filter-panel">
-        <div className="account-filter-grid">
+      <form className="account-list-filters" role="search" aria-label="Lọc tài khoản" onSubmit={applyFilters}>
+        <div className="account-quick-search">
           <label className="field">Tìm kiếm
-            <input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Họ tên, email, MSSV hoặc mã tài khoản" />
+            <input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Họ tên, email hoặc MSSV / mã tài khoản" />
           </label>
+          <button className="primary-button" type="submit">Lọc</button>
+          <button className="button-secondary account-filters-toggle" type="button" aria-expanded={filtersExpanded}
+            aria-controls="account-advanced-filters" onClick={() => setFiltersExpanded(open => !open)}>Bộ lọc</button>
+        </div>
+        <div className="account-advanced-filters" id="account-advanced-filters" data-expanded={filtersExpanded}>
           <label className="field">Vai trò
             <select value={roleInput} onChange={(event) => setRoleInput(event.target.value as UserRole | "")}>
               <option value="">Tất cả</option>
@@ -458,113 +495,91 @@ export function StaffAccountManager() {
           <label className="field">Đến ngày
             <input type="date" value={createdToInput} onChange={(event) => setCreatedToInput(event.target.value)} />
           </label>
+          <div className="account-mobile-sort" aria-label="Sắp xếp danh sách">
+            <button type="button" className="text-button" onClick={() => toggleSort("fullName")}>Tên {sortField==="fullName"&&(sortDirection==="asc"?"↑":"↓")}</button>
+            <button type="button" className="text-button" onClick={() => toggleSort("createdAt")}>Ngày tạo {sortField==="createdAt"&&(sortDirection==="asc"?"↑":"↓")}</button>
+          </div>
         </div>
 
-        <div className="account-filter-footer">
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {activeFilterList.length ? activeFilterList.map((item) => (
-              <span key={item} className="status-pill" style={{ background: "#edf5f3", color: "#1d3a34" }}>{item}</span>
-            )) : <span style={{ color: "#5d6d68" }}>Không có bộ lọc đang áp dụng</span>}
-          </div>
-          <div style={{ display: "flex", gap: 10 }}>
-            <button className="primary-button" type="button" onClick={() => {
-              if (createdFromInput && createdToInput && createdFromInput > createdToInput) {
-                setError("Ngày bắt đầu không được sau ngày kết thúc.");
-                return;
-              }
-              setFilters({
-                search: searchInput.trim(), role: roleInput, status: statusInput,
-                institutionId: institutionInput, createdFrom: createdFromInput, createdTo: createdToInput,
-              });
-              setOffset(0);
-            }}>
-              Lọc
-            </button>
-            <button className="text-button" type="button" onClick={() => {
-              setSearchInput(""); setRoleInput(""); setStatusInput(""); setInstitutionInput("");
-              setCreatedFromInput(""); setCreatedToInput("");
-              setFilters({ search: "", role: "", status: "", institutionId: "", createdFrom: "", createdTo: "" });
-              setOffset(0);
-            }}>
-              Đặt lại
-            </button>
-          </div>
+        <div className="account-active-filters" data-active={showFilterReset}>
+          {activeFilterList.map(item=><span key={item}>{item}</span>)}
+          <button className="text-button" type="button" onClick={() => {
+            setSearchInput(""); setRoleInput(""); setStatusInput(""); setInstitutionInput("");
+            setCreatedFromInput(""); setCreatedToInput("");
+            setFilters({ search: "", role: "", status: "", institutionId: "", createdFrom: "", createdTo: "" });
+            setOffset(0);
+          }}>Đặt lại</button>
         </div>
-      </div>
+      </form>
 
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {notice ? <p className="form-help" role="status">{notice}</p> : null}
 
-      {busy && !accounts.length ? <p>Đang tải dữ liệu...</p> : null}
-
-      {!busy && !displayAccounts.length ? (
+      {busy && !accounts.length ? <p role="status">Đang tải dữ liệu…</p> : !displayAccounts.length ? (
         <div className="empty-state"><h3>Không tìm thấy tài khoản</h3><p>Thay đổi bộ lọc hoặc tạo tài khoản mới.</p></div>
       ) : (
-        <div className="account-table-wrap" style={{ overflowX: "auto", borderRadius: 6, border: "1px solid #e0e1e5", background: "#fff" }}>
-          <table className="account-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
-            <thead style={{ background: "#f6f8f7" }}>
-              <tr>
-                <th style={thStyle}>STT</th>
-                <th style={thStyle}><button className="account-sort-button" type="button" onClick={() => {
-                  setSortField("fullName");
-                  setSortDirection((value) => sortField === "fullName" && value === "asc" ? "desc" : "asc");
-                }}>Tài khoản {sortField === "fullName" ? (sortDirection === "asc" ? "↑" : "↓") : ""}</button></th>
-                <th style={thStyle}>Trường</th>
-                <th style={thStyle}>Vai trò</th>
-                <th style={thStyle}><button className="account-sort-button" type="button" onClick={() => {
-                  setSortField("createdAt");
-                  setSortDirection((value) => sortField === "createdAt" && value === "asc" ? "desc" : "asc");
-                }}>Ngày tạo {sortField === "createdAt" ? (sortDirection === "asc" ? "↑" : "↓") : ""}</button></th>
-                <th style={thStyle}>Trạng thái</th>
-                <th style={thStyle}>Thao tác</th>
+        <div className="account-table-wrap" aria-busy={busy}>
+          <table className="staff-account-table" role="table" aria-label="Danh sách tài khoản">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader" aria-sort={sortField === "fullName" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}>
+                  <button className="account-sort-button" type="button" onClick={()=>toggleSort("fullName")}>Tài khoản {sortField === "fullName" ? (sortDirection === "asc" ? "↑" : "↓") : ""}</button>
+                </th>
+                <th scope="col" role="columnheader">Trường</th>
+                <th scope="col" role="columnheader">Vai trò</th>
+                <th scope="col" role="columnheader" aria-sort={sortField === "createdAt" ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}>
+                  <button className="account-sort-button" type="button" onClick={()=>toggleSort("createdAt")}>Ngày tạo {sortField === "createdAt" ? (sortDirection === "asc" ? "↑" : "↓") : ""}</button>
+                </th>
+                <th scope="col" role="columnheader">Trạng thái</th>
+                <th scope="col" role="columnheader">Thao tác</th>
               </tr>
             </thead>
-            <tbody>
-              {displayAccounts.map((account, index) => {
+            <tbody role="rowgroup">
+              {displayAccounts.map(account => {
                 const status = getStatusMeta(account);
+                const canChangeStatus = account.accountStatus !== "DISABLED";
+                const canResend = !account.emailVerified && (account.roles.includes("BTC") || account.roles.includes("REFEREE"));
                 return (
-                  <tr key={account.userId} style={{ borderTop: "1px solid #edf2f1" }}>
-                    <td style={tdStyle}>{offset + index + 1}</td>
-                    <td style={tdStyle}>
-                      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                        <div style={{ width: 36, height: 36, borderRadius: "50%", background: "#fff0e8", display: "grid", placeItems: "center", fontWeight: 700, color: "#9a3100" }}>
-                          {getInitials(account.fullName)}
-                        </div>
+                  <tr key={account.userId} role="row">
+                    <td className="account-identity-cell" role="cell">
+                      <div className="account-row-identity">
+                        <span className="account-initials" aria-hidden="true">{getInitials(account.fullName)}</span>
                         <div>
-                          <div style={{ fontWeight: 700 }}>{account.fullName}</div>
-                          <div style={{ color: "#5b6c68" }}>{account.email}</div>
+                          <strong>{account.fullName}</strong>
+                          <small className="account-email">{account.email}</small>
+                          {account.studentId&&<small className="account-student-id">Định danh: {account.studentId}</small>}
                         </div>
                       </div>
                     </td>
-                    <td style={tdStyle}>{institutions.find((item) => item.id === account.institutionId)?.name ?? "—"}</td>
-                    <td style={tdStyle}>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <td className="account-school-cell" role="cell"><span className="account-cell-label">Trường</span>{institutions.find(item=>item.id===account.institutionId)?.name??"—"}</td>
+                    <td className="account-roles-cell" role="cell">
+                      <span className="account-cell-label">Vai trò</span>
+                      <div className="account-row-roles">
                         {account.roles.length ? account.roles.map((roleName) => (
-                          <span key={`${account.userId}-${roleName}`} style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 4, fontSize: 12, fontWeight: 700, color: roleColors[roleName].text, background: roleColors[roleName].bg }}>
+                          <span key={roleName} className="account-row-badge" style={{color:roleColors[roleName].text,background:roleColors[roleName].bg}}>
                             {roleTitles[roleName]}
                           </span>
                         )) : <span style={{ color: "#5d6d68" }}>—</span>}
                       </div>
                     </td>
-                    <td style={tdStyle}>{formatDate(account.createdAt)}</td>
-                    <td style={tdStyle}>
-                      <span style={{ display: "inline-flex", padding: "4px 10px", borderRadius: 4, fontSize: 12, fontWeight: 700, color: statusColors[status.key].text, background: statusColors[status.key].bg }}>
+                    <td className="account-date-cell" role="cell"><span className="account-cell-label">Ngày tạo</span>{formatDate(account.createdAt)}</td>
+                    <td className="account-state-cell" role="cell">
+                      <span className="account-row-badge" style={{color:statusColors[status.key].text,background:statusColors[status.key].bg}}>
                         {status.label}
                       </span>
                     </td>
-                    <td style={tdStyle}>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <td className="account-actions-cell" role="cell">
+                      <div className="account-row-actions">
                         <button className="text-button" type="button" onClick={() => void openDetail(account)}>Xem</button>
                         <button className="text-button" type="button" onClick={() => openEdit(account)}>Sửa</button>
-                        {account.accountStatus !== "DISABLED" ? (
-                          <button className="text-button" type="button" onClick={() => void handleToggleLock(account)}>{account.isActive ? "Khóa" : "Mở khóa"}</button>
-                        ) : <span className="muted-copy">Đã vô hiệu hóa</span>}
-                        {account.accountStatus !== "DISABLED" ? (
-                          <button className="text-button danger-text-button" type="button" onClick={() => void handleSoftDelete(account)}>Vô hiệu hóa</button>
-                        ) : null}
-                        {!account.emailVerified && (account.roles.includes("BTC") || account.roles.includes("REFEREE")) ? (
-                          <button className="text-button" type="button" onClick={() => void handleResendActivation(account)}>Gửi lại</button>
-                        ) : null}
+                        {(canChangeStatus||canResend)&&<details className="account-more-actions">
+                          <summary>Thêm</summary>
+                          <div>
+                            {canChangeStatus&&<button className="text-button" type="button" onClick={()=>void handleToggleLock(account)}>{account.isActive?"Khóa":"Mở khóa"}</button>}
+                            {canChangeStatus&&<button className="text-button danger-text-button" type="button" onClick={()=>void handleSoftDelete(account)}>Vô hiệu hóa</button>}
+                            {canResend&&<button className="text-button" type="button" onClick={()=>void handleResendActivation(account)}>Gửi lại email kích hoạt</button>}
+                          </div>
+                        </details>}
                       </div>
                     </td>
                   </tr>
@@ -578,7 +593,7 @@ export function StaffAccountManager() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span>Hiển thị</span>
-          <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); }}>
+          <select aria-label="Số tài khoản mỗi trang" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setOffset(0); }}>
             <option value={10}>10</option>
             <option value={20}>20</option>
             <option value={50}>50</option>
@@ -618,12 +633,12 @@ export function StaffAccountManager() {
 
       {editingAccountId && saveDraft ? (
         <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>
-          <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa tài khoản" style={drawerStyle} onClick={(event) => event.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Chỉnh sửa tài khoản" className="account-edit-dialog" style={drawerStyle} onClick={(event) => event.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h3 style={{ margin: 0 }}>Chỉnh sửa tài khoản</h3>
               <button className="text-button" type="button" onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>Đóng</button>
             </div>
-            <form className="form-grid" onSubmit={(event) => void saveEditedAccount(event)}>
+            <form className="form-grid account-edit-form" onSubmit={(event) => void saveEditedAccount(event)}>
               <label className="field">Họ tên<input value={saveDraft.fullName} onChange={(event) => setSaveDraft((current) => current ? { ...current, fullName: event.target.value } : current)} required /></label>
               <label className="field">Số điện thoại<input value={saveDraft.phone} onChange={(event) => setSaveDraft((current) => current ? { ...current, phone: event.target.value } : current)} /></label>
               <label className="field">MSSV / Mã định danh<input value={saveDraft.studentId} onChange={(event) => setSaveDraft((current) => current ? { ...current, studentId: event.target.value } : current)} /></label>
@@ -633,21 +648,21 @@ export function StaffAccountManager() {
                 onChange={(value) => setSaveDraft((current) => current ? { ...current, institutionId: value } : current)}
                 required={saveDraft.roles.includes("BTC")}
               />
-              <div className="field">
-                <span style={{ display: "block", marginBottom: 8, fontWeight: 600 }}>Vai trò</span>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
+              <fieldset className="account-edit-roles">
+                <legend>Vai trò</legend>
+                <div className="account-role-options">
                   {managedRoles.map((roleName) => (
-                    <label key={roleName} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <label key={roleName}>
                       <input type="checkbox" checked={saveDraft.roles.includes(roleName)} onChange={(event) => setSaveDraft((current) => {
                         if (!current) return current;
                         const nextRoles = event.target.checked ? [...current.roles, roleName] : current.roles.filter((candidate) => candidate !== roleName);
                         return { ...current, roles: nextRoles };
                       })} />
-                      {roleTitles[roleName]}
+                      <span>{roleTitles[roleName]}</span>
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
               <label className="field">Trạng thái tài khoản
                 <select value={saveDraft.accountStatus} onChange={(event) => setSaveDraft((current) => current ? { ...current, accountStatus: event.target.value as "ACTIVE" | "LOCKED" | "DISABLED" } : current)}>
                   <option value="ACTIVE">Đang hoạt động</option>
@@ -660,7 +675,7 @@ export function StaffAccountManager() {
                   <textarea value={saveDraft.statusReason} maxLength={500} required onChange={(event) => setSaveDraft((current) => current ? { ...current, statusReason: event.target.value } : current)} />
                 </label>
               ) : null}
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+              <div className="account-edit-footer">
                 <button className="text-button" type="button" onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>Hủy</button>
                 <button className="primary-button" type="submit" disabled={busy}>{busy ? "Đang lưu..." : "Lưu thay đổi"}</button>
               </div>
@@ -742,18 +757,4 @@ const infoCardStyle: CSSProperties = {
   padding: 10,
   display: "grid",
   gap: 4,
-};
-
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "12px 14px",
-  fontSize: 12,
-  color: "#42514d",
-  textTransform: "uppercase",
-};
-
-const tdStyle: CSSProperties = {
-  padding: "14px",
-  verticalAlign: "top",
-  color: "#1f2a28",
 };

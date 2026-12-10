@@ -2,21 +2,73 @@ import { useEffect, useState } from "react";
 import type { RefereeAssignment } from "../../api/refereePortal";
 import { getMyNotifications, type AppNotification } from "../../api/notifications";
 import { NOTIFICATION_REALTIME_EVENT } from "../../api/client";
-import { dateLabel, timeLabel, EmptyState, MatchSummaryCard, MetricCards, RefereeIcon, RefereeLink, StatusBadge } from "./RefereeShared";
+import { dateLabel, timeLabel, EmptyState, MatchSummaryCard, RefereeIcon, RefereeLink } from "./RefereeShared";
+import { RefereeAssignmentRows } from "./RefereeAssignmentsPage";
+import { assignmentAction, refereeNotice } from "./refereeWorkspacePresentation";
 import { refereePaths } from "./refereeRoutes";
 
 export function RefereeOverviewPage({ items, fullName }: { items: RefereeAssignment[]; fullName: string }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notificationError, setNotificationError] = useState<string | null>(null);
+  const [notificationError, setNotificationError] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    const refresh = () => { void getMyNotifications({ limit: 4 }).then(({ notifications: rows }) => { if (active) { setNotifications(rows); setNotificationError(null); } }).catch((error: unknown) => { if (active) setNotificationError(error instanceof Error ? error.message : "Không tải được thông báo."); }); };
-    refresh(); window.addEventListener(NOTIFICATION_REALTIME_EVENT, refresh);
+    const refresh = () => {
+      void getMyNotifications({ limit: 30 }).then(({ notifications: rows }) => {
+        if (active) { setNotifications(rows); setNotificationError(false); }
+      }).catch(() => { if (active) setNotificationError(true); });
+    };
+    refresh();
+    window.addEventListener(NOTIFICATION_REALTIME_EVENT, refresh);
     return () => { active = false; window.removeEventListener(NOTIFICATION_REALTIME_EVENT, refresh); };
-  }, []);
-  const upcoming = items.filter((item) => ["SCHEDULED", "LINEUP_CONFIRMED"].includes(item.match.status));
-  const live = items.filter((item) => item.match.status === "IN_PROGRESS");
-  const completed = items.filter((item) => ["FINISHED", "VERIFIED", "LOCKED"].includes(item.match.status));
-  const next = live[0] ?? [...upcoming].sort((a, b) => a.schedule.scheduledDate.localeCompare(b.schedule.scheduledDate))[0];
-  return <><header className="rf-page-heading"><div><span className="rf-eyebrow">KHÔNG GIAN TRỌNG TÀI</span><h1>Tổng quan</h1><p>Xin chào, <strong>{fullName}</strong>. Cùng chuẩn bị cho những trận đấu sắp tới.</p></div><span className="rf-today"><RefereeIcon name="calendar" />{dateLabel(new Date().toISOString())}</span></header><MetricCards items={[{ label: "Trận được phân công", value: items.length, icon: "whistle" }, { label: "Sắp diễn ra", value: upcoming.length, icon: "calendar" }, { label: "Đang thi đấu", value: live.length, icon: "clock" }, { label: "Đã hoàn thành", value: completed.length, icon: "check" }]} /><div className="rf-overview-grid"><div className="rf-stack">{next ? <MatchSummaryCard item={next} /> : <article className="rf-card"><EmptyState title="Chưa có trận đấu sắp tới">Các trận được BTC công bố phân công sẽ tự động xuất hiện tại đây.</EmptyState></article>}<article className="rf-card"><header className="rf-card-header"><h2>Lịch phân công gần nhất</h2><RefereeLink className="rf-text-link" href={refereePaths.assignments}>Xem tất cả <span aria-hidden="true">→</span></RefereeLink></header>{items.length ? <div className="rf-table-scroll"><table className="rf-table"><thead><tr><th>Thời gian</th><th>Trận đấu</th><th>Nhiệm vụ</th><th>Trạng thái</th><th><span className="rf-sr-only">Thao tác</span></th></tr></thead><tbody>{items.slice(0, 5).map((item) => <tr key={item.match.id}><td><strong>{timeLabel(item.schedule.scheduledDate)}</strong><small>{dateLabel(item.schedule.scheduledDate)}</small></td><td><RefereeLink className="rf-match-link" href={refereePaths.assignment(item.match.id)}>{item.home.name}<span className="rf-vs-small"> vs </span>{item.away.name}</RefereeLink><small>{item.tournament.name} · {item.venueName}</small></td><td>{item.assignment.label}</td><td><StatusBadge status={item.match.status} /></td><td><RefereeLink className="rf-icon-link" aria-label={`Xem chi tiết ${item.home.name} gặp ${item.away.name}`} href={refereePaths.assignment(item.match.id)}><RefereeIcon name="arrow" size={18} /></RefereeLink></td></tr>)}</tbody></table></div> : <EmptyState title="Chưa có phân công chính thức" />}</article></div><aside className="rf-stack"><article className="rf-card rf-guide"><header className="rf-card-header"><h2>Quy trình tác nghiệp</h2></header>{[{ title: "Trước trận", description: "Kiểm tra thông tin, đội hình và điều kiện thi đấu." }, { title: "Điều hành trận", description: "Ghi nhận diễn biến theo nhiệm vụ được phân công." }, { title: "Sau trận", description: "Kiểm tra biên bản và xác nhận kết quả theo thẩm quyền." }].map((step, index) => <div className="rf-guide-step" key={step.title}><span>{index + 1}</span><div><h3>{step.title}</h3><p>{step.description}</p></div></div>)}</article><article className="rf-card"><header className="rf-card-header"><h2>Thông báo mới</h2><RefereeIcon name="bell" /></header>{notificationError ? <p className="rf-inline-error" role="alert">{notificationError}</p> : notifications.length ? <ul className="rf-notifications">{notifications.map((notice) => <li key={notice.id} className={notice.isRead ? "" : "is-unread"}><strong>{notice.title}</strong><p>{notice.body}</p><small>{dateLabel(notice.createdAt)} · {timeLabel(notice.createdAt)}</small></li>)}</ul> : <p className="rf-muted rf-card-padding">Chưa có thông báo.</p>}<RefereeLink className="rf-text-link rf-card-bottom-link" href="/referee?section=notifications">Xem tất cả thông báo →</RefereeLink></article></aside></div></>;
+  }, [retry]);
+
+  const upcoming = items.filter(item => ["SCHEDULED", "LINEUP_CONFIRMED"].includes(item.match.status))
+    .sort((a,b) => a.schedule.scheduledDate.localeCompare(b.schedule.scheduledDate));
+  const tasks = items.map(item => ({ item, action: assignmentAction(item) }))
+    .filter(entry => entry.action.priority != null)
+    .sort((a,b) => (a.action.priority ?? 0) - (b.action.priority ?? 0)
+      || a.item.schedule.scheduledDate.localeCompare(b.item.schedule.scheduledDate));
+  const selected = tasks[0]?.item ?? upcoming.find(item => {
+    const now = item.workflow ? Date.parse(item.workflow.effectiveNow) : Date.now();
+    return Date.parse(item.schedule.scheduledDate) >= now;
+  });
+  const recent = [...items].filter(item => item !== selected)
+    .sort((a,b) => b.schedule.scheduledDate.localeCompare(a.schedule.scheduledDate)).slice(0,5);
+  const notices = notifications.map(notice => ({ notice, view: refereeNotice(notice, items) }))
+    .filter(item => item.view.relevant).slice(0,4);
+  return <>
+    <header className="rf-page-heading"><div><h1>Tổng quan</h1><p>Xin chào, <strong>{fullName}</strong>.</p></div>
+      <span className="rf-today"><RefereeIcon name="calendar" />{dateLabel(new Date().toISOString())}</span>
+    </header>
+    <div className="rf-overview-metrics" aria-label="Tình hình phân công">
+      <span><strong>{items.length}</strong> trận được phân công</span>
+      <span><strong>{tasks.length}</strong> trận có việc cần xử lý</span>
+    </div>
+    <div className="rf-overview-grid"><div className="rf-stack">
+      {selected ? <MatchSummaryCard item={selected} /> : <article className="rf-card">
+        <EmptyState title="Không có trận cần tác nghiệp ngay">Xem lịch phân công để tra cứu các trận và biên bản.</EmptyState>
+      </article>}
+      <article className="rf-card"><header className="rf-card-header"><h2>Lịch phân công gần nhất</h2>
+        <RefereeLink className="rf-text-link" href={refereePaths.assignments}>Xem lịch phân công →</RefereeLink></header>
+        {recent.length ? <RefereeAssignmentRows items={recent} /> : <EmptyState title={selected ? "Không có phân công khác" : "Chưa có phân công chính thức"} />}
+      </article>
+    </div><aside className="rf-stack">
+      <article className="rf-card"><header className="rf-card-header"><h2>Công việc còn thiếu</h2></header>
+        {tasks.length ? <ul className="rf-notifications rf-task-list">{tasks.slice(0,5).map(({item,action}) => <li key={item.match.id}>
+          <strong>{item.home.name} – {item.away.name}</strong><p>{action.note}</p>
+          {item !== selected && action.href && <RefereeLink className="rf-text-link" href={action.href}>{action.label} →</RefereeLink>}
+        </li>)}</ul> : <p className="rf-muted rf-card-padding">Không có việc đang chờ bạn xử lý.</p>}
+      </article>
+      <article className="rf-card"><header className="rf-card-header"><h2>Thông báo tác nghiệp</h2></header>
+        {notificationError ? <p className="rf-inline-error" role="alert">Chưa tải được thông báo. <button className="rf-button" type="button" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>
+          : notices.length ? <ul className="rf-notifications">{notices.map(({notice,view}) => <li key={notice.id} className={notice.isRead ? "" : "is-unread"}>
+            <strong>{view.title}</strong>{view.context && <p>{view.context}</p>}<p>{view.body}</p>
+            <small>{dateLabel(notice.createdAt)} · {timeLabel(notice.createdAt)}</small>
+            {view.href && <RefereeLink className="rf-text-link rf-notice-link" href={view.href}>Xem trận →</RefereeLink>}
+          </li>)}</ul> : <p className="rf-muted rf-card-padding">Chưa có thông báo tác nghiệp.</p>}
+        <RefereeLink className="rf-text-link rf-card-bottom-link" href="/referee?section=notifications">Xem tất cả thông báo →</RefereeLink>
+      </article>
+    </aside></div>
+  </>;
 }

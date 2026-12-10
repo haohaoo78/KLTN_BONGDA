@@ -9,6 +9,8 @@ export type RefereeAssignment = {
   roundLabel: string; groupName: string | null; venueName: string; venueLocation: string | null;
   assignment: { position: string; label: string; isFinalAuthority: boolean; capabilities: RefereeCapability[] };
   result: MatchResult | null; report: MatchReport | null;
+  workflow?: { effectiveNow: string; checkedAt: string; canPrepare: boolean; canStart: boolean; canOperate: boolean;
+    canWorkOnReport: boolean; lineupConfirmed: boolean; preparationMinutes: number | null; note: string | null } | null;
 };
 export type RefereeMatchContext = RefereeAssignment & {
   crew: Array<{ refereeId: string; position: string; label: string; fullName: string; isFinalAuthority: boolean; isMe: boolean }>;

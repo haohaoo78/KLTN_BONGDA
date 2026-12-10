@@ -1,17 +1,30 @@
 import type { Match } from "../api/competition";
 
-/** Presentation grouping only; match publication, ownership and scores remain in the API consumer. */
+const vietnamTime = { timeZone: "Asia/Ho_Chi_Minh" };
+
+export function publicMatchDay(value: string | null) {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? date.toLocaleDateString("en-CA", vietnamTime) : "";
+}
+
+export function nearestPublicMatchDay(matches: Match[], now: number) {
+  const today = new Date(now).toLocaleDateString("en-CA", vietnamTime);
+  const days = [...new Set(matches.map(match => publicMatchDay(match.matchDate)).filter(Boolean))];
+  const timestamp = (day: string) => Date.parse(day + "T00:00:00+07:00");
+  return days.sort((a, b) => Math.abs(timestamp(a) - timestamp(today)) - Math.abs(timestamp(b) - timestamp(today))
+    || b.localeCompare(a))[0] ?? "";
+}
+
+/** Presentation grouping only: a day, then the tournaments with fixtures that day. */
 export function groupPublicSchedule(matches: Match[]) {
-  const tournaments = new Map<string, { tournamentId: string; days: Map<string, { key: string; label: string; matches: Match[] }> }>();
+  const days = new Map<string, Map<string, Match[]>>();
   for (const match of matches) {
-    let tournament = tournaments.get(match.tournamentId);
-    if (!tournament) { tournament = { tournamentId: match.tournamentId, days: new Map() }; tournaments.set(match.tournamentId, tournament); }
-    const date = match.matchDate ? new Date(match.matchDate) : null;
-    const validDate = date && !Number.isNaN(date.getTime()) ? date : null;
-    const key = validDate ? validDate.toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "unscheduled";
-    let day = tournament.days.get(key);
-    if (!day) { day = { key, label: validDate ? validDate.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa xếp ngày", matches: [] }; tournament.days.set(key, day); }
-    day.matches.push(match);
+    const day = publicMatchDay(match.matchDate);
+    const tournaments = days.get(day) ?? new Map<string, Match[]>();
+    if (!days.has(day)) days.set(day, tournaments);
+    const fixtures = tournaments.get(match.tournamentId) ?? [];
+    if (!tournaments.has(match.tournamentId)) tournaments.set(match.tournamentId, fixtures);
+    fixtures.push(match);
   }
-  return [...tournaments.values()].map(tournament => ({ tournamentId: tournament.tournamentId, days: [...tournament.days.values()] }));
+  return [...days].sort(([a], [b]) => (a || "9999").localeCompare(b || "9999"));
 }
