@@ -24,7 +24,6 @@ import { NOTIFICATION_REALTIME_EVENT } from "../api/client";
 import { TournamentCreateForm } from "./TournamentCreateForm";
 import { MatchAdministrationWorkspace } from "./MatchAdministrationWorkspace";
 import type { Step7Focus } from "./Step7MatchAdministrationWorkspace";
-import { blockerText, dateTime } from "./operationsPresentation";
 import { DrawWorkflowPanel } from "./DrawWorkflowPanel";
 import { FixtureDiagramPanel } from "./FixtureDiagramPanel";
 import { Step6RefereeWorkspace } from "./Step6RefereeWorkspace";
@@ -124,7 +123,6 @@ async function getCompletedWorkflowSteps(tournament: Tournament): Promise<{
   pendingWithdrawalCount: number;
   pendingApprovalReviewCount: number;
   operationReadiness: TournamentOperationReadiness;
-  operations: Awaited<ReturnType<typeof getTournamentOperationsSummary>>;
 }> {
   const [registrationResult, withdrawalResult, reviewSummary] = await Promise.all([
     getTournamentRegistrations(tournament.id),
@@ -158,7 +156,6 @@ async function getCompletedWorkflowSteps(tournament: Tournament): Promise<{
     pendingWithdrawalCount: withdrawalResult.withdrawalRequests.filter((item) => item.status === "PENDING" || item.status === "PROCESSING").length,
     pendingApprovalReviewCount: reviewSummary.pendingApprovalReviewCount,
     operationReadiness,
-    operations,
   };
 }
 
@@ -205,7 +202,6 @@ export function BtcTournamentWorkspace({
   const [currentStep, setCurrentStep] = useState(1);
 const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
   const [returnToWrapUp, setReturnToWrapUp] = useState(false);
-  const [operations, setOperations] = useState<Awaited<ReturnType<typeof getTournamentOperationsSummary>> | null>(null);
   useEffect(() => { setStep7Focus(null); setReturnToWrapUp(false); }, [manageTournamentId]);
   const [workflowLoading, setWorkflowLoading] = useState(false);
   const [completedSteps, setCompletedSteps] = useState<boolean[]>(Array(8).fill(false));
@@ -358,7 +354,6 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
         const maxUnlocked = Math.min(maximumStepForStatus(managedTournament.status), prerequisiteMaximum);
         setCompletedSteps(workflowCompletion);
         setOperationReadiness(completion.operationReadiness);
-        setOperations(completion.operations);
         setRegistrationCount(completion.registrationCount);
         setWorkflowBlockers({
           pendingApplications: completion.pendingApplicationCount,
@@ -525,11 +520,6 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
   ];
   if (tab === "mine" && manageTournamentId && managedTournament) {
     const workflowReady = workflowLoadedTournamentId === manageTournamentId;
-    const unfinished = operations ? Math.max(0, operations.stats.total - operations.stats.resolved) : 0;
-    const unresolvedMatchId = unfinished === 1 ? operations?.blockers.find(item => item.code === "MATCH_UNRESOLVED")?.matchId : undefined;
-    const lockReasons = operations?.blockers.filter(item => item.code !== "MATCH_UNRESOLVED" || !unfinished)
-      .map(item => item.deadlineAt ? `${blockerText(item)} Hết hạn: ${dateTime(item.deadlineAt)}.` : blockerText(item)) ?? [];
-    const uniqueLockReasons = [...new Set(lockReasons)];
     const currentManaged = [{ id: managedTournament.id, name: managedTournament.name, status: managedTournament.status, competitionFormat: managedTournament.competitionFormat, rules: managedTournament.rules }];
     const completedThrough = workflowSteps.filter((step) => completedSteps[step.completionIndex] ?? false).length;
     const registrationPeriod = (managedTournament.registrationPeriods ?? []).slice().sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
@@ -568,18 +558,6 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
             </button>;
           })}
         </nav>
-        {workflowReady && maxUnlockedStep < 8 && operations && (unfinished > 0 || uniqueLockReasons.length > 0) ? <section className="sc-operation-lock" aria-label="Lý do Bước 8 chưa mở">
-          <strong>Bước 8 chưa mở</strong>
-          {unfinished > 0 && <p>Còn {unfinished}/{operations.stats.total} trận chưa có kết quả chính thức hoặc quyết định giải quyết hợp lệ.</p>}
-          {uniqueLockReasons.length > 0 && <ul>{uniqueLockReasons.slice(0, 3).map(reason => <li key={reason}>{reason}</li>)}</ul>}
-          {uniqueLockReasons.length > 3 && <details><summary>Xem lý do còn lại</summary><ul>{uniqueLockReasons.slice(3).map(reason => <li key={reason}>{reason}</li>)}</ul></details>}
-          {maxUnlockedStep >= 7 && unresolvedMatchId
-            ? <button className="text-button" type="button" disabled={workflowLoading} onClick={() => {
-              setStep7Focus({ tab: "matches", matchId: unresolvedMatchId });
-              if (currentStep !== 7) void selectWorkflowStep(7);
-            }}>Mở trận chưa hoàn tất →</button>
-            : maxUnlockedStep >= 7 && currentStep !== 7 && <button className="text-button" type="button" disabled={workflowLoading} onClick={() => void selectWorkflowStep(7)}>Xem công việc tại Bước 7 →</button>}
-        </section> : null}
         {workflowReady && operationReadiness && (currentStep === 6 || currentStep === 7) ? <p className="message-banner message-info" role="status">
           {operationReadiness.stats.unassigned} chưa phân công · {operationReadiness.stats.draft} bản nháp · {operationReadiness.stats.published} đã công bố · {operationReadiness.stats.needsReview} cần kiểm tra · {operationReadiness.stats.ready} đủ điều kiện chuẩn bị · {operationReadiness.stats.inProgress} đang thi đấu · {operationReadiness.stats.finished} đã kết thúc trận.
         </p> : null}

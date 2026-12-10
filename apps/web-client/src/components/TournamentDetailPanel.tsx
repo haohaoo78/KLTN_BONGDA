@@ -119,7 +119,6 @@ export function TournamentDetailPanel({
   const [publicFixtures, setPublicFixtures] = useState<PublicFixtureBundle | null>(null);
   const [fixturesLoading, setFixturesLoading] = useState(true);
   const [fixturesError, setFixturesError] = useState<string | null>(null);
-  const [liveConnection, setLiveConnection] = useState<"connected" | "reconnecting">("connected");
   const [drawTeamNames, setDrawTeamNames] = useState<Map<string, string>>(new Map());
   const [participatingTeams, setParticipatingTeams] = useState<PublicTournamentTeam[]>([]);
   const [publicResults, setPublicResults] = useState<Map<string, PublicMatchResult>>(new Map());
@@ -262,14 +261,13 @@ export function TournamentDetailPanel({
     if (!tournamentId) return;
     setLiveDraw(null);
     const refresh = () => void getTournamentLiveDraw(tournamentId)
-      .then(({ session }) => { if (active) { setLiveDraw(session); setLiveConnection("connected"); } })
-      .catch(() => { if (active) setLiveConnection("reconnecting"); });
+      .then(({ session }) => { if (active) setLiveDraw(session); })
+      .catch(() => { /* Keep the last snapshot; the stream or fallback will retry. */ });
     refresh();
     const base = API_BASE.replace(/\/$/, "");
     const stream = new EventSource(`${base}/tournaments/${encodeURIComponent(tournamentId)}/live-draw/stream`, { withCredentials: true });
-    stream.onopen = () => { if (active) setLiveConnection("connected"); refresh(); };
+    stream.onopen = refresh;
     stream.onmessage = () => { refresh(); setRealtimeRevision((revision) => revision + 1); };
-    stream.onerror = () => { if (active) setLiveConnection("reconnecting"); };
     const fallback = window.setInterval(refresh, 15_000);
     return () => { active = false; stream.close(); window.clearInterval(fallback); };
   }, [tournamentId]);
@@ -530,7 +528,6 @@ export function TournamentDetailPanel({
         drawLoading={drawLoading}
         drawError={drawError}
         liveDraw={liveDraw}
-        liveConnection={liveConnection}
         fixtures={publicFixtures}
         fixturesLoading={fixturesLoading}
         fixturesError={fixturesError}

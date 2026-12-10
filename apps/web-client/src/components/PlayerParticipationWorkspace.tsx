@@ -64,7 +64,6 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const [feedConnected,setFeedConnected]=useState(false);
   const [teamFilter, setTeamFilter] = useState(scopeTeamId);
   const [tournamentFilter, setTournamentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -107,10 +106,9 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
       window.clearTimeout(timer);
       timer = window.setTimeout(() => setRevision((value) => value + 1), 400);
     };
-    stream.onopen=()=>{setFeedConnected(true);refresh();};
+    stream.onopen=refresh;
     stream.addEventListener("match-update", refresh);
     stream.addEventListener("sync-required", refresh);
-    stream.onerror=()=>setFeedConnected(false);
     const fallback=window.setInterval(()=>{if(stream.readyState!==EventSource.OPEN)refresh();},30000);
     return () => { window.clearTimeout(timer);window.clearInterval(fallback); stream.close(); };
   }, []);
@@ -222,7 +220,7 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
   if(view==="schedule")return <section className="team-personal-schedule player-personal-schedule">
     <div className="actor-filter-bar"><label className="field">Đội bóng tham gia<select value={scheduleTeamId} onChange={event=>{setTeamFilter(event.target.value);setTournamentFilter("");}}>{!scheduleTeams.length?<option value="">Chưa có đội trong giải đã duyệt</option>:null}{scheduleTeams.map(([id,name])=><option key={id} value={id}>{name??"Đội bóng"}</option>)}</select></label><label className="field">Giải đấu đăng ký hợp lệ<select value={scheduleTournamentId} onChange={event=>setTournamentFilter(event.target.value)}>{!scheduleTournaments.length?<option value="">Chưa có đăng ký hợp lệ</option>:null}{scheduleTournaments.map(item=><option key={item.invitation.id} value={item.invitation.tournament_id}>{item.invitation.tournament_name??item.tournament?.name??"Giải đấu"}</option>)}</select></label></div>
     <div className="captain-schedule">
-      <header className="captain-schedule-overview"><div className="player-personal-overview"><span className="player-avatar-fallback" aria-hidden="true">{(playerName??personal?.invitation.full_name??"Cầu thủ").split(/\s+/).slice(-2).map(word=>word[0]).join("")}</span><div><strong>{playerName??personal?.invitation.full_name??"Thông tin cầu thủ"}</strong>{personal?<><p>{personal.invitation.team_name} · <span title="Thông tin đăng ký giải, không phải số áo/vị trí của từng trận">Đăng ký: {playerPositionLabel(personal.invitation.position_snapshot)} · Số áo {personal.invitation.proposed_jersey_number??"chưa có"}</span></p><p>{competitionFormatLabel(personalTournament?.competitionFormat)}{[...new Set(personalMetas.map(meta=>meta.group).filter(Boolean))].map(group=>` · ${group}`)}{currentPersonalMatch?` · Hiện tại: ${scheduleMatchMeta(currentPersonalMatch,personalTournament,personal.metadata).stageLabel}`:""}</p><p>Đã xác nhận tham gia · Hồ sơ đội đã duyệt{personalTournament?` · ${teamJourney(scheduleTeamId,personalTournament,scheduleMatches,personal.metadata)}`:""}</p></>:null}</div></div><div className="captain-sync"><small>{feedConnected?"● Đang đồng bộ trực tiếp":"○ Đang kết nối lại"}</small><button className="button-secondary" type="button" disabled={loading} onClick={()=>setRevision(value=>value+1)}>Tải lại</button></div></header>
+      <header className="captain-schedule-overview"><div className="player-personal-overview"><span className="player-avatar-fallback" aria-hidden="true">{(playerName??personal?.invitation.full_name??"Cầu thủ").split(/\s+/).slice(-2).map(word=>word[0]).join("")}</span><div><strong>{playerName??personal?.invitation.full_name??"Thông tin cầu thủ"}</strong>{personal?<><p>{personal.invitation.team_name} · <span title="Thông tin đăng ký giải, không phải số áo/vị trí của từng trận">Đăng ký: {playerPositionLabel(personal.invitation.position_snapshot)} · Số áo {personal.invitation.proposed_jersey_number??"chưa có"}</span></p><p>{competitionFormatLabel(personalTournament?.competitionFormat)}{[...new Set(personalMetas.map(meta=>meta.group).filter(Boolean))].map(group=>` · ${group}`)}{currentPersonalMatch?` · Hiện tại: ${scheduleMatchMeta(currentPersonalMatch,personalTournament,personal.metadata).stageLabel}`:""}</p><p>Đã xác nhận tham gia · Hồ sơ đội đã duyệt{personalTournament?` · ${teamJourney(scheduleTeamId,personalTournament,scheduleMatches,personal.metadata)}`:""}</p></>:null}</div></div><div className="captain-sync"><button className="button-secondary" type="button" disabled={loading} onClick={()=>setRevision(value=>value+1)}>Tải lại</button></div></header>
       {personal?<button type="button" className="text-button" onClick={()=>setReasonMatchId("history")}>Thẻ phạt & quyết định của tôi</button>:null}
       {personal?.activeSuspension===true?<div className="player-suspension-notice" role="status"><span>▰ Bạn đang có án treo giò còn hiệu lực trong giải.</span><button type="button" className="text-button" onClick={()=>setReasonMatchId(personal.fixtures.find(fixture=>fixture.suspension===true)?.match.id??"active")}>Xem chi tiết</button></div>:null}
       {personal?.activeSuspension===false&&personal.fixtures.some(fixture=>fixture.suspension===true)?<p className="player-schedule-source-note">Hiện không có án treo giò còn hiệu lực. Các trận từng bị treo giò vẫn được giữ trong lịch sử.</p>:null}
@@ -249,7 +247,7 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
 
   return <>
     <section className="panel data-panel player-participation-workspace">
-      <div className="panel-heading"><div><span className="eyebrow">KHÔNG GIAN CẦU THỦ</span><h2>Giải đấu của tôi</h2><p>Theo dõi lời mời, hồ sơ đội và lịch đã công bố trong phạm vi tham gia của bạn.</p>{feedConnected ? <small role="status">Đang nhận cập nhật trực tiếp</small> : null}</div><button className="button-secondary" type="button" disabled={loading} onClick={()=>setRevision(value=>value+1)}>Tải lại</button></div>
+      <div className="panel-heading"><div><span className="eyebrow">KHÔNG GIAN CẦU THỦ</span><h2>Giải đấu của tôi</h2><p>Theo dõi lời mời, hồ sơ đội và lịch đã công bố trong phạm vi tham gia của bạn.</p></div><button className="button-secondary" type="button" disabled={loading} onClick={()=>setRevision(value=>value+1)}>Tải lại</button></div>
       <div className="actor-filter-bar">
         <label className="field">Đội liên quan<select value={teamFilter} onChange={event=>setTeamFilter(event.target.value)}><option value="">Tất cả đội có lời mời</option>{[...new Map(items.map(item=>[item.invitation.team_id,item.invitation.team_name])).entries()].map(([id,name])=><option key={id} value={id}>{name ?? "Đội bóng"}</option>)}</select></label>
         <label className="field">Giải của tôi<select value={tournamentFilter} onChange={event=>setTournamentFilter(event.target.value)}><option value="">Tất cả giải liên quan</option>{[...new Map(items.map(item=>[item.invitation.tournament_id,item.invitation.tournament_name])).entries()].map(([id,name])=><option key={id} value={id}>{name ?? tournamentById.get(id)?.name ?? "Giải đấu"}</option>)}</select></label>

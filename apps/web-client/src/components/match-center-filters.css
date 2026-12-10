@@ -67,10 +67,28 @@
   .match-center-filter-bar .field :is(input, select) { font-size: 1rem; }
 }
 
+.live-center-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.live-center-controls > .live-center-tabs { flex: 1; min-width: 0; }
+
+.live-match-center .match-center-refresh {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
 @media (max-width: 760px) {
   .live-match-center:has(> .match-center-filters) { gap: 12px; }
 
-  .live-match-center > .live-center-tabs,
+  .live-center-controls > .live-center-tabs,
   .live-match-center .captain-schedule .live-center-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -79,21 +97,11 @@
     overflow: visible;
   }
 
-  .live-match-center > .live-center-tabs > button,
+  .live-center-controls > .live-center-tabs > button,
   .live-match-center .captain-schedule .live-center-tabs > button {
     min-height: 44px;
     padding: 5px 2px;
     white-space: normal;
   }
 
-  .live-match-center > .live-center-heading.is-compact,
-  .guest-public .live-match-center > .live-center-heading {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    margin-block-end: 0;
-  }
-
-  .live-match-center > .live-center-heading.is-compact > button,
-  .guest-public .live-match-center > .live-center-heading > button { flex-shrink: 0; }
 }

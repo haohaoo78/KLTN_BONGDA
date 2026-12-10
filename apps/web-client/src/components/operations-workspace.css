@@ -1,4 +1,3 @@
-.sc-operation-lock,
 .sc-operation-priority {
   display: grid;
   gap: .45rem;
@@ -9,10 +8,7 @@
   background: #fff9f2;
   color: #38271c;
 }
-.sc-operation-lock p,
 .sc-operation-priority p { margin: 0; }
-.sc-operation-lock ul { margin: 0; padding-inline-start: 1.25rem; }
-.sc-operation-lock button,
 .sc-operation-priority button { justify-self: start; }
 .sc-operation-priority > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; }
 .sc-operation-return { margin-bottom: .65rem; }

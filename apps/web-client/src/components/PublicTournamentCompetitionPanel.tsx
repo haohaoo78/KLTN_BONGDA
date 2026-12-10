@@ -18,7 +18,6 @@ type Props = {
   drawLoading: boolean;
   drawError: string | null;
   liveDraw: LiveDrawSession | null;
-  liveConnection: "connected" | "reconnecting";
   fixtures: PublicFixtureBundle | null;
   fixturesLoading: boolean;
   fixturesError: string | null;
@@ -59,7 +58,7 @@ function formatDate(value: string, timeZone?: string) {
   }).format(date);
 }
 
-export function PublicTournamentCompetitionPanel({ view = "all", enhancePublicBracket = false, tournament, draw, drawLoading, drawError, liveDraw, liveConnection, fixtures, fixturesLoading, fixturesError, teams, results, fixtureStandings, fixtureStandingsLoading = false, fixtureStandingsError = "", drawTestState, onOpenMatch }: Props) {
+export function PublicTournamentCompetitionPanel({ view = "all", enhancePublicBracket = false, tournament, draw, drawLoading, drawError, liveDraw, fixtures, fixturesLoading, fixturesError, teams, results, fixtureStandings, fixtureStandingsLoading = false, fixtureStandingsError = "", drawTestState, onOpenMatch }: Props) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [scheduleMode, setScheduleMode] = useState<"diagram" | "list">("diagram");
   const [scheduleSearch, setScheduleSearch] = useState("");
@@ -312,7 +311,6 @@ export function PublicTournamentCompetitionPanel({ view = "all", enhancePublicBr
     const latestPick = liveDraw.picks.at(-1);
     return <div className="public-live-viewer">
       <div className="public-live-viewer-head"><div><span className="eyebrow">{tournament.name}</span><h3>{liveDraw.eventName}</h3></div><span className={`status-pill ${activeLive ? "status-warning" : "status-success"}`}>{liveStatusLabel[liveDraw.status]}</span></div>
-      {liveConnection === "reconnecting" ? <p className="public-live-connection" role="status">Đang kết nối lại · trạng thái sẽ tự đồng bộ.</p> : null}
       <div className="public-live-progress"><span>{liveDraw.revealedCount}/{liveDraw.totalPicks} đội đã được bốc</span><progress max={Math.max(1, liveDraw.totalPicks)} value={liveDraw.revealedCount} /></div>
       {latestPick ? <article className="public-live-last-pick"><span>LÁ THĂM VỪA MỞ · LƯỢT {latestPick.sequence}</span>{teamIdentity(latestPick.teamId)}<strong>{latestPick.groupName} · vị trí {latestPick.position}{latestPick.seedGroup ? ` · Hạt giống ${latestPick.seedGroup}` : ""}</strong></article> : <article className="public-live-last-pick is-empty"><span>BUỔI LỄ BỐC THĂM</span><strong>Chưa mở lá thăm</strong><small>Kết quả xuất hiện sau khi BTC ghi nhận lượt bốc đầu tiên.</small></article>}
       <div className="public-draw-groups">{liveDraw.groups.map((group, groupIndex) => <article className="public-draw-group" key={`${liveDraw.sessionId}-${group.name}`}><header><strong>{group.name}</strong><span>{liveDraw.picks.filter((pick) => pick.groupIndex === groupIndex).length}/{group.maxTeams}</span></header>{liveDraw.picks.filter((pick) => pick.groupIndex === groupIndex).map((pick) => <div className="public-draw-assignment" key={pick.sequence}><b>{group.name}{pick.position}</b>{teamIdentity(pick.teamId)}{pick.seedGroup ? <small>Hạt giống {pick.seedGroup}</small> : null}</div>)}{liveDraw.picks.every((pick) => pick.groupIndex !== groupIndex) ? <p className="muted">Chưa phân bổ đội</p> : null}</article>)}</div>

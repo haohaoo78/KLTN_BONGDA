@@ -7,7 +7,7 @@ import { MatchLineupsView } from "./MatchLineupsView";
 import {ProfileLink} from "./ProfileLink";
 import "./match-and-inbox-presentation.css";
 
-type Props={match:Match;tournament:Tournament|null;state:PublicMatchLiveState|null;teamNames:Map<string,string>;teamLogos:Map<string,string|null>;players:Map<string,PublicTeamPlayer>;fixtures:{stages:Array<{matches:Match[]}>;bracket:KnockoutBracketSlot[]}|null;standings:FixtureGroupStandings|null;connected:boolean;loading:boolean;error:string;onBack:()=>void;onRetry:()=>void;highlightEventId:string|null};
+type Props={match:Match;tournament:Tournament|null;state:PublicMatchLiveState|null;teamNames:Map<string,string>;teamLogos:Map<string,string|null>;players:Map<string,PublicTeamPlayer>;fixtures:{stages:Array<{matches:Match[]}>;bracket:KnockoutBracketSlot[]}|null;standings:FixtureGroupStandings|null;loading:boolean;error:string;onBack:()=>void;onRetry:()=>void;highlightEventId:string|null};
 type Tab="overview"|"timeline"|"lineups"|"statistics"|"competition";
 const tabs:Array<[Tab,string]>=[["overview","Tổng quan"],["timeline","Diễn biến"],["lineups","Đội hình"],["statistics","Thống kê"],["competition","BXH / Sơ đồ"]];
 const statusLabel:Record<string,string>={UNSCHEDULED:"Chưa xếp lịch",SCHEDULED:"Sắp diễn ra",LINEUP_CONFIRMED:"Đã xác nhận trước trận",IN_PROGRESS:"Đang thi đấu",FINISHED:"Chờ công nhận kết quả",VERIFIED:"Kết quả chính thức",LOCKED:"Đã khóa kết quả",POSTPONED:"Tạm hoãn",CANCELLED:"Đã hủy"};
@@ -80,7 +80,7 @@ export function PublicMatchDetailView(p:Props){
       ? "Đang tải kết quả chính thức" : statusLabel[p.match.status] ?? "Đang cập nhật";
  const orderedEvents=useMemo(()=>[...events].sort(compareMatchEventTiming),[events]);
  return <section className="live-match-detail-page" aria-labelledby="public-match-title">
-  <div className="public-match-detail-heading"><button className="button button-secondary" type="button" onClick={p.onBack}>← Quay lại lịch</button><span className={p.connected?"live-connection connected":"live-connection"} role="status">{p.connected?"Đang kết nối cập nhật trực tiếp":"Mất kết nối · đang đối soát dữ liệu"}</span></div>
+  <div className="public-match-detail-heading"><button className="button button-secondary" type="button" onClick={p.onBack}>← Quay lại lịch</button></div>
   {p.error?<div className="message-banner message-error" role="alert">{p.error}<button className="button button-secondary" type="button" onClick={p.onRetry}>Tải lại</button></div>:null}
   {p.loading && !p.state ? <div className="public-detail-pending" role="status">Đang tải đội hình, tỷ số và diễn biến…</div> : <>
   <header className={`live-detail-scoreboard ${p.match.status==="IN_PROGRESS"?"is-live":""}`}>

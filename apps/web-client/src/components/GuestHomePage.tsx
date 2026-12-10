@@ -174,7 +174,7 @@ function HomeMatchSections({ view, props, featured, standings }: { view: PublicM
   return <>
     <section className="guest-section guest-match-section" aria-label="Trung tâm trận đấu">
       <SectionHeading kicker="Nhịp đập sân cỏ" title="Trung tâm trận đấu" action="Tất cả lịch & kết quả" onAction={() => props.onNavigate("matches")} />
-      <div className="guest-match-bar"><MatchTabs value={stripStatus} onChange={setStripStatus} /><span className={`guest-feed-status${view.feedConnected ? " is-connected" : ""}`}>{view.feedConnected ? <i aria-hidden="true" /> : null}{view.feedConnected ? "Đã kết nối dữ liệu trực tiếp" : "Đang thử kết nối dữ liệu trực tiếp"}</span></div>
+      <div className="guest-match-bar"><MatchTabs value={stripStatus} onChange={setStripStatus} /></div>
       <div id="guest-match-tab-content" role="tabpanel" aria-labelledby={`guest-match-tab-${stripStatus}`}>
         {!loading && !chosenStatus && stripStatus !== "LIVE" && stripMatches.length > 0 &&
           <p className="guest-match-fallback">Không có trận trực tiếp · {stripStatus === "UPCOMING" ? "Lịch sắp tới" : "Kết quả mới nhất"}</p>}

@@ -211,7 +211,7 @@
 @media (max-width: 700px) {
   .account-shell .page-wrap { padding: 22px 18px 30px; }
   .account-header { padding: 10px 14px; gap: 8px; }
-  .account-header-context nav > span:nth-child(n+4), .account-refresh, .account-user-button > span:last-child { display: none; }
+  .account-header-context nav > span:nth-child(n+4), .account-refresh:not(.is-mobile-visible), .account-user-button > span:last-child { display: none; }
   .account-header-context > strong { font-size: 16px; }
   .account-header-actions { gap: 5px; }
   .account-header .account-avatar { width: 30px; height: 30px; }
