@@ -1151,7 +1151,7 @@ function App() {
           ) : null}
           {section === "matches" ? (
             <>
-              <LiveMatchCenterPanel captainTeamIds={activeRole === "TEAM_CAPTAIN" && user?.roles.includes("TEAM_CAPTAIN") ? managedTeams.map(team => team.id) : undefined} tournaments={tournaments} teamNames={teamNames} returnPath={Object.values(roleLandingPaths).includes(dashboardPath) ? dashboardPath : user ? roleLandingPaths[primaryRole(user.roles)] : "/"} />
+              <LiveMatchCenterPanel hideScheduleTitle captainTeamIds={activeRole === "TEAM_CAPTAIN" && user?.roles.includes("TEAM_CAPTAIN") ? managedTeams.map(team => team.id) : undefined} tournaments={tournaments} teamNames={teamNames} returnPath={Object.values(roleLandingPaths).includes(dashboardPath) ? dashboardPath : user ? roleLandingPaths[primaryRole(user.roles)] : "/"} />
               {activeRole === "TEAM_CAPTAIN" && user?.roles.includes("TEAM_CAPTAIN") && !window.location.pathname.startsWith("/matches/") ? (
                 <div className="protected-workspace"><TeamComplaintPanel userId={user.userId} teams={teams} tournaments={tournaments} onNotice={setNotice} /></div>
               ) : null}
