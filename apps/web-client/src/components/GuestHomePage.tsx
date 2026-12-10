@@ -210,7 +210,10 @@ export function GuestHomePage(props: Props) {
   return <div className="guest-home">
     <section className="guest-hero" aria-labelledby="guest-home-title">
       <div className="guest-hero-copy"><span className="guest-kicker">Bóng đá sinh viên · TP. Hồ Chí Minh</span><h1 id="guest-home-title">ĐAM MÊ TRÊN<br /><em>SÂN CỎ.</em></h1><p>Nền tảng quản lý và theo dõi bóng đá sinh viên TP.HCM. Kết nối giải đấu, đội bóng và những khoảnh khắc trên sân.</p><div className="guest-hero-actions"><button className="guest-button guest-button-primary" type="button" onClick={() => props.onNavigate("tournaments")}>Khám phá giải đấu <GuestArrow /></button><button className="guest-button guest-button-on-dark" type="button" onClick={() => props.onNavigate("matches")}>Lịch thi đấu &amp; kết quả</button><button className="guest-button guest-button-on-dark" type="button" onClick={() => props.onNavigate("teams")}>Tìm đội bóng</button></div></div>
-      <figure className="guest-hero-image"><img src="/images/student-football-hero.jpg" alt="Ảnh minh họa sinh viên chơi bóng đá trên sân cỏ với trang phục cam và trắng" width="1536" height="1024" fetchPriority="high" /><figcaption>Cùng đam mê. Chung sân cỏ.</figcaption></figure>
+      <figure className="guest-hero-image">
+        <img src="/images/student-football-hero.jpg" alt="Ảnh minh họa sinh viên chơi bóng đá trên sân cỏ với trang phục cam và trắng" width="1536" height="1024" {...{ fetchpriority: "high" }} />
+        <figcaption>Cùng đam mê. Chung sân cỏ.</figcaption>
+      </figure>
     </section>
     <LiveMatchCenterPanel tournaments={tournaments} teamNames={props.teamNames} returnPath="/" renderPreview={view => <HomeMatchSections view={view} props={{ ...props, tournaments }} featured={featuredSection} standings={<StandingsPreview {...props} tournaments={tournaments} revision={view.matches} />} />} />
     <TeamsPreview institutions={props.institutions} onNavigate={props.onNavigate} onOpenTeam={props.onOpenTeam} />

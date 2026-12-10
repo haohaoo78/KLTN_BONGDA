@@ -4,7 +4,7 @@ umask 077
 
 die() { printf 'Deploy: %s\n' "$*" >&2; exit 1; }
 mode=${1:-}
-[[ "$mode" =~ ^(deploy|rollback|health)$ && -n "${2:-}" ]] || die 'usage: deploy-vps.sh deploy ROOT SHA BUNDLE | rollback ROOT | health ROOT'
+[[ "$mode" =~ ^(deploy|resume|rollback|health)$ && -n "${2:-}" ]] || die 'usage: deploy-vps.sh deploy ROOT SHA BUNDLE | resume ROOT SHA | rollback ROOT | health ROOT'
 [[ "$(uname -s)" == Linux && -S /var/run/docker.sock ]] || die 'run on the Linux Docker host, not via a remote Docker context'
 root=$(realpath -e -- "$2")
 [[ -f "$root/.env" ]] || die 'the server .env must already exist'
@@ -27,6 +27,17 @@ read_pointer() {
   printf '%s\n' "$result"
 }
 set_pointer() { printf '%s\n' "$2" > "$state/$1.tmp"; mv -f -- "$state/$1.tmp" "$state/$1"; }
+
+prepare_postgres_init() {
+  local directory="$state/releases/$1/infrastructure/postgres/init"
+  local sql="$directory/01-create-databases.sql"
+  [[ -d "$directory" && "$(realpath -e -- "$directory")" == "$directory" && -f "$sql" && ! -L "$sql" ]] ||
+    die 'missing or unsafe PostgreSQL init assets in the release'
+  # The signed archive is extracted with umask 077. Only expose these public
+  # init assets to the postgres user through its read-only bind mount.
+  chmod 0755 -- "$directory"
+  chmod 0644 -- "$sql"
+}
 
 release_compose() {
   local revision=$1 directory key image index
@@ -74,6 +85,14 @@ infra_healthy() {
   done
 }
 
+check_initial_databases() {
+  local query count
+  query="SELECT count(*) FROM pg_database WHERE datallowconn AND datname IN ('sfl_auth','sfl_user','sfl_team','sfl_tournament','sfl_match','sfl_scheduling','sfl_discipline','sfl_notification')"
+  count=$(release_compose "$1" exec -T postgres sh -ec 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "$1"' sh "$query") ||
+    die 'cannot verify the eight initial databases'
+  [[ "$count" == 8 ]] || die 'one or more initial databases are missing; investigate without deleting any volume'
+}
+
 health() {
   local revision=$1 origin=$2 service directory code stream_origin=$2
   infra_healthy "$revision" || return 1
@@ -107,7 +126,15 @@ activate() {
 
 active=''
 if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
-if [[ "$mode" != deploy ]]; then
+if [[ "$mode" == resume ]]; then
+  wanted=${3:-}
+  valid_sha "$wanted" || die 'invalid resume SHA'
+  [[ -z "$active" && -f "$state/initial" && "$(read_pointer "$state/initial")" == "$wanted" ]] ||
+    die 'resume only accepts the original incomplete first-install SHA; it cannot switch versions'
+  [[ "$(realpath -e -- "$state/releases/$wanted")" == "$state/releases/$wanted" &&
+     -f "$state/releases/$wanted/release-commit" && "$(cat "$state/releases/$wanted/release-commit")" == "$wanted" ]] ||
+    die 'the original verified release bundle is missing or does not match the requested SHA'
+elif [[ "$mode" != deploy ]]; then
   [[ -n "$active" ]] || die 'no verified release'
   if [[ "$mode" == health ]]; then
     origin=$(check_model "$active") || die 'invalid runtime configuration'
@@ -131,6 +158,7 @@ else
   fi
 fi
 
+prepare_postgres_init "$wanted"
 origin=$(check_model "$wanted") || die 'Compose configuration invalid: check origin, secrets, ports and seed flags'
 fingerprint="$state/releases/$wanted/migrations.sha256"
 grep -Eq '^[0-9a-f]{64}$' "$fingerprint" || die 'invalid migration fingerprint'
@@ -149,10 +177,17 @@ else
     [[ -z "$(docker_local volume ls -q --filter "label=com.docker.compose.project=$project")" ]] || die 'refusing automatic migrations on existing volumes'
     set_pointer initial "$wanted"
   fi
-  release_compose "$wanted" pull postgres redis
+  if [[ "$mode" != resume ]]; then release_compose "$wanted" pull postgres redis; fi
 fi
 
-if [[ "$mode" == rollback ]]; then
+if [[ "$mode" == resume ]]; then
+  infra_healthy "$wanted" || die 'resume needs the existing PostgreSQL and Redis containers to be healthy'
+  check_initial_databases "$wanted"
+  while read -r _ image; do
+    docker_local image inspect --format '{{.Id}}' "$image" >/dev/null ||
+      die 'an original image is not cached; retrieve that exact digest before resuming'
+  done < "$state/releases/$wanted/images.lock"
+elif [[ "$mode" == rollback ]]; then
   while read -r service image; do
     docker_local image inspect --format '{{.Id}}' "$image" >/dev/null 2>&1 ||
       release_compose "$wanted" pull "$service"
@@ -161,7 +196,10 @@ else
   release_compose "$wanted" pull "${services[@]}"
 fi
 if [[ -z "$active" ]]; then
-  release_compose "$wanted" up -d --no-recreate --no-build --pull never --wait --wait-timeout 120 postgres redis
+  if [[ "$mode" != resume ]]; then
+    release_compose "$wanted" up -d --no-recreate --no-build --pull never --wait --wait-timeout 120 postgres redis
+    check_initial_databases "$wanted"
+  fi
   for job in "${jobs[@]}"; do
     release_compose "$wanted" run --rm --no-deps --pull never "$job"
   done

@@ -213,6 +213,60 @@ free -h
 
 Sau đó mới đặt `VPS_AUTO_DEPLOY=true` trong **GitHub UI** nếu muốn deploy mỗi lần push `main`. Có thể giữ thủ công để bảo vệ khóa luận.
 
+### Tiếp tục lần cài đầu bị gián đoạn sau khi PostgreSQL đã lên
+
+Nếu `.deploy/initial` đã ghi SHA nhưng chưa có `.deploy/current`, hoàn tất **chính release đó**. Không sửa `.deploy/initial` để nhận SHA mới. Receiver giữ `umask 077` và xác minh chữ ký trước khi giải nén; deploy script chỉnh **riêng** thư mục PostgreSQL init thành `0755` và file SQL thành `0644` trước Docker. Không mở quyền release gốc, `.env` hay file khóa. **Không cần cài lại receiver.**
+
+**Terminal VS Code LOCAL — PowerShell**, dùng khóa root cá nhân, không phải khóa CI giới hạn lệnh:
+
+```powershell
+scp -P 24700 scripts/deploy-vps.sh root@202.92.6.128:/root/sanco-deploy-resume.sh
+```
+
+**Terminal VS Code VPS — root:**
+
+```bash
+bash /root/sanco-deploy-resume.sh resume /root/sanco c5b68642fb767288c63b5f7300a233923bd61383 &&
+  cat /root/sanco/.deploy/current &&
+  curl -fsS https://sanco.id.vn/health
+```
+
+Resume yêu cầu PostgreSQL/Redis hiện có khỏe, đủ 8 database và đủ image theo digest gốc. Nó không pull/build hay tạo lại PostgreSQL/Redis, chỉ chạy tiếp 5 job migration và 7 service. `current` chỉ được ghi sau khi kiểm tra health, URL và SSE đạt. Nếu báo thiếu một image, tìm đúng digest trong `images.lock` của release, tải lại chính digest đó rồi chạy lại; không đổi SHA hay reset.
+
+**Log PostgreSQL:** health check cũ không chỉ định DB nên PostgreSQL có thể ghi `database "sfl" does not exist` dù `pg_isready` vẫn trả thành công. Overlay VPS mới dùng `POSTGRES_DB` qua TCP loopback. Resume và cập nhật ứng dụng giữ nguyên container PostgreSQL đang chạy; health check của nó chỉ đổi khi tạo lại container. Thực hiện bước dưới đây **sau khi resume đạt**, lúc chấp nhận gián đoạn PostgreSQL ngắn.
+
+**Terminal VS Code VPS — root**, trong Bash:
+
+```bash
+(
+  set -eu
+  umask 077
+  root=/root/sanco
+  exec 9>"$root/.local-legacy-config/system-test-data/ubuntu-seed.lock"
+  flock -n 9
+  release="$root/.deploy/releases/$(cat "$root/.deploy/current")"
+  test -f "$release/docker-compose.vps.yml"
+  docker_local() { env -i PATH="$PATH" HOME="$HOME" docker --host unix:///var/run/docker.sock "$@"; }
+  running_image=$(docker_local inspect -f '{{.Image}}' sfl-postgres)
+  local_image=$(docker_local image inspect -f '{{.Id}}' postgres:16-alpine)
+  test "$running_image" = "$local_image" || { echo 'PostgreSQL image differs; stop and inspect'; exit 1; }
+  override="$root/.deploy/postgres-health.override.yml"
+  cat > "$override" <<'YAML'
+services:
+  postgres:
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+YAML
+  env -i PATH="$PATH" HOME="$HOME" SFL_RELEASE_DIR="$release" docker --host unix:///var/run/docker.sock compose -p student-football-league --project-directory "$root" --env-file "$root/.env" -f "$release/docker-compose.yml" -f "$release/docker-compose.vps.yml" -f "$override" --profile apps up -d --no-deps --no-build --pull never --wait postgres
+  docker_local inspect -f '{{json .Config.Healthcheck.Test}}' sfl-postgres
+) &&
+bash /root/sanco-deploy-resume.sh health /root/sanco
+```
+
+Bước tùy chọn chỉ cập nhật container PostgreSQL khi xác nhận dùng cùng image; giữ volume, `.env` và container khác. Không sửa các file của release đã ký.
+
+**GitHub:** chỉ sau khi `current` đã được ghi, bạn mới cần commit/push bản sửa nếu muốn cập nhật sang SHA mới qua workflow như bình thường. Không mở lượt bootstrap cho SHA khác khi `current` vẫn chưa tồn tại.
+
 ## 7. Seed, rollback và dữ liệu
 
 **Seed riêng tư:** áp dụng [hướng dẫn seed Ubuntu](docs/UBUNTU_DEMO_SEED_GUIDE.md). Với stack đã deploy qua CI, **không chạy Compose build/up từ hướng dẫn seed**: server đã có image và migration. Runner seed cần mã nguồn và dependency ở cùng thư mục dự án `~/sanco`, đúng SHA trong `.deploy/current`. Chuẩn bị bản checkout cùng SHA bằng quyền đọc GitHub riêng, không ghi đè `.env` hay thư mục release. Chỉ làm trên stack Demo không có ingress công khai.
