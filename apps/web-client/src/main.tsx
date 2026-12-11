@@ -1,9 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { DemoOperationGate } from "./components/DemoOperationGate";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <DemoOperationGate><App /></DemoOperationGate>
   </StrictMode>,
 );

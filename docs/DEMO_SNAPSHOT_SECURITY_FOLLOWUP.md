@@ -1,0 +1,37 @@
+# Khắc phục kiểm toán an toàn Snapshot/Restore Demo
+
+> Phần kiểm thử xuyên Reset sau báo cáo này được cập nhật tại [Kết quả tích hợp SSE, Outbox và khóa](./DEMO_SNAPSHOT_RUNTIME_QA.md).
+
+Phạm vi: khóa tác vụ, bảo trì trong lúc restore, bằng chứng fixture, xác thực snapshot và kiểm thử cô lập. Không chạy seed, reset hay tạo/khôi phục snapshot trên hệ thống đang dùng. Không chuyển chế độ hoặc restart stack, không commit/push/deploy.
+
+## Kết quả
+
+| Mục | Trạng thái | Bằng chứng và giới hạn |
+| --- | --- | --- |
+| Khóa Reset/Recover/Seed/Provision và CI/CD | PASS | [Khóa host](../scripts/data-mode/operation-lock.cjs) giữ suốt thao tác. Linux dùng cùng inode `ubuntu-seed.lock` với [Deploy/Rollback](../scripts/deploy-vps.sh), từ chối ngay khi bận. Windows dùng thư mục nguyên tử, chỉ `recover-real` được xử lý khóa cũ có PID xác nhận đã chết; khóa thiếu thông tin phải kiểm tra thủ công. Giải phóng khóa không xóa journal. Deploy thông thường từ chối journal Demo đã quản lý, bảo trì, và baseline quản lý không tương thích, thay vì thay container bằng Compose thường. Journal release dang dở không được runner Demo bỏ qua. Kiểm thử tranh khóa giữa hai tiến trình trên Windows và với `flock` trong Docker Linux. |
+| Public API trong restore/rebase/verifier | PASS trong phạm vi source và kiểm thử thành phần | [Runner](../scripts/data-mode.cjs) đòi Web đang chạy có mount bảo trì read-only và probe 503 trước khi ghi. [Compose](../scripts/data-mode/compose.cjs) bỏ publish port của toàn bộ backend lúc reset. [Gateway](../apps/api-gateway/src/index.ts) giữ chốt 503 cho TCP peer không phải loopback khi fence còn đóng; không tin header chuyển tiếp. [Verifier](../scripts/system-test-data/runtime.cjs) gọi qua Docker exec trong Gateway. [Nginx](../apps/web-client/nginx.conf) trả 503 cho API, SSE, health và trang public; chỉ giữ Web/status quản trị local. Chỉ mở fence sau khi cả tám DB và verifier thành công; lỗi sau khi bắt đầu thao tác giữ bảo trì. Chưa kiểm thử chuỗi hoàn chỉnh với Caddy/HTTPS trên VPS. |
+| Snapshot từ dữ liệu nguyên trạng | PASS với cơ chế mới; NOT PROVEN với snapshot cũ | [Bằng chứng fixture](../scripts/data-mode/snapshot.cjs) chỉ ghi sau lần seed đầy đủ và verifier thành công, khi ingress còn khoá và writer đã dừng. Evidence xác thực theo run/ngày/schema và nội dung COPY/sequence. Snapshot Create chỉ đọc proof có sẵn và đối chiếu chính các byte chuẩn hoá của dữ liệu sắp lưu; chỉnh bản ghi hoặc sequence bị từ chối. Bảng ledger và token không thuộc payload. Không sinh bằng chứng qua kiểm thử lại dữ liệu đang dùng. |
+| Chữ ký manifest và kiểm toàn bộ payload | PASS | HMAC-SHA-256 xác thực toàn bộ manifest trước khi đọc payload; tiếp đó kiểm size/SHA-256 của cả tám tệp. Key 32 byte tạo tại host khi ghi nhận seed verified, lưu cùng vùng riêng của runner nhưng ngoài thư mục snapshot. Không mount key/snapshot vào Web/Auth. Các ca unsigned, sửa base date, payload hỏng, và sửa cả payload + checksum đều bị từ chối. |
+| Sequence/identity, FK, trigger và ledger | PASS trên PostgreSQL 16 cô lập | [Ca tích hợp](../scripts/system-test-data/demo-snapshot-postgres.test.cjs) chạy bằng role reset không phải superuser, container không mạng, không dùng volume thật. Restore nạp con trước cha; ID tiếp theo của identity và serial lần lượt là 5/8, trigger hoạt động trở lại, FK từ chối bản ghi sai, ledger vẫn giữ nguyên. Fingerprint schema mới bổ sung cấu hình và ownership của sequence. |
+| Redis, SSE và outbox | PASS về cách ly Redis theo mã và test quyền; NOT PROVEN cho toàn luồng | Reset đòi Redis đang hoạt động với ACL quản lý, không tự restart/flush Redis. Redis cô lập đã từ chối đọc chéo và FLUSHALL; key Real giả lập giữ nguyên và prefix Demo epoch mới không đọc phiên cũ. Kiểm thử replay cursor và retry outbox cấp hàm đã đạt, nhưng chưa chạy một phiên SSE mở xuyên reset đầy đủ hoặc xác minh tất cả worker không tạo thông báo trùng trong cả stack. |
+| Thông tin xác thực và quyền file | PASS với dữ liệu đọc được và kiểm tra POSIX; NOT PROVEN với ACL triển khai thực tế | Snapshot hiện có: 524/524 giá trị bcrypt, không tìm thấy literal mật khẩu fixture; không có COPY refresh token, các bảng reset/xác minh/đổi email và staff invite rỗng. Bản mới loại các bảng này khỏi dump, giữ bcrypt để đăng nhập. Linux kiểm owner, quyền riêng tư và từ chối liên kết ở các file snapshot/key. Windows cần giữ ACL thư mục host riêng. Git bỏ qua snapshot và signing key. |
+| Dữ liệu Production/Demo và snapshot hiện tại | PASS về phạm vi thao tác | Không chạy lệnh ghi lên DB, không reset/chuyển mode và không đổi container đang chạy. Tám payload cũ vẫn khớp manifest theo kiểm tra đọc lại; không có file chữ ký hoặc key mới được tạo cho snapshot đang dùng. |
+
+### Bằng chứng chạy kiểm thử
+
+- Windows: 97/97 test mặc định đạt; một test PostgreSQL opt-in không chạy trong suite mặc định và đã đạt trong lượt Docker riêng. Hai ca khóa cũng đạt trên Linux cô lập, gồm tranh khóa và tiến trình chết.
+- Gateway TypeScript đã biên dịch. Gateway cô lập trả 200 cho verifier loopback, 503 cho TCP peer ngoài danh sách dù gửi header chuyển tiếp localhost, và 200 sau khi bỏ fence trong container thử nghiệm.
+- Nginx cô lập: kiểm tra cú pháp đạt; trả 503 cho trang public, health, SSE và nhánh lịch riêng, 200 cho trang trạng thái local. Test Redis cô lập đạt. 6/6 ca replay cursor và retry kỷ luật cấp hàm đạt; suite mặc định cũng bao gồm các ca outbox Organization.
+- Kiểm tra cuối trên LOCAL: journal vẫn ở `real / active`, epoch 40, không có reset đang dang dở. Không thay đổi snapshot hoặc bằng chứng seed hiện có.
+
+## Xử lý snapshot cũ và VPS
+
+- Snapshot cũ được **giữ nguyên nhưng chưa được tin cậy**. Không có lệnh ký chuyển tiếp tự động và không sử dụng checkpoint hoặc checksum do chính snapshot cũ tự khai làm bằng chứng nguồn gốc.
+- Muốn xem xét công nhận snapshot cũ, cần bằng chứng độc lập đã lưu lúc seed hoàn tất, gắn với cùng run, bộ fixture và schema, hoặc một đối chiếu được phê duyệt từ fixture gốc có nguồn gốc đã xác thực trong môi trường cô lập. Đối chiếu nội dung chuẩn hoá của cả tám DB, sequence, schema và chính sách loại bỏ token. Nếu không thể chứng minh, giữ snapshot cũ làm tham chiếu và chỉ tạo snapshot mới từ lần seed **được phê duyệt riêng** trên host thích hợp. Không đổi hay ký lại snapshot cũ trong đợt này.
+- VPS **chưa nghiệm thu**. Không mở chức năng trên HTTPS công khai bằng cách bỏ kiểm tra loopback. Trước khi triển khai bản dùng được, cần gói runner và dependencies khớp release, quy trình deploy hỗ trợ overlay quản lý, quyền file/bind mount trên Ubuntu, và xác minh ingress riêng cũng như không có proxy phụ tới backend. Khóa vận hành phải dùng chung cả ở bản receiver/deploy đang cài trên VPS; nâng cấp khi không có tác vụ đang chạy và không có journal chưa xử lý.
+
+## Mã nguồn thay đổi trong đợt này
+
+- [Runner](../scripts/data-mode.cjs), [khóa host](../scripts/data-mode/operation-lock.cjs), [Docker adapter](../scripts/data-mode/docker.cjs), [Compose](../scripts/data-mode/compose.cjs) và [Deploy/Rollback](../scripts/deploy-vps.sh).
+- [Snapshot](../scripts/data-mode/snapshot.cjs), [dispatcher](../scripts/demo-ui.cjs), [runtime verifier](../scripts/system-test-data/runtime.cjs), [Gateway](../apps/api-gateway/src/index.ts) và [Nginx](../apps/web-client/nginx.conf).
+- [Test khóa](../scripts/system-test-data/operation-lock.test.cjs), [test snapshot/HMAC](../scripts/system-test-data/demo-snapshot.test.cjs), [test cấu hình mode](../scripts/system-test-data/data-mode.test.cjs), [test PostgreSQL cô lập](../scripts/system-test-data/demo-snapshot-postgres.test.cjs).

@@ -34,7 +34,7 @@ $previousDocker = $env:DOCKER_BINARY
 Push-Location $projectRoot
 try {
   $env:DOCKER_BINARY = $dockerExecutable
-  & $nodeExecutable (Join-Path $PSScriptRoot "demo-control.cjs") $Mode
+  & $nodeExecutable (Join-Path $PSScriptRoot "data-mode.cjs") $Mode
   if ($LASTEXITCODE -ne 0) { throw "Demo configuration was not applied successfully. See the error above; no reset was performed." }
 } finally {
   $env:DOCKER_BINARY = $previousDocker

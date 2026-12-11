@@ -105,6 +105,10 @@
   accent-color: #ca4100;
 }
 .account-role-options label:has(:checked) { background: #fff6f0; border-color: #e9af91; }
+.account-application-roles .form-help { margin: 0 0 6px; }
+.account-role-restore { margin-top: 8px; }
+.account-role-restore summary { cursor: pointer; }
+.account-role-restore[open] summary { margin-bottom: 6px; }
 .account-edit-footer {
   grid-column: 1 / -1;
   display: flex;

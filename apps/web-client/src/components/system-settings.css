@@ -10,3 +10,13 @@
 .system-settings-environment { display: flex; flex-wrap: wrap; gap: 14px 30px; margin: 14px 0; }
 .system-settings-environment dd { margin: 3px 0 0; overflow-wrap: anywhere; font-weight: 600; }
 .system-settings-environment dt { color: #515660; font-size: .85rem; }
+.system-settings-environment { margin-block: 20px 24px; }
+.demo-operation-form { display: grid; gap: 14px; }
+.demo-operation-form input { width: 100%; }
+.demo-operation-page { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; background: #f4f5f7; color: #141414; }
+.demo-operation-panel { width: min(100%, 560px); }
+.demo-operation-panel h1 { margin: 10px 0 0; font-size: clamp(1.4rem, 5vw, 2rem); }
+.demo-operation-brand { color: #9b3000; font-weight: 800; font-size: .82rem; letter-spacing: .08em; }
+.demo-operation-stages { display: grid; gap: 8px; margin-block: 20px; padding-left: 24px; }
+.demo-operation-stages time { margin-right: 12px; color: #515660; font-variant-numeric: tabular-nums; }
+.demo-operation-panel code { overflow-wrap: anywhere; }

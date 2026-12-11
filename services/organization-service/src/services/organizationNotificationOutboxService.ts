@@ -19,7 +19,8 @@ export async function processOrganizationNotifications(limit = 30): Promise<void
     try {
       await sendMembershipNotification({
         userId: item.userId, type: item.type, title: item.title, body: item.body, data: item.data,
-        ...(item.idempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
+        // The receiver may commit before this worker can mark the row SENT.
+        idempotencyKey: item.idempotencyKey ?? `organization-outbox:${item.id}`,
       });
       if (
         item.type === "TOURNAMENT_INVITATION" &&

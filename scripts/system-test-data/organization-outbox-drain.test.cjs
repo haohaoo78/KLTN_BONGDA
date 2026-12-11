@@ -3,7 +3,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {drainBatch,checkRuntime}=require('./organization-outbox-drain.cjs');
 const userIds=Array.from({length:524},(_,i)=>`00000000-0000-5000-8000-${String(i).padStart(12,'0')}`);
 const command={namespace:'sanco-official-demo-v2',runId:'test-run',seedAuthorized:'OFFICIAL_RESET_COMPLETED_EMAIL_DISABLED',userIds};
-const env={SFL_OFFICIAL_SEED_NAMESPACE:command.namespace,SFL_OFFICIAL_SEED_RUN_ID:command.runId,DATABASE_URL:'postgresql://unused@localhost:1/sfl_team'};
+const env={SFL_OFFICIAL_SEED_NAMESPACE:command.namespace,SFL_OFFICIAL_SEED_RUN_ID:command.runId,SFL_DATA_MODE:'demo',
+ SFL_OFFICIAL_SEED_TARGETS:'{"sfl_team":"sfl_demo_team"}',DATABASE_URL:'postgresql://unused@localhost:1/sfl_demo_team'};
 function fixture({outside=0,pending=0,error}={}){
  const calls={batch:[],closed:0,queries:[]};
  const load=()=>({pool:{query:async(sql,params)=>{calls.queries.push({sql,params});assert.doesNotMatch(sql,/\b(?:DELETE|UPDATE|INSERT|TRUNCATE)\b/i);return {rows:[sql.includes('ANY(')?{count:outside}:{pending,delivered:1628-pending}]};}},processBatch:async limit=>{calls.batch.push(limit);if(error)throw error;},close:async()=>{calls.closed++;}});
@@ -27,11 +28,11 @@ test('missing authorization, run mismatch or wrong database never loads business
 });
 test('pre-reset probe reads the real schema without processing or sending any work',async()=>{
  let closed=0;
- const result=await checkRuntime(()=>({pool:{query:async sql=>{assert.doesNotMatch(sql,/\b(?:DELETE|UPDATE|INSERT|TRUNCATE)\b/i);return{rows:[{database:'sfl_team',pending:8}]};}},processBatch:()=>{throw Error('probe must never process work');},close:async()=>{closed++;}}));
+ const result=await checkRuntime(()=>({pool:{query:async sql=>{assert.doesNotMatch(sql,/\b(?:DELETE|UPDATE|INSERT|TRUNCATE)\b/i);return{rows:[{database:'sfl_demo_team',pending:8}]};}},processBatch:()=>{throw Error('probe must never process work');},close:async()=>{closed++;}}),env);
  assert.equal(result.pending,8);assert.equal(result.readOnly,true);assert.equal(result.workerAvailable,true);assert.equal(closed,1);
 });
 test('pre-reset probe rejects absent compiled worker and wrong database, releasing connections',async()=>{
- for(const [processBatch,database]of[[undefined,'sfl_team'],[()=>{},'other']]){
-  let closed=0;await assert.rejects(checkRuntime(()=>({pool:{query:async()=>({rows:[{database,pending:0}]})},processBatch,close:async()=>{closed++;}})));assert.equal(closed,1);
+ for(const [processBatch,database]of[[undefined,'sfl_demo_team'],[()=>{},'sfl_team']]){
+  let closed=0;await assert.rejects(checkRuntime(()=>({pool:{query:async()=>({rows:[{database,pending:0}]})},processBatch,close:async()=>{closed++;}}),env));assert.equal(closed,1);
  }
 });

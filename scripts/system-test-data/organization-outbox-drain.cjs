@@ -4,14 +4,22 @@
 const assert = require('node:assert/strict');
 // Read-only probe, safe before backup/reset and with normal SMTP settings.
 // It must never call processBatch or enqueue a notification.
-async function checkRuntime(load) {
+function targetTeamDatabase(env) {
+ assert.equal(env.SFL_DATA_MODE, 'demo');
+ const database = JSON.parse(env.SFL_OFFICIAL_SEED_TARGETS ?? '{}').sfl_team;
+ assert.match(database ?? '', /^sfl_demo_/);
+ assert.equal(new URL(env.DATABASE_URL).pathname, '/' + database);
+ return database;
+}
+async function checkRuntime(load, env = process.env) {
+ const target = targetTeamDatabase(env);
  const {pool,processBatch,close}=load();
  try {
   assert.equal(typeof processBatch,'function','Organization worker export is unavailable');
   const result=(await pool.query(`SELECT current_database() AS database,
    count(*) FILTER (WHERE state IN ('PENDING','PROCESSING'))::int AS pending
    FROM organization_notification_outbox`)).rows[0];
-  assert.equal(result.database,'sfl_team');
+  assert.equal(result.database,target);
   return {...result,workerAvailable:true,readOnly:true};
  } finally { await close(); }
 }
@@ -21,7 +29,7 @@ async function drainBatch(command, env, load) {
  assert.equal(env.SFL_OFFICIAL_SEED_NAMESPACE, command.namespace);
  assert.equal(env.SFL_OFFICIAL_SEED_RUN_ID, command.runId);
  assert(/^[A-Za-z0-9._-]+$/.test(command.runId ?? ''));
- assert.equal(new URL(env.DATABASE_URL).pathname, '/sfl_team');
+ targetTeamDatabase(env);
  assert(Array.isArray(command.userIds) && command.userIds.length === 524);
  assert.equal(new Set(command.userIds).size, 524);
  assert(command.userIds.every(id => /^[a-f0-9-]{36}$/i.test(id)));

@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { existsSync } from "node:fs";
 import express from "express";
 import { createProxyMiddleware } from "http-proxy-middleware";
 import { demoRuntimeConfiguration, isLoopbackHostname, resolveAppPublicUrl, ServiceName, type HealthResponse } from "@sfl/shared";
@@ -12,6 +13,22 @@ import {
 } from "./middleware/session";
 
 const app = express();
+
+if (process.env.SFL_VERIFIER_PRIVATE === "true") {
+  app.use((request, response, next) => {
+    // Trust the TCP peer, never X-Forwarded-For. Only docker exec inside
+    // this Gateway can contact its loopback listener during verification.
+    const peer = request.socket.remoteAddress;
+    if (peer !== "127.0.0.1" && peer !== "::1" && peer !== "::ffff:127.0.0.1" &&
+      existsSync("/run/sanco-demo-public/maintenance")) {
+      response.set({ "Cache-Control": "no-store", "Retry-After": "5" }).status(503).json({
+        error: { code: "DEMO_RUNTIME_MAINTENANCE", message: "Hệ thống đang bảo trì." },
+      });
+      return;
+    }
+    next();
+  });
+}
 
 app.use(createCorsMiddleware(config.corsOrigins));
 

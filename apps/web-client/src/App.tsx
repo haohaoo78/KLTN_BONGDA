@@ -1034,7 +1034,7 @@ function App() {
             {playerRequestTab !== 'membership' ? <PlayerTournamentInvitationsPanel view={playerRequestTab === "withdrawals" ? "withdrawals" : "invitations"} onNotice={setNotice} focusInvitationId={focusedInvitationId} focusWithdrawalId={actorQuery.get("withdrawal") ?? ""} onOpenParticipation={id => openInvitation(id, true)} /> : null}
             {playerRequestTab === 'membership' ? <PlayerTeamRequestsPanel mode="player" ownedTeams={personalTeams} fullName={profile?.fullName ?? user.fullName ?? ""} studentId={profile?.studentId ?? ""} profileData={profile?.profileData} institutionId={profile?.institutionId ?? user.institutionId ?? null} onNotice={setNotice} /> : null}
           </> : null}
-          {section === "accounts" && activeRole === "ADMIN" ? <StaffAccountManager /> : null}
+          {section === "accounts" && activeRole === "ADMIN" ? <StaffAccountManager onOpenRoleApplications={() => requestSectionChange("roleApplications")} /> : null}
           {section === "systemSettings" && activeRole === "ADMIN" ? <SystemSettingsPanel /> : null}
           {section === "myAccount" && activeRole === "PLAYER" ? <MyAchievementLink/> : null}
           {section === "myAccount" && profile ? (

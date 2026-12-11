@@ -1,0 +1,19 @@
+TAP version 13
+# Subtest: isolated Auth + Gateway + Notification SSE and Organization outbox across the actual reset cycle
+ok 1 - isolated Auth + Gateway + Notification SSE and Organization outbox across the actual reset cycle
+  ---
+  duration_ms: 104420.6607
+  type: 'test'
+  ...
+# Linux entry points: Reset/Recover/Seed/Provision/Refresh/Mode and Deploy/Rollback contend; killed holder leaves journal/fence blocking releases
+# epoch 20: login/SSE delivered; pre-reset SENT, PENDING and PROCESSING rows verified
+# epoch 21: old cookie/raw session rejected; old stream closed; no stale work; retry delivered exactly once; rejected verifier kept 503
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 104990.8072

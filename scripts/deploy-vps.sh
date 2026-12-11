@@ -11,8 +11,27 @@ root=$(realpath -e -- "$2")
 state="$root/.deploy"
 mkdir -p -- "$state/releases" "$root/.local-legacy-config/system-test-data"
 # Also serialize against the operator's Ubuntu seed/reset command.
-exec 9>"$root/.local-legacy-config/system-test-data/ubuntu-seed.lock"
+lock_file="$root/.local-legacy-config/system-test-data/ubuntu-seed.lock"
+[[ ! -L "$lock_file" ]] || die 'operation lock cannot be a symbolic link'
+exec 9>>"$lock_file"
 flock -n 9 || die 'a deployment or seed is already in progress'
+
+mode_dir="$root/.local-legacy-config/data-mode"
+pending="$state/operation.pending"
+if [[ "$mode" != health ]]; then
+  journal="$mode_dir/state.json"
+  [[ ! -e "$mode_dir/operation.lock" && ! -L "$mode_dir/operation.lock" &&
+     ! -e "$mode_dir/ui/public/maintenance" && ! -L "$mode_dir/ui/public/maintenance" ]] ||
+    die 'data-mode maintenance or legacy lock is present; recover the journal first'
+  if [[ -e "$journal" || -L "$journal" ]]; then
+    [[ ! -L "$journal" && -f "$journal" ]] &&
+      jq -e '.phase == "unmanaged" and .activeMode == null and .requestedMode == null and
+             .snapshotResetPending != true and .pendingSeedRun == null' "$journal" >/dev/null ||
+      die 'managed or interrupted data mode: regular Compose cannot safely replace its overlays'
+  fi
+  [[ ! -e "$mode_dir/baseline.private.json" && ! -L "$mode_dir/baseline.private.json" ]] ||
+    die 'managed data-mode baseline exists; use a reviewed release procedure'
+fi
 
 project=student-football-league
 docker_local() { env -i PATH="$PATH" HOME="$HOME" docker --host unix:///var/run/docker.sock "$@"; }
@@ -158,6 +177,12 @@ else
   fi
 fi
 
+if [[ -e "$pending" || -L "$pending" ]]; then
+  [[ -f "$pending" && ! -L "$pending" ]] || die 'invalid release operation journal'
+  interrupted=$(read_pointer "$pending") || die 'invalid release operation journal'
+  [[ "$mode" == rollback || "$wanted" == "$interrupted" ]] ||
+    die 'a different release is incomplete; retry that release or explicitly roll back'
+fi
 prepare_postgres_init "$wanted"
 origin=$(check_model "$wanted") || die 'Compose configuration invalid: check origin, secrets, ports and seed flags'
 fingerprint="$state/releases/$wanted/migrations.sha256"
@@ -195,6 +220,7 @@ elif [[ "$mode" == rollback ]]; then
 else
   release_compose "$wanted" pull "${services[@]}"
 fi
+set_pointer operation.pending "$wanted"
 if [[ -z "$active" ]]; then
   if [[ "$mode" != resume ]]; then
     release_compose "$wanted" up -d --no-recreate --no-build --pull never --wait --wait-timeout 120 postgres redis
@@ -221,8 +247,10 @@ if activate "$wanted" "$origin"; then
   touch -- "$state/verified/$wanted"
   if [[ -n "$active" && "$active" != "$wanted" ]]; then set_pointer previous "$active"; fi
   set_pointer current "$wanted"
+  rm -- "$pending"
   printf 'Verified release %s\n' "$wanted"
 elif [[ -n "$active" ]] && activate "$active" "$recovery_origin"; then
+  rm -- "$pending"
   die "release $wanted failed; previous verified release $active restored without database rollback"
 else
   # Do not leave an unverified mix of applications serving traffic.

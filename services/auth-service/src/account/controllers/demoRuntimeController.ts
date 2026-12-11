@@ -1,10 +1,10 @@
 import type { RequestHandler } from "express";
 import { createHash } from "node:crypto";
 import { demoRuntimeConfiguration, resolveAppPublicUrl } from "@sfl/shared";
-import { config } from "../../config";
 import { getRedis } from "../../lib/redis";
 import { AppError } from "../lib/errors";
 import type { RequestWithUser } from "../middleware/gatewayUser";
+import { hostDemoAccess, submitDemoOperation } from "../services/demoHostBridge";
 
 const publicUrl = resolveAppPublicUrl(process.env.APP_PUBLIC_URL);
 const runtime = demoRuntimeConfiguration(process.env, publicUrl);
@@ -14,6 +14,11 @@ const scope = createHash("sha256").update(JSON.stringify([runtime.local ? "local
 const stateKey = `sfl:system:demo:${scope}`;
 
 async function getState() {
+  const mode = process.env.SFL_DATA_MODE;
+  if (mode === "real" || mode === "demo") return {
+    manageable: false, enabled: mode === "demo" && process.env.DEMO_TIME_ENABLED === "true",
+    updatedAt: null, mode,
+  };
   const saved = runtime.enabled ? await getRedis().hgetall(stateKey) : {};
   return {
     manageable: runtime.enabled,
@@ -27,34 +32,21 @@ export const readDemoState: RequestHandler = async (_req, res, next) => {
   catch (error) { next(error); }
 };
 
-export const readDemoSettings: RequestHandler = async (_req, res, next) => {
+export const readDemoSettings: RequestHandler = async (req, res, next) => {
   try {
+    const access = await hostDemoAccess(publicUrl, (req as RequestWithUser).userContext.userId);
     res.set("Cache-Control", "no-store").json({
       ...await getState(), publicUrl, environment: process.env.NODE_ENV ?? "development",
+      manageable: Boolean(access?.ready && access.authorized), runnerAvailable: Boolean(access?.ready),
+      operator: Boolean(access?.authorized),
     });
   } catch (error) { next(error); }
 };
 
 export const requestDemoChange: RequestHandler = async (req, res, next) => {
   try {
-    if (!runtime.enabled) throw new AppError(403, "Môi trường chưa cho phép bật/tắt Demo trên giao diện.", "DEMO_RUNTIME_LOCKED");
-    if (typeof req.body?.enabled !== "boolean") throw new AppError(400, "Trạng thái Demo không hợp lệ.", "VALIDATION_ERROR");
-    const matchServiceUrl = process.env.MATCH_SERVICE_URL;
-    if (!matchServiceUrl) throw new AppError(503, "Không xác định được dịch vụ trận đấu.", "DEMO_RUNTIME_UNAVAILABLE");
-    const operation = await fetch(new URL("/internal/system-demo", matchServiceUrl), {
-      method: "PUT",
-      headers: { "content-type": "application/json", "x-gateway-internal-key": config.internalApiKey },
-      body: JSON.stringify({ enabled: req.body.enabled, actor: (req as RequestWithUser).userContext.userId }),
-      signal: AbortSignal.timeout(3500),
-      redirect: "error",
-    }).catch(() => null);
-    if (operation?.status === 409) {
-      const body = await operation.json() as { error?: { code?: string } };
-      if (body.error?.code === "DEMO_CLOCK_ACTIVE") throw new AppError(409, "Không thể chuyển Demo khi còn trận đang điều hành hoặc đồng hồ chưa kết thúc trong phạm vi Demo.", "DEMO_CLOCK_ACTIVE");
-      throw new AppError(409, "Trận đấu hoặc cấu hình Demo đang được cập nhật. Vui lòng thử lại.", "DEMO_RUNTIME_BUSY");
-    }
-    if (!operation?.ok) throw new AppError(503, "Chưa xác nhận được thay đổi Demo. Hãy kiểm tra trạng thái trước khi thử lại.", "DEMO_RUNTIME_UNAVAILABLE");
-    res.set("Cache-Control", "no-store").json(await getState());
+    const operation = await submitDemoOperation(publicUrl, req.get("origin"), (req as RequestWithUser).userContext.userId, req.body);
+    res.status(202).set("Cache-Control", "no-store").json(operation);
   } catch (error) { next(error); }
 };
 

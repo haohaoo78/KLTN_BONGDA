@@ -9,6 +9,7 @@ import {
   updateUserAccount,
 } from "../api/users";
 import { getInstitutions, type Institution } from "../api/institutions";
+import { ApiError } from "../api/client";
 import { InstitutionSelector } from "./InstitutionSelector";
 import { useDialog } from "./DialogProvider";
 import { roleTitles } from "./accountNavigation";
@@ -19,14 +20,18 @@ type StatusFilter = "" | "pending" | "active" | "inactive" | "disabled";
 type SortField = "fullName" | "email" | "createdAt";
 type SortDirection = "asc" | "desc";
 
-const managedRoles: UserRole[] = [
-  "ADMIN",
-  "BTC",
-  "TEAM_CAPTAIN",
-  "PLAYER",
-  "REFEREE",
-  "VIEWER",
-];
+const directRoles: UserRole[] = ["ADMIN", "BTC", "REFEREE", "VIEWER"];
+const applicationRoles: UserRole[] = ["TEAM_CAPTAIN", "PLAYER"];
+const managedRoles = [...directRoles, ...applicationRoles];
+
+const accountEditErrors: Record<string, string> = {
+  EMAIL_VERIFICATION_REQUIRED: "Tài khoản cần xác minh email trước khi kích hoạt hoặc cấp quyền Trọng tài.",
+  INSTITUTION_REQUIRED: "Hãy chọn trường phụ trách trước khi cấp quyền Ban tổ chức.",
+  ROLE_APPLICATION_REQUIRED: "Quyền Đội trưởng và Cầu thủ cần hồ sơ được phê duyệt tại Duyệt yêu cầu.",
+  LAST_ADMIN: "Hệ thống phải giữ ít nhất một Quản trị viên đang hoạt động và đã xác minh email.",
+  LAST_BTC_ASSIGNMENT: "Hãy phân công Ban tổ chức khác cho trường trước khi thu hồi quyền hoặc chuyển trường.",
+  SELF_ADMIN_CHANGE: "Không thể tự thu hồi quyền Quản trị viên hoặc khóa tài khoản của mình.",
+};
 
 const roleColors: Record<UserRole, { text: string; bg: string }> = {
   ADMIN: { text: "#0f5c6d", bg: "#dff7fb" },
@@ -76,7 +81,7 @@ function getInitials(name: string): string {
     .join("") || "U";
 }
 
-export function StaffAccountManager() {
+export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleApplications: () => void }) {
   const { confirm, prompt } = useDialog();
   const [accounts, setAccounts] = useState<UserProfilePublic[]>([]);
   const [total, setTotal] = useState(0);
@@ -105,6 +110,7 @@ export function StaffAccountManager() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<UserProfilePublic | null>(null);
   const [selectedHistory, setSelectedHistory] = useState<Array<{ id: number; changedAt: string; changes: Record<string, unknown> }>>([]);
@@ -266,6 +272,7 @@ export function StaffAccountManager() {
   }
 
   function openEdit(account: UserProfilePublic) {
+    setEditError(null);
     setEditingAccountId(account.userId);
     setSaveDraft({
       fullName: account.fullName,
@@ -278,29 +285,47 @@ export function StaffAccountManager() {
     });
   }
 
+  const editedAccount = accounts.find((account) => account.userId === editingAccountId);
+  const assignedApplicationRoles = applicationRoles.filter(role => editedAccount?.roles.includes(role));
+  const restorableApplicationRoles = applicationRoles.filter(role => !editedAccount?.roles.includes(role));
+
+  function renderRoleOption(role: UserRole) {
+    return <label key={role}>
+      <input type="checkbox" checked={saveDraft?.roles.includes(role) ?? false} onChange={(event) => {
+        const checked = event.target.checked;
+        setSaveDraft(current => current ? {
+          ...current,
+          roles: checked ? [...current.roles, role] : current.roles.filter(candidate => candidate !== role),
+        } : current);
+      }} />
+      <span>{roleTitles[role]}</span>
+    </label>;
+  }
+
   async function saveEditedAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingAccountId || !saveDraft) return;
+    setEditError(null);
     const trimmedName = saveDraft.fullName.trim();
     if (!trimmedName) {
-      setError("Họ tên không được để trống.");
+      setEditError("Họ tên không được để trống.");
       return;
     }
     if (!saveDraft.roles.length) {
-      setError("Tài khoản phải có ít nhất một vai trò.");
+      setEditError("Tài khoản phải có ít nhất một vai trò.");
       return;
     }
     if (saveDraft.roles.includes("BTC") && !saveDraft.institutionId) {
-      setError("BTC phải được gắn với trường học phù hợp.");
+      setEditError(accountEditErrors.INSTITUTION_REQUIRED);
       return;
     }
     if (saveDraft.accountStatus !== "ACTIVE" && !saveDraft.statusReason.trim()) {
-      setError("Cần ghi lý do khi khóa hoặc vô hiệu hóa tài khoản.");
+      setEditError("Cần ghi lý do khi khóa hoặc vô hiệu hóa tài khoản.");
       return;
     }
-    const original = accounts.find((account) => account.userId === editingAccountId);
+    const original = editedAccount;
     if (!original) {
-      setError("Không còn thông tin tài khoản gốc để xác nhận thay đổi. Hãy mở lại tài khoản.");
+      setEditError("Không còn thông tin tài khoản gốc để xác nhận thay đổi. Hãy mở lại tài khoản.");
       return;
     }
     const added = saveDraft.roles.filter(role => !original.roles.includes(role));
@@ -334,9 +359,11 @@ export function StaffAccountManager() {
       setNotice(updateResult.notificationWarning ?? "Đã lưu thay đổi tài khoản.");
       setEditingAccountId(null);
       setSaveDraft(null);
-      setOffset(0);
+      if (offset === 0) await loadAccounts();
+      else setOffset(0);
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : "Không thể lưu tài khoản.");
+      const reason = updateError instanceof ApiError && updateError.code ? accountEditErrors[updateError.code] : undefined;
+      setEditError(reason ?? (updateError instanceof Error ? updateError.message : "Không thể lưu tài khoản."));
     } finally {
       setBusy(false);
     }
@@ -649,19 +676,25 @@ export function StaffAccountManager() {
                 required={saveDraft.roles.includes("BTC")}
               />
               <fieldset className="account-edit-roles">
-                <legend>Vai trò</legend>
-                <div className="account-role-options">
-                  {managedRoles.map((roleName) => (
-                    <label key={roleName}>
-                      <input type="checkbox" checked={saveDraft.roles.includes(roleName)} onChange={(event) => setSaveDraft((current) => {
-                        if (!current) return current;
-                        const nextRoles = event.target.checked ? [...current.roles, roleName] : current.roles.filter((candidate) => candidate !== roleName);
-                        return { ...current, roles: nextRoles };
-                      })} />
-                      <span>{roleTitles[roleName]}</span>
-                    </label>
-                  ))}
-                </div>
+                <legend>Vai trò cấp trực tiếp</legend>
+                <div className="account-role-options">{directRoles.map(renderRoleOption)}</div>
+              </fieldset>
+              <fieldset className="account-edit-roles account-application-roles">
+                <legend>Đội trưởng và Cầu thủ</legend>
+                <p className="form-help">
+                  Muốn cấp lần đầu, hãy duyệt hồ sơ đăng ký của tài khoản.{" "}
+                  <button className="text-button" type="button" onClick={onOpenRoleApplications}>Mở Duyệt yêu cầu →</button>
+                </p>
+                {assignedApplicationRoles.length > 0 && (
+                  <div className="account-role-options">{assignedApplicationRoles.map(renderRoleOption)}</div>
+                )}
+                {restorableApplicationRoles.length > 0 && (
+                  <details className="account-role-restore">
+                    <summary>Khôi phục quyền đã được duyệt</summary>
+                    <p className="form-help">Chỉ dùng khi tài khoản từng được duyệt vai trò này và quyền đã bị gỡ.</p>
+                    <div className="account-role-options">{restorableApplicationRoles.map(renderRoleOption)}</div>
+                  </details>
+                )}
               </fieldset>
               <label className="field">Trạng thái tài khoản
                 <select value={saveDraft.accountStatus} onChange={(event) => setSaveDraft((current) => current ? { ...current, accountStatus: event.target.value as "ACTIVE" | "LOCKED" | "DISABLED" } : current)}>
@@ -675,6 +708,7 @@ export function StaffAccountManager() {
                   <textarea value={saveDraft.statusReason} maxLength={500} required onChange={(event) => setSaveDraft((current) => current ? { ...current, statusReason: event.target.value } : current)} />
                 </label>
               ) : null}
+              {editError ? <p className="form-error field-wide" role="alert">{editError}</p> : null}
               <div className="account-edit-footer">
                 <button className="text-button" type="button" onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>Hủy</button>
                 <button className="primary-button" type="submit" disabled={busy}>{busy ? "Đang lưu..." : "Lưu thay đổi"}</button>

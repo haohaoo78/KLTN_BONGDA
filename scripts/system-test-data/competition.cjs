@@ -79,14 +79,11 @@ async function prepareCompetitions(c,selected=KEYS){maps(c);for(const key of sel
 
 async function historical(c,command){
  if(!c.state.resetSafety?.resetComplete||c.seedMailBoundaryVerified!==true)fail("Historical replay requires completed reset and verified email suppression");
- const fs=require("node:fs/promises"),path=require("node:path"),container=(await c.docker(["compose","ps","-q","match-service"])).trim();
- if(!container||container.includes("\n"))fail("Exactly one official Match container required");
+ const fs=require("node:fs/promises"),path=require("node:path");
  const payload={namespace:c.manifest.namespace,runId:c.runId,seedAuthorized:"OFFICIAL_RESET_COMPLETED_EMAIL_DISABLED",...command},file=path.join(c.privateDir,"historical-match-command.json");
  await fs.writeFile(file,JSON.stringify(payload),{mode:0o600});
- await c.docker(["cp",path.join(c.root,"scripts/system-test-data/historical-replay.cjs"),`${container}:/tmp/sanco-official-historical-replay.cjs`]);
- await c.docker(["cp",file,`${container}:/tmp/sanco-official-historical-command.json`]);
- const output=await c.docker(["exec",container,"node","/tmp/sanco-official-historical-replay.cjs","/tmp/sanco-official-historical-command.json"],{timeout:600000});
- const line=output.split(/\r?\n/).find(x=>x.startsWith("OFFICIAL_REPLAY_RESULT="));if(!line)fail("Missing historical evidence");return JSON.parse(line.slice(23));
+ return c.runInService("match-service","scripts/system-test-data/historical-replay.cjs",[],
+  {resultPrefix:"OFFICIAL_REPLAY_RESULT=",payload});
 }
 function resources(t,tour,venues){const declared=operationRules().values;const timing={halfMinutes:declared.periodMinutes,halftimeBreakMinutes:declared.halfTimeMinutes,preparationBeforeMinutes:15,transitionAfterMinutes:15,extraTimeReserveMinutes:0,penaltyReserveMinutes:0};
  return{competitionStartDate:t.startDate,competitionEndDate:t.endDate,officialCompetitionStartDate:t.startDate,officialCompetitionEndDate:t.endDate,allowedWeekdays:[0,1,2,3,4,5,6],

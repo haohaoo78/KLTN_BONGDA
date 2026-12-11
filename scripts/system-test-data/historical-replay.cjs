@@ -33,9 +33,14 @@ async function verifiedActor(account,role){
 async function scope(command){
  assert.equal(command.namespace,"sanco-official-demo-v2");assert.equal(command.seedAuthorized,"OFFICIAL_RESET_COMPLETED_EMAIL_DISABLED");
  assert(/^[A-Za-z0-9._-]+$/.test(command.runId??""));
- assert.equal(new URL(process.env.DATABASE_URL).pathname,"/sfl_match");
- assert.equal(new URL(process.env.SCHEDULING_DATABASE_URL).pathname,"/sfl_scheduling");
- assert.equal(new URL(process.env.DISCIPLINE_DATABASE_URL).pathname,"/sfl_discipline");
+ assert.equal(command.runId,process.env.SFL_OFFICIAL_SEED_RUN_ID);
+ assert.equal(command.namespace,process.env.SFL_OFFICIAL_SEED_NAMESPACE);
+ assert.equal(process.env.SFL_DATA_MODE,"demo");
+ const targets = JSON.parse(process.env.SFL_OFFICIAL_SEED_TARGETS ?? "{}");
+ for (const [variable, logical] of [["DATABASE_URL","sfl_match"],["SCHEDULING_DATABASE_URL","sfl_scheduling"],["DISCIPLINE_DATABASE_URL","sfl_discipline"]]) {
+  assert.match(targets[logical] ?? "", /^sfl_demo_/);
+  assert.equal(new URL(process.env[variable]).pathname, "/" + targets[logical]);
+ }
  const config=mod("config").config;
  assert(config.internalApiKey,"Existing internal integration must be configured");
  const response=await fetch(new URL(`/tournaments/${command.tournamentId}`,config.tournamentServiceUrl),{headers:{"x-gateway-internal-key":config.internalApiKey},signal:AbortSignal.timeout(10000)});
@@ -169,7 +174,7 @@ async function replay(command,context){
  return{mode:"matches",completed:evidence,complaintDeadlines:deadlines,final:{matchId:command.finalMatchId,...clean,status:final.status},suspendedPlayerId:red[0].player_id,
   historicalMethod:"One-shot existing controllers with process-local historical business Date; PostgreSQL audit and approval timestamps retain import time; no persisted Demo offsets"};
 }
-async function main(){const file=process.argv[2];assert.equal(file,"/tmp/sanco-official-historical-command.json");const command=JSON.parse(fs.readFileSync(file,"utf8"));
+async function main(){const command=JSON.parse(fs.readFileSync(0,"utf8"));
  global.Date=HistoricalDate;try{const context=await scope(command);const result=command.mode==="schedule"?await schedule(command,context):command.mode==="matches"?await replay(command,context):assert.fail("Unknown replay mode");
   process.stdout.write(`OFFICIAL_REPLAY_RESULT=${JSON.stringify(result)}\n`);
  }finally{global.Date=RealDate;for(const name of["lib/db","scheduling/lib/db","discipline/lib/db"])await mod(name).closePool();}}

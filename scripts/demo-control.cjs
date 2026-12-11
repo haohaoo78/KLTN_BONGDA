@@ -67,6 +67,8 @@ function createDocker(root, binary = process.env.DOCKER_BINARY || "docker") {
 async function applyDemo(root, enabled, options = {}) {
   invariant(typeof enabled === "boolean", "Demo mode must be a boolean");
   root = fs.realpathSync(path.resolve(root));
+  invariant(!fs.existsSync(path.join(root, ".local-legacy-config", "data-mode", "state.json")),
+    "Legacy flag toggles cannot operate on the managed stack. Use scripts/data-mode.cjs on|off.");
   const baseFile = path.join(root, "docker-compose.yml"), envFile = path.join(root, ".env");
   invariant(fs.existsSync(baseFile) && fs.existsSync(envFile), "Run Demo control in a configured project containing docker-compose.yml and .env");
   invariant(contained(root, fs.realpathSync(envFile)), "The .env file resolves outside this repository");

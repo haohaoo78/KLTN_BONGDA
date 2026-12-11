@@ -636,30 +636,7 @@ async function resetData(ctx) {
     invariant(await hashFile(file)===backup.sha256,'A backup digest no longer matches');
   }
   await assertResetTarget(ctx);
-  await stopApplications(ctx);ctx.state.resetSafety.applicationsStopped=true;
-  await closePools(ctx);await assertNoOtherWriters(ctx);await assertSchemaPreserved(ctx);
-  ctx.state.resetSafety.confirmedAt=new Date().toISOString();
-  const redis=snapshotService(ctx,'redis');
-  // No app may run until seeding is verified. In NO_BACKUP mode the previous
-  // business data is intentionally unrecoverable; schemas/other DBs stay intact.
-  ctx.state.resetSafety.backupSkipped=noBackup;
-  ctx.state.resetSafety.resetStarted = true;
-  await ctx.save();
-  for (const db of DATABASES) {
-    const tables = ctx.state.resetSafety.tables[db].filter((name) => name !== "sfl_schema_migrations");
-    invariant(tables.length > 0 && !tables.includes("sfl_schema_migrations"), `Unsafe table allowlist for ${db}`);
-    await ctx.sql(db, `BEGIN; TRUNCATE TABLE ${tables.map((name) => `public.${quoteIdentifier(name)}`).join(", ")} RESTART IDENTITY; COMMIT;`);
-    ctx.state.resetSafety.resetDatabases = [...(ctx.state.resetSafety.resetDatabases || []), db];
-    await ctx.save();
-  }
-  await docker(ctx, ["exec", redis.Id, "redis-cli", "-n", "0", "FLUSHDB"]);
-  invariant((await docker(ctx, ["exec", redis.Id, "redis-cli", "-n", "0", "DBSIZE"])).trim() === "0",
-    "Redis DB 0 was not cleared");
-  await assertSchemaPreserved(ctx);
-  await verifyEmptyBusinessData(ctx);
-  ctx.state.resetSafety.resetComplete = true;
-  await ctx.save();
-  ctx.log("Reset completed for the eight official databases and Redis DB 0; schema, migration ledgers and other databases were preserved.");
+  throw Error('Legacy database reset is disabled. Use the managed Demo setup.');
 }
 
 async function backupAndReset(ctx){if(!isNoBackupReset(ctx)&&!ctx.state.resetSafety?.backupComplete)await backupCurrentData(ctx);return resetData(ctx);}
@@ -777,8 +754,11 @@ function assertNoSeedSmtp(counts) {
 async function drainSeedMail(ctx) {
   requireSafety(ctx);
   invariant(ctx.state.resetSafety.seedModeActive, "Mail draining requires seed mode to remain active");
-  await assertContainerConfiguration(ctx, "notification-service", true);
-  await assertContainerConfiguration(ctx, "auth-service", true);
+  if (ctx.assertManagedSeed) await ctx.assertManagedSeed();
+  else {
+    await assertContainerConfiguration(ctx, "notification-service", true);
+    await assertContainerConfiguration(ctx, "auth-service", true);
+  }
   let counts;
   // A fixed three-minute passive wait can expire just before the next 30-item
   // worker tick in a 1,628-event seed. Drain with the real Organization worker;

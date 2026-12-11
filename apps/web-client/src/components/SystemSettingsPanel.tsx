@@ -1,69 +1,116 @@
-import { useEffect, useState } from "react";
-import { apiFetch } from "../api/client";
-import { useDemoRuntime, type DemoRuntimeState, type DemoSettings } from "../utils/demoRuntime";
-import { useDialog } from "./DialogProvider";
+import { useEffect, useState, type FormEvent } from "react";
+import { apiFetch, ApiError } from "../api/client";
+import { useDemoControl, type DemoAction } from "./DemoOperationGate";
+import { Modal } from "./Modal";
 import "./system-settings.css";
 
+type Settings = {
+  mode?: "real" | "demo"; enabled: boolean; manageable: boolean; runnerAvailable: boolean; operator: boolean;
+};
+
+const labels = { on: "Bật Demo", off: "Về Thực tế", reset: "Reset dữ liệu Demo" };
+const descriptions = {
+  on: "Dữ liệu Thực tế sẽ tạm ngừng phục vụ. Hệ thống chuyển sang bộ dữ liệu Demo đã lưu, không reset hoặc tạo lại dữ liệu.",
+  off: "Hệ thống trở về dữ liệu Thực tế. Tiến độ Demo được giữ nguyên để dùng lần sau.",
+  reset: "Toàn bộ tiến độ Demo hiện tại sẽ bị xóa, không sao lưu. Hệ thống sẽ phục hồi dữ liệu từ snapshot chuẩn và không sửa dữ liệu Thực tế.",
+};
+
 export function SystemSettingsPanel() {
-  const { confirm } = useDialog();
-  const live = useDemoRuntime();
-  const [settings, setSettings] = useState<DemoSettings | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { status, follow } = useDemoControl();
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [action, setAction] = useState<DemoAction | null>(null);
+  const [code, setCode] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const state = (!settings || (live?.updatedAt ?? "") >= (settings.updatedAt ?? "")) ? live ?? settings : settings;
+  const available = Boolean(status && Date.now() - status.heartbeat < 12000);
+  const epoch = status?.epoch;
 
-  async function load() {
-    setLoading(true);
+  useEffect(() => {
+    const abort = new AbortController();
+    apiFetch<Settings>("/users/system-demo", { cache: "no-store", signal: abort.signal })
+      .then(setSettings).catch(cause => {
+        if (!abort.signal.aborted) setError(cause instanceof Error ? cause.message : "Không tải được cấu hình hệ thống.");
+      });
+    return () => abort.abort();
+  }, [available, epoch]);
+
+  const demo = settings?.mode === "demo";
+  const allowed = Boolean(settings?.manageable && available && !busy);
+  const mainAction = demo ? "off" : "on";
+
+  function dismiss() {
+    if (busy) return;
+    setAction(null);
+    setCode("");
+    setConfirmation("");
     setError("");
-    try { setSettings(await apiFetch<DemoSettings>("/users/system-demo", { cache: "no-store" })); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Không tải được cấu hình hệ thống."); }
-    finally { setLoading(false); }
   }
-  useEffect(() => { void load(); }, []);
 
-  async function change(enabled: boolean) {
-    if (busy || !state?.manageable) return;
-    if (!await confirm({
-      title: enabled ? "Bật chế độ Demo?" : "Tắt chế độ Demo?",
-      description: enabled ? "Công cụ giả lập thời gian sẽ xuất hiện cho người có quyền. Dữ liệu giải đấu không được khởi tạo lại." : "Các công cụ giả lập sẽ bị ẩn. Hệ thống sẽ trở về sử dụng thời gian thực.",
-      confirmLabel: enabled ? "Bật Demo" : "Tắt Demo",
-    })) return;
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!action || !allowed) return;
+    const id = crypto.randomUUID();
     setBusy(true);
     setError("");
-    setNotice("");
     try {
-      const next = await apiFetch<DemoRuntimeState>("/users/system-demo", { method: "PUT", body: JSON.stringify({ enabled }) });
-      setSettings(current => current ? { ...current, ...next } : current);
-      setNotice(next.enabled ? "Đã bật chế độ Demo." : "Đã tắt chế độ Demo.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Không đổi được trạng thái Demo."); }
-    finally { setBusy(false); }
+      await apiFetch("/users/system-demo", {
+        method: "PUT", body: JSON.stringify({ id, action, code: code.trim(), ...(action === "reset" ? { confirmation: confirmation.trim() } : {}) }),
+        signal: AbortSignal.timeout(9000),
+      });
+      follow(id);
+    } catch (cause) {
+      if (!(cause instanceof ApiError) || cause.status === 0 || cause.code === "DEMO_RUNTIME_DUPLICATE") follow(id);
+      else setError(cause.message);
+    } finally {
+      setBusy(false);
+      setCode("");
+    }
   }
 
   return <div className="system-settings">
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {notice && <p className="system-settings-notice" role="status">{notice}</p>}
-    {!settings && !loading && <button className="button button-secondary" onClick={() => void load()}>Tải lại cấu hình</button>}
+    {!action && error && <p className="form-error" role="alert">{error}</p>}
     <section className="system-settings-panel" aria-labelledby="system-demo-heading">
       <div className="system-settings-title">
-        <h2 id="system-demo-heading">Chế độ Demo</h2>
-        {state && <span className={state.enabled ? "system-demo-badge" : "system-settings-off"}>{state.enabled ? "Đang bật" : "Đã tắt"}</span>}
+        <h2 id="system-demo-heading">Chế độ vận hành</h2>
+        {settings && <span className={demo ? "system-demo-badge" : "system-settings-off"}>{demo ? "Demo" : "Thực tế"}</span>}
       </div>
-      <p>Cho phép Ban tổ chức và trọng tài có thẩm quyền sử dụng công cụ giả lập thời gian. Chế độ này không tạo bộ dữ liệu riêng.</p>
-      {loading ? <p role="status">Đang tải cấu hình…</p> : !state?.manageable && <p>Môi trường này chưa cho phép chuyển chế độ Demo trên giao diện.</p>}
-      <div className="system-settings-actions">
-        <button type="button" className="button primary-button" disabled={!settings || !state?.manageable || state.enabled || busy} onClick={() => void change(true)}>Bật chế độ Demo</button>
-        <button type="button" className="button button-secondary" disabled={!settings || !state?.manageable || !state.enabled || busy} onClick={() => void change(false)}>Tắt chế độ Demo</button>
-        {busy && <span role="status">Đang cập nhật…</span>}
-      </div>
-    </section>
-    <section className="system-settings-panel" aria-labelledby="system-data-heading">
-      <h2 id="system-data-heading">Quản lý dữ liệu hệ thống</h2>
+      {!settings && !error && <p role="status">Đang tải cấu hình…</p>}
       {settings && <dl className="system-settings-environment">
-        <div><dt>Môi trường</dt><dd>{{ development: "Phát triển", production: "Vận hành", test: "Kiểm thử" }[settings.environment] ?? settings.environment}</dd></div>
-        <div><dt>Địa chỉ hệ thống</dt><dd>{settings.publicUrl}</dd></div>
+        <div><dt>Nguồn dữ liệu</dt><dd>{demo ? "Demo" : "Production"}</dd></div>
+        <div><dt>Công cụ giả lập</dt><dd>{settings.enabled ? "Đã bật" : "Đã tắt"}</dd></div>
+        <div><dt>Bộ dữ liệu Demo</dt><dd>{!status ? "Chưa xác minh" : status.demoReady ? "Đã khởi tạo" : "Chưa sẵn sàng"}</dd></div>
+        {demo && <div><dt>Reset gần nhất</dt><dd>{status?.resetAt ? new Date(status.resetAt).toLocaleString("vi-VN") : "Chưa ghi nhận"}</dd></div>}
       </dl>}
+      {settings && !allowed && !busy && <p role="status">{!available || !settings.runnerAvailable
+        ? "Bộ điều phối chưa sẵn sàng trên máy chủ này."
+        : "Chỉ tài khoản được chỉ định mới có quyền chuyển chế độ hoặc reset."}</p>}
+      {allowed && !demo && !status?.demoReady && <p>Hãy hoàn thành khởi tạo Demo trên host trước khi bật.</p>}
+      <div className="system-settings-actions">
+        <button type="button" className="primary-button" disabled={!allowed || (!demo && !status?.demoReady)}
+          onClick={() => setAction(mainAction)}>{labels[mainAction]}</button>
+        {demo && <button type="button" className="danger-button" disabled={!allowed || !status?.demoReady}
+          onClick={() => setAction("reset")}>{labels.reset}</button>}
+      </div>
     </section>
+    <Modal open={Boolean(action)} title={action ? labels[action] : "Xác nhận"} description={action ? descriptions[action] : undefined}
+      onClose={dismiss} eyebrow="CẤU HÌNH HỆ THỐNG" className="confirm-dialog">
+      <form className="confirm-dialog-content demo-operation-form" onSubmit={submit}>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <label className="field">Mã thao tác trên host
+          <input type="password" autoComplete="off" value={code} onChange={event => setCode(event.target.value)} required disabled={busy} />
+        </label>
+        {action === "reset" && <label className="field">Nhập RESET DEMO để xác nhận
+          <input value={confirmation} onChange={event => setConfirmation(event.target.value)} required disabled={busy} />
+        </label>}
+        <div className="modal-actions">
+          <button type="button" className="button-secondary" onClick={dismiss} disabled={busy}>Hủy</button>
+          <button type="submit" className={action === "reset" ? "danger-button" : "primary-button"}
+            disabled={busy || !allowed || !code.trim() || (action === "reset" && confirmation.trim() !== "RESET DEMO")}>
+            {busy ? "Đang gửi…" : "Xác nhận"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   </div>;
 }

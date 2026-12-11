@@ -1,7 +1,7 @@
 "use strict";
 // Read-only official524 verification. Only normal Auth login/session bookkeeping
 // is written. Permission probes never submit a mutation or advance Demo time.
-const DATABASES=["sfl_auth","sfl_user","sfl_team","sfl_tournament","sfl_match","sfl_scheduling","sfl_discipline","sfl_notification"];
+const {DATABASES,physicalDatabase}=require("../data-mode/targets.cjs");
 function check(value,label){if(!value)throw Error(`[official524/verify] ${label}`);}
 function equal(actual,expected,label){check(actual===expected,`${label}: expected ${expected}, observed ${actual}`);}
 function same(actual,expected,label){equal(JSON.stringify([...actual].sort()),JSON.stringify([...expected].sort()),label);}
@@ -18,11 +18,11 @@ function eventView(e){return{id:e.id,teamId:e.team_id,playerId:e.player_id,event
  minute:e.minute,eventSequence:String(e.logical_sequence??e.event_sequence),createdAt:new Date(e.created_at).toISOString(),substitutionId:e.substitution_id,relatedPlayerId:e.related_player_id,opportunityId:e.opportunity_id,voidedAt:e.voided_at};}
 async function step(c,s,label,task){try{await task();s.checks.push({label,passed:true});await c.save();}catch(error){s.checks.push({label,passed:false});s.error=error.message;s.passed=false;await c.save();throw error;}}
 
-async function verifyInitialData(c){
+async function verifyInitialData(c,{includeApi=true}={}){
  c.state.verification??={};const summary=c.state.verification.initial={passed:false,startedAt:new Date().toISOString(),checks:[],counts:{},tournaments:[],limitations:["Gmail ownership and SMTP delivery are not inferred from verified seed fixtures.","Read-only API/data verification does not certify every UI action or production readiness."]};
  const counts=summary.counts,manifest=c.manifest;equal(manifest.namespace,"sanco-official-demo-v2","Official manifest namespace");
  const inventory=await load(c,DATABASES.map(d=>[d,"SELECT current_database() AS name,count(*)::int AS tables FROM information_schema.tables WHERE table_schema='public'"]));
- summary.databases=inventory.map((r,i)=>{equal(r[0].name,DATABASES[i],"Exact runtime database");check(r[0].tables>0,"Database schema is present");return r[0];});
+ summary.databases=inventory.map((r,i)=>{equal(r[0].name,physicalDatabase(DATABASES[i],"demo"),"Exact runtime database");check(r[0].tables>0,"Database schema is present");return r[0];});
  const [users,schools,teams,players,applications,clubs,memberships]=await load(c,[
   ["sfl_user",`SELECT u.id,u.email,u.full_name,u.student_id,u.institution_id,u.is_active,u.email_verified,u.account_status,u.created_at,p.profile_data,
    left(u.password_hash,7) IN ('$2a$10$','$2b$10$','$2y$10$') AS password_ok,ARRAY(SELECT role FROM user_roles WHERE user_id=u.id ORDER BY role) AS roles
@@ -157,11 +157,12 @@ async function verifyInitialData(c){
   const before=activeEvents.filter(e=>e.match_id===red.match_id&&Number(e.logical_sequence??e.event_sequence)<Number(red.logical_sequence??red.event_sequence));const onField=shared.projectMatchPlayers(lineups.filter(l=>l.match_id===red.match_id).map(l=>({playerId:l.player_id,teamId:l.team_id,isStarting:l.is_starting})),before.map(eventView),supplements.find(s=>s.tournament_id===test04).rules.values);check(onField.onField.has(redPlayer.id),"Player08 was on the field before direct red");
   check(cards.length===8&&cards.every(card=>activeEvents.some(e=>e.id===card.source_event_id&&e.match_id===card.match_id&&e.player_id===card.player_id&&!card.voided_at)),"Cards projected from canonical events");
   const ban=bans.find(b=>b.player_id===redPlayer.id&&b.match_id===red.match_id&&b.type==="RED_CARD");check(ban?.is_active&&ban.matches_suspended===1&&ban.projection_key&&ban.served_match_ids.length===0,"Unserved automatic one-match red ban");
+  Object.assign(counts,{fixtures:8,completedMatches:7,reports:7,reportSnapshots:7,fieldGoals:19,yellowCards:7,redCards:1,substitutions:7,canonicalEvents:41,shootoutKicks:10,finalUnassigned:1});
+  summary.final={matchId:finalId,status:"SCHEDULED",homeTeamKey:"T01",awayTeamKey:"T05",suspendedPlayerKey:"t01.player08",suspendedPlayerId:redPlayer.id,refereeStatus:"UNASSIGNED"};
+  if(!includeApi)return;
   const personal=await c.api("t01.player08","GET",`/players/${redPlayer.id}/tournaments/${test04}/suspension?matchId=${finalId}`);equal(personal.isSuspended,true,"Actual service declares final suspension");equal(personal.status,"SUSPENDED","Actual personal eligibility");
   const statisticsResponse=await c.api("btc","GET",`/tournaments/${test04}/statistics`),stats=statisticsResponse.statistics;check(stats&&typeof stats==="object","Statistics controller returns {statistics}");equal(stats.officialMatchCount,7,"Official statistics count");equal(stats.fieldGoals,19,"Official statistics goals");equal(stats.goalReconciliationMatchIds.length,0,"Goal reconciliation");equal(stats.appearanceUnknownMatchIds.length,0,"Actual appearance evidence");
   const op=await c.api("btc","GET",`/tournaments/${test04}/operations/summary`);equal(op.championTeamId,null,"No champion");equal(op.canComplete,false,"Tournament not complete");equal(op.stats.official,7,"Seven official operations results");check(!op.blockers.some(b=>b.code==="COMPLAINT_WINDOW_OPEN"),"No open historical complaint window");
-  Object.assign(counts,{fixtures:8,completedMatches:7,reports:7,reportSnapshots:7,fieldGoals:19,yellowCards:7,redCards:1,substitutions:7,canonicalEvents:41,shootoutKicks:10,finalUnassigned:1});
-  summary.final={matchId:finalId,status:"SCHEDULED",homeTeamKey:"T01",awayTeamKey:"T05",suspendedPlayerKey:"t01.player08",suspendedPlayerId:redPlayer.id,refereeStatus:"UNASSIGNED"};
   summary.final.eligiblePlayers={};
   for(const key of["T01","T05"]){const view=await c.api("btc","GET",`/matches/${finalId}/squads/${c.state.teams[key].id}`),eligible=view.roster.players.filter(p=>p.eligible);
    equal(eligible.length,key==="T01"?17:18,`Actual eligible final players ${key}`);equal(view.squad.entries.length,0,"Eligibility read does not create a final sheet");
