@@ -48,3 +48,59 @@ test('all four delivery paths refuse fixtures before SMTP, with terminal FAILED 
     assert.equal(transports, 0);
   } finally { mailer.createTransport = original; Object.assign(config, saved); }
 });
+
+test('Demo sends activation to a real recipient only when its maintenance fence is open', async t => {
+  const fs = require('node:fs');
+  const previousFence = process.env.SFL_DEMO_MAIL_FENCE;
+  const originalConfig = { ...config };
+  t.after(() => {
+    Object.assign(config, originalConfig);
+    if (previousFence === undefined) delete process.env.SFL_DEMO_MAIL_FENCE;
+    else process.env.SFL_DEMO_MAIL_FENCE = previousFence;
+  });
+  process.env.SFL_DEMO_MAIL_FENCE = 'true';
+  Object.assign(config, { mailDeliveryMode: 'smtp', smtpHost: 'configured.unit.invalid', smtpPort: 587,
+    smtpUser: '', smtpPassword: '', mailFrom: 'sender@unit.invalid', clientUrl: 'https://sanco.id.vn' });
+  let mounted = false;
+  let maintenance = false;
+  const originalExists = fs.existsSync;
+  t.mock.method(fs, 'existsSync', path => {
+    if (path === '/run/sanco-demo-public') return mounted;
+    if (path === '/run/sanco-demo-public/maintenance') return maintenance;
+    return originalExists(path);
+  });
+  const recipient = 'recipient@example.invalid';
+  const expectedActions = ['activate', 'verify', 'reset', 'email-change'];
+  const smtp = t.mock.method(mailer, 'createTransport', () => ({
+    async sendMail(input) {
+      assert.equal(input.to, recipient);
+      const link = new URL(input.text.match(/https:\/\/\S+/)[0]);
+      assert.equal(link.origin, 'https://sanco.id.vn');
+      assert.equal(link.pathname, '/');
+      assert.equal(link.searchParams.get(expectedActions.shift()), 'unit-token');
+      return { messageId: 'demo-smtp-probe', accepted: [recipient] };
+    },
+    close() {},
+  }));
+  const queries = [];
+  const service = new EmailDeliveryService({ async query(sql) {
+    queries.push(sql);
+    return { rows: [{ id: 'mail-log' }] };
+  } });
+
+  await assert.rejects(service.sendAccountEmail('account_activation', recipient, 'unit-token'), { code: 'EMAIL_DELIVERY_DISABLED' });
+  mounted = true;
+  maintenance = true;
+  await assert.rejects(service.sendAccountEmail('account_activation', recipient, 'unit-token'), { code: 'EMAIL_DELIVERY_DISABLED' });
+  assert.equal(smtp.mock.callCount(), 0);
+  assert.equal(queries.length, 0);
+
+  maintenance = false;
+  await service.sendAccountEmail('account_activation', recipient, 'unit-token');
+  assert.equal(smtp.mock.callCount(), 1);
+  assert.match(queries[1], /status = 'SENT'/);
+  for (const type of ['verification', 'password_reset', 'email_change']) {
+    await service.sendAccountEmail(type, recipient, 'unit-token');
+  }
+  assert.equal(expectedActions.length, 0);
+});

@@ -9,7 +9,7 @@ const images = {
   "match-service":"MATCH", "notification-service":"NOTIFICATION", "api-gateway":"GATEWAY", "web-client":"WEB",
 };
 
-function releaseContext(codeRoot) {
+function releaseContext(codeRoot, pending = false) {
   const releases = path.dirname(codeRoot);
   const deploy = path.dirname(releases);
   if (path.basename(releases) !== "releases" || path.basename(deploy) !== ".deploy") return null;
@@ -18,10 +18,10 @@ function releaseContext(codeRoot) {
     "VPS Demo requires a root-operated signed Linux release");
   const read = file => fs.readFileSync(file,"utf8").trim();
   invariant(fs.realpathSync(codeRoot) === codeRoot &&
-    read(path.join(deploy,"current")) === revision &&
+    read(path.join(deploy,pending ? "operation.pending" : "current")) === revision &&
     read(path.join(codeRoot,"release-commit")) === revision &&
-    fs.lstatSync(path.join(deploy,"verified",revision)).isFile(),
-  "VPS Demo must use the active verified release");
+    (pending || fs.lstatSync(path.join(deploy,"verified",revision)).isFile()),
+  "VPS Demo must use the active verified release or the pending signed deployment");
   const rows = read(path.join(codeRoot,"images.lock")).split("\n").map(line=>line.trim().split(/\s+/));
   const refs = Object.fromEntries(rows);
   invariant(rows.length === Object.keys(images).length && Object.keys(refs).length === rows.length,
@@ -37,6 +37,13 @@ function releaseContext(codeRoot) {
     composeFiles:[path.join(codeRoot,"docker-compose.yml"),path.join(codeRoot,"docker-compose.vps.yml")] };
 }
 
+function assertManagedReal(state, revision) {
+  invariant(state.phase === "active" && state.activeMode === "real" && state.requestedMode === "real" &&
+    state.release === revision && Number.isSafeInteger(state.modeEpoch) && state.modeEpoch > 0 &&
+    !state.pendingSeedRun && !state.snapshotResetPending && !state.privateVerifier && !state.recoveryFailure,
+  "Managed deploy requires active Real with no unfinished Demo operation");
+}
+
 function assertHostBindings(container, port) {
   const bindings=container.HostConfig.PortBindings ?? {};
   const all=Object.values(bindings).flat().filter(Boolean);
@@ -46,4 +53,4 @@ function assertHostBindings(container, port) {
   "Unexpected VPS ingress mapping; refusing to start the runtime");
 }
 
-module.exports = { releaseContext, assertHostBindings };
+module.exports = { releaseContext, assertHostBindings, assertManagedReal };

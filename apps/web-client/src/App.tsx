@@ -261,6 +261,7 @@ function App() {
   const [teamDescription, setTeamDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [activationEmailWarning, setActivationEmailWarning] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const verificationStarted = useRef(false);
@@ -742,6 +743,12 @@ function App() {
     return () => { active = false; };
   }, [user, reload]);
 
+  function reportActivationEmail(message: string, sent: boolean, accountCreated = false) {
+    setActivationEmailWarning(accountCreated && !sent ? message : null);
+    setError(sent || accountCreated ? null : message);
+    setNotice(sent || accountCreated ? message : null);
+  }
+
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
@@ -1005,7 +1012,8 @@ function App() {
         {user && activeRole ? <AccountHeader role={activeRole} title={pageTitle} group={activeGroup?.title ?? ""} name={profile?.fullName ?? user.fullName ?? user.email} mobileOpen={mobileSidebarOpen} showRefreshOnMobile={section === "matches" && !window.location.pathname.startsWith("/matches/")} onMenu={() => setMobileSidebarOpen(open => !open)} onAccount={() => requestSectionChange("myAccount")} onRefresh={() => setReload(value => value + 1)} notification={<NotificationBell userId={user.userId} section={section} onViewAll={() => requestSectionChange("notifications")} {...notificationNavigation} />} /> : <GuestPublicHeader activeSection={section} onNavigate={navigateGuest} onLogin={() => { setRegisterMode(false); setForgotPasswordMode(false); }} onRegister={() => { setRegisterMode(true); setForgotPasswordMode(false); }} />}
 
         <div className={`page-wrap${user && !protectedScreen ? " shared-screen" : ""}${user && ["myTeams","myTeamTournaments","myTeamMatches","teamRequests","playerRequests","playerWorkspace","playerSchedule","accounts","institutions","roleApplications"].includes(section) ? " actor-workspace" : ""}`} id={!user ? "guest-main-content" : undefined} tabIndex={!user ? -1 : undefined}>
-          <ToastNotice error={error} notice={notice} onDismiss={() => { setError(null); setNotice(null); }} />
+          <ToastNotice error={error} notice={notice} warning={Boolean(notice && notice === activationEmailWarning)}
+            onDismiss={() => { setError(null); setNotice(null); setActivationEmailWarning(null); }} />
           <EntityProfileBoundary routeKey={`${section}:${dashboardPath}:${user?.userId??'guest'}`} canNavigate={()=>!hasUnfinishedForm()} onBlocked={()=>setNotice('Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi mở hồ sơ.')}>
 
           {!user && section !== "overview" && section !== "teams" && !window.location.pathname.startsWith("/matches/") ? <GuestPageHeader section={section} description={sectionDescription(section)} /> : null}
@@ -1034,7 +1042,12 @@ function App() {
             {playerRequestTab !== 'membership' ? <PlayerTournamentInvitationsPanel view={playerRequestTab === "withdrawals" ? "withdrawals" : "invitations"} onNotice={setNotice} focusInvitationId={focusedInvitationId} focusWithdrawalId={actorQuery.get("withdrawal") ?? ""} onOpenParticipation={id => openInvitation(id, true)} /> : null}
             {playerRequestTab === 'membership' ? <PlayerTeamRequestsPanel mode="player" ownedTeams={personalTeams} fullName={profile?.fullName ?? user.fullName ?? ""} studentId={profile?.studentId ?? ""} profileData={profile?.profileData} institutionId={profile?.institutionId ?? user.institutionId ?? null} onNotice={setNotice} /> : null}
           </> : null}
-          {section === "accounts" && activeRole === "ADMIN" ? <StaffAccountManager onOpenRoleApplications={() => requestSectionChange("roleApplications")} /> : null}
+          {section === "accounts" && activeRole === "ADMIN" ? (
+            <StaffAccountManager
+              onOpenRoleApplications={() => requestSectionChange("roleApplications")}
+              onActivationEmailResult={reportActivationEmail}
+            />
+          ) : null}
           {section === "systemSettings" && activeRole === "ADMIN" ? <SystemSettingsPanel /> : null}
           {section === "myAccount" && activeRole === "PLAYER" ? <MyAchievementLink/> : null}
           {section === "myAccount" && profile ? (
@@ -1058,8 +1071,7 @@ function App() {
                   reviewer={false}
                   email={profile?.email ?? user.email}
                   fullName={profile?.fullName ?? user.email}
-                  profilePhone={profile?.profileData?.phone}
-                  profileStudentId={profile?.studentId}
+                  accountProfile={profile}
                   onNotice={setNotice}
                 />
 
@@ -1268,7 +1280,7 @@ function App() {
             </>
           ) : null}
           {section === "institutions" ? (
-            <InstitutionManager canManage={Boolean(user?.roles.includes("ADMIN"))} />
+            <InstitutionManager canManage={Boolean(user?.roles.includes("ADMIN"))} onActivationEmailResult={reportActivationEmail} />
           ) : null}
 
           {activationToken ? (

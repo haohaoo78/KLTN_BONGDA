@@ -71,6 +71,15 @@ async function sendAccountEmail(
     console.error("[auth-service] notification service rejected email", {
       status: response.status,
     });
+    if (staffRole) {
+      const body = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+      if (body?.error?.code === "EMAIL_DELIVERY_DISABLED") {
+        throw new AppError(503, "Gửi email đang tạm tắt trên hệ thống. Hãy thử gửi lại sau khi dịch vụ mở lại hoặc kiểm tra cấu hình gửi thư.", "EMAIL_DELIVERY_DISABLED");
+      }
+      if (body?.error?.code === "EMAIL_FIXTURE_RECIPIENT") {
+        throw new AppError(422, "Không thể gửi email cho địa chỉ mẫu. Hãy sử dụng hộp thư thật của người nhận.", "EMAIL_FIXTURE_RECIPIENT");
+      }
+    }
     throw new AppError(
       502,
       "Could not deliver the email. Check notification service and SMTP settings.",

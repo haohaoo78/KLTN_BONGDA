@@ -5,11 +5,12 @@ const test = require("node:test");
 const { spawnSync } = require("node:child_process");
 const { restoreSQL } = require("../data-mode/snapshot.cjs");
 
-test("isolated PostgreSQL: restore preserves sequence, constraints, trigger and ledger",
+test("isolated PostgreSQL: cross-day restore preserves time ranges, sequence, constraints, trigger and ledger",
   { skip: !process.env.SFL_SNAPSHOT_TEST_DOCKER }, () => {
     const target = {
       database: "sfl_demo_match",
-      tables: ["parent", "child", "audit"],
+      tables: ["parent", "child", "audit", "referee_drafts"],
+      columns: [["referee_drafts", "occupied_from", "timestamp with time zone"], ["referee_drafts", "occupied_to", "timestamp with time zone"]],
       constraints: [["child", "child_parent_fk", "f", "FOREIGN KEY (parent_id) REFERENCES public.parent(id)"]],
       triggers: [["child", "child_audit", "O"]],
     };
@@ -18,10 +19,12 @@ test("isolated PostgreSQL: restore preserves sequence, constraints, trigger and 
       "7\t4", "\\.",
       "COPY public.parent (id) FROM stdin;",
       "4", "\\.",
+      "COPY public.referee_drafts (occupied_from,occupied_to) FROM stdin;",
+      "2026-12-11 08:00:00+00\t2026-12-11 09:00:00+00", "\\.",
       "SELECT pg_catalog.setval('public.parent_id_seq', 4, true);",
       "SELECT pg_catalog.setval('public.child_id_seq', 7, true);",
     ].join("\n");
-    const restore = restoreSQL(target,payload,"2026-12-11",0);
+    const restore = restoreSQL(target,payload,"2026-12-11",1);
     const script = `
 set -eu
 scratch=$(mktemp -d)
@@ -41,6 +44,8 @@ CREATE TABLE parent(id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
 CREATE TABLE child(id bigserial PRIMARY KEY, parent_id int NOT NULL,
   CONSTRAINT child_parent_fk FOREIGN KEY(parent_id) REFERENCES parent(id));
 CREATE TABLE audit(child_id bigint);
+CREATE TABLE referee_drafts(occupied_from timestamptz NOT NULL, occupied_to timestamptz NOT NULL,
+  CHECK (occupied_to > occupied_from));
 CREATE FUNCTION log_child() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN INSERT INTO audit VALUES(NEW.id); RETURN NEW; END;
 $f$;
@@ -55,6 +60,8 @@ ${restore}
 DO $f$
 DECLARE p int; c bigint;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM referee_drafts WHERE occupied_from = TIMESTAMPTZ '2026-12-12 08:00+00'
+    AND occupied_to = TIMESTAMPTZ '2026-12-12 09:00+00') THEN RAISE EXCEPTION 'time range was not rebased'; END IF;
   IF (SELECT count(*) FROM audit) <> 0 THEN RAISE EXCEPTION 'trigger fired during copy'; END IF;
   INSERT INTO parent DEFAULT VALUES RETURNING id INTO p;
   INSERT INTO child(parent_id) VALUES(p) RETURNING id INTO c;

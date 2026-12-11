@@ -117,7 +117,7 @@ export async function updateInstitution(
   return updated;
 }
 
-async function requestBtcAssignments(institutionIds: string[]): Promise<string[]> {
+async function requestBtcAssignments(institutionIds: string[], includeUnverified = false): Promise<string[]> {
   if (institutionIds.length === 0) return [];
   if (!config.internalApiKey) {
     throw new AppError(503, "Institution assignment verification is not configured", "SERVICE_MISCONFIGURED");
@@ -136,7 +136,7 @@ async function requestBtcAssignments(institutionIds: string[]): Promise<string[]
         "content-type": "application/json",
         "x-gateway-internal-key": config.internalApiKey,
       },
-      body: JSON.stringify({ institutionIds }),
+      body: JSON.stringify({ institutionIds, includeUnverified }),
       signal: AbortSignal.timeout(5_000),
     });
   } catch {
@@ -165,6 +165,11 @@ export async function getInstitutionsWithAssignedBtc(
 export async function hasAssignedBtc(institutionId: string): Promise<boolean> {
   const assignedIds = await requestBtcAssignments([institutionId]);
   return assignedIds.includes(institutionId);
+}
+
+export async function markInstitutionsWithBtc(institutions: Institution[]) {
+  const assignedIds = new Set(await requestBtcAssignments(institutions.map(({ id }) => id), true));
+  return institutions.map((institution) => ({ ...institution, hasBtcAccount: assignedIds.has(institution.id) }));
 }
 
 export async function assertInstitutionAvailableForRegistration(institutionId: string): Promise<void> {

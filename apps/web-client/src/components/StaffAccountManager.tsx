@@ -1,21 +1,21 @@
 ﻿import { FormEvent, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { UserProfilePublic, UserRole } from "@sfl/shared";
 import {
-  createStaffAccount,
   getUserById,
   getUserProfileHistory,
   listUsers,
   resendStaffActivation,
   updateUserAccount,
 } from "../api/users";
-import { getInstitutions, type Institution } from "../api/institutions";
+import { getManagedInstitutions, type Institution } from "../api/institutions";
 import { ApiError } from "../api/client";
 import { InstitutionSelector } from "./InstitutionSelector";
+import { StaffAccountCreateForm } from "./StaffAccountCreateForm";
+import { ToastNotice } from "./ToastNotice";
 import { useDialog } from "./DialogProvider";
 import { roleTitles } from "./accountNavigation";
 import "./staff-account-management.css";
 
-type StaffRole = "BTC" | "REFEREE";
 type StatusFilter = "" | "pending" | "active" | "inactive" | "disabled";
 type SortField = "fullName" | "email" | "createdAt";
 type SortDirection = "asc" | "desc";
@@ -29,7 +29,7 @@ const accountEditErrors: Record<string, string> = {
   INSTITUTION_REQUIRED: "Hãy chọn trường phụ trách trước khi cấp quyền Ban tổ chức.",
   ROLE_APPLICATION_REQUIRED: "Quyền Đội trưởng và Cầu thủ cần hồ sơ được phê duyệt tại Duyệt yêu cầu.",
   LAST_ADMIN: "Hệ thống phải giữ ít nhất một Quản trị viên đang hoạt động và đã xác minh email.",
-  LAST_BTC_ASSIGNMENT: "Hãy phân công Ban tổ chức khác cho trường trước khi thu hồi quyền hoặc chuyển trường.",
+  LAST_BTC_ASSIGNMENT: "Đây là BTC hoạt động cuối cùng của trường. Hãy phân công một BTC đã xác minh khác, hoặc tạm khóa trường trước khi thu hồi quyền hay chuyển trường.",
   SELF_ADMIN_CHANGE: "Không thể tự thu hồi quyền Quản trị viên hoặc khóa tài khoản của mình.",
 };
 
@@ -81,7 +81,12 @@ function getInitials(name: string): string {
     .join("") || "U";
 }
 
-export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleApplications: () => void }) {
+type Props = {
+  onOpenRoleApplications: () => void;
+  onActivationEmailResult: (message: string, sent: boolean, accountCreated?: boolean) => void;
+};
+
+export function StaffAccountManager({ onOpenRoleApplications, onActivationEmailResult }: Props) {
   const { confirm, prompt } = useDialog();
   const [accounts, setAccounts] = useState<UserProfilePublic[]>([]);
   const [total, setTotal] = useState(0);
@@ -128,14 +133,15 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   useEffect(() => {
-    if (!createOpen && !detailOpen && !editingAccountId) return;
+    if (!detailOpen && !editingAccountId) return;
     const previousOverflow = document.body.style.overflow;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = "hidden";
     const dialog = document.querySelector<HTMLElement>(".account-dialog-backdrop [role=dialog]");
     dialog?.querySelector<HTMLElement>("input, button")?.focus();
     function keyboard(event:KeyboardEvent) {
-      if(event.key === "Escape") { event.preventDefault(); if(busy)return; setCreateOpen(false); setDetailOpen(false); setSelectedAccount(null); setSelectedHistory([]); setEditingAccountId(null); setSaveDraft(null); }
+      if (document.querySelector(".modal-backdrop .confirm-dialog")) return;
+      if(event.key === "Escape") { event.preventDefault(); if(busy)return; setDetailOpen(false); setSelectedAccount(null); setSelectedHistory([]); setEditingAccountId(null); setSaveDraft(null); }
       if(event.key !== "Tab" || !dialog)return;
       const controls = [...dialog.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]")].filter(element=>element.getClientRects().length>0);
       const first=controls[0],last=controls.at(-1);
@@ -144,11 +150,7 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
     }
     document.addEventListener("keydown",keyboard);
     return ()=>{document.body.style.overflow=previousOverflow;document.removeEventListener("keydown",keyboard);previousFocus?.focus();};
-  }, [createOpen, detailOpen, editingAccountId, busy]);
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<StaffRole>("BTC");
-  const [institutionId, setInstitutionId] = useState("");
+  }, [detailOpen, editingAccountId, busy]);
 
   const displayAccounts = accounts;
 
@@ -187,7 +189,7 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
 
   useEffect(() => {
     let active = true;
-    getInstitutions()
+    getManagedInstitutions()
       .then(({ institutions: result }) => {
         if (active) setInstitutions(result);
       })
@@ -218,37 +220,17 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
   const showFilterReset = activeFilterList.length>0 || filtersExpanded
     || Boolean(searchInput || roleInput || statusInput || institutionInput || createdFromInput || createdToInput);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await createStaffAccount({
-        email: email.trim(),
-        fullName: fullName.trim(),
-        role,
-        institutionId: role === "BTC" ? institutionId : undefined,
-      });
-      setEmail("");
-      setFullName("");
-      setInstitutionId("");
-      setCreateOpen(false);
-      setNotice(`Đã tạo tài khoản ${role === "BTC" ? "Ban tổ chức" : "Trọng tài"} và gửi email kích hoạt.`);
-      setOffset(0);
-      setFilters({ search: "", role: "", status: "", institutionId: "", createdFrom: "", createdTo: "" });
-      setSearchInput("");
-      setRoleInput("");
-      setStatusInput("");
-      setInstitutionInput("");
-      setCreatedFromInput("");
-      setCreatedToInput("");
-      void loadAccounts();
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Không thể tạo tài khoản.");
-    } finally {
-      setBusy(false);
-    }
+  function handleCreated({ message, activationEmailSent }: { message: string; activationEmailSent: boolean }) {
+    setCreateOpen(false);
+    onActivationEmailResult(message, activationEmailSent, true);
+    setOffset(0);
+    setFilters({ search: "", role: "", status: "", institutionId: "", createdFrom: "", createdTo: "" });
+    setSearchInput("");
+    setRoleInput("");
+    setStatusInput("");
+    setInstitutionInput("");
+    setCreatedFromInput("");
+    setCreatedToInput("");
   }
 
   async function openDetail(account: UserProfilePublic) {
@@ -319,10 +301,6 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
       setEditError(accountEditErrors.INSTITUTION_REQUIRED);
       return;
     }
-    if (saveDraft.accountStatus !== "ACTIVE" && !saveDraft.statusReason.trim()) {
-      setEditError("Cần ghi lý do khi khóa hoặc vô hiệu hóa tài khoản.");
-      return;
-    }
     const original = editedAccount;
     if (!original) {
       setEditError("Không còn thông tin tài khoản gốc để xác nhận thay đổi. Hãy mở lại tài khoản.");
@@ -330,11 +308,18 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
     }
     const added = saveDraft.roles.filter(role => !original.roles.includes(role));
     const removed = original.roles.filter(role => !saveDraft.roles.includes(role));
-    const statusChanged = original.accountStatus !== saveDraft.accountStatus;
-    if (statusChanged || added.length || removed.length) {
+    const originalStatus = original.accountStatus ?? (original.isActive ? "ACTIVE" : "LOCKED");
+    const statusChanged = originalStatus !== saveDraft.accountStatus;
+    if (statusChanged && saveDraft.accountStatus !== "ACTIVE" && !saveDraft.statusReason.trim()) {
+      setEditError("Cần ghi lý do khi khóa hoặc vô hiệu hóa tài khoản.");
+      return;
+    }
+    const institutionChanged = (original.institutionId ?? "") !== saveDraft.institutionId;
+    if (statusChanged || added.length || removed.length || institutionChanged) {
       const changes = [
         added.length ? `Cấp quyền: ${added.map(role => roleTitles[role]).join(", ")}.` : "",
         removed.length ? `Thu hồi quyền: ${removed.map(role => roleTitles[role]).join(", ")}.` : "",
+        institutionChanged ? `Trường phụ trách: ${institutions.find(item => item.id === saveDraft.institutionId)?.name ?? (saveDraft.institutionId ? "trường đã chọn" : "không có")}.` : "",
         statusChanged && saveDraft.accountStatus === "ACTIVE" ? "Mở khóa tài khoản, giữ nguyên trạng thái xác minh email." : "",
         statusChanged && saveDraft.accountStatus === "LOCKED" ? "Khóa tài khoản; người dùng không thể tiếp tục đăng nhập." : "",
         statusChanged && saveDraft.accountStatus === "DISABLED" ? "Vô hiệu hóa tài khoản; dữ liệu lịch sử được giữ lại." : "",
@@ -350,13 +335,14 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
       const updateResult = await updateUserAccount(editingAccountId, {
         fullName: trimmedName,
         studentId: saveDraft.studentId || null,
-        roles: saveDraft.roles,
-        institutionId: saveDraft.institutionId || null,
-        accountStatus: saveDraft.accountStatus,
-        statusReason: saveDraft.statusReason.trim() || null,
+        roles: added.length || removed.length ? saveDraft.roles : undefined,
+        institutionId: institutionChanged ? saveDraft.institutionId || null : undefined,
+        accountStatus: statusChanged ? saveDraft.accountStatus : undefined,
+        statusReason: statusChanged ? saveDraft.statusReason.trim() || null : undefined,
         profileData: { phone: saveDraft.phone.trim() || null },
       });
-      setNotice(updateResult.notificationWarning ?? "Đã lưu thay đổi tài khoản.");
+      const message = added.length || removed.length ? "Đã cập nhật quyền của tài khoản." : "Đã lưu thay đổi tài khoản.";
+      setNotice([message, updateResult.notificationWarning].filter(Boolean).join(" "));
       setEditingAccountId(null);
       setSaveDraft(null);
       if (offset === 0) await loadAccounts();
@@ -400,9 +386,9 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
         accountStatus: nextState ? "ACTIVE" : "LOCKED",
         statusReason: nextState ? null : trimmedReason,
       });
-      setNotice(updateResult.notificationWarning ??
-        (nextState ? `Đã mở khóa tài khoản ${account.email}.` : `Đã khóa tài khoản ${account.email}.`));
-      setOffset(0);
+      const message = nextState ? `Đã mở khóa tài khoản ${account.email}.` : `Đã khóa tài khoản ${account.email}.`;
+      setNotice([message, updateResult.notificationWarning].filter(Boolean).join(" "));
+      await loadAccounts();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Không thể cập nhật trạng thái tài khoản.");
     } finally {
@@ -426,9 +412,8 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
         accountStatus: "DISABLED",
         statusReason: reason.trim(),
       });
-      setNotice(updateResult.notificationWarning ??
-        `Đã vô hiệu hóa tài khoản ${account.email}; dữ liệu lịch sử được giữ nguyên.`);
-      setOffset(0);
+      setNotice([`Đã vô hiệu hóa tài khoản ${account.email}; dữ liệu lịch sử được giữ nguyên.`, updateResult.notificationWarning].filter(Boolean).join(" "));
+      await loadAccounts();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Không thể vô hiệu hóa tài khoản.");
     } finally {
@@ -442,9 +427,13 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
     setNotice(null);
     try {
       const result = await resendStaffActivation(account.userId);
-      setNotice(result.message);
+      onActivationEmailResult(result.message, true);
     } catch (resendError) {
-      setError(resendError instanceof Error ? resendError.message : "Không thể gửi lại email kích hoạt.");
+      const smtpError = resendError instanceof ApiError &&
+        (resendError.code === "EMAIL_DELIVERY_FAILED" || resendError.code === "EMAIL_DELIVERY_NOT_CONFIGURED");
+      const message = smtpError ? "Chưa gửi được email kích hoạt. Kiểm tra cấu hình gửi thư rồi thử gửi lại cho tài khoản này."
+        : resendError instanceof Error ? resendError.message : "Không thể gửi lại email kích hoạt.";
+      onActivationEmailResult(message, false);
     } finally {
       setBusy(false);
     }
@@ -539,8 +528,7 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
         </div>
       </form>
 
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
-      {notice ? <p className="form-help" role="status">{notice}</p> : null}
+      <ToastNotice error={error} notice={notice} onDismiss={() => { setError(null); setNotice(null); }} />
 
       {busy && !accounts.length ? <p role="status">Đang tải dữ liệu…</p> : !displayAccounts.length ? (
         <div className="empty-state"><h3>Không tìm thấy tài khoản</h3><p>Thay đổi bộ lọc hoặc tạo tài khoản mới.</p></div>
@@ -565,7 +553,8 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
               {displayAccounts.map(account => {
                 const status = getStatusMeta(account);
                 const canChangeStatus = account.accountStatus !== "DISABLED";
-                const canResend = !account.emailVerified && (account.roles.includes("BTC") || account.roles.includes("REFEREE"));
+                const canResend = account.accountStatus === "ACTIVE" && !account.isActive && !account.emailVerified &&
+                  (account.roles.includes("BTC") || account.roles.includes("REFEREE"));
                 return (
                   <tr key={account.userId} role="row">
                     <td className="account-identity-cell" role="cell">
@@ -602,9 +591,9 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
                         {(canChangeStatus||canResend)&&<details className="account-more-actions">
                           <summary>Thêm</summary>
                           <div>
-                            {canChangeStatus&&<button className="text-button" type="button" onClick={()=>void handleToggleLock(account)}>{account.isActive?"Khóa":"Mở khóa"}</button>}
+                            {canChangeStatus&&(account.isActive||account.emailVerified)&&<button className="text-button" type="button" onClick={()=>void handleToggleLock(account)}>{account.isActive?"Khóa":"Mở khóa"}</button>}
                             {canChangeStatus&&<button className="text-button danger-text-button" type="button" onClick={()=>void handleSoftDelete(account)}>Vô hiệu hóa</button>}
-                            {canResend&&<button className="text-button" type="button" onClick={()=>void handleResendActivation(account)}>Gửi lại email kích hoạt</button>}
+                            {canResend&&<button className="text-button" type="button" disabled={busy} onClick={()=>void handleResendActivation(account)}>Gửi lại email kích hoạt</button>}
                           </div>
                         </details>}
                       </div>
@@ -634,29 +623,7 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
         </div>
       </div>
 
-      {createOpen ? (
-        <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => setCreateOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Tạo tài khoản" style={drawerStyle} onClick={(event) => event.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <h3 style={{ margin: 0 }}>Tạo tài khoản</h3>
-              <button className="text-button" type="button" onClick={() => setCreateOpen(false)}>Đóng</button>
-            </div>
-            <form className="form-grid" onSubmit={(event) => void handleCreate(event)}>
-              <label className="field">Họ và tên<input value={fullName} onChange={(event) => setFullName(event.target.value)} required /></label>
-              <label className="field">Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-              <label className="field">Vai trò<select value={role} onChange={(event) => { setRole(event.target.value as StaffRole); setInstitutionId(""); }}>
-                <option value="BTC">Ban tổ chức (BTC)</option>
-                <option value="REFEREE">Trọng tài</option>
-              </select></label>
-              {role === "BTC" ? <InstitutionSelector label="Trường phụ trách" value={institutionId} onChange={setInstitutionId} required /> : null}
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-                <button className="text-button" type="button" onClick={() => setCreateOpen(false)}>Hủy</button>
-                <button className="primary-button" type="submit" disabled={busy}>{busy ? "Đang xử lý..." : "Tạo tài khoản"}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      {createOpen ? <StaffAccountCreateForm onClose={() => setCreateOpen(false)} onCreated={handleCreated} /> : null}
 
       {editingAccountId && saveDraft ? (
         <div className="account-dialog-backdrop" style={overlayStyle} onClick={() => { setEditingAccountId(null); setSaveDraft(null); }}>
@@ -674,10 +641,12 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
                 value={saveDraft.institutionId}
                 onChange={(value) => setSaveDraft((current) => current ? { ...current, institutionId: value } : current)}
                 required={saveDraft.roles.includes("BTC")}
+                forBtcAssignment
               />
               <fieldset className="account-edit-roles">
                 <legend>Vai trò cấp trực tiếp</legend>
                 <div className="account-role-options">{directRoles.map(renderRoleOption)}</div>
+                {editedAccount?.roles.includes("BTC") ? <p className="form-help">Để thu hồi BTC, bỏ chọn Ban tổ chức và giữ ít nhất một vai trò, ví dụ Khán giả.</p> : null}
               </fieldset>
               <fieldset className="account-edit-roles account-application-roles">
                 <legend>Đội trưởng và Cầu thủ</legend>
@@ -703,7 +672,7 @@ export function StaffAccountManager({ onOpenRoleApplications }: { onOpenRoleAppl
                   <option value="DISABLED">Đã vô hiệu hóa</option>
                 </select>
               </label>
-              {saveDraft.accountStatus !== "ACTIVE" ? (
+              {saveDraft.accountStatus !== "ACTIVE" && saveDraft.accountStatus !== (editedAccount?.accountStatus ?? (editedAccount?.isActive ? "ACTIVE" : "LOCKED")) ? (
                 <label className="field field-wide">Lý do khóa / vô hiệu hóa
                   <textarea value={saveDraft.statusReason} maxLength={500} required onChange={(event) => setSaveDraft((current) => current ? { ...current, statusReason: event.target.value } : current)} />
                 </label>
@@ -771,7 +740,7 @@ const overlayStyle: CSSProperties = {
   background: "rgba(20, 26, 25, 0.46)",
   display: "grid",
   placeItems: "center",
-  zIndex: 1200,
+  zIndex: 990,
 };
 
 const drawerStyle: CSSProperties = {

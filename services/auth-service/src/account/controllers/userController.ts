@@ -537,12 +537,6 @@ export const userController = {
         throw new AppError(500, "Auth service not initialized", "SERVICE_ERROR");
       }
       const context = (req as RequestWithUser).userContext;
-      if (institutionId) {
-        await this.authService.validateAssignableInstitution(institutionId, {
-          userId: context.userId,
-          email: context.email,
-        });
-      }
       const created = await this.authService.provisionStaffAccount({
         email,
         fullName,
@@ -550,7 +544,7 @@ export const userController = {
         institutionId,
         requestedBy: { userId: context.userId, email: context.email },
       });
-      res.status(201).json({ user: created, message: "Activation email sent." });
+      res.status(201).json(created);
     } catch (err) {
       next(err);
     }
@@ -677,20 +671,25 @@ export const userController = {
       }
       const currentInstitutionId = currentUser.institutionId;
       const targetInstitutionId = institutionId === undefined ? currentInstitutionId : institutionId;
-      if (roles?.includes(UserRole.BTC) && !targetInstitutionId) {
+      if ((roles ?? currentUser.roles).includes(UserRole.BTC) && !targetInstitutionId) {
         throw new AppError(400, "BTC accounts must be assigned to a school", "INSTITUTION_REQUIRED");
       }
       const removesBtcAssignment = currentUser.roles.includes(UserRole.BTC) &&
         currentInstitutionId !== null &&
         ((institutionId !== undefined && institutionId !== currentInstitutionId) ||
           (roles !== undefined && !roles.includes(UserRole.BTC)));
-      if (removesBtcAssignment && currentInstitutionId &&
+      if (removesBtcAssignment && currentInstitutionId && currentUser.isActive && currentUser.emailVerified &&
+          currentUser.accountStatus === "ACTIVE" &&
           !(await hasOtherBtcAssignment(currentInstitutionId, currentUser.id))) {
-        throw new AppError(
-          409,
-          "Assign another BTC to this school before removing its last BTC assignment",
-          "LAST_BTC_ASSIGNMENT",
-        );
+        if (!this.authService) throw new AppError(500, "Auth service not initialized", "SERVICE_ERROR");
+        const source = await this.authService.validateAssignableInstitution(currentInstitutionId, (req as RequestWithUser).userContext);
+        if (source.status !== "DRAFT" && source.status !== "SUSPENDED") {
+          throw new AppError(
+            409,
+            "Assign another active BTC or suspend the school before removing its last active BTC",
+            "LAST_BTC_ASSIGNMENT",
+          );
+        }
       }
       if (
         actorId === req.params.id &&

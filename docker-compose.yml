@@ -383,7 +383,7 @@ services:
       APP_PUBLIC_URL: *app-public-url
       DEMO_RUNTIME_MANAGEMENT_ENABLED: *demo-runtime
       NODE_ENV: ${NODE_ENV:-development}
-      SCHEDULING_TEST_API_ENABLED: ${SCHEDULING_TEST_API_ENABLED:-true}
+      SCHEDULING_TEST_API_ENABLED: ${SCHEDULING_TEST_API_ENABLED:-false}
       DEMO_TIME_ENABLED: ${DEMO_TIME_ENABLED:-false}
       DEMO_TIME_TOURNAMENT_IDS: ${DEMO_TIME_TOURNAMENT_IDS:-}
       DATABASE_URL: postgresql://${POSTGRES_USER:-sfl}:${POSTGRES_PASSWORD:-sfl_dev_password}@postgres:5432/sfl_match

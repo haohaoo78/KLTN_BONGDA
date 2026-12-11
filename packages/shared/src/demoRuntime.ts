@@ -4,16 +4,20 @@ export function isManagedVpsDemo(env: Record<string, string | undefined>) {
   return env.SFL_VPS_DEMO_MANAGED === "1" && env.SFL_DATA_MODE === "demo";
 }
 
+export function isDemoDataMode(env: Record<string, string | undefined>, publicUrl: string) {
+  return env.SFL_DATA_MODE === "demo" && (isLoopbackAppUrl(publicUrl) || isManagedVpsDemo(env));
+}
+
 export function demoRuntimeConfiguration(env: Record<string, string | undefined>, publicUrl: string) {
   const local = isLoopbackAppUrl(publicUrl);
   const development = ["development", "test"].includes(env.NODE_ENV ?? "development");
   const configuredIds = (env.DEMO_TIME_TOURNAMENT_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean);
   const tournamentIds = local ? (configuredIds.length ? configuredIds : ["*"]) : configuredIds;
-  const enabled = local
+  const enabled = isDemoDataMode(env, publicUrl) && (local
     ? development && ["true", "local"].includes(env.DEMO_RUNTIME_MANAGEMENT_ENABLED ?? "")
     : env.DEMO_RUNTIME_MANAGEMENT_ENABLED === "true"
       && tournamentIds.length > 0
-      && tournamentIds.every(id => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id));
+      && tournamentIds.every(id => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)));
   return { enabled, local, tournamentIds };
 }
 

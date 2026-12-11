@@ -12,7 +12,7 @@ import "./public-fixture-list.css";
 
 type Props = {
   enhancePublicBracket?: boolean;
-  view?: "all" | "draw" | "groups" | "schedule";
+  view?: "all" | "draw" | "schedule";
   tournament: Tournament;
   draw: DrawVersion | null;
   drawLoading: boolean;
@@ -349,25 +349,25 @@ export function PublicTournamentCompetitionPanel({ view = "all", enhancePublicBr
   return <>
     {testMode ? testDrawSection() : <>
     <section className="tournament-detail-section public-competition-section" hidden={view === "schedule"}>
-      <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">{view === "groups" ? "ĐỘI THAM GIA" : "KẾT QUẢ CHÍNH THỨC"}</span><h3>{view === "groups" ? format === "KNOCKOUT" ? "Đội tham gia" : "Bảng đấu" : format === "KNOCKOUT" ? "Kết quả phân nhánh" : format === "GROUP_AND_KNOCKOUT" ? "Kết quả chia bảng & suất đi tiếp" : "Kết quả chia bảng"}</h3></div>{draw ? <span className="status-pill status-success">Đã công bố</span> : null}</div>
-      {drawLoading ? <p className="muted" role="status">{view === "groups" ? "Đang tải danh sách đội và bảng đấu…" : "Đang tải kết quả công bố…"}</p> : drawError ? <div className="public-data-error" role="alert"><strong>Không thể tải {view === "groups" ? "danh sách đội và bảng đấu" : "kết quả bốc thăm"}</strong><p>{drawError}</p></div> : null}
-      {view !== "groups" && !drawLoading && !drawError && !draw && liveVisible && liveDraw ? <>
+      <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">KẾT QUẢ CHÍNH THỨC</span><h3>{format === "KNOCKOUT" ? "Kết quả phân nhánh" : format === "GROUP_AND_KNOCKOUT" ? "Kết quả chia bảng & suất đi tiếp" : "Kết quả chia bảng"}</h3></div>{draw ? <span className="status-pill status-success">Đã công bố</span> : null}</div>
+      {drawLoading ? <p className="muted" role="status">Đang tải kết quả công bố…</p> : drawError ? <div className="public-data-error" role="alert"><strong>Không thể tải kết quả bốc thăm</strong><p>{drawError}</p></div> : null}
+      {!drawLoading && !drawError && !draw && liveVisible && liveDraw ? <>
         <article className="public-ceremony-card"><div><span className="eyebrow">{liveDraw.status === "LIVE" || liveDraw.status === "PAUSED" ? "BUỔI LỄ BỐC THĂM" : "LỊCH BỐC THĂM"}</span><h4>{liveDraw.eventName}</h4></div><span className={`status-pill ${activeLive ? "status-warning" : liveDraw.status === "CANCELLED" ? "status-danger" : ""}`}>{liveStatusLabel[liveDraw.status]}</span><p>{formatDate(liveDraw.scheduledAt, liveDraw.timeZone)} · {liveDraw.timeZone}{liveDraw.location ? ` · ${liveDraw.location}` : ""}</p>{liveDraw.announcement ? <p>{liveDraw.announcement}</p> : null}<div className="public-ceremony-facts"><span>{liveDraw.totalPicks} đội</span><span>{formatLabel[format] ?? "Thể thức giải"}</span><span>{methodLabel[liveDraw.method] ?? "Bốc thăm trực tiếp"}</span></div>{liveDraw.status === "CANCELLED" ? <p className="public-cancellation-note">Buổi lễ đã bị hủy. {liveDraw.history.filter((event) => event.type.includes("cancel")).at(-1)?.detail ?? ""}</p> : null}{liveDraw.status !== "CANCELLED" ? <p>{liveDraw.status === "SCHEDULED" ? ((liveDraw.serverNow ? Date.parse(liveDraw.serverNow) : Date.now()) >= new Date(liveDraw.scheduledAt).getTime() ? "Đã đến giờ · Đang chờ ban tổ chức bắt đầu." : `Còn ${Math.max(0, Math.ceil((new Date(liveDraw.scheduledAt).getTime() - (liveDraw.serverNow ? Date.parse(liveDraw.serverNow) : Date.now())) / 60000))} phút · Sắp diễn ra.`) : liveDraw.status === "POSTPONED" ? "Lịch bốc thăm đang được hoãn." : "Theo dõi tiến độ và các lượt đã ghi nhận."}</p> : null}{liveDraw.status !== "CANCELLED" ? <button className="button button-primary" type="button" onClick={() => setViewerOpen(true)}>{activeLive ? "Theo dõi bốc thăm trực tiếp" : "Xem thông tin buổi lễ"}</button> : null}</article>
       </> : null}
       {!drawLoading && !drawError && !draw && !liveVisible ? <div className="public-draw-empty"><span aria-hidden="true"><NavigationIcon name="trophy" /></span><strong>Đang chờ Ban tổ chức công bố kết quả</strong><p>{formatLabel[format] ?? "Thể thức đang cập nhật"}{teams.length ? ` · ${teams.length} đội đã được duyệt` : ""}. Kết quả phân bổ sẽ xuất hiện tại đây sau khi được xác lập chính thức.</p></div> : null}
       {draw ? <>
-        {view !== "groups" ? <div className="public-draw-summary"><span>{methodText}</span><span>{publishedAssignments.length} đội</span><span>{formatLabel[format] ?? "Thể thức giải"}</span>{publishedAt ? <span>Công bố {formatDate(publishedAt)}</span> : null}</div> : null}
-        {view !== "groups" && liveDraw?.status === "FINALIZED" && liveDraw.history.length ? <details className="draw-live-history"><summary>Xem lịch sử các lượt bốc ({liveDraw.history.length})</summary>{liveDraw.history.map((item, index) => <p key={`${item.at}-${index}`}><time>{formatDate(item.at)}</time> · {item.detail}</p>)}</details> : null}
+        <div className="public-draw-summary"><span>{methodText}</span><span>{publishedAssignments.length} đội</span><span>{formatLabel[format] ?? "Thể thức giải"}</span>{publishedAt ? <span>Công bố {formatDate(publishedAt)}</span> : null}</div>
+        {liveDraw?.status === "FINALIZED" && liveDraw.history.length ? <details className="draw-live-history"><summary>Xem lịch sử các lượt bốc ({liveDraw.history.length})</summary>{liveDraw.history.map((item, index) => <p key={`${item.at}-${index}`}><time>{formatDate(item.at)}</time> · {item.detail}</p>)}</details> : null}
         {allocationDiagram()}
       </> : null}
-      {view === "groups" && !draw && !drawLoading && !drawError ? teams.length
+      {view === "draw" && !draw && !drawLoading && !drawError ? teams.length
         ? <div className="public-draw-groups"><article className="public-draw-group"><header><strong>Đội tham gia</strong><span>{teams.length} đội</span></header>{teams.map((team) => <div className="public-draw-assignment" key={team.id}>{teamIdentity(team.id)}</div>)}</article></div>
         : <div className="public-draw-empty"><strong>Chưa có đội tham gia được công bố</strong><p>Danh sách đội sẽ xuất hiện tại đây sau khi được duyệt.</p></div>
         : null}
-      {view !== "groups" && activeLive && liveDraw ? <article className="public-live-callout"><span className="status-pill status-warning">{liveStatusLabel[liveDraw.status]}</span><strong>Buổi lễ đang diễn ra</strong><button type="button" className="button button-primary" onClick={() => setViewerOpen(true)}>Theo dõi bốc thăm trực tiếp</button></article> : null}
+      {activeLive && liveDraw ? <article className="public-live-callout"><span className="status-pill status-warning">{liveStatusLabel[liveDraw.status]}</span><strong>Buổi lễ đang diễn ra</strong><button type="button" className="button button-primary" onClick={() => setViewerOpen(true)}>Theo dõi bốc thăm trực tiếp</button></article> : null}
     </section>
 
-    <section className={`tournament-detail-section public-fixtures-section${enhancePublicBracket && view === "schedule" && scheduleMode === "list" ? " public-fixture-list-compact" : ""}`} hidden={view === "draw" || view === "groups"}>
+    <section className={`tournament-detail-section public-fixtures-section${enhancePublicBracket && view === "schedule" && scheduleMode === "list" ? " public-fixture-list-compact" : ""}`} hidden={view === "draw"}>
       <div className="panel-heading panel-heading-wrap"><div><span className="eyebrow">LỊCH THI ĐẤU CÔNG KHAI</span><h3>{view === "schedule" ? "Sơ đồ & Lịch thi đấu" : "Sơ đồ thi đấu"}</h3></div>{fixtures?.stages.length ? <span className="status-pill status-success">Đã công bố</span> : null}</div>
       {view === "schedule" ? <>
         <div className="public-schedule-mode" role="tablist" aria-label="Chế độ xem lịch thi đấu">

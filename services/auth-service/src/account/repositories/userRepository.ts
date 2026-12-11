@@ -230,7 +230,7 @@ export async function listUsers(
   };
 }
 
-export async function listBtcAssignedInstitutionIds(institutionIds: string[]): Promise<string[]> {
+export async function listBtcAssignedInstitutionIds(institutionIds: string[], includeUnverified = false): Promise<string[]> {
   if (institutionIds.length === 0) return [];
   const pool = getPool();
   const result = await pool.query<{ institution_id: string }>(
@@ -238,8 +238,8 @@ export async function listBtcAssignedInstitutionIds(institutionIds: string[]): P
      FROM users u
      JOIN user_roles r ON r.user_id = u.id AND r.role = 'BTC'
      WHERE u.institution_id = ANY($1::uuid[])
-       AND u.is_active = TRUE AND u.email_verified = TRUE AND u.account_status = 'ACTIVE'`,
-    [institutionIds],
+        AND ($2::boolean OR (u.is_active = TRUE AND u.email_verified = TRUE AND u.account_status = 'ACTIVE'))`,
+    [institutionIds, includeUnverified],
   );
   return result.rows.map((row) => row.institution_id);
 }
@@ -413,7 +413,7 @@ export async function updateUserAdmin(
     const resultingRoles = input.roles ?? target.roles;
     const resultingInstitutionId =
       input.institutionId === undefined ? target.institutionId : input.institutionId;
-    if (resultingStatus === "ACTIVE" && !target.emailVerified) {
+    if ((input.accountStatus === "ACTIVE" || input.isActive === true) && !target.emailVerified) {
       throw new AppError(409, "Verify the email before activating this account", "EMAIL_VERIFICATION_REQUIRED");
     }
     if (resultingRoles.includes("BTC") && !resultingInstitutionId) {

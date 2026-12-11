@@ -28,12 +28,17 @@ export const AuthApiError = ApiError;
 function friendlyApiMessage(status: number, code: string | undefined, message: string): string {
   if (code === "INVALID_CREDENTIALS") return "Email hoặc mật khẩu không chính xác.";
   if (code === "EMAIL_NOT_VERIFIED") return "Email chưa được xác minh. Hãy kiểm tra hộp thư của bạn.";
+  if (code === "EMAIL_EXISTS" || code === "EMAIL_ALREADY_EXISTS") return "Email này đã được dùng. Hãy sử dụng tài khoản hiện có hoặc nhập email khác.";
+  if (code === "BTC_ASSIGNMENT_REQUIRED") return "Trường cần ít nhất một BTC đã xác minh email và đang hoạt động trước khi kích hoạt.";
+  if (code === "LAST_BTC_ASSIGNMENT") return "Đây là BTC hoạt động cuối cùng của trường. Hãy phân công BTC đã xác minh khác hoặc tạm khóa trường trước.";
+  if (code === "INVALID_INSTITUTION_TYPE") return "Chỉ có thể phân công BTC cho trường đại học hoặc cao đẳng.";
   if (status === 0) return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
   if (status === 401) return "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.";
   if ((code?.startsWith("DEMO_RUNTIME_") || code === "DEMO_CLOCK_ACTIVE") && message) return message;
   if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
   if (status === 404) return "Không tìm thấy dữ liệu yêu cầu.";
   if (status === 408 || status === 429) return "Yêu cầu đang bận hoặc quá thời gian. Vui lòng thử lại sau.";
+  if (code === "EMAIL_DELIVERY_DISABLED" && message) return message;
   if (status >= 500) return "Hệ thống đang gặp sự cố. Vui lòng thử lại sau.";
   if (code === "VALIDATION_ERROR") return "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường.";
   if (code === "TEAM_TOURNAMENT_DATE_CONFLICT") return "Không thể duyệt đội: đội này đã được duyệt ở một giải khác có lịch thi đấu trùng.";

@@ -131,7 +131,6 @@
 .public-tournament-tabs button { flex: 0 0 auto; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 4px; color: #676767; background: none; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .public-tournament-tabs button[aria-selected="true"] { color: var(--sc-action-text); background: #fff0e8; box-shadow: inset 0 -3px var(--sc-brand-orange); }
 .public-competition-tab[data-view="draw"] > .public-fixtures-section { display: none; }
-.public-competition-tab[data-view="groups"] > .public-fixtures-section { display: none; }
 .public-competition-tab[data-view="schedule"] > .public-competition-section { display: none; }
 .public-competition-tab > [hidden] { display: none !important; }
 .public-schedule-mode { display: flex; gap: 6px; margin: 0 0 16px; padding: 4px; width: fit-content; border: 1px solid var(--sc-border); border-radius: 8px; background: #f4f5f7; }

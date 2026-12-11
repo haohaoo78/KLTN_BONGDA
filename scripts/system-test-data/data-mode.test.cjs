@@ -7,8 +7,29 @@ const path = require("node:path");
 const test = require("node:test");
 const { DATABASES, APPLICATIONS, TARGETS, physicalDatabase, runtimeRole, verifyDsn, privatePaths } = require("../data-mode/targets.cjs");
 const { render, redisFiles } = require("../data-mode/compose.cjs");
-const { assertHostBindings } = require("../data-mode/vps-release.cjs");
+const { assertHostBindings, assertManagedReal } = require("../data-mode/vps-release.cjs");
 const ui = require("../data-mode/ui.cjs");
+const { demoRuntimeConfiguration, isDemoDataMode } = require("../../packages/shared/dist/demoRuntime.js");
+
+test("simulation and its runtime switch require an explicit, allowed Demo data mode", () => {
+  const local = "http://localhost:5173";
+  const external = "https://sanco.example";
+  const flags = { NODE_ENV: "development", DEMO_RUNTIME_MANAGEMENT_ENABLED: "true", DEMO_TIME_ENABLED: "true",
+    SCHEDULING_TEST_API_ENABLED: "true", DEMO_TIME_TOURNAMENT_IDS: "12345678-1234-4234-8234-123456789abc" };
+  for (const env of [flags, { ...flags, SFL_DATA_MODE: "real", SFL_VPS_DEMO_MANAGED: "1" }]) {
+    for (const origin of [local, external]) {
+      assert.equal(isDemoDataMode(env, origin), false);
+      assert.equal(demoRuntimeConfiguration(env, origin).enabled, false);
+    }
+  }
+  const demo = { ...flags, SFL_DATA_MODE: "demo" };
+  assert.equal(isDemoDataMode(demo, local), true);
+  assert.equal(demoRuntimeConfiguration(demo, local).enabled, true);
+  assert.equal(isDemoDataMode(demo, external), false);
+  const managed = { ...demo, SFL_VPS_DEMO_MANAGED: "1", DEMO_RUNTIME_MANAGEMENT_ENABLED: "false" };
+  assert.equal(isDemoDataMode(managed, external), true);
+  assert.equal(demoRuntimeConfiguration(managed, external).enabled, false);
+});
 
 function withConfig(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sanco-mode-test-"));
@@ -41,6 +62,19 @@ test("mode target manifest maps exactly eight names; wrong realm, host and role 
   assert.throws(() => verifyDsn(`postgresql://sfl_demo_auth:${key}@postgres:5432/sfl_auth`,"sfl_auth","demo","sfl_demo_auth"));
   assert.throws(() => verifyDsn(`postgresql://sfl_demo_auth:${key}@outside:5432/sfl_demo_auth`,"sfl_auth","demo","sfl_demo_auth"));
   assert.throws(() => verifyDsn(`postgresql://admin:${key}@postgres:5432/sfl_demo_auth`,"sfl_auth","demo","sfl_demo_auth"));
+});
+
+test("managed deploy only accepts the current active Real release, never an unfinished Demo operation", () => {
+  const release = "a".repeat(40);
+  const active = { phase: "active", activeMode: "real", requestedMode: "real", modeEpoch: 3, release, demoReady: true };
+  assert.doesNotThrow(() => assertManagedReal(active, release));
+  for (const blocked of [
+    { activeMode: "demo", requestedMode: "demo" }, { phase: "switching" }, { modeEpoch: 0 },
+    { phase: "maintenance" }, { release: "b".repeat(40) }, { requestedMode: "demo" },
+    { snapshotResetPending: true }, { pendingSeedRun: "123" }, { privateVerifier: true }, { recoveryFailure: "failed" },
+  ]) {
+    assert.throws(() => assertManagedReal({ ...active, ...blocked }, release), /requires active Real/);
+  }
 });
 
 test("a switch renders only one realm; seed removes SMTP and an epoch changes both cookie names", () => withConfig((root, snapshot, secrets) => {
@@ -121,4 +155,29 @@ test("VPS Demo gate cannot be enabled without configured credentials; Real recov
   ui.restrictVpsDemo(root,false);
   assert(!fs.existsSync(files.demoAccess));
   assert(fs.existsSync(files.vpsStatus));
+}));
+
+test("normal Demo on LOCAL and VPS gives SMTP only to the guarded Notification service", () => withConfig((root, snapshot, secrets) => {
+  for (const mode of ["real", "demo"]) {
+    const policy = ui.paths(root).policy(mode);
+    fs.mkdirSync(policy, { recursive: true });
+    fs.writeFileSync(path.join(policy, "operator.json"), "{}");
+  }
+  for (const vps of [false, true]) {
+    snapshot.vps = vps;
+    if (vps) for (const service of Object.values(snapshot.services)) service.environment.APP_PUBLIC_URL = "https://sanco.example";
+    const regular = render(root, snapshot, secrets, "demo", 2, false, true, true);
+    assert.equal(regular.expected["notification-service"].SMTP_PASS, "production-secret");
+    assert.equal(regular.expected["notification-service"].SFL_DEMO_MAIL_FENCE, "true");
+    assert.equal(regular.expected["auth-service"].SMTP_PASS, undefined);
+    assert.equal(new URL(regular.expected["notification-service"].DATABASE_URL).pathname, "/sfl_demo_notification");
+    const overlay = fs.readFileSync(regular.overlay, "utf8");
+    assert.match(overlay.split("  notification-service:")[1].split("\n  api-gateway:")[0], /"target":"\/run\/sanco-demo-public","read_only":true/);
+
+    const seed = render(root, snapshot, secrets, "demo", 3, true, true, true);
+    assert.equal(seed.expected["notification-service"].MAIL_DELIVERY_MODE, "disabled");
+    assert.equal(seed.expected["notification-service"].SMTP_PASS, undefined);
+    const oldImage = render(root, snapshot, secrets, "demo", 4, false, true, false);
+    assert.equal(oldImage.expected["notification-service"].SMTP_PASS, undefined);
+  }
 }));

@@ -195,7 +195,7 @@ export async function createStaffAccount(input: {
   fullName: string;
   role: "BTC" | "REFEREE";
   institutionId?: string;
-}): Promise<{ user: UserProfilePublic }> {
+}): Promise<{ user: { userId: string; email: string; roles: UserRole[] }; activationEmailSent: boolean; message: string }> {
   return apiFetch("/users", {
     method: "POST",
     body: JSON.stringify(input),

@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import { createHash } from "node:crypto";
-import { demoRuntimeConfiguration, resolveAppPublicUrl } from "@sfl/shared";
+import { demoRuntimeConfiguration, isDemoDataMode, resolveAppPublicUrl } from "@sfl/shared";
 import { getRedis } from "../../lib/redis";
 import { AppError } from "../lib/errors";
 import type { RequestWithUser } from "../middleware/gatewayUser";
@@ -8,22 +8,17 @@ import { hostDemoAccess, submitDemoOperation } from "../services/demoHostBridge"
 
 const publicUrl = resolveAppPublicUrl(process.env.APP_PUBLIC_URL);
 const runtime = demoRuntimeConfiguration(process.env, publicUrl);
-const legacyEnabled = runtime.local && process.env.DEMO_TIME_ENABLED === "true"
-  && Boolean(process.env.DEMO_TIME_TOURNAMENT_IDS);
 const scope = createHash("sha256").update(JSON.stringify([runtime.local ? "local" : publicUrl, [...runtime.tournamentIds].sort()])).digest("hex").slice(0, 24);
 const stateKey = `sfl:system:demo:${scope}`;
 
 async function getState() {
-  const mode = process.env.SFL_DATA_MODE;
-  if (mode === "real" || mode === "demo") return {
-    manageable: false, enabled: mode === "demo" && process.env.DEMO_TIME_ENABLED === "true",
-    updatedAt: null, mode,
-  };
+  const mode = isDemoDataMode(process.env, publicUrl) ? "demo" : "real";
   const saved = runtime.enabled ? await getRedis().hgetall(stateKey) : {};
   return {
-    manageable: runtime.enabled,
-    enabled: saved.enabled === undefined ? legacyEnabled : saved.enabled === "true",
+    manageable: false,
+    enabled: mode === "demo" && (saved.enabled ?? process.env.DEMO_TIME_ENABLED) === "true",
     updatedAt: saved.updatedAt ?? null,
+    mode,
   };
 }
 

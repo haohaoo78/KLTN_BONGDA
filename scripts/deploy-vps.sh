@@ -18,19 +18,31 @@ flock -n 9 || die 'a deployment or seed is already in progress'
 
 mode_dir="$root/.local-legacy-config/data-mode"
 pending="$state/operation.pending"
+managed=false
 if [[ "$mode" != health ]]; then
   journal="$mode_dir/state.json"
   [[ ! -e "$mode_dir/operation.lock" && ! -L "$mode_dir/operation.lock" &&
      ! -e "$mode_dir/ui/public/maintenance" && ! -L "$mode_dir/ui/public/maintenance" ]] ||
     die 'data-mode maintenance or legacy lock is present; recover the journal first'
   if [[ -e "$journal" || -L "$journal" ]]; then
-    [[ ! -L "$journal" && -f "$journal" ]] &&
-      jq -e '.phase == "unmanaged" and .activeMode == null and .requestedMode == null and
-             .snapshotResetPending != true and .pendingSeedRun == null' "$journal" >/dev/null ||
-      die 'managed or interrupted data mode: regular Compose cannot safely replace its overlays'
+    [[ ! -L "$journal" && -f "$journal" ]] || die 'invalid data-mode journal'
+    if jq -e '.phase == "unmanaged" and .activeMode == null and .requestedMode == null and
+             .snapshotResetPending != true and .pendingSeedRun == null' "$journal" >/dev/null; then
+      [[ ! -e "$mode_dir/baseline.private.json" && ! -L "$mode_dir/baseline.private.json" ]] ||
+        die 'unmanaged state with an existing baseline: inspect the journal first'
+    else
+      [[ "$mode" == deploy && ! -e "$pending" && ! -L "$pending" &&
+         -f "$mode_dir/baseline.private.json" && ! -L "$mode_dir/baseline.private.json" ]] ||
+        die 'only a new signed deploy can update a healthy managed runtime; inspect interrupted operations first'
+      jq -e '.phase == "active" and .activeMode == "real" and .requestedMode == "real" and
+             .snapshotResetPending != true and .pendingSeedRun == null and .privateVerifier != true and .recoveryFailure == null' \
+        "$journal" >/dev/null || die 'switch to Real and resolve any unfinished Demo operation before updating'
+      managed=true
+    fi
+  else
+    [[ ! -e "$mode_dir/baseline.private.json" && ! -L "$mode_dir/baseline.private.json" ]] ||
+      die 'baseline without a data-mode journal: inspect the host before updating'
   fi
-  [[ ! -e "$mode_dir/baseline.private.json" && ! -L "$mode_dir/baseline.private.json" ]] ||
-    die 'managed data-mode baseline exists; use a reviewed release procedure'
 fi
 
 project=student-football-league
@@ -145,6 +157,10 @@ activate() {
 
 active=''
 if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
+if [[ "$managed" == true ]]; then
+  [[ -n "$active" && -f "$state/verified/$active" ]] || die 'managed runtime has no verified current release'
+  node -e 'if (+process.versions.node.split(".")[0] < 20) process.exit(1)' || die 'managed deploy needs Node 20+ in the receiver PATH'
+fi
 if [[ "$mode" == resume ]]; then
   wanted=${3:-}
   valid_sha "$wanted" || die 'invalid resume SHA'
@@ -220,7 +236,7 @@ elif [[ "$mode" == rollback ]]; then
 else
   release_compose "$wanted" pull "${services[@]}"
 fi
-set_pointer operation.pending "$wanted"
+if [[ "$managed" == false ]]; then set_pointer operation.pending "$wanted"; fi
 if [[ -z "$active" ]]; then
   if [[ "$mode" != resume ]]; then
     release_compose "$wanted" up -d --no-recreate --no-build --pull never --wait --wait-timeout 120 postgres redis
@@ -240,6 +256,18 @@ if [[ "$origin" == https://* ]]; then
   demo_accounts=$(release_compose "$wanted" exec -T postgres sh -ec 'psql -X -U "$POSTGRES_USER" -d sfl_user -Atc "$1"' sh "$demo_query") ||
     die 'could not verify that the public database has no shared-password Demo accounts'
   [[ "$demo_accounts" == 0 ]] || die 'public deploy blocked: official Demo fixture accounts are still in the database'
+fi
+
+if [[ "$managed" == true ]]; then
+  helper="$state/releases/$wanted/scripts/data-mode.cjs"
+  [[ -f "$helper" ]] || die 'signed release is missing the managed runtime updater'
+  if [[ "$wanted" == "$active" ]]; then
+    health "$active" "$origin" || die 'current managed release failed verification'
+    printf 'Verified release %s (already active)\n' "$active"
+    exit 0
+  fi
+  set_pointer operation.pending "$wanted"
+  exec env -i PATH="$PATH" HOME="$HOME" node "$helper" deploy-managed "$active" "$origin" "$recovery_origin"
 fi
 
 if activate "$wanted" "$origin"; then

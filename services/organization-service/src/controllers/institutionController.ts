@@ -9,6 +9,7 @@ import {
 import {
   getInstitutions,
   getInstitutionsWithAssignedBtc,
+  markInstitutionsWithBtc,
   getInstitution,
   createNewInstitution,
   updateInstitution,
@@ -88,7 +89,7 @@ export const institutionController = {
         search: search || undefined,
         city: "TP. Hồ Chí Minh",
       });
-      res.json({ institutions });
+      res.json({ institutions: req.query.includeBtcAccounts === "true" ? await markInstitutionsWithBtc(institutions) : institutions });
     } catch (err) {
       next(err);
     }
@@ -192,7 +193,7 @@ export const institutionController = {
       if (!institution || !["UNIVERSITY", "COLLEGE"].includes(institution.institutionType)) {
         throw new AppError(404, "Institution not found", "INSTITUTION_NOT_FOUND");
       }
-      res.json({ institution: { id: institution.id, institutionType: institution.institutionType } });
+      res.json({ institution: { id: institution.id, institutionType: institution.institutionType, status: institution.status } });
     } catch (err) {
       next(err);
     }

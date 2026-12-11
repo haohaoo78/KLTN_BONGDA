@@ -52,8 +52,8 @@ jobs:
 
       - name: Build
         run: pnpm run build
-      - name: Test seed guards and notification rendering
-        run: node --test scripts/system-test-data/*.test.cjs services/notification-service/tests/*.test.cjs
+      - name: Test seed guards and email flows
+        run: node --test scripts/system-test-data/*.test.cjs services/notification-service/tests/*.test.cjs services/auth-service/tests/staffActivation.test.cjs
 
   docker-compose-config:
     runs-on: ubuntu-latest
@@ -65,6 +65,12 @@ jobs:
         run: docker compose --profile apps config --quiet
       - name: Validate the VPS overlay and shell entry point
         run: |
-          for script in scripts/deploy-vps.sh scripts/receive-vps-release.sh scripts/bootstrap-first-admin.sh; do bash -n "$script"; done
+          for script in scripts/deploy-vps.sh scripts/receive-vps-release.sh scripts/bootstrap-first-admin.sh scripts/demo-vps.sh scripts/package-vps-demo.sh; do bash -n "$script"; done
           docker compose -f docker-compose.yml -f docker-compose.vps.yml --profile apps config --format json |
             jq -e 'all(.services[]; has("build") | not)' >/dev/null
+      - name: Test a cross-day restore against isolated PostgreSQL
+        env:
+          SFL_SNAPSHOT_TEST_DOCKER: docker
+        run: |
+          docker pull postgres:16-alpine
+          node --test scripts/system-test-data/demo-snapshot-postgres.test.cjs

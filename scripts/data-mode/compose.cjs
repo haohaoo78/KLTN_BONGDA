@@ -81,7 +81,7 @@ function validateIsolationAccess(snapshot, mode, seed) {
   invariant(!seed || mode === "demo", "Seeding outside Demo is forbidden");
 }
 
-function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerifier = false) {
+function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerifier = false, notificationCanFenceMail = false) {
   invariant(epoch > 0 && Number.isSafeInteger(epoch), "Invalid mode epoch");
   validateIsolationAccess(snapshot, mode, seed);
   const directory = privatePaths(root).directory;
@@ -90,10 +90,12 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
   const expected = {};
   const redisIndex = mode === "demo" ? 1 : 0;
   const vpsDemo = snapshot.vps && mode === "demo";
+  const demoSmtp = mode === "demo" && !seed && ui.enabled(root) && notificationCanFenceMail;
   const webPort = 5173;
   for (const name of APPLICATIONS) {
     const env = { ...snapshot.services[name].environment, SFL_DATA_MODE: mode, SFL_MODE_EPOCH: String(epoch) };
     delete env.SFL_VPS_DEMO_MANAGED;
+    delete env.SFL_DEMO_MAIL_FENCE;
     if (snapshot.vps && ui.enabled(root)) {
       env.SFL_VPS_DEMO_MANAGED = "1";
       env.DEMO_RUNTIME_MANAGEMENT_ENABLED = "false";
@@ -130,14 +132,19 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
     }
     if (mode === "demo") {
       if (vpsDemo && (name === "match-service" || name === "tournament-service")) env.NODE_ENV = "development";
+      const retainSmtp = name === "notification-service" && demoSmtp;
       for (const key of Object.keys(env)) {
-        if (/^(SMTP_|EMAIL_FROM|MAIL_FROM|POSTGRES_)/.test(key)) delete env[key];
+        if (/^POSTGRES_/.test(key) || (!retainSmtp && /^(SMTP_|EMAIL_FROM|MAIL_FROM)/.test(key))) delete env[key];
       }
       if (env.INTERNAL_API_KEY !== undefined) env.INTERNAL_API_KEY = secrets.sfl_demo_internal;
       if (name === "auth-service") env.SESSION_SECRET = secrets.sfl_demo_session;
       if (name === "notification-service") {
-        env.NODE_ENV = "test";
-        env.MAIL_DELIVERY_MODE = "disabled";
+        if (retainSmtp) {
+          env.SFL_DEMO_MAIL_FENCE = "true";
+        } else {
+          env.NODE_ENV = "test";
+          env.MAIL_DELIVERY_MODE = "disabled";
+        }
       }
     }
     expected[name] = env;
@@ -145,7 +152,7 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
     if (bridge) env.SFL_DEMO_UI_BRIDGE = "1";
     output.push(`  ${name}:`, `    image: ${quote(snapshot.services[name].image)}`, "    pull_policy: never",
       `    restart: ${JSON.stringify(seed ? "no" : "unless-stopped")}`, `    environment: !override ${quote(env)}`);
-    if (bridge || privateVerifier && name === "api-gateway") {
+    if (bridge || env.SFL_DEMO_MAIL_FENCE === "true" || privateVerifier && name === "api-gateway") {
       const settings = ui.paths(root);
       const mount = (source, target, read_only) => ({ type: "bind", source: source.replace(/\\/g, "/"), target, read_only, bind: { create_host_path: false } });
       const mounts = [mount(settings.public, "/run/sanco-demo-public", true)];
@@ -210,7 +217,8 @@ function assertCreated(docker, config, snapshot, names) {
       if (name === "web-client" && existing.SFL_DEMO_UI_BRIDGE === "1" && WEB_MODE_KEYS.has(key)) continue;
       invariant(existing[key] === value, `Incorrect rendered ${key} for ${name}; refusing to start`);
     }
-    if ((existing.SFL_DEMO_UI_BRIDGE === "1" && name !== "api-gateway") || existing.SFL_VERIFIER_PRIVATE === "true") {
+    if ((existing.SFL_DEMO_UI_BRIDGE === "1" && name !== "api-gateway") || existing.SFL_VERIFIER_PRIVATE === "true" ||
+        config.expected[name].SFL_DEMO_MAIL_FENCE === "true") {
       const mount = container.Mounts.find(item => item.Destination === "/run/sanco-demo-public");
       invariant(mount?.Type === "bind" && !mount.RW, "Demo status mount must be read-only");
     }
@@ -219,8 +227,10 @@ function assertCreated(docker, config, snapshot, names) {
     }
     if (config.expected[name].SFL_DATA_MODE === "demo") {
       assertPorts(container);
-      invariant(!Object.entries(existing).some(([key, value]) => value && /^(SMTP_|POSTGRES_)/.test(key)),
-        `Demo would receive SMTP or cluster credentials in ${name}`);
+      const fencedSmtp = name === "notification-service" && config.expected[name].SFL_DEMO_MAIL_FENCE === "true";
+      invariant(!Object.entries(existing).some(([key, value]) => value &&
+        (/^POSTGRES_/.test(key) || (!fencedSmtp && /^(SMTP_|EMAIL_FROM|MAIL_FROM)/.test(key)))),
+      `Demo would receive unguarded mail or cluster configuration in ${name}`);
     }
     if (config.privateVerifier && BACKENDS.includes(name)) {
       invariant(!container.HostConfig.PublishAllPorts &&

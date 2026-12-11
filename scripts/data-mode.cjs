@@ -14,10 +14,11 @@ const ui = require("./data-mode/ui.cjs");
 const demoSnapshot = require("./data-mode/snapshot.cjs");
 const { lock } = require("./data-mode/operation-lock.cjs");
 const { runSnapshotReset } = require("./data-mode/reset-cycle.cjs");
-const { releaseContext } = require("./data-mode/vps-release.cjs");
+const { releaseContext, assertManagedReal } = require("./data-mode/vps-release.cjs");
 
 const codeRoot = path.resolve(__dirname, "..");
-const vps = releaseContext(codeRoot);
+const managedDeploy = process.argv[2] === "deploy-managed";
+const vps = releaseContext(codeRoot, managedDeploy);
 const root = vps?.root ?? codeRoot;
 const locations = privatePaths(root);
 const snapshotFile = path.join(locations.directory, "baseline.private.json");
@@ -189,8 +190,9 @@ async function startMode(docker, pg, snapshot, secrets, mode, epoch, seed = fals
   verifyModeTargets(docker, pg, secrets, mode);
   const redis = redisOverlay(docker, secrets, mode, privateVerifier);
   const verifier = privateVerifier || Boolean(vps && mode === "demo");
-  const config = render(root, snapshot, secrets, mode, epoch, seed, verifier);
-  const files = [...baseFiles, redis, config.overlay];
+  const config = render(root, snapshot, secrets, mode, epoch, seed, verifier,
+    !seed && mode === "demo" && notificationCanFenceMail(docker, snapshot));
+  const files = [...(docker.release?.composeFiles ?? baseFiles), redis, config.overlay];
   docker.compose(files, ["--profile", "apps", "config", "--quiet"]);
   docker.compose(files, ["up", "--no-start", "--no-deps", "--no-build", "--pull", "never", "--force-recreate", ...BACKENDS]);
   const ids = assertCreated(docker, config, snapshot, BACKENDS).map(item=>item.Id);
@@ -211,6 +213,132 @@ async function startMode(docker, pg, snapshot, secrets, mode, epoch, seed = fals
   }
   if (!seed && !holdWeb) await publishWeb(docker, config, snapshot, files);
   return { ...config, files };
+}
+
+async function deployManaged(previous, origin, previousOrigin) {
+  invariant(managedDeploy && vps && /^[0-9a-f]{40}$/.test(previous ?? "") && previous !== vps.revision,
+    "Use the signed VPS release receiver to update the managed runtime");
+  const deploy = path.join(root, ".deploy");
+  const pending = path.join(deploy, "operation.pending");
+  const lockFile = fs.lstatSync(path.join(root, ".local-legacy-config/system-test-data/ubuntu-seed.lock"));
+  const inherited = fs.fstatSync(9);
+  invariant(lockFile.isFile() && lockFile.dev === inherited.dev && lockFile.ino === inherited.ino,
+    "Managed deploy is missing the shared host operation lock");
+  execFileSync("flock", ["-n", "3"], { stdio: ["ignore", "ignore", "ignore", 9] });
+  let previousRelease;
+  let state;
+  let baseline;
+  let next;
+  let docker;
+  let fallback;
+  let pg;
+  let secrets;
+  try {
+    previousRelease = releaseContext(path.join(deploy, "releases", previous));
+    invariant(origin.startsWith("https://") && previousOrigin.startsWith("https://"),
+      "Managed VPS mail and browser sessions require the public HTTPS origin");
+    state = readState(root);
+    assertManagedReal(state, previous);
+    invariant(ui.enabled(root) && !ui.ingressClosed(root), "Managed Web is unavailable or already under maintenance");
+    baseline = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+    invariant(baseline.vps && baseline.release === previous, "Managed baseline does not match the verified release");
+    fallback = connectDocker(root, previousRelease);
+    fallback.carryOperationLock(9);
+    docker = connectDocker(root, vps);
+    docker.carryOperationLock(9);
+    pg = postgres(docker);
+    invariant(fs.lstatSync(locations.credentials).isFile(), "Existing managed credentials are required");
+    secrets = credentials(root);
+    verifyModeTargets(docker, pg, secrets, "real");
+    redisOverlay(fallback, secrets, "real", true);
+    for (const [index, current] of docker.containers(APPLICATIONS).entries()) {
+      const name = APPLICATIONS[index];
+      invariant(current.State.Running && current.Image === baseline.services[name].id &&
+        (name === "web-client" || containerEnv(current).SFL_DATA_MODE === "real"), `Current ${name} does not match the Real baseline`);
+    }
+    const compose = JSON.parse(docker.compose(vps.composeFiles, ["--profile", "apps", "config", "--format", "json"]));
+    next = { ...baseline, release: vps.revision, services: {} };
+    for (const name of APPLICATIONS) {
+      const image = vps.refs[name];
+      const id = JSON.parse(docker.call(["image", "inspect", image]))[0].Id;
+      next.services[name] = { image, id, environment: compose.services[name].environment ?? {} };
+    }
+    invariant(notificationCanFenceMail(docker, next), "The new Notification image must support fenced Demo SMTP");
+    require("./system-test-data/verify.cjs").checkVerifierDependencies();
+  } catch (error) {
+    fs.unlinkSync(pending);
+    throw error;
+  }
+
+  const epoch = state.modeEpoch + 1;
+  const currentFile = path.join(deploy, "current");
+  const previousFile = path.join(deploy, "previous");
+  const oldPrevious = fs.existsSync(previousFile) ? fs.readFileSync(previousFile, "utf8") : null;
+  const verified = path.join(deploy, "verified", vps.revision);
+  function recordActive(snapshot, activeEpoch) {
+    privateWrite(snapshotFile, JSON.stringify(snapshot));
+    writeState({ ...state, release: snapshot.release, modeEpoch: activeEpoch, operationStage: null, lastFailure: null });
+  }
+  async function checkPublicFence(publicOrigin) {
+    const response = await fetch(new URL("/health", publicOrigin), { signal: AbortSignal.timeout(12000), redirect: "error" });
+    const protectedByWeb = response.status === 503 && (await response.json()).error?.code === "DEMO_RUNTIME_MAINTENANCE";
+    if (response.status !== 503) await response.body?.cancel();
+    invariant(protectedByWeb, "Public HTTPS does not reach the managed maintenance ingress");
+  }
+  ui.fence(root, true);
+  try {
+    await probeFence(docker);
+    await checkPublicFence(previousOrigin);
+  } catch (error) {
+    ui.fence(root, false);
+    fs.unlinkSync(pending);
+    throw error;
+  }
+
+  writeState({ ...state, phase: "switching", activeMode: null, operationStage: "release-deploy", modeEpoch: epoch });
+  try {
+    stop(docker, true);
+    await startMode(docker, pg, next, secrets, "real", epoch);
+    await checkPublicFence(origin);
+    // The VPS keeps the SPA available during maintenance. Check the deep link
+    // before recording the release so a broken Nginx route restores the old stack.
+    const adminPage = await fetch(new URL("/admin?section=institutions", origin), {
+      signal: AbortSignal.timeout(12000), redirect: "error",
+    });
+    const isHtml = adminPage.headers.get("content-type")?.startsWith("text/html");
+    await adminPage.body?.cancel();
+    invariant(adminPage.ok && isHtml, "Public HTTPS does not serve the Admin deep link");
+    recordActive(next, epoch);
+    privateWrite(previousFile, previous + "\n");
+    fs.closeSync(fs.openSync(verified, "wx", 0o600));
+    privateWrite(currentFile, vps.revision + "\n");
+  } catch (error) {
+    try {
+      stop(fallback, true);
+      await startMode(fallback, pg, baseline, secrets, "real", epoch + 1);
+      await checkPublicFence(previousOrigin);
+      recordActive(baseline, epoch + 1);
+      privateWrite(currentFile, previous + "\n");
+      if (oldPrevious === null) fs.rmSync(previousFile, { force: true });
+      else privateWrite(previousFile, oldPrevious);
+      fs.rmSync(verified, { force: true });
+      fs.unlinkSync(pending);
+      ui.fence(root, false);
+    } catch (recovery) {
+      writeState({ ...state, activeMode: null, phase: "maintenance", operationStage: "release-deploy",
+        lastFailure: error.message, recoveryFailure: recovery.message });
+      throw new Error("Managed deploy and rollback failed; maintenance remains enabled. Inspect the host journals.");
+    }
+    throw new Error(`Managed deploy failed; restored ${previous}. ${error.message}`);
+  }
+  fs.unlinkSync(pending);
+  ui.fence(root, false);
+  console.log(`Verified managed Real release ${vps.revision}; Demo data and Snapshot unchanged.`);
+}
+
+function notificationCanFenceMail(docker, snapshot) {
+  const [image] = JSON.parse(docker.call(["image", "inspect", snapshot.services["notification-service"].id]));
+  return image.Config?.Labels?.["org.sanco.demo-mail-fence"] === "1";
 }
 
 async function confirmation(args) {
@@ -245,6 +373,7 @@ function resetDemo(docker, pg, secrets) {
 
 async function main() {
   const [action = "status", ...args] = process.argv.slice(2);
+  if (managedDeploy) return deployManaged(...args);
   invariant(["status","inventory","backup","provision","setup","on","off","recover-real","verify","verify-fixture","refresh-ui","snapshot-create","snapshot-check","snapshot-reset","snapshot-recover"].includes(action),
     "Usage: node scripts/data-mode.cjs status|inventory|backup|provision|setup|on|off|recover-real|verify|verify-fixture|refresh-ui|snapshot-create|snapshot-check|snapshot-reset|snapshot-recover");
   if (action === "status" && !args.includes("--live")) { console.log(JSON.stringify(readState(root), null, 2)); return; }
@@ -272,6 +401,9 @@ async function main() {
         "Configure VPS Demo operators and confirm the protected HTTPS ingress before changing the runtime");
       const deps = require("node:module").createRequire(path.join(codeRoot,"demo-runtime/package.json"));
       deps.resolve("pg"); deps.resolve("bcryptjs");
+      if (action === "setup" || action === "snapshot-reset" || action === "snapshot-recover") {
+        require("./system-test-data/verify.cjs").checkVerifierDependencies();
+      }
       const binding = pg.container.NetworkSettings.Ports["5432/tcp"]?.find(item=>item.HostIp==="127.0.0.1");
       invariant(binding,"VPS seed needs a PostgreSQL IPv4 loopback binding; do not expose the database");
     }
@@ -329,7 +461,8 @@ async function main() {
       assertIsolation(docker, pg, secrets);
       if (state.activeMode) verifyModeTargets(docker, pg, secrets, state.activeMode);
       if (state.phase === "active") {
-        const config = render(root, snapshot, secrets, state.activeMode, state.modeEpoch, false, state.privateVerifier === true);
+        const config = render(root, snapshot, secrets, state.activeMode, state.modeEpoch, false, state.privateVerifier === true,
+          state.activeMode === "demo" && notificationCanFenceMail(docker, snapshot));
         assertCreated(docker, config, snapshot, APPLICATIONS);
         await health(docker, APPLICATIONS);
       }
@@ -346,13 +479,26 @@ async function main() {
       invariant(!fs.existsSync(demoSnapshot.directory(root)), "Archive the existing snapshot before seeding and capturing a replacement");
     }
     const refresh = action === "refresh-ui";
+    const refreshDemo = args.includes("--in-demo");
+    invariant(!refreshDemo || (refresh && !vps), "Demo image refresh is only supported by local refresh-ui");
+    const refreshNotification = args.includes("--with-notification");
+    invariant(!refreshNotification || (refresh && !vps), "Notification image refresh is only supported by local refresh-ui");
+    const refreshAllServices = args.includes("--with-all-services");
+    invariant(!refreshAllServices || (refresh && !vps), "All-service image refresh is only supported by local refresh-ui");
     const refreshGateway = args.includes("--use-local-gateway");
     if (refreshGateway) invariant(setup && process.platform === "win32", "A new local Gateway may only be selected during Windows Demo setup");
-    if (refresh) invariant(ui.enabled(root) && state.phase === "active" && state.activeMode === "real", "Install updated user interface while the managed stack is in Real");
+    if (refresh) {
+      const refreshMode = refreshDemo ? "demo" : "real";
+      invariant(ui.enabled(root) && state.phase === "active" && state.activeMode === refreshMode &&
+        !state.snapshotResetPending && !state.pendingSeedRun,
+      `Install updated images while the managed stack is active in ${refreshMode} with no pending seed or reset`);
+    }
     if (refresh || refreshGateway) {
       const compose = JSON.parse(docker.compose([base], ["--profile", "apps", "config", "--format", "json"]));
       snapshot = { ...previousSnapshot, services: { ...previousSnapshot.services } };
-      for (const service of refreshGateway ? ["api-gateway"] : ["auth-service", "api-gateway", "web-client"]) {
+      const refreshed = refreshGateway ? ["api-gateway"] : ["auth-service", "api-gateway", "web-client"];
+      if (refreshNotification) refreshed.push("notification-service");
+      for (const service of refreshAllServices ? APPLICATIONS : refreshed) {
         const reference = compose.services[service].image ?? `${PROJECT}-${service}`;
         const image = JSON.parse(docker.call(["image", "inspect", reference]))[0].Id;
         const tag = `sanco-mode/${service}:${image.slice(7, 23)}`;
@@ -369,7 +515,7 @@ async function main() {
     const resumeRun = setup && args.includes("--resume") ? args[args.indexOf("--resume") + 1] : null;
     const isReset = setup && state.demoReady;
     const resumedReset = Boolean(resumeRun && !state.demoReady && state.lastSeed && resumeRun !== state.lastSeed.runId);
-    const next = refresh || action === "off" || action === "recover-real" ? "real" : "demo";
+    const next = (refresh && !refreshDemo) || action === "off" || action === "recover-real" ? "real" : "demo";
     invariant(next === "real" || setup || state.demoReady || action === "snapshot-recover", "Demo is not initialized; run demo-setup first");
     if (captureDemo) {
       invariant(state.activeMode === "demo" && state.phase === "active" && state.demoReady, "Activate verified Demo before capturing the snapshot");

@@ -1,8 +1,10 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createInstitution,
   getInstitutionHistory,
+  getInstitutionDisplayStatus,
   getManagedInstitutions,
+  institutionStatusLabels,
   setInstitutionStatus,
   updateInstitution,
   type Institution,
@@ -10,17 +12,16 @@ import {
   type InstitutionInput,
   type InstitutionType,
 } from "../api/institutions";
-import {
-  createStaffAccount,
-  listUsers,
-  updateUserAccount,
-} from "../api/users";
+import { listUsers, resendStaffActivation } from "../api/users";
 import type { UserProfilePublic } from "@sfl/shared";
 import { Modal } from "./Modal";
+import { StaffAccountCreateForm } from "./StaffAccountCreateForm";
+import { ToastNotice } from "./ToastNotice";
 import { ActorTabs } from "./ActorWorkspaceParts";
 
 type Props = {
   canManage: boolean;
+  onActivationEmailResult: (message: string, sent: boolean, accountCreated?: boolean) => void;
 };
 
 type InstitutionForm = {
@@ -37,12 +38,6 @@ const typeLabels: Record<InstitutionType, string> = {
   UNIVERSITY: "Đại học",
   COLLEGE: "Cao đẳng",
   OTHER: "Khác",
-};
-
-const statusLabels: Record<Institution["status"], string> = {
-  DRAFT: "Bản nháp",
-  ACTIVE: "Đang hoạt động",
-  SUSPENDED: "Tạm khóa",
 };
 
 const emptyForm: InstitutionForm = {
@@ -80,28 +75,28 @@ function fromInstitution(institution: Institution): InstitutionForm {
   };
 }
 
-export function InstitutionManager({ canManage }: Props) {
+export function InstitutionManager({ canManage, onActivationEmailResult }: Props) {
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [institutionFormError, setInstitutionFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<InstitutionType | "">("");
-  const [statusFilter, setStatusFilter] = useState<Institution["status"] | "">("");
+  const [statusFilter, setStatusFilter] = useState<keyof typeof institutionStatusLabels | "">("");
   const [form, setForm] = useState<InstitutionForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [institutionDialogOpen, setInstitutionDialogOpen] = useState(false);
   const [btcDialogOpen, setBtcDialogOpen] = useState(false);
+  const [detailsErrors, setDetailsErrors] = useState<{ staff?: string; history?: string }>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<"staff" | "history">("staff");
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const detailsRequest = useRef(0);
   const [history, setHistory] = useState<InstitutionHistoryItem[]>([]);
   const [assignedStaff, setAssignedStaff] = useState<UserProfilePublic[]>([]);
-  const [staffSearch, setStaffSearch] = useState("");
-  const [staffCandidates, setStaffCandidates] = useState<UserProfilePublic[]>([]);
-  const [staffCandidateToAssign, setStaffCandidateToAssign] = useState<UserProfilePublic | null>(null);
-  const [staffForm, setStaffForm] = useState({ fullName: "", email: "" });
+  const visibleInstitutions = institutions.filter((institution) => !statusFilter || getInstitutionDisplayStatus(institution) === statusFilter);
 
   const selectedInstitution = useMemo(
     () => institutions.find((institution) => institution.id === selectedId) ?? null,
@@ -115,7 +110,7 @@ export function InstitutionManager({ canManage }: Props) {
       const { institutions: result } = await getManagedInstitutions({
         search: search.trim() || undefined,
         institutionType: typeFilter || undefined,
-        status: statusFilter || undefined,
+        includeBtcAccounts: true,
       });
       setInstitutions(result);
       if (selectedId && !result.some((institution) => institution.id === selectedId)) {
@@ -126,49 +121,39 @@ export function InstitutionManager({ canManage }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [search, selectedId, statusFilter, typeFilter]);
+  }, [search, selectedId, typeFilter]);
 
   useEffect(() => {
     void loadInstitutions();
   }, [loadInstitutions]);
 
   const loadSchoolDetails = useCallback(async (institutionId: string) => {
-    setError(null);
+    const request = ++detailsRequest.current;
+    setDetailsErrors({});
     setDetailsLoading(true);
-    setAssignedStaff([]); setHistory([]);
-    try {
-      const [staffResult, historyResult] = await Promise.all([
-        listUsers({ role: "BTC", institutionId, limit: 100 }),
-        getInstitutionHistory(institutionId),
-      ]);
-      setAssignedStaff(staffResult.users.filter((user) => user.roles.includes("BTC")));
-      setHistory(historyResult.history);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Không tải được thông tin Ban tổ chức.");
-    } finally { setDetailsLoading(false); }
+    setAssignedStaff([]);
+    setHistory([]);
+    const [staffResult, historyResult] = await Promise.allSettled([
+      listUsers({ role: "BTC", institutionId, limit: 100 }),
+      getInstitutionHistory(institutionId),
+    ]);
+    if (request !== detailsRequest.current) return;
+    if (staffResult.status === "fulfilled") setAssignedStaff(staffResult.value.users.filter((user) => user.roles.includes("BTC")));
+    if (historyResult.status === "fulfilled") setHistory(historyResult.value.history);
+    setDetailsErrors({
+      staff: staffResult.status === "rejected" ? "Không tải được danh sách BTC đã phân công." : undefined,
+      history: historyResult.status === "rejected" ? "Không tải được lịch sử điều chỉnh." : undefined,
+    });
+    setDetailsLoading(false);
   }, []);
 
   useEffect(() => {
-    if (selectedId) { setDetailTab("staff"); void loadSchoolDetails(selectedId); }
-  }, [loadSchoolDetails, selectedId]);
-
-  useEffect(() => {
-    if (staffSearch.trim().length < 2) {
-      setStaffCandidates([]);
-      return;
+    if (selectedId) {
+      setDetailTab("staff");
+      void loadSchoolDetails(selectedId);
     }
-    let active = true;
-    listUsers({ role: "BTC", search: staffSearch.trim(), limit: 20 })
-      .then(({ users }) => {
-        if (active) setStaffCandidates(users.filter((user) => user.roles.includes("BTC")));
-      })
-      .catch((searchError: unknown) => {
-        if (active) setError(searchError instanceof Error ? searchError.message : "Không tìm được tài khoản BTC.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [staffSearch]);
+    return () => { ++detailsRequest.current; };
+  }, [loadSchoolDetails, selectedId]);
 
   if (!canManage) {
     return <div className="message-banner message-error" role="alert">Chỉ ADMIN được quản lý danh mục trường.</div>;
@@ -177,7 +162,7 @@ export function InstitutionManager({ canManage }: Props) {
   async function handleSaveInstitution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError(null);
+    setInstitutionFormError(null);
     setNotice(null);
     try {
       if (editingId) {
@@ -194,7 +179,7 @@ export function InstitutionManager({ canManage }: Props) {
       await loadInstitutions();
       if (editingId) await loadSchoolDetails(editingId);
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Không thể lưu thông tin trường.");
+      setInstitutionFormError(saveError instanceof Error ? saveError.message : "Không thể lưu thông tin trường.");
     } finally {
       setBusy(false);
     }
@@ -220,56 +205,28 @@ export function InstitutionManager({ canManage }: Props) {
     }
   }
 
-  async function handleCreateBtc(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedInstitution) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await createStaffAccount({
-        fullName: staffForm.fullName.trim(),
-        email: staffForm.email.trim(),
-        role: "BTC",
-        institutionId: selectedInstitution.id,
-      });
-      setStaffForm({ fullName: "", email: "" });
-      setBtcDialogOpen(false);
-      setNotice("Đã tạo BTC và gửi email kích hoạt qua SMTP. Tài khoản cần hoàn tất kích hoạt để đăng nhập.");
-      await loadSchoolDetails(selectedInstitution.id);
-    } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Không tạo được tài khoản BTC.");
-    } finally {
-      setBusy(false);
-    }
+  function handleCreated({ message, activationEmailSent }: { message: string; activationEmailSent: boolean }) {
+    setBtcDialogOpen(false);
+    onActivationEmailResult(message, activationEmailSent, true);
+    void loadInstitutions();
+    if (selectedId) void loadSchoolDetails(selectedId);
   }
 
-  async function handleAssignBtc(user: UserProfilePublic) {
-    if (!selectedInstitution || user.institutionId === selectedInstitution.id) return;
-    setStaffCandidateToAssign(user);
-  }
-
-  async function confirmAssignBtc() {
-    if (!selectedInstitution || !staffCandidateToAssign) return;
-    const user = staffCandidateToAssign;
+  async function handleResendActivation(staff: UserProfilePublic) {
     setBusy(true);
-    setError(null);
-    setNotice(null);
     try {
-      await updateUserAccount(user.userId, { institutionId: selectedInstitution.id });
-      setStaffSearch("");
-      setStaffCandidates([]);
-      setStaffCandidateToAssign(null);
-      setNotice(`Đã phân công ${user.email} phụ trách ${selectedInstitution.name}.`);
-      await loadSchoolDetails(selectedInstitution.id);
-    } catch (assignError) {
-      setError(assignError instanceof Error ? assignError.message : "Không thể phân công BTC.");
+      const result = await resendStaffActivation(staff.userId);
+      onActivationEmailResult(result.message, true);
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "Vui lòng thử lại.";
+      onActivationEmailResult(`Không gửi lại được email kích hoạt. ${message}`, false);
     } finally {
       setBusy(false);
     }
   }
 
   function startEditing(institution: Institution) {
+    setInstitutionFormError(null);
     setEditingId(institution.id);
     setForm(fromInstitution(institution));
     setInstitutionDialogOpen(true);
@@ -281,6 +238,7 @@ export function InstitutionManager({ canManage }: Props) {
         <div className="panel-heading panel-heading-wrap">
           <div><span className="eyebrow">KHÔNG GIAN QUẢN TRỊ</span><h2>Quản lý trường học</h2><p>Quản lý danh mục, trạng thái hoạt động và tài khoản Ban tổ chức theo từng trường.</p></div>
           <button className="primary-button" type="button" onClick={() => {
+            setInstitutionFormError(null);
             setEditingId(null);
             setForm(emptyForm);
             setInstitutionDialogOpen(true);
@@ -288,17 +246,13 @@ export function InstitutionManager({ canManage }: Props) {
         </div>
       </section>
 
-      {(error || notice) ? (
-        <div className={`message-banner ${error ? "message-error" : "message-success"}`} role={error ? "alert" : "status"}>
-          {error ?? notice}
-        </div>
-      ) : null}
+      <ToastNotice error={error} notice={notice} onDismiss={() => { setError(null); setNotice(null); }} />
 
       <section className="panel data-panel">
         <div className="panel-heading panel-heading-wrap institution-list-heading">
           <div><span className="eyebrow">DANH MỤC HỆ THỐNG</span><h2>Danh sách trường</h2><p>Thông tin liên hệ, trạng thái và thao tác quản lý từng trường.</p></div>
           <div className="button-row">
-            <span className="institution-result-count">{institutions.length} <small>trường</small></span>
+            <span className="institution-result-count">{visibleInstitutions.length} <small>trường</small></span>
             <button className="secondary-button institution-refresh-button" type="button" onClick={() => void loadInstitutions()} disabled={loading}><span aria-hidden="true">↻</span> {loading ? "Đang tải…" : "Tải lại"}</button>
           </div>
         </div>
@@ -315,19 +269,17 @@ export function InstitutionManager({ canManage }: Props) {
             </select>
           </label>
           <label className="field">Trạng thái
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as Institution["status"] | "")}>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}>
               <option value="">Tất cả</option>
-              <option value="DRAFT">Bản nháp</option>
-              <option value="ACTIVE">Đang hoạt động</option>
-              <option value="SUSPENDED">Tạm khóa</option>
+              {Object.entries(institutionStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
         </div>
-        {loading ? <div className="loading-state">Đang tải dữ liệu…</div> : institutions.length ? (
+        {loading ? <div className="loading-state">Đang tải dữ liệu…</div> : visibleInstitutions.length ? (
           <div className="institution-table-wrap">
             <table className="institution-table">
               <thead><tr><th scope="col">Trường học</th><th scope="col">Thông tin liên hệ</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
-              <tbody>{institutions.map((institution) => (
+              <tbody>{visibleInstitutions.map((institution) => (
                 <tr key={institution.id} className={selectedId === institution.id ? "is-selected" : ""}>
                   <td data-label="Trường học">
                     <div className="institution-name-cell">
@@ -336,7 +288,7 @@ export function InstitutionManager({ canManage }: Props) {
                     </div>
                   </td>
                   <td data-label="Thông tin liên hệ"><div className="institution-contact-cell"><span><b aria-hidden="true">✉</b>{institution.contactEmail || "Chưa có email"}</span><span><b aria-hidden="true">☎</b>{institution.contactPhone || "Chưa có số điện thoại"}</span></div></td>
-                  <td data-label="Trạng thái"><span className={`institution-status status-${institution.status.toLowerCase()}`}><i />{statusLabels[institution.status]}</span></td>
+                  <td data-label="Trạng thái"><span className={`institution-status status-${institution.status.toLowerCase()}`}><i />{institutionStatusLabels[getInstitutionDisplayStatus(institution)]}</span></td>
                   <td data-label="Thao tác">
                     <div className="institution-table-actions">
                       <button className="table-action-button" type="button" onClick={() => startEditing(institution)}><span aria-hidden="true">✎</span> Chỉnh sửa</button>
@@ -355,7 +307,7 @@ export function InstitutionManager({ canManage }: Props) {
         ) : <div className="empty-state"><h3>Chưa có trường phù hợp</h3></div>}
       </section>
 
-      {selectedInstitution ? (
+      {selectedInstitution && !btcDialogOpen ? (
         <Modal
           open={Boolean(selectedInstitution)}
           title={`Ban tổ chức và lịch sử`}
@@ -367,42 +319,33 @@ export function InstitutionManager({ canManage }: Props) {
           <div className="panel-heading">
             <div><span className="eyebrow">PHÂN CÔNG VÀ KIỂM SOÁT</span><h2>{selectedInstitution.name}</h2><p>Ban tổ chức và lịch sử thay đổi của trường.</p></div>
             <div className="button-row">
-              <span className="status-pill">{statusLabels[selectedInstitution.status]}</span>
-              <button className="primary-button" type="button" onClick={() => { setStaffForm({ fullName: "", email: "" }); setBtcDialogOpen(true); }}><span>＋</span> Tạo tài khoản BTC</button>
+              <span className="status-pill">{institutionStatusLabels[getInstitutionDisplayStatus(selectedInstitution)]}</span>
+              {selectedInstitution.institutionType !== "OTHER" && selectedInstitution.status !== "SUSPENDED" ? (
+                <button className="primary-button" type="button" onClick={() => setBtcDialogOpen(true)}><span>＋</span> Tạo tài khoản BTC</button>
+              ) : null}
             </div>
           </div>
           <ActorTabs label="Thông tin quản lý trường" value={detailTab} onChange={setDetailTab} items={[["staff","Ban tổ chức"],["history","Lịch sử điều chỉnh"]]} />
           {detailsLoading ? <p role="status">Đang tải Ban tổ chức và lịch sử…</p> : null}
-          {error ? <div className="message-banner message-error" role="alert">{error}<button type="button" className="text-button" onClick={()=>void loadSchoolDetails(selectedInstitution.id)}>Thử lại</button></div> : null}
-          <div hidden={detailTab !== "staff" || detailsLoading || Boolean(error)}>
-          <p>Một trường có thể có nhiều tài khoản BTC. Phân công ít nhất một BTC trước khi kích hoạt trường; tài khoản mới nhận hướng dẫn kích hoạt qua email.</p>
+          {detailsErrors[detailTab] ? <div className="message-banner message-error" role="alert">{detailsErrors[detailTab]}<button type="button" className="text-button" onClick={() => void loadSchoolDetails(selectedInstitution.id)}>Thử lại</button></div> : null}
+          <div hidden={detailTab !== "staff"}>
+          <p>Để kích hoạt trường, cần ít nhất một BTC đã xác minh email và đang hoạt động.</p>
           <div className="institution-list">
             {assignedStaff.map((staff) => (
               <article className="institution-row" key={staff.userId}>
                 <div><h3>{staff.fullName}</h3><p>{staff.email}</p></div>
                 <div className="institution-contact">
                   <span>{staff.emailVerified ? "Email đã xác minh" : "Chờ xác minh email"}</span>
-                  <span>{staff.isActive ? "Tài khoản đang hoạt động" : "Chờ kích hoạt / đang khóa"}</span>
+                  <span>{staff.accountStatus === "DISABLED" ? "Đã vô hiệu hóa" : staff.accountStatus === "LOCKED" ? "Đang khóa" : staff.emailVerified && staff.isActive ? "Tài khoản đang hoạt động" : "Chưa kích hoạt"}</span>
+                  {!staff.emailVerified && staff.accountStatus !== "DISABLED" ? (
+                    <button className="text-button" type="button" disabled={busy} onClick={() => void handleResendActivation(staff)}>{busy ? "Đang xử lý…" : "Gửi lại email kích hoạt"}</button>
+                  ) : null}
                 </div>
               </article>
             ))}
-            {!assignedStaff.length ? <div className="empty-state"><p>Chưa có BTC được phân công.</p></div> : null}
+            {!detailsLoading && !detailsErrors.staff && !assignedStaff.length ? <div className="empty-state"><p>Chưa có BTC được phân công.</p></div> : null}
           </div>
-
-          <div className="form-grid">
-            <label className="field field-wide">Tìm tài khoản BTC hiện có để phân công
-              <input value={staffSearch} onChange={(event) => setStaffSearch(event.target.value)} maxLength={100} placeholder="Nhập ít nhất 2 ký tự họ tên hoặc email" />
-            </label>
-          </div>
-          {staffCandidates.filter((candidate) => candidate.institutionId !== selectedInstitution.id).map((candidate) => (
-            <article className="institution-row" key={candidate.userId}>
-              <div><h3>{candidate.fullName}</h3><p>{candidate.email}</p></div>
-              <div className="institution-contact"><span>{candidate.institutionId ? "Đang thuộc trường khác" : "Chưa phân công"}</span></div>
-              <button className="text-button" type="button" disabled={busy} onClick={() => void handleAssignBtc(candidate)}>Phân công trường này</button>
-            </article>
-          ))}
-
-          </div><div hidden={detailTab !== "history" || detailsLoading || Boolean(error)}>
+          </div><div hidden={detailTab !== "history" || detailsLoading || Boolean(detailsErrors.history)}>
           <div className="panel-heading"><div><span className="eyebrow">NHẬT KÝ</span><h3>Lịch sử thay đổi trường</h3></div></div>
           {history.length ? (
             <div className="institution-list">
@@ -422,23 +365,6 @@ export function InstitutionManager({ canManage }: Props) {
       ) : null}
 
       <Modal
-        open={Boolean(staffCandidateToAssign && selectedInstitution)}
-        title="Xác nhận phân công BTC"
-        description={staffCandidateToAssign && selectedInstitution
-          ? `${staffCandidateToAssign.email} sẽ được chuyển từ ${staffCandidateToAssign.institutionId ? "trường hiện tại" : "chưa phân công"} sang phụ trách ${selectedInstitution.name}.`
-          : undefined}
-        onClose={() => { if (!busy) setStaffCandidateToAssign(null); }}
-        className="account-modal"
-      >
-        <div className="modal-actions">
-          <button className="secondary-button" type="button" onClick={() => setStaffCandidateToAssign(null)} disabled={busy}>Hủy</button>
-          <button className="primary-button" type="button" onClick={() => void confirmAssignBtc()} disabled={busy}>
-            {busy ? "Đang phân công…" : "Xác nhận phân công"}<span>↗</span>
-          </button>
-        </div>
-      </Modal>
-
-      <Modal
         open={institutionDialogOpen}
         title={editingId ? "Chỉnh sửa thông tin trường" : "Thêm trường học"}
         description={editingId ? "Cập nhật thông tin liên hệ và danh mục của trường." : "Trường mới sẽ ở trạng thái Bản nháp. Phân công BTC trước khi kích hoạt trường."}
@@ -451,6 +377,7 @@ export function InstitutionManager({ canManage }: Props) {
         className="institution-modal"
       >
         <form className="form-grid" onSubmit={(event) => void handleSaveInstitution(event)}>
+          {institutionFormError ? <div className="field-wide message-banner message-error" role="alert">{institutionFormError}</div> : null}
           <label className="field field-wide">Tên trường
             <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} maxLength={255} placeholder="Ví dụ: Đại học ..." required />
           </label>
@@ -483,26 +410,9 @@ export function InstitutionManager({ canManage }: Props) {
         </form>
       </Modal>
 
-      <Modal
-        open={btcDialogOpen && Boolean(selectedInstitution)}
-        title="Tạo tài khoản Ban tổ chức"
-        description={selectedInstitution ? `Tài khoản mới sẽ được gắn với ${selectedInstitution.name}. Liên kết kích hoạt được gửi qua email.` : undefined}
-        onClose={() => { if (!busy) setBtcDialogOpen(false); }}
-        className="account-modal"
-      >
-        <form className="form-grid" onSubmit={(event) => void handleCreateBtc(event)}>
-          <label className="field field-wide">Họ và tên
-            <input value={staffForm.fullName} onChange={(event) => setStaffForm((current) => ({ ...current, fullName: event.target.value }))} maxLength={255} required />
-          </label>
-          <label className="field field-wide">Email công tác
-            <input type="email" value={staffForm.email} onChange={(event) => setStaffForm((current) => ({ ...current, email: event.target.value }))} maxLength={255} placeholder="ten@truong.edu.vn" required />
-          </label>
-          <div className="field-wide modal-actions">
-            <button className="secondary-button" type="button" onClick={() => setBtcDialogOpen(false)} disabled={busy}>Hủy</button>
-            <button className="primary-button" disabled={busy}>{busy ? "Đang tạo…" : "Tạo và gửi email kích hoạt"}<span>↗</span></button>
-          </div>
-        </form>
-      </Modal>
+      {btcDialogOpen && selectedInstitution ? (
+        <StaffAccountCreateForm initialInstitutionId={selectedInstitution.id} onClose={() => setBtcDialogOpen(false)} onCreated={handleCreated} />
+      ) : null}
     </div>
   );
 }

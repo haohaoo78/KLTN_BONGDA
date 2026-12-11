@@ -1,4 +1,4 @@
-import { isLoopbackAppUrl, isManagedVpsDemo, resolveAppPublicUrl } from "@sfl/shared";
+import { isDemoDataMode, resolveAppPublicUrl } from "@sfl/shared";
 
 function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -11,7 +11,7 @@ function requireEnv(name: string, fallback?: string): string {
 export const config = {
   port: Number(process.env.PORT ?? 3003),
   nodeEnv: process.env.NODE_ENV ?? "development",
-  demoTimeEnabled: (isLoopbackAppUrl(resolveAppPublicUrl(process.env.APP_PUBLIC_URL)) || isManagedVpsDemo(process.env))
+  demoTimeEnabled: isDemoDataMode(process.env, resolveAppPublicUrl(process.env.APP_PUBLIC_URL))
     && process.env.DEMO_TIME_ENABLED === "true",
   demoTimeTournamentIds: (process.env.DEMO_TIME_TOURNAMENT_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean),
   databaseUrl: requireEnv(

@@ -133,7 +133,7 @@ router.post(
       ) {
         throw new AppError(400, "A valid list of institution IDs is required", "VALIDATION_ERROR");
       }
-      const assignedInstitutionIds = await listBtcAssignedInstitutionIds(institutionIds);
+      const assignedInstitutionIds = await listBtcAssignedInstitutionIds(institutionIds, req.body?.includeUnverified === true);
       res.json({ assignedInstitutionIds });
     } catch (error) {
       next(error);

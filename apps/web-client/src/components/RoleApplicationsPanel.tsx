@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import type { UserRole } from "@sfl/shared";
+import type { UserProfilePublic, UserRole } from "@sfl/shared";
 import {
+  getMyProfile,
   getMyRoleApplications,
   listRoleApplications,
   reviewRoleApplication,
@@ -18,8 +19,7 @@ type Props = {
   reviewer: boolean;
   email: string;
   fullName: string;
-  profilePhone?: string | null;
-  profileStudentId?: string | null;
+  accountProfile?: UserProfilePublic | null;
   onNotice: (message: string) => void;
 };
 
@@ -86,7 +86,7 @@ function applicationProfile(data: Record<string, unknown>) {
   ) as typeof emptyProfile;
 }
 
-export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profilePhone, profileStudentId, onNotice }: Props) {
+export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accountProfile, onNotice }: Props) {
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [requestedRole, setRequestedRole] = useState<"TEAM_CAPTAIN" | "PLAYER">("TEAM_CAPTAIN");
   const [message, setMessage] = useState("");
@@ -96,6 +96,8 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
   const [profile, setProfile] = useState(emptyProfile);
   const [editingApplicationId, setEditingApplicationId] = useState<string | null>(null);
   const [requestFormOpen, setRequestFormOpen] = useState(false);
+  const [preparingForm, setPreparingForm] = useState(false);
+  const [verifiedInstitutionId, setVerifiedInstitutionId] = useState("");
   const [detailApplication, setDetailApplication] = useState<RoleApplication | null>(null);
   const [withdrawApplication, setWithdrawApplication] = useState<RoleApplication | null>(null);
   const [roleFilter, setRoleFilter] = useState<"ALL" | "TEAM_CAPTAIN" | "PLAYER">("ALL");
@@ -155,26 +157,31 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
     }
   }, [availableRoles, requestedRole]);
 
-  useEffect(() => {
-    if (editingApplicationId) return;
-    setProfile((current) => ({
-      ...current,
-      phone: current.phone || profilePhone?.trim() || "",
-      studentId: current.studentId || profileStudentId?.trim() || "",
-    }));
-  }, [editingApplicationId, profilePhone, profileStudentId]);
-
-  function openNewRequest() {
+  async function openNewRequest() {
+    if (preparingForm || !requestableRoles.length) return;
+    setPreparingForm(true);
+    setError(null);
+    const current = await getMyProfile().then(({ user }) => user).catch(() => accountProfile);
+    const schoolId = current?.institutionId ?? "";
+    const nextRole = requestableRoles.includes(requestedRole) ? requestedRole : requestableRoles[0];
+    const data = current?.profileData;
+    const birthDate = data?.birthDate ?? "";
+    setRequestedRole(nextRole);
+    setVerifiedInstitutionId(schoolId);
+    setInstitutionId(schoolId);
+    setMessage("");
     setProfile({
-      ...emptyProfile,
-      phone: profilePhone?.trim() ?? "",
-      studentId: profileStudentId?.trim() ?? "",
+      ...applicationProfile({ ...data, studentId: current?.studentId }),
+      birthDate: /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(birthDate) ? birthDate.slice(0, 10) : "",
+      representativeType: (current?.roles ?? roles).includes("PLAYER") ? "STUDENT" : "",
     });
     setRequestFormOpen(true);
+    setPreparingForm(false);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -236,6 +243,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
     setEditingApplicationId(application.id);
     setRequestedRole(application.requestedRole);
     setInstitutionId(application.institutionId);
+    setVerifiedInstitutionId(accountProfile?.institutionId === application.institutionId ? application.institutionId : "");
     setProfile(applicationProfile(application.applicationData));
     setMessage(application.message);
     setError(null);
@@ -245,6 +253,8 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
   function cancelEditing() {
     setEditingApplicationId(null);
     setInstitutionId("");
+    setVerifiedInstitutionId("");
+    setError(null);
     setMessage("");
     setProfile(emptyProfile);
     setRequestFormOpen(false);
@@ -294,25 +304,22 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
       {!reviewer && requestableRoles.length > 0 ? (
         <section className="role-request-intro panel">
           <div><span className="eyebrow">ĐĂNG KÝ NGHIỆP VỤ</span><h2>Bạn muốn tham gia với vai trò nào?</h2><p>Gửi hồ sơ để Ban tổ chức xác minh và phản hồi.</p></div>
-          <button className="primary-button" type="button" onClick={openNewRequest}>Tạo yêu cầu <span>↗</span></button>
+          <button className="primary-button" type="button" disabled={preparingForm} onClick={() => void openNewRequest()}>
+            {preparingForm ? "Đang lấy thông tin hồ sơ…" : "Tạo yêu cầu"}
+          </button>
         </section>
       ) : null}
       {!reviewer && (requestableRoles.length > 0 || editingApplicationId !== null) ? (
         <Modal
           open={requestFormOpen || editingApplicationId !== null}
           title={editingApplicationId ? "Chỉnh sửa yêu cầu" : "Đăng ký vai trò"}
-          description="Điền thông tin để Ban tổ chức xác minh hồ sơ của bạn."
-          onClose={() => editingApplicationId ? cancelEditing() : setRequestFormOpen(false)}
+          description={editingApplicationId ? "Kiểm tra lại hồ sơ trước khi lưu thay đổi." : "Thông tin đã có được điền sẵn. Hãy kiểm tra và bổ sung mục còn thiếu."}
+          onClose={() => { if (!submitting) cancelEditing(); }}
           className="role-application-modal"
         >
-        <form className="create-panel" onSubmit={(event) => void handleSubmit(event)}>
-          <div className="panel-title-row">
-            <div>
-              <span className="eyebrow">{editingApplicationId ? "CHỈNH SỬA HỒ SƠ" : "ĐĂNG KÝ VAI TRÒ"}</span>
-              <h2>{editingApplicationId ? "Chỉnh sửa yêu cầu đang chờ" : "Gửi yêu cầu tham gia nghiệp vụ"}</h2>
-            </div>
-            <button className="text-button" type="button" onClick={() => editingApplicationId ? cancelEditing() : setRequestFormOpen(false)}>Đóng</button>
-          </div>
+        <form className="create-panel" onSubmit={(event) => void handleSubmit(event)} aria-busy={submitting}>
+          <section className="role-form-section">
+          <h3>Thông tin tài khoản và trường</h3>
           <div className="form-grid">
             <label className="field">
               Vai trò muốn đăng ký
@@ -326,12 +333,12 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
                 ))}
               </select>
             </label>
-            <InstitutionSelector
-              label={requestedRole === "TEAM_CAPTAIN" ? "Trường đại diện" : "Trường đang theo học"}
-              value={institutionId}
-              onChange={setInstitutionId}
-              required
-            />
+            {verifiedInstitutionId ? (
+              <label className="field">{requestedRole === "TEAM_CAPTAIN" ? "Trường đại diện" : "Trường đang theo học"}
+                <input value={institutionNames[verifiedInstitutionId] ?? "Trường đã liên kết với tài khoản"} readOnly />
+              </label>
+            ) : <InstitutionSelector label={requestedRole === "TEAM_CAPTAIN" ? "Trường đại diện" : "Trường đang theo học"}
+              value={institutionId} onChange={setInstitutionId} required />}
             <label className="field">Họ tên
               <input value={fullName} readOnly />
             </label>
@@ -352,6 +359,11 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
             <label className="field">{requestedRole === "TEAM_CAPTAIN" ? "Khoa / phòng ban" : "Khoa / viện"}
               <input value={profile.faculty} onChange={(event) => setProfile((current) => ({ ...current, faculty: event.target.value }))} maxLength={255} required />
             </label>
+          </div>
+          </section>
+          <section className="role-form-section">
+          <h3>{requestedRole === "TEAM_CAPTAIN" ? "Tư cách đại diện đội" : "Thông tin học tập và thi đấu"}</h3>
+          <div className="form-grid">
             {requestedRole === "TEAM_CAPTAIN" ? (
               <>
                 <label className="field">Đối tượng đại diện
@@ -422,12 +434,13 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
                 <label className="field field-wide">Lý do đăng ký làm đội trưởng
                   <textarea value={profile.reason} onChange={(event) => setProfile((current) => ({ ...current, reason: event.target.value }))} maxLength={2000} required />
                 </label>
-                <label className="field field-wide">
-                  <span><input type="checkbox" checked={profile.commitment === "true"} onChange={(event) => setProfile((current) => ({ ...current, commitment: event.target.checked ? "true" : "" }))} required /> Tôi cam kết chịu trách nhiệm với đội bóng và tuân thủ điều lệ.</span>
+                <label className="checkbox-label role-form-commitment field-wide">
+                  <input type="checkbox" checked={profile.commitment === "true"} onChange={(event) => setProfile((current) => ({ ...current, commitment: event.target.checked ? "true" : "" }))} required />
+                  <span>Tôi cam kết chịu trách nhiệm với đội bóng và tuân thủ điều lệ.</span>
                 </label>
               </>
             )}
-            <label className="field">
+            <label className="field field-wide">
               Thông tin trường, đội hoặc minh chứng liên quan
               <textarea
                 value={message}
@@ -440,13 +453,15 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
             </label>
           </div>
           {requestedRole === "TEAM_CAPTAIN" ? (
-            <p className="form-help">Đội trưởng/đại diện không bắt buộc có mã sinh viên. BTC sẽ xét tư cách đại diện theo điều lệ; điều kiện sinh viên áp dụng cho cầu thủ.</p>
+            <p className="form-help">Mã số sinh viên chỉ bắt buộc khi đăng ký Cầu thủ.</p>
           ) : null}
+          </section>
+          {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
           <div className="modal-actions">
-          <button className="secondary-button" type="button" onClick={() => editingApplicationId ? cancelEditing() : setRequestFormOpen(false)}>Hủy</button>
-          <button className="primary-button" disabled={submitting}>
-            {submitting ? "Đang lưu…" : editingApplicationId ? "Lưu thay đổi" : "Gửi yêu cầu"} <span>↗</span>
-          </button>
+            <button className="secondary-button" type="button" disabled={submitting} onClick={cancelEditing}>Hủy</button>
+            <button className="primary-button" type="submit" disabled={submitting}>
+              {submitting ? "Đang lưu…" : editingApplicationId ? "Lưu thay đổi" : "Gửi yêu cầu"}
+            </button>
           </div>
         </form>
         </Modal>
@@ -458,7 +473,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, profil
         </p></div>
       ) : null}
 
-      {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
+      {error && !requestFormOpen ? <div className="message-banner message-error" role="alert">{error}</div> : null}
       <section className="panel data-panel">
         <div className="panel-heading">
           <div>

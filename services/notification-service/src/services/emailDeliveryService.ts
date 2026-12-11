@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import nodemailer from "nodemailer";
 import addressparser from "nodemailer/lib/addressparser";
 import { AppError } from "../lib/errors";
@@ -57,7 +58,9 @@ function escapeHtml(value: string): string {
 }
 
 function getMailConfiguration(recipient: string) {
-  if (config.mailDeliveryMode === "disabled") {
+  const demoMaintenance = process.env.SFL_DEMO_MAIL_FENCE === "true" &&
+    (!existsSync("/run/sanco-demo-public") || existsSync("/run/sanco-demo-public/maintenance"));
+  if (config.mailDeliveryMode === "disabled" || demoMaintenance) {
     throw new AppError(503, "Email delivery is disabled in the isolated test environment", "EMAIL_DELIVERY_DISABLED");
   }
   if (isOfficialFixtureRecipient(recipient)) {
@@ -356,6 +359,9 @@ export class EmailDeliveryService {
         to: email,
         ...content,
       });
+      const accepted = (result.accepted ?? []).some((recipient: string | { address: string }) =>
+        (typeof recipient === "string" ? recipient : recipient.address).toLowerCase() === email.toLowerCase());
+      if (!accepted) throw new AppError(502, "SMTP did not accept the account email recipient", "SMTP_RECIPIENT_REJECTED");
       await this.pool.query(
         `UPDATE email_delivery_logs
          SET status = 'SENT', provider_message_id = $2, updated_at = NOW()

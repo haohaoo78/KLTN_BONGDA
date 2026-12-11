@@ -153,7 +153,11 @@ export class AuthService {
     role: StaffRole;
     institutionId: string | null;
     requestedBy: { userId: string; email: string };
-  }): Promise<{ userId: string; email: string; roles: string[] }> {
+  }): Promise<{
+    user: { userId: string; email: string; roles: string[] };
+    activationEmailSent: boolean;
+    message: string;
+  }> {
     assertEmailDeliveryConfigured();
     const email = input.email.trim().toLowerCase();
     const fullName = input.fullName.trim();
@@ -184,8 +188,22 @@ export class AuthService {
       isActive: false,
       emailVerified: false,
     });
-    await this.sendStaffInvitation(created.id, created.email, input.role);
-    return { userId: created.id, email: created.email, roles: created.roles };
+    const user = { userId: created.id, email: created.email, roles: created.roles };
+    try {
+      await this.sendStaffInvitation(created.id, created.email, input.role);
+    } catch (error) {
+      const code = error instanceof AppError ? error.code : undefined;
+      console.error("[auth-service] email not sent after creating pending staff account", { code });
+      const reason = error instanceof AppError && (code === "EMAIL_DELIVERY_DISABLED" || code === "EMAIL_FIXTURE_RECIPIENT")
+        ? error.message
+        : "Chưa gửi được email. Dùng «Gửi lại email kích hoạt» cho tài khoản này, không cần tạo lại.";
+      return { user, activationEmailSent: false, message: `Đã tạo tài khoản ở trạng thái chưa kích hoạt. ${reason}` };
+    }
+    return {
+      user,
+      activationEmailSent: true,
+      message: "Đã tạo tài khoản và gửi email kích hoạt. Người nhận cần mở liên kết và đặt mật khẩu để đăng nhập.",
+    };
   }
 
   async validateActiveInstitution(
@@ -206,8 +224,8 @@ export class AuthService {
   async validateAssignableInstitution(
     institutionId: string,
     actor: { userId: string; email: string },
-  ): Promise<void> {
-    await this.requestInstitutionVerification(
+  ) {
+    return this.requestInstitutionVerification(
       institutionId,
       actor,
       "verify-assignment",
@@ -286,7 +304,7 @@ export class AuthService {
   async resendStaffInvitation(userId: string): Promise<void> {
     assertEmailDeliveryConfigured();
     const user = await findUserById(userId);
-    if (!user || user.isActive || user.emailVerified) {
+    if (!user || user.accountStatus !== "ACTIVE" || user.isActive || user.emailVerified) {
       throw new AppError(404, "Pending staff account not found", "NOT_FOUND");
     }
     const role = user.roles.find(

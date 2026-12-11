@@ -78,7 +78,7 @@ export function SystemSettingsPanel() {
       {!settings && !error && <p role="status">Đang tải cấu hình…</p>}
       {settings && <dl className="system-settings-environment">
         <div><dt>Nguồn dữ liệu</dt><dd>{demo ? "Demo" : "Production"}</dd></div>
-        <div><dt>Công cụ giả lập</dt><dd>{settings.enabled ? "Đã bật" : "Đã tắt"}</dd></div>
+        <div><dt>Công cụ giả lập</dt><dd>{demo && settings.enabled ? "Đã bật" : "Đã tắt"}</dd></div>
         <div><dt>Bộ dữ liệu Demo</dt><dd>{!status ? "Chưa xác minh" : status.demoReady ? "Đã khởi tạo" : "Chưa sẵn sàng"}</dd></div>
         {demo && <div><dt>Reset gần nhất</dt><dd>{status?.resetAt ? new Date(status.resetAt).toLocaleString("vi-VN") : "Chưa ghi nhận"}</dd></div>}
       </dl>}

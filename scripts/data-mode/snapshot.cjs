@@ -249,15 +249,23 @@ function rebaseSQL(target,baseDate,delta) {
   invariant(Number.isSafeInteger(delta) && Math.abs(delta)<36525,"Invalid snapshot calendar shift");
   // DATEs for people (birth dates) and other master data are older than this bounded competition window.
   const lower=`(${literal(baseDate)}::date-45)`, upper=`(${literal(baseDate)}::date+70)`;
-  const statements = target.columns.filter(([table,,type])=>target.tables.includes(table)&&shifts.has(type))
-    .filter(([,column,,,,,generated])=>generated!=="ALWAYS")
-    .map(([table,column,type])=>{
-      const field=identifier(column);
-      if(type==="json"||type==="jsonb") return `UPDATE ${qualified(table)} SET ${field}=pg_temp.sanco_shift_json(${field}::jsonb)::${type}
-        WHERE ${field} IS NOT NULL AND ${field}::text ~ '[0-9]{4}-[0-9]{2}-[0-9]{2}';`;
-      const increment=type==="date"?String(delta):`interval '${delta} days'`;
-      return `UPDATE ${qualified(table)} SET ${field}=${field}+${increment} WHERE ${field}>=${lower} AND ${field}<${upper};`;
-    });
+  const columnsByTable = new Map();
+  for (const [table,column,type,,,,generated] of target.columns) {
+    if (!target.tables.includes(table) || !shifts.has(type) || generated === "ALWAYS") continue;
+    const field = identifier(column);
+    const isJson = type === "json" || type === "jsonb";
+    const condition = isJson ? `${field} IS NOT NULL AND ${field}::text ~ '[0-9]{4}-[0-9]{2}-[0-9]{2}'`
+      : `${field}>=${lower} AND ${field}<${upper}`;
+    const increment = type === "date" ? String(delta) : `interval '${delta} days'`;
+    const shifted = isJson ? `pg_temp.sanco_shift_json(${field}::jsonb)::${type}` : `${field}+${increment}`;
+    const columns = columnsByTable.get(table) ?? [];
+    columns.push({ assignment: `${field}=CASE WHEN ${condition} THEN ${shifted} ELSE ${field} END`, condition });
+    columnsByTable.set(table, columns);
+  }
+  // PostgreSQL checks a time range after each UPDATE, so move both endpoints together.
+  const statements = [...columnsByTable].map(([table,columns]) => `UPDATE ${qualified(table)}
+    SET ${columns.map(({assignment}) => assignment).join(",\n        ")}
+    WHERE ${columns.map(({condition}) => `(${condition})`).join(" OR ")};`);
   const signature = target.database !== "sfl_demo_scheduling" ? "" : `
     UPDATE public.schedule_referee_publications p SET schedule_signature=encode(sha256(convert_to(
       replace(jsonb_build_array(s.id,s.match_id,s.venue_id,to_char(s.scheduled_date AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),

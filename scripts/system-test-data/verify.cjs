@@ -8,6 +8,13 @@ function same(actual,expected,label){equal(JSON.stringify([...actual].sort()),JS
 const unique=(values,label)=>equal(new Set(values).size,values.length,label);
 const by=(rows,key="id")=>new Map(rows.map(row=>[row[key],row]));
 const {postgresDateOnly:day,hoChiMinhDate}=require("./calendar.cjs");
+function checkVerifierDependencies() {
+  const shared = require("../../packages/shared/dist");
+  if (![shared.validateMatchOperationRules, shared.projectMatchPlayers].every(fn => typeof fn === "function")) {
+    throw new Error("The compiled shared rules required by the Demo verifier are missing");
+  }
+  return shared;
+}
 const ids=snapshot=>{check(Array.isArray(snapshot),"Roster snapshot must be an array");return snapshot.map(p=>p.playerId??p.player_id);};
 const rows=async(c,d,q,p=[])=>(await c.sql(d,q,p)).rows;
 async function load(c,specs){const result=await Promise.allSettled(specs.map(([d,q,p])=>rows(c,d,q,p)));return result.map((r,i)=>{if(r.status==="rejected")throw Error(`[official524/verify] Database read ${specs[i][0]} failed: ${r.reason.code??r.reason.message}`);return r.value;});}
@@ -19,6 +26,7 @@ function eventView(e){return{id:e.id,teamId:e.team_id,playerId:e.player_id,event
 async function step(c,s,label,task){try{await task();s.checks.push({label,passed:true});await c.save();}catch(error){s.checks.push({label,passed:false});s.error=error.message;s.passed=false;await c.save();throw error;}}
 
 async function verifyInitialData(c,{includeApi=true}={}){
+ const shared=checkVerifierDependencies();
  c.state.verification??={};const summary=c.state.verification.initial={passed:false,startedAt:new Date().toISOString(),checks:[],counts:{},tournaments:[],limitations:["Gmail ownership and SMTP delivery are not inferred from verified seed fixtures.","Read-only API/data verification does not certify every UI action or production readiness."]};
  const counts=summary.counts,manifest=c.manifest;equal(manifest.namespace,"sanco-official-demo-v2","Official manifest namespace");
  const inventory=await load(c,DATABASES.map(d=>[d,"SELECT current_database() AS name,count(*)::int AS tables FROM information_schema.tables WHERE table_schema='public'"]));
@@ -90,13 +98,12 @@ async function verifyInitialData(c,{includeApi=true}={}){
   equal(registrations.length,45,"Registrations");equal(registrations.filter(r=>r.status==="PENDING").length,37,"Pending registrations");equal(registrations.filter(r=>r.status==="APPROVED").length,8,"Approved registrations");
   equal(rosters.length,810,"Tournament roster rows");equal(invitations.length,810,"Tournament invitations");equal(invitations.filter(i=>i.status==="ACCEPTED"&&i.responded_at).length,810,"Accepted invitations");equal(reservations.length,45,"Synchronized team reservations");equal(claims.filter(x=>x.state==="ACTIVE").length,810,"Active participation claims");equal(claims.length,810,"No extra participation claims");equal(approved.length,144,"Approved player reservations");
   unique(rosters.map(r=>`${r.tournament_id}:${r.player_id}`),"No player belongs to multiple teams in one tournament");
-  const source=require(require("node:path").join(c.root,"packages/shared/dist"));
   for(const def of manifest.tournaments){const tid=tourId(c,def.key),t=tournamentById.get(tid),rr=rules.find(r=>r.tournament_id===tid),sv=supplements.filter(v=>v.tournament_id===tid),regs=registrations.filter(r=>r.tournament_id===tid),roster=rosters.filter(r=>r.tournament_id===tid);
    equal(t.name,def.name,`Tournament ${def.key}`);equal(t.created_by,account(c,"btc").id,`IUH ownership ${def.key}`);equal(t.organizing_institution_id,c.state.institutions.IUH.id,`Organizing school ${def.key}`);equal(t.scope,def.scope,`Scope ${def.key}`);equal(t.football_format,7,`7-player format ${def.key}`);equal(t.competition_format,def.format,`Competition format ${def.key}`);
    equal(t.min_players,14,"Minimum tournament roster14");equal(t.max_players_per_team,20,"Maximum tournament roster20");equal(t.min_teams,def.minTeams,"Minimum tournament teams");equal(t.max_teams,def.maxTeams,"Maximum tournament teams");equal(t.default_max_teams_per_institution,def.scope==="INTER_SCHOOL"?4:null,"Per-school team limit");
    equal(day(t.start_date),def.startDate,`Start ${def.key}`);equal(day(t.end_date),def.endDate,`End ${def.key}`);equal(t.status,def.key==="TEST04"?"IN_PROGRESS":"OPEN_REGISTRATION",`Initial stage ${def.key}`);
    check(rr?.published_version>=1&&rr.published_at,`Published base rules ${def.key}`);equal(rr.match_duration_minutes,50,"50 minutes regulation");equal(rr.minimum_rest_minutes,1440,"24-hour minimum rest");equal(rr.planned_pitch_count,4,"Four planned pitches");equal(rr.round_robin_legs,def.roundRobinLegs??1,"Regulation legs");equal(rr.competition_config.thirdPlaceMatch,def.thirdPlaceMatch,"Bronze regulation");
-   equal(sv.length,1,`One operation supplement ${def.key}`);check(sv[0].status==="PUBLISHED"&&sv[0].published_at,"Published operation supplement");const normalized=source.validateMatchOperationRules(sv[0].rules,7);equal(normalized.errors.length,0,"Valid canonical VFF7 rules");equal(sv[0].rules.values.periodMinutes,25,"25-minute halves");equal(sv[0].rules.values.halfTimeMinutes,10,"10-minute interval");equal(sv[0].rules.values.complaintAnchor,"ACTUAL_ENDED_AT","Explicit complaint anchor");equal(rr.complaint_window_hours,24,"Complaint window");
+   equal(sv.length,1,`One operation supplement ${def.key}`);check(sv[0].status==="PUBLISHED"&&sv[0].published_at,"Published operation supplement");const normalized=shared.validateMatchOperationRules(sv[0].rules,7);equal(normalized.errors.length,0,"Valid canonical VFF7 rules");equal(sv[0].rules.values.periodMinutes,25,"25-minute halves");equal(sv[0].rules.values.halfTimeMinutes,10,"10-minute interval");equal(sv[0].rules.values.complaintAnchor,"ACTUAL_ENDED_AT","Explicit complaint anchor");equal(rr.complaint_window_hours,24,"Complaint window");
    equal(sv[0].base_regulation_version,rr.published_version,`Supplement/base match ${def.key}`);
    for(const [key,value]of Object.entries(require('./competition.cjs').operationRules().values))equal(sv[0].rules.values[key],value,`Complete declared rule ${def.key}: ${key}`);
    equal(regs.length,def.teamKeys.length,`Registration count ${def.key}`);equal(roster.length,def.teamKeys.length*18,`Roster count ${def.key}`);same(regs.map(r=>r.team_id),def.teamKeys.map(k=>c.state.teams[k].id),`Exact team allocation ${def.key}`);
@@ -134,7 +141,7 @@ async function verifyInitialData(c,{includeApi=true}={}){
   check(final&&final.tournament_id===test04&&final.status==="SCHEDULED","Exactly scheduled final");equal(final.home_team_id,c.state.teams.T01.id,"Final home T01");equal(final.away_team_id,c.state.teams.T05.id,"Final away T05");check(new Date(final.match_date).getTime()>Date.now(),"Final is still in the future");equal(hoChiMinhDate(final.match_date),manifest.tournaments.find(t=>t.key==="TEST04").finalDate,"Final D+1");
   const finalSlot=slots.find(s=>s.match_id===finalId);check(finalSlot&&!finalSlot.winner_team_id,"No current champion");
   const scoreByPair=new Map([["T01:T02",[3,1]],["T03:T04",[2,0]],["T05:T06",[1,1]],["T07:T08",[2,1]],["T01:T03",[2,1]],["T05:T07",[3,0]],["T03:T07",[2,0]]]);
-  const keyByTeam=new Map(manifest.teams.map(t=>[c.state.teams[t.key].id,t.key])),shared=require(require("node:path").join(c.root,"packages/shared/dist"));
+  const keyByTeam=new Map(manifest.teams.map(t=>[c.state.teams[t.key].id,t.key]));
   for(const m of matches){check(m.tournament_id===test04&&m.draw_version_id===draws[0].id,"No fixtures in pending tournaments");const sc=scheduleByMatch.get(m.id);check(sc?.status==="PUBLISHED"&&sc.tournament_id===test04&&venues.some(v=>v.id===sc.venue_id&&v.is_active),"Published schedule and actual venue");
    if(m.id===finalId)continue;const expected=scoreByPair.get(`${keyByTeam.get(m.home_team_id)}:${keyByTeam.get(m.away_team_id)}`);check(expected,"Exact requested pairing");const r=results.find(r=>r.match_id===m.id),p=reports.find(p=>p.match_id===m.id),clock=clocks.find(x=>x.match_id===m.id),ev=activeEvents.filter(e=>e.match_id===m.id),sheet=lineups.filter(l=>l.match_id===m.id),pub=publications.find(p=>p.schedule_id===sc.id),official=crew.find(a=>a.schedule_id===sc.id);
    check(r?.status==="APPROVED"&&r.result_origin==="FIELD"&&r.score_source==="EVENTS_V1","Official result comes from field events");equal(r.home_score,expected[0],"Home score");equal(r.away_score,expected[1],"Away score");check(r.home_extra_time_score===null&&r.away_extra_time_score===null,"No extra time");
@@ -231,4 +238,4 @@ async function verifyPermissions(c){
  s.passed=true;s.completedAt=new Date().toISOString();s.total=s.checks.length;s.successful=s.checks.length;await c.save();return s;
 }
 async function verifyRuntimeAccessTargeted(c){return verifyPermissions(c);}
-module.exports={verifyInitialData,verifyRuntimeAccess,verifyPermissions,verifyRuntimeAccessTargeted};
+module.exports={verifyInitialData,verifyRuntimeAccess,verifyPermissions,verifyRuntimeAccessTargeted,checkVerifierDependencies};

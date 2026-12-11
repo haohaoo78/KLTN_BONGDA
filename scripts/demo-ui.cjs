@@ -104,6 +104,10 @@ function watch() {
   }
 
   function tick() {
+    if (vps && !child && fs.readFileSync(path.join(root, ".deploy", "current"), "utf8").trim() !== vps.revision) {
+      console.log("VPS release changed; restart the dispatcher using the current release.");
+      process.exit(1);
+    }
     const projection = project();
     if (child) {
       if (projection.maintenance && operation.stages.at(-1)?.name !== projection.stage) {

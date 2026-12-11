@@ -8,8 +8,7 @@ const { releaseContext } = require("./vps-release.cjs");
 
 const normalize = file => process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file);
 
-function connectDocker(root) {
-  const release = releaseContext(path.resolve(__dirname,"../.."));
+function connectDocker(root, release = releaseContext(path.resolve(__dirname,"../.."))) {
   invariant(!release || release.root===root,"VPS Compose must use the verified project root");
   const locations = process.platform === "win32" ? [
     [process.env.ProgramFiles, "Docker/Docker/resources/bin/docker.exe"],

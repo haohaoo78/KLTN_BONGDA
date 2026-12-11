@@ -10,7 +10,10 @@ import {
   type RoleApplication,
 } from "../api/users";
 import { getInstitutions, type Institution } from "../api/institutions";
-import { useDialog } from "./DialogProvider";
+import { Modal } from "./Modal";
+import { RequestStatus } from "./playerRequestPresentation";
+import { RequestFacts, teamRequestDate, teamRequestFact } from "./teamRequestPresentation";
+import { ToastNotice } from "./ToastNotice";
 
 type RequestType = "PLAYER" | "TEAM_CAPTAIN" | "CLUB";
 type RequestStatus = "ALL" | "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
@@ -37,10 +40,15 @@ const statusLabels: Record<Exclude<RequestStatus, "ALL">, string> = {
 };
 
 const pageSize = 10;
-const vietnamTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
+const profileLabels = {
+  birthDate: "Ngày sinh", gender: "Giới tính", phone: "Điện thoại", studentId: "Mã số sinh viên",
+  faculty: "Khoa / đơn vị", major: "Ngành học", academicYear: "Niên khóa", representativeType: "Đối tượng đại diện",
+  representativeOther: "Mô tả đối tượng đại diện", staffId: "Mã giảng viên / nhân viên", teamPosition: "Chức vụ trong đội",
+  playingPosition: "Vị trí thi đấu", dominantFoot: "Chân thuận", heightCm: "Chiều cao", weightKg: "Cân nặng",
+  evidenceUrl: "Minh chứng", reason: "Lý do đăng ký", commitment: "Cam kết",
+};
 
 export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }: Props) {
-  const { confirm } = useDialog();
   const [requestType, setRequestType] = useState<RequestType>("PLAYER");
   const [status, setStatus] = useState<RequestStatus>("PENDING");
   const [requestTypeDraft, setRequestTypeDraft] = useState<RequestType>("PLAYER");
@@ -58,7 +66,9 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [total, setTotal] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const [decision, setDecision] = useState<"APPROVED" | "REJECTED" | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [decisionError, setDecisionError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -154,23 +164,27 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
     setSelectedId(null);
   }
 
+  function clearDecision() {
+    setDecision(null);
+    setDecisionNote("");
+    setDecisionError(null);
+  }
+
+  function closeRequest() {
+    if (busy) return;
+    clearDecision();
+    setSelectedId(null);
+  }
+
   async function decide(item: ReviewItem, decision: "APPROVED" | "REJECTED") {
-    if (item.kind === "club" && !canReviewClub) return;
-    const note = decisionNotes[item.request.id]?.trim() ?? "";
+    if (busy || item.request.status !== "PENDING" || (item.kind === "club" && !canReviewClub)) return;
+    const note = decision === "REJECTED" ? decisionNote.trim() : "";
     if (decision === "REJECTED" && !note) {
-      setError("Cần nhập lý do khi từ chối.");
+      setDecisionError("Cần nhập lý do khi từ chối.");
       return;
     }
-    if (item.kind === "role" && !await confirm({
-      title: decision === "APPROVED" ? "Xác nhận cấp vai trò?" : "Xác nhận từ chối yêu cầu?",
-      description: decision === "APPROVED"
-        ? `${item.request.fullName} sẽ có thêm quyền ${item.request.requestedRole === "PLAYER" ? "Cầu thủ" : "Đội trưởng"}. Việc cấp vai trò không tự tạo đội hoặc duyệt CLB.`
-        : `Yêu cầu của ${item.request.fullName} sẽ bị từ chối. Quyền hiện tại của tài khoản không thay đổi.`,
-      confirmLabel: decision === "APPROVED" ? "Cấp vai trò" : "Từ chối yêu cầu",
-      danger: decision === "REJECTED",
-    })) return;
     setBusy(true);
-    setError(null);
+    setDecisionError(null);
     setNotice(null);
     try {
       let notificationWarning: string | undefined;
@@ -188,17 +202,22 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
           decisionNote: note || undefined,
         });
       }
-      setNotice(notificationWarning ??
-        (decision === "APPROVED" ? "Đã duyệt yêu cầu." : "Đã từ chối yêu cầu."));
-      await load();
+      const resultMessage = decision === "APPROVED" ? "Đã duyệt yêu cầu." : "Đã từ chối yêu cầu.";
+      setNotice([resultMessage, notificationWarning].filter(Boolean).join(" "));
+      clearDecision();
+      setSelectedId(null);
+      if (items.length === 1 && page > 0 && status === "PENDING") setPage(page - 1);
+      else await load();
     } catch (reviewError) {
-      setError(reviewError instanceof Error ? reviewError.message : "Không xử lý được yêu cầu.");
+      setDecisionError(reviewError instanceof Error ? reviewError.message : "Không xử lý được yêu cầu.");
     } finally {
       setBusy(false);
     }
   }
 
   const selected = items.find((item) => item.request.id === selectedId) ?? null;
+  const canDecide = selected?.request.status === "PENDING" && (selected.kind === "role" || canReviewClub);
+  const selectedSchool = institutions.find((institution) => institution.id === selected?.request.institutionId)?.name;
   const pageCount = Math.ceil(total / pageSize);
 
   return (
@@ -267,24 +286,22 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
           {createdFrom || createdTo ? <span>Ngày gửi: {createdFrom || "đầu"} – {createdTo || "nay"}</span> : null}
         </div>
 
-        {(error || notice) ? (
-          <div className={`message-banner ${error ? "message-error" : "message-success"}`} role={error ? "alert" : "status"}>{error ?? notice}</div>
-        ) : null}
+        {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
+        <ToastNotice error={null} notice={notice} onDismiss={() => setNotice(null)} />
         {loading ? <div className="loading-state" role="status">Đang tải yêu cầu…</div> : loadFailed ? (
           <div className="empty-state" role="alert"><h3>Không tải được danh sách yêu cầu</h3><button type="button" className="text-button" onClick={() => void load()}>Thử lại</button></div>
         ) : items.length ? (
           <>
-            <div style={{ overflowX: "auto", borderRadius: 14, border: "1px solid #e6efeb", background: "#fff" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
-                <thead style={{ background: "#f3f7f6" }}>
+            <div className="team-request-table-scroll">
+              <table className="data-table approval-request-table">
+                <thead>
                   <tr>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Loại</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Người gửi</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Email</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Đơn vị</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Ngày gửi</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Trạng thái</th>
-                    <th style={{ textAlign: "left", padding: "14px 12px", fontSize: 12, color: "#49615f" }}>Thao tác</th>
+                    <th scope="col">Người gửi</th>
+                    <th scope="col">Loại yêu cầu</th>
+                    <th scope="col">Trường / đơn vị</th>
+                    <th scope="col">Ngày gửi</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -292,41 +309,15 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
                     const request = item.request;
                     const fullName = item.kind === "role" ? item.request.fullName : item.request.captainName;
                     const email = item.kind === "role" ? item.request.email : item.request.contactEmail;
-                    const type = item.kind === "role" ? typeLabels[requestType] : typeLabels.CLUB;
-                    const statusLabel = statusLabels[request.status];
+                    const school = institutions.find((institution) => institution.id === request.institutionId)?.name;
                     return (
-                      <tr key={`${item.kind}-${request.id}`} style={{ borderTop: "1px solid #edf1ef" }}>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top" }}><span className="eyebrow">{type}</span></td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top", fontWeight: 600 }}>{fullName}</td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top", color: "#4c5d59" }}>{email}</td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top" }}>
-                          {item.kind === "club"
-                            ? item.request.name
-                            : institutions.find((institution) => institution.id === item.request.institutionId)?.name ?? item.request.institutionId}
-                        </td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top", color: "#4c5d59" }}>{vietnamTime.format(new Date(request.createdAt))}</td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top" }}>
-                          <span className="status-pill" style={{ background: request.status === "PENDING" ? "#fff5db" : request.status === "APPROVED" ? "#dcfce7" : "#fee2e2", color: request.status === "PENDING" ? "#92400e" : request.status === "APPROVED" ? "#14532d" : "#991b1b" }}>{statusLabel}</span>
-                        </td>
-                        <td style={{ padding: "14px 12px", verticalAlign: "top" }}>
-                          <div className="button-row" style={{ justifyContent: "flex-start" }}>
-                            <button className="text-button" type="button" onClick={() => setSelectedId(selectedId === request.id ? null : request.id)}>
-                              {selectedId === request.id ? "Đóng" : "Xem"}
-                            </button>
-                            {request.status === "PENDING" && (item.kind !== "club" || canReviewClub) ? (
-                              <>
-                                <button className="primary-button" type="button" disabled={busy} onClick={() => void decide(item, "APPROVED")}>Duyệt</button>
-                                <button className="text-button" type="button" disabled={busy} onClick={() => void decide(item, "REJECTED")}>Từ chối</button>
-                              </>
-                            ) : null}
-                          </div>
-                          {request.status === "PENDING" && (item.kind !== "club" || canReviewClub) ? (
-                            <label className="field" style={{ marginTop: 10 }}>
-                              Lý do xét duyệt
-                              <textarea value={decisionNotes[request.id] ?? ""} onChange={(event) => setDecisionNotes((current) => ({ ...current, [request.id]: event.target.value }))} maxLength={2000} rows={2} placeholder="Bắt buộc nếu từ chối" />
-                            </label>
-                          ) : null}
-                        </td>
+                      <tr key={`${item.kind}-${request.id}`}>
+                        <td><strong>{fullName}</strong><small>{email}</small></td>
+                        <td>{item.kind === "role" ? typeLabels[item.request.requestedRole] : typeLabels.CLUB}</td>
+                        <td>{item.kind === "club" ? item.request.name : school ?? "Không có tên trường"}</td>
+                        <td>{teamRequestDate(request.createdAt)}</td>
+                        <td><RequestStatus status={request.status}>{statusLabels[request.status]}</RequestStatus></td>
+                        <td><button className="table-action-button" type="button" aria-haspopup="dialog" onClick={() => setSelectedId(request.id)}>Xem chi tiết yêu cầu</button></td>
                       </tr>
                     );
                   })}
@@ -343,37 +334,95 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
           </>
         ) : <div className="empty-state"><h3>{status === "PENDING" && !search && !institutionId && !createdFrom && !createdTo ? "Không có yêu cầu chờ duyệt" : "Không có yêu cầu phù hợp"}</h3></div>}
 
-        {selected ? (
-          <section className="panel data-panel">
-            <div className="panel-heading"><div><span className="eyebrow">CHI TIẾT VÀ LỊCH SỬ XÉT DUYỆT</span><h3>{selected.kind === "role" ? selected.request.fullName : selected.request.name}</h3></div></div>
-            <p>Ngày gửi: {vietnamTime.format(new Date(selected.request.createdAt))}</p>
-            <p>Trạng thái: {statusLabels[selected.request.status]}</p>
-            <p>Người xét duyệt: {selected.request.reviewedBy ?? "Chưa có"}</p>
-            <p>Thời điểm xét duyệt: {selected.request.reviewedAt ? vietnamTime.format(new Date(selected.request.reviewedAt)) : "Chưa có"}</p>
-            <p>Lý do / ghi chú: {selected.request.decisionNote || "Không có"}</p>
-            <pre className="request-detail">
-              {JSON.stringify(
-                selected.kind === "role"
-                  ? selected.request.applicationData
-                  : {
-                      captainName: selected.request.captainName,
-                      contactEmail: selected.request.contactEmail,
-                      contactPhone: selected.request.contactPhone,
-                      unitName: selected.request.unitName,
-                      description: selected.request.description,
-                      initialMembers: selected.request.initialMembers,
-                    },
-                null,
-                2,
-              )}
-            </pre>
-          </section>
-        ) : null}
         <div className="panel-heading">
           <p>Yêu cầu gia nhập/rời đội do đại diện đội xử lý trong Quản lý đội bóng; BTC chỉ can thiệp yêu cầu rời đội theo phạm vi và điều kiện quá hạn.</p>
           <button className="text-button" type="button" onClick={onNavigateToTeams}>Mở Quản lý đội bóng ↗</button>
         </div>
       </section>
+      <Modal open={Boolean(selected)} title="Chi tiết yêu cầu"
+        description={selected ? selected.kind === "role" ? typeLabels[selected.request.requestedRole] : typeLabels.CLUB : undefined}
+        className="team-request-modal" eyebrow="DUYỆT YÊU CẦU" onClose={closeRequest}>
+        {selected ? (
+          <div className="team-request-detail">
+            <RequestStatus status={selected.request.status}>{statusLabels[selected.request.status]}</RequestStatus>
+            <section>
+              <h3>Thông tin người gửi</h3>
+              <RequestFacts items={[
+                ["Họ và tên", selected.kind === "role" ? selected.request.fullName : selected.request.captainName],
+                ["Email", selected.kind === "role" ? selected.request.email : selected.request.contactEmail],
+                ["Trường", selectedSchool ?? "Không có tên trường"],
+                ["Ngày gửi", teamRequestDate(selected.request.createdAt)],
+              ]} />
+            </section>
+            {selected.kind === "role" ? (
+              <section>
+                <h3>Thông tin đăng ký</h3>
+                <RequestFacts items={Object.entries(profileLabels).map(([key, label]) => {
+                  const value = selected.request.applicationData[key];
+                  return [label, typeof value === "string" ? teamRequestFact(key, value)
+                    : typeof value === "boolean" ? value ? "Có" : "Không"
+                    : typeof value === "number" ? value : null];
+                })} />
+                {selected.request.message ? <p>{selected.request.message}</p> : null}
+              </section>
+            ) : (
+              <>
+                <section><h3>Thông tin CLB</h3><RequestFacts items={[
+                  ["Tên CLB", selected.request.name], ["Tên viết tắt", selected.request.shortName],
+                  ["Khoa / đơn vị", selected.request.unitName], ["Điện thoại liên hệ", selected.request.contactPhone],
+                ]} />{selected.request.description ? <p>{selected.request.description}</p> : null}</section>
+                <section><h3>Thành viên ban đầu ({selected.request.initialMembers.length})</h3>
+                  {selected.request.initialMembers.length ? <div className="team-request-table-scroll"><table className="team-request-people">
+                    <thead><tr><th scope="col">Họ và tên</th><th scope="col">MSSV</th><th scope="col">Vị trí</th></tr></thead>
+                    <tbody>{selected.request.initialMembers.map((member, index) => <tr key={index}>
+                      <td>{typeof member.fullName === "string" && member.fullName ? member.fullName : "—"}</td>
+                      <td>{typeof member.studentId === "string" && member.studentId ? member.studentId : "—"}</td>
+                      <td>{typeof member.position === "string" ? teamRequestFact("playingPosition", member.position) ?? member.position : "—"}</td>
+                    </tr>)}</tbody>
+                  </table></div> : <p>Không có thành viên được khai báo.</p>}
+                </section>
+              </>
+            )}
+            {selected.request.status !== "PENDING" ? <section>
+              <h3>Lịch sử xét duyệt</h3>
+              <RequestFacts items={[
+                ["Trạng thái", statusLabels[selected.request.status]],
+                ["Người xét duyệt", selected.request.reviewedBy],
+                ["Thời điểm xử lý", selected.request.reviewedAt ? teamRequestDate(selected.request.reviewedAt) : null],
+                ["Lý do / ghi chú", selected.request.decisionNote],
+              ]} />
+            </section> : null}
+            {canDecide && decision ? (
+              <section className="team-request-detail-actions">
+                <h3>{decision === "REJECTED" ? "Từ chối yêu cầu" : "Xác nhận duyệt yêu cầu"}</h3>
+                <form onSubmit={(event) => { event.preventDefault(); void decide(selected, decision); }}>
+                  {decision === "REJECTED" ? (
+                    <label className="field">Lý do từ chối
+                      <textarea autoFocus value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)}
+                        maxLength={2000} rows={3} required disabled={busy} placeholder="Nhập lý do để người gửi biết cần điều chỉnh gì" />
+                    </label>
+                  ) : <p>{selected.kind === "role"
+                    ? `Tài khoản sẽ được cấp vai trò ${selected.request.requestedRole === "PLAYER" ? "Cầu thủ" : "Đội trưởng"}. Thao tác này không tự tạo đội hay duyệt CLB.`
+                    : "Hồ sơ thành lập CLB sẽ được phê duyệt."}</p>}
+                  {decisionError ? <p className="message-banner message-error" role="alert">{decisionError}</p> : null}
+                  <div className="button-row">
+                    <button className="secondary-button" type="button" disabled={busy} onClick={clearDecision}>Quay lại</button>
+                    <button className={decision === "REJECTED" ? "danger-button" : "primary-button"} type="submit" disabled={busy}>
+                      {busy ? "Đang xử lý…" : decision === "REJECTED" ? "Xác nhận từ chối" : "Xác nhận duyệt"}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            ) : <div className="button-row team-request-detail-actions">
+              <button className="secondary-button" type="button" onClick={closeRequest}>Đóng</button>
+              {canDecide ? <>
+                <button className="secondary-button" type="button" onClick={() => setDecision("REJECTED")}>Từ chối</button>
+                <button className="primary-button" type="button" onClick={() => setDecision("APPROVED")}>Duyệt</button>
+              </> : null}
+            </div>}
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

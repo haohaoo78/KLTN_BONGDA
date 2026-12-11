@@ -16,6 +16,7 @@ COPY . .
 RUN pnpm --filter @sfl/shared build && pnpm --filter @sfl/notification-service build
 
 FROM node:20-alpine AS runner
+LABEL org.sanco.demo-mail-fence="1"
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/services/notification-service/dist ./services/notification-service/dist

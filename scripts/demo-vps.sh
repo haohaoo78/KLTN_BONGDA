@@ -22,6 +22,7 @@ case "$command" in
     node -e '
       const r=require("node:module").createRequire(process.argv[1]+"/demo-runtime/package.json");
       r("pg"); r("bcryptjs");
+      require(process.argv[1]+"/scripts/system-test-data/verify.cjs").checkVerifierDependencies();
       const release=require(process.argv[1]+"/scripts/data-mode/vps-release.cjs").releaseContext(process.argv[1]);
       const docker=require(process.argv[1]+"/scripts/data-mode/docker.cjs").connectDocker(release.root);
       const {postgres}=require(process.argv[1]+"/scripts/data-mode/backup.cjs");

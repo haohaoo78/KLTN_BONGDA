@@ -1,4 +1,4 @@
-import { isLoopbackAppUrl, isManagedVpsDemo, resolveAppPublicUrl } from "@sfl/shared";
+import { isDemoDataMode, resolveAppPublicUrl } from "@sfl/shared";
 
 function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -8,14 +8,14 @@ function requireEnv(name: string, fallback?: string): string {
   return value;
 }
 
-const allowLocalDemo = isLoopbackAppUrl(resolveAppPublicUrl(process.env.APP_PUBLIC_URL)) || isManagedVpsDemo(process.env);
+const allowDemo = isDemoDataMode(process.env, resolveAppPublicUrl(process.env.APP_PUBLIC_URL));
 
 export const config = {
   port: Number(process.env.PORT ?? 3005),
   nodeEnv: process.env.NODE_ENV ?? "development",
-  matchDemoModeEnabled: allowLocalDemo && process.env.DEMO_TIME_ENABLED === "true",
+  matchDemoModeEnabled: allowDemo && process.env.DEMO_TIME_ENABLED === "true",
   matchDemoTournamentIds: (process.env.DEMO_TIME_TOURNAMENT_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean),
-  schedulingTestApiEnabled: allowLocalDemo && process.env.SCHEDULING_TEST_API_ENABLED === "true",
+  schedulingTestApiEnabled: allowDemo && process.env.SCHEDULING_TEST_API_ENABLED === "true",
   databaseUrl: requireEnv(
     "DATABASE_URL",
     "postgresql://sfl:sfl_dev_password@localhost:5432/sfl_match",

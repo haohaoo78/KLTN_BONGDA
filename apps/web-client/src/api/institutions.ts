@@ -18,7 +18,19 @@ export type Institution = {
   contactPhone: string | null;
   status: "DRAFT" | "ACTIVE" | "SUSPENDED";
   isActive: boolean;
+  hasBtcAccount?: boolean;
 };
+
+export const institutionStatusLabels = {
+  DRAFT: "Bản nháp",
+  PENDING: "Chưa kích hoạt",
+  ACTIVE: "Đang hoạt động",
+  SUSPENDED: "Tạm khóa",
+};
+
+export function getInstitutionDisplayStatus(institution: Institution): keyof typeof institutionStatusLabels {
+  return institution.status === "DRAFT" && institution.hasBtcAccount ? "PENDING" : institution.status;
+}
 
 export type InstitutionInput = {
   name: string;
@@ -49,11 +61,13 @@ export function getManagedInstitutions(filters: {
   search?: string;
   institutionType?: InstitutionType;
   status?: Institution["status"];
+  includeBtcAccounts?: boolean;
 } = {}): Promise<{ institutions: Institution[] }> {
   const query = new URLSearchParams();
   if (filters.search) query.set("search", filters.search);
   if (filters.institutionType) query.set("institutionType", filters.institutionType);
   if (filters.status) query.set("status", filters.status);
+  if (filters.includeBtcAccounts) query.set("includeBtcAccounts", "true");
   return apiFetch(`/institutions/manage?${query.toString()}`);
 }
 
