@@ -7,7 +7,7 @@ const os=require("node:os");
 const path=require("node:path");
 const crypto=require("node:crypto");
 const {DATABASES,physicalDatabase,privatePaths}=require("../data-mode/targets.cjs");
-const {directory,loadSnapshot,dayOffset,restoreSQL,loadSeedProof,fixtureDigest,assertPristine}=require("../data-mode/snapshot.cjs");
+const {directory,loadSnapshot,dayOffset,restoreSQL,prepareRestore,loadSeedProof,fixtureDigest,assertPristine}=require("../data-mode/snapshot.cjs");
 
 test("snapshot loader rejects missing, swapped, incompatible format and corrupt data before restoring",t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"sanco-snapshot-test-"));
@@ -69,4 +69,27 @@ test("restore is transactional, retains migrations and re-enables only the origi
   assert.match(sql,/pg_temp.sanco_shift_json/);
   assert.match(sql,/COMMIT;$/);
   assert.equal(dayOffset("2026-12-31","2027-01-01"),1);
+});
+
+test("existing signed snapshot schema remains compatible only with the exact additive club withdrawal migration", () => {
+  const constraint = "CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))";
+  const prior = {
+    database: "sfl_demo_team", role: "sfl_demo_reset", owner: "sfl_demo_migrator", marker: "sanco-data-mode:demo:v1",
+    major: 16, tables: ["club_requests"], ledger: [{ version: 35, name: "existing" }],
+    constraints: [["club_requests", "club_requests_status_check", "c", constraint]],
+    indexes: ["original index"],
+  };
+  const upgraded = structuredClone(prior);
+  upgraded.ledger.push({ version: 36, name: "club-request-withdrawal" });
+  upgraded.constraints[0][3] = "CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'WITHDRAWN'::character varying])::text[])))";
+  const entry = { logical: "sfl_team", major: 16, schemaHash: crypto.createHash("sha256").update(JSON.stringify(prior)).digest("hex") };
+  const prepare = (target, saved = entry) => prepareRestore({
+    call: (_args, {input}) => input.includes("json_build_object") ? JSON.stringify({ ...target, connections: 0 }) : "t",
+  }, { container: { Id: "isolated" } }, { sfl_demo_reset: "unused" }, { entries: [saved] });
+  assert.equal(prepare(prior)[0].target.constraints[0][3], constraint);
+  assert.equal(prepare(upgraded)[0].target.constraints[0][3], upgraded.constraints[0][3]);
+  assert.throws(() => prepare({ ...upgraded, indexes: ["different index"] }), /schema incompatible/);
+  assert.throws(() => prepare({ ...upgraded, ledger: [...upgraded.ledger, { version: 37, name: "other migration" }] }), /schema incompatible/);
+  assert.throws(() => prepare({ ...upgraded, constraints: [["club_requests", "club_requests_status_check", "c", "CHECK (true)"]] }), /schema incompatible/);
+  assert.throws(() => prepare(upgraded, { ...entry, major: 15 }), /schema incompatible/);
 });

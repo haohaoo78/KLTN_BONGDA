@@ -1,35 +1,21 @@
 import { AppError } from "../lib/errors";
 import {
+  changeOwnClubRequest,
   createClubRequest as insertClubRequest,
   listClubRequests as selectClubRequests,
   reviewClubRequest as decideClubRequest,
+  type ClubRequestDetails,
 } from "../repositories/clubRequestRepository";
 import type { ClubRequest, ClubRequestStatus } from "../models/team";
 
-type ClubRequestInput = {
-  applicantId: string;
-  institutionId: string;
-  captainName: string;
-  name: string;
-  shortName?: string;
-  description?: string;
-  logoUrl?: string;
-  unitName?: string;
-  contactEmail: string;
-  contactPhone: string;
-  initialMembers?: unknown;
-};
+type ClubRequestInput = Omit<ClubRequestDetails, "initialMembers"> & { initialMembers?: unknown };
 
-export async function submitClubRequest(input: ClubRequestInput): Promise<ClubRequest> {
+function validateDetails(input: ClubRequestInput): ClubRequestDetails {
   const name = input.name.trim();
-  const captainName = input.captainName.trim();
   const contactEmail = input.contactEmail.trim().toLowerCase();
   const contactPhone = input.contactPhone.trim();
   if (!name || name.length > 255) {
     throw new AppError(400, "Club name must be between 1 and 255 characters", "VALIDATION_ERROR");
-  }
-  if (!captainName || captainName.length > 255) {
-    throw new AppError(400, "Captain name is required", "VALIDATION_ERROR");
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
     throw new AppError(400, "A valid contact email is required", "VALIDATION_ERROR");
@@ -70,10 +56,7 @@ export async function submitClubRequest(input: ClubRequestInput): Promise<ClubRe
     };
   });
 
-  return insertClubRequest({
-    applicantId: input.applicantId,
-    institutionId: input.institutionId,
-    captainName,
+  return {
     name,
     shortName: input.shortName?.trim() || undefined,
     description: input.description?.trim() || undefined,
@@ -82,7 +65,29 @@ export async function submitClubRequest(input: ClubRequestInput): Promise<ClubRe
     contactEmail,
     contactPhone,
     initialMembers,
+  };
+}
+
+export async function submitClubRequest(input: ClubRequestInput & {
+  applicantId: string; institutionId: string; captainName: string;
+}): Promise<ClubRequest> {
+  const captainName = input.captainName.trim();
+  if (!captainName || captainName.length > 255) {
+    throw new AppError(400, "Captain name is required", "VALIDATION_ERROR");
+  }
+  return insertClubRequest({ ...validateDetails(input), applicantId: input.applicantId, institutionId: input.institutionId, captainName });
+}
+
+export function updateMyClubRequest(input: ClubRequestInput & { requestId: string; applicantId: string; institutionId: string }) {
+  return changeOwnClubRequest({
+    requestId: input.requestId,
+    applicantId: input.applicantId,
+    edit: { institutionId: input.institutionId, details: validateDetails(input) },
   });
+}
+
+export function withdrawMyClubRequest(requestId: string, applicantId: string) {
+  return changeOwnClubRequest({ requestId, applicantId, edit: null });
 }
 
 export async function getClubRequests(input: {

@@ -2666,19 +2666,12 @@ p {
 .join-team-preview-members span { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; background: white; color: #59675c; font-size: 10px; }
 
 .player-row { align-items: start; }
-.player-row-main { display: grid; gap: 4px; }
-.player-row-main span { color: var(--green); font-size: 10px; font-weight: 700; }
-.member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.member-actions small { flex-basis: 100%; }
 .danger-text { color: #a83e39 !important; }
-.member-edit-form { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 12px; width: 100%; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fafcf9; }
-.member-edit-form .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
 
 @media (max-width: 720px) {
   .team-view-tabs { width: 100%; }
   .team-view-tabs button { flex: 1; padding-inline: 8px; }
   .player-row { grid-template-columns: 1fr; }
-  .member-edit-form { grid-template-columns: 1fr 1fr; }
 }
 
 .login-panel {

@@ -1,6 +1,7 @@
 import { AppError } from "../lib/errors";
 import { getPool } from "../lib/db";
 import type { ClubRequest, ClubRequestStatus } from "../models/team";
+import type { PoolClient } from "pg";
 
 type ClubRequestRow = {
   id: string;
@@ -21,14 +22,15 @@ type ClubRequestRow = {
   reviewed_at: Date | null;
   approved_team_id: string | null;
   created_at: Date;
+  updated_at: Date;
 };
 
-const clubRequestSelect = `
-  SELECT id, applicant_id, institution_id, captain_name, name, short_name, description, logo_url,
+const clubRequestColumns = `
+  id, applicant_id, institution_id, captain_name, name, short_name, description, logo_url,
          unit_name, contact_email, contact_phone, initial_members, status,
-         decision_note, reviewed_by, reviewed_at, approved_team_id, created_at
-  FROM club_requests
+         decision_note, reviewed_by, reviewed_at, approved_team_id, created_at, updated_at
 `;
+const clubRequestSelect = `SELECT ${clubRequestColumns} FROM club_requests`;
 
 function mapClubRequest(row: ClubRequestRow): ClubRequest {
   return {
@@ -45,6 +47,7 @@ function mapClubRequest(row: ClubRequestRow): ClubRequest {
     contactPhone: row.contact_phone,
     initialMembers: row.initial_members,
     status: row.status,
+    withdrawnAt: row.status === "WITHDRAWN" ? row.updated_at.toISOString() : null,
     decisionNote: row.decision_note,
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at?.toISOString() ?? null,
@@ -53,10 +56,7 @@ function mapClubRequest(row: ClubRequestRow): ClubRequest {
   };
 }
 
-export type CreateClubRequestInput = {
-  applicantId: string;
-  institutionId: string;
-  captainName: string;
+export type ClubRequestDetails = {
   name: string;
   shortName?: string;
   description?: string;
@@ -66,59 +66,102 @@ export type CreateClubRequestInput = {
   contactPhone: string;
   initialMembers: Array<Record<string, unknown>>;
 };
+type CreateClubRequestInput = ClubRequestDetails & { applicantId: string; institutionId: string; captainName: string };
+
+async function assertClubNameAvailable(client: PoolClient, institutionId: string, name: string) {
+  const institution = await client.query(
+    "SELECT id FROM institutions WHERE id = $1 AND is_active = TRUE FOR UPDATE",
+    [institutionId],
+  );
+  if (!institution.rowCount) {
+    throw new AppError(409, "The assigned school is no longer active", "INSTITUTION_UNAVAILABLE");
+  }
+  const existingTeam = await client.query(
+    `SELECT 1 FROM teams WHERE institution_id = $1 AND LOWER(name) = LOWER($2)`,
+    [institutionId, name],
+  );
+  if (existingTeam.rowCount) {
+    throw new AppError(409, "A club with this name already exists at the school", "CLUB_NAME_EXISTS");
+  }
+}
+
+function clubDetailsValues(input: ClubRequestDetails) {
+  return [input.name, input.shortName ?? null, input.description ?? null, input.logoUrl ?? null,
+    input.unitName ?? null, input.contactEmail, input.contactPhone, JSON.stringify(input.initialMembers)];
+}
+
+function rethrowClubWriteError(error: unknown): never {
+  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+    throw new AppError(409, "A pending request for this school and club name already exists", "CLUB_REQUEST_PENDING");
+  }
+  throw error;
+}
 
 export async function createClubRequest(input: CreateClubRequestInput): Promise<ClubRequest> {
   const pool = getPool();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const institution = await client.query(
-      "SELECT id FROM institutions WHERE id = $1 AND is_active = TRUE FOR UPDATE",
-      [input.institutionId],
-    );
-    if (!institution.rowCount) {
-      throw new AppError(409, "The assigned school is no longer active", "INSTITUTION_UNAVAILABLE");
-    }
-
-    const existingTeam = await client.query(
-      `SELECT 1 FROM teams
-       WHERE institution_id = $1 AND LOWER(name) = LOWER($2)`,
-      [input.institutionId, input.name],
-    );
-    if (existingTeam.rowCount) {
-      throw new AppError(409, "A club with this name already exists at the school", "CLUB_NAME_EXISTS");
-    }
+    await assertClubNameAvailable(client, input.institutionId, input.name);
 
     const result = await client.query<ClubRequestRow>(
       `INSERT INTO club_requests
          (applicant_id, institution_id, captain_name, name, short_name, description, logo_url,
           unit_name, contact_email, contact_phone, initial_members)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
-       RETURNING id, applicant_id, institution_id, captain_name, name, short_name, description,
-                 logo_url, unit_name, contact_email, contact_phone, initial_members,
-                 status, decision_note, reviewed_by, reviewed_at, approved_team_id, created_at`,
-      [
-        input.applicantId,
-        input.institutionId,
-        input.captainName,
-        input.name,
-        input.shortName ?? null,
-        input.description ?? null,
-        input.logoUrl ?? null,
-        input.unitName ?? null,
-        input.contactEmail,
-        input.contactPhone,
-        JSON.stringify(input.initialMembers),
-      ],
+       RETURNING ${clubRequestColumns}`,
+      [input.applicantId, input.institutionId, input.captainName, ...clubDetailsValues(input)],
     );
     await client.query("COMMIT");
     return mapClubRequest(result.rows[0]);
   } catch (error) {
     await client.query("ROLLBACK");
-    if ((error as { code?: string }).code === "23505") {
-      throw new AppError(409, "A pending request for this school and club name already exists", "CLUB_REQUEST_PENDING");
+    rethrowClubWriteError(error);
+  } finally {
+    client.release();
+  }
+}
+
+export async function changeOwnClubRequest(input: {
+  requestId: string;
+  applicantId: string;
+  edit: { institutionId: string; details: ClubRequestDetails } | null;
+}): Promise<ClubRequest> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const scope = [input.requestId, input.applicantId];
+    const { rows: [request] } = await client.query<Pick<ClubRequestRow, "institution_id" | "status">>(
+      `SELECT institution_id, status FROM club_requests WHERE id = $1 AND applicant_id = $2 FOR UPDATE`,
+      scope,
+    );
+    if (!request) {
+      throw new AppError(404, "Club request not found", "CLUB_REQUEST_NOT_FOUND");
     }
-    throw error;
+    if (request.status !== "PENDING") {
+      throw new AppError(409, "Only pending club requests can be changed", "CLUB_REQUEST_NOT_PENDING");
+    }
+    if (input.edit && request.institution_id !== input.edit.institutionId) {
+      throw new AppError(403, "The request does not belong to your verified school", "SCHOOL_SCOPE_VIOLATION");
+    }
+    if (input.edit) await assertClubNameAvailable(client, request.institution_id, input.edit.details.name);
+    const result = input.edit
+      ? await client.query<ClubRequestRow>(
+        `UPDATE club_requests SET name = $3, short_name = $4, description = $5, logo_url = $6,
+           unit_name = $7, contact_email = $8, contact_phone = $9, initial_members = $10::jsonb
+         WHERE id = $1 AND applicant_id = $2 RETURNING ${clubRequestColumns}`,
+        [...scope, ...clubDetailsValues(input.edit.details)],
+      )
+      : await client.query<ClubRequestRow>(
+        `UPDATE club_requests SET status = 'WITHDRAWN' WHERE id = $1 AND applicant_id = $2
+         RETURNING ${clubRequestColumns}`,
+        scope,
+      );
+    await client.query("COMMIT");
+    return mapClubRequest(result.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    rethrowClubWriteError(error);
   } finally {
     client.release();
   }
@@ -184,7 +227,7 @@ export async function reviewClubRequest(input: {
   reviewerId: string;
   reviewerInstitutionId?: string;
   isAdmin: boolean;
-  decision: Exclude<ClubRequestStatus, "PENDING">;
+  decision: "APPROVED" | "REJECTED";
   decisionNote: string | null;
 }): Promise<ClubRequest> {
   const pool = getPool();
@@ -253,9 +296,7 @@ export async function reviewClubRequest(input: {
        SET status = $2, decision_note = $3, reviewed_by = $4,
            reviewed_at = NOW(), approved_team_id = $5
        WHERE id = $1
-       RETURNING id, applicant_id, institution_id, captain_name, name, short_name, description,
-                 logo_url, unit_name, contact_email, contact_phone, initial_members,
-                 status, decision_note, reviewed_by, reviewed_at, approved_team_id, created_at`,
+       RETURNING ${clubRequestColumns}`,
       [
         input.requestId,
         input.decision,

@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import type { UserProfilePublic, UserRole } from "@sfl/shared";
+import type { UserRole } from "@sfl/shared";
+import { ApiError } from "../api/client";
 import {
   getMyProfile,
   getMyRoleApplications,
@@ -19,7 +20,6 @@ type Props = {
   reviewer: boolean;
   email: string;
   fullName: string;
-  accountProfile?: UserProfilePublic | null;
   onNotice: (message: string) => void;
 };
 
@@ -86,13 +86,13 @@ function applicationProfile(data: Record<string, unknown>) {
   ) as typeof emptyProfile;
 }
 
-export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accountProfile, onNotice }: Props) {
+export function RoleApplicationsPanel({ roles, reviewer, email, fullName, onNotice }: Props) {
   const [applications, setApplications] = useState<RoleApplication[]>([]);
   const [requestedRole, setRequestedRole] = useState<"TEAM_CAPTAIN" | "PLAYER">("TEAM_CAPTAIN");
   const [message, setMessage] = useState("");
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const [institutionNames, setInstitutionNames] = useState<Record<string, string>>({});
-  const [institutionId, setInstitutionId] = useState("");
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState("");
   const [profile, setProfile] = useState(emptyProfile);
   const [editingApplicationId, setEditingApplicationId] = useState<string | null>(null);
   const [requestFormOpen, setRequestFormOpen] = useState(false);
@@ -157,26 +157,31 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
     }
   }, [availableRoles, requestedRole]);
 
-  async function openNewRequest() {
-    if (preparingForm || !requestableRoles.length) return;
+  async function openRequestForm(application?: RoleApplication) {
+    if (preparingForm || (!application && !requestableRoles.length)) return;
     setPreparingForm(true);
+    setDetailApplication(null);
     setError(null);
-    const current = await getMyProfile().then(({ user }) => user).catch(() => accountProfile);
-    const schoolId = current?.institutionId ?? "";
-    const nextRole = requestableRoles.includes(requestedRole) ? requestedRole : requestableRoles[0];
-    const data = current?.profileData;
-    const birthDate = data?.birthDate ?? "";
-    setRequestedRole(nextRole);
-    setVerifiedInstitutionId(schoolId);
-    setInstitutionId(schoolId);
-    setMessage("");
-    setProfile({
-      ...applicationProfile({ ...data, studentId: current?.studentId }),
-      birthDate: /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(birthDate) ? birthDate.slice(0, 10) : "",
-      representativeType: (current?.roles ?? roles).includes("PLAYER") ? "STUDENT" : "",
-    });
-    setRequestFormOpen(true);
-    setPreparingForm(false);
+    try {
+      const { user: current } = await getMyProfile();
+      const nextRole = requestableRoles.includes(requestedRole) ? requestedRole : requestableRoles[0];
+      setRequestedRole(application?.requestedRole ?? nextRole);
+      setVerifiedInstitutionId(current.institutionId ?? "");
+      setSelectedInstitutionId(current.institutionId ? "" : application?.institutionId ?? "");
+      setEditingApplicationId(application?.id ?? null);
+      setMessage(application?.message ?? "");
+      const birthDate = current.profileData?.birthDate ?? "";
+      setProfile(application ? applicationProfile(application.applicationData) : {
+        ...applicationProfile({ ...current.profileData, studentId: current.studentId }),
+        birthDate: /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(birthDate) ? birthDate.slice(0, 10) : "",
+        representativeType: current.roles.includes("PLAYER") ? "STUDENT" : "",
+      });
+      setRequestFormOpen(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tải được hồ sơ tài khoản. Vui lòng thử lại.");
+    } finally {
+      setPreparingForm(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -185,6 +190,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
     setSubmitting(true);
     setError(null);
     try {
+      const institutionId = verifiedInstitutionId || selectedInstitutionId;
       if (!institutionId) {
         setError("Vui lòng chọn trường từ danh mục.");
         return;
@@ -226,33 +232,24 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
         });
         onNotice("Đã gửi yêu cầu. Ban tổ chức sẽ xem xét và phản hồi trên tài khoản của bạn.");
       }
-      setEditingApplicationId(null);
-      setRequestFormOpen(false);
-      setMessage("");
-      setInstitutionId("");
-      setProfile(emptyProfile);
+      cancelEditing();
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không gửi được yêu cầu.");
+      if (err instanceof ApiError && err.code === "INVALID_INSTITUTION") {
+        setError(verifiedInstitutionId
+          ? "Trường đã liên kết với hồ sơ không còn đủ điều kiện nhận yêu cầu. Hãy liên hệ Quản trị viên để kiểm tra trạng thái trường và Ban tổ chức."
+          : "Trường đã chọn không còn đủ điều kiện nhận yêu cầu. Hãy chọn lại một trường đang hoạt động.");
+      } else {
+        setError(err instanceof Error ? err.message : "Không gửi được yêu cầu.");
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
-  function startEditing(application: RoleApplication) {
-    setEditingApplicationId(application.id);
-    setRequestedRole(application.requestedRole);
-    setInstitutionId(application.institutionId);
-    setVerifiedInstitutionId(accountProfile?.institutionId === application.institutionId ? application.institutionId : "");
-    setProfile(applicationProfile(application.applicationData));
-    setMessage(application.message);
-    setError(null);
-    setRequestFormOpen(true);
-  }
-
   function cancelEditing() {
     setEditingApplicationId(null);
-    setInstitutionId("");
+    setSelectedInstitutionId("");
     setVerifiedInstitutionId("");
     setError(null);
     setMessage("");
@@ -304,7 +301,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
       {!reviewer && requestableRoles.length > 0 ? (
         <section className="role-request-intro panel">
           <div><span className="eyebrow">ĐĂNG KÝ NGHIỆP VỤ</span><h2>Bạn muốn tham gia với vai trò nào?</h2><p>Gửi hồ sơ để Ban tổ chức xác minh và phản hồi.</p></div>
-          <button className="primary-button" type="button" disabled={preparingForm} onClick={() => void openNewRequest()}>
+          <button className="primary-button" type="button" disabled={preparingForm} onClick={() => void openRequestForm()}>
             {preparingForm ? "Đang lấy thông tin hồ sơ…" : "Tạo yêu cầu"}
           </button>
         </section>
@@ -338,7 +335,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
                 <input value={institutionNames[verifiedInstitutionId] ?? "Trường đã liên kết với tài khoản"} readOnly />
               </label>
             ) : <InstitutionSelector label={requestedRole === "TEAM_CAPTAIN" ? "Trường đại diện" : "Trường đang theo học"}
-              value={institutionId} onChange={setInstitutionId} required />}
+              value={selectedInstitutionId} onChange={setSelectedInstitutionId} required />}
             <label className="field">Họ tên
               <input value={fullName} readOnly />
             </label>
@@ -508,7 +505,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
                     <div className="role-application-table-actions">
                       <button className="table-action-button" type="button" onClick={() => setDetailApplication(application)}>Chi tiết</button>
                       {!reviewer && application.status === "PENDING" ? <>
-                        <button className="table-action-button is-active" type="button" disabled={submitting} onClick={() => startEditing(application)}>Chỉnh sửa</button>
+                        <button className="table-action-button is-active" type="button" disabled={preparingForm || submitting} onClick={() => void openRequestForm(application)}>Chỉnh sửa</button>
                         <button className="table-action-button danger-text-button" type="button" disabled={submitting} onClick={() => setWithdrawApplication(application)}>Thu hồi</button>
                       </> : null}
                       {reviewer && application.status === "PENDING" ? <>
@@ -544,7 +541,7 @@ export function RoleApplicationsPanel({ roles, reviewer, email, fullName, accoun
             {detailApplication.decisionNote ? <div className="field-wide"><dt>Ý kiến xét duyệt</dt><dd>{detailApplication.decisionNote}</dd></div> : null}
           </dl>
           {!reviewer && detailApplication.status === "PENDING" ? <div className="modal-actions">
-            <button className="secondary-button" type="button" onClick={() => { startEditing(detailApplication); setDetailApplication(null); }}>Chỉnh sửa yêu cầu</button>
+            <button className="secondary-button" type="button" disabled={preparingForm || submitting} onClick={() => void openRequestForm(detailApplication)}>Chỉnh sửa yêu cầu</button>
             <button className="primary-button discard-confirm-button" type="button" disabled={submitting} onClick={() => { setDetailApplication(null); setWithdrawApplication(detailApplication); }}>Thu hồi yêu cầu</button>
           </div> : null}
         </> : null}

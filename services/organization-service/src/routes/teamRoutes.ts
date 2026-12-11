@@ -80,6 +80,8 @@ router.get("/internal/institutions/:id/verify", institutionController.verifyInst
 router.get("/internal/institutions/:id/verify-assignment", institutionController.verifyInstitutionAssignment);
 router.get("/internal/teams/:teamId/captain-access", teamController.checkCaptainAccess);
 router.get("/club-requests/my", requireRole("TEAM_CAPTAIN"), clubRequestController.listMine);
+router.patch("/club-requests/my/:id", requireRole("TEAM_CAPTAIN"), clubRequestController.updateMine);
+router.post("/club-requests/my/:id/withdraw", requireRole("TEAM_CAPTAIN"), clubRequestController.withdrawMine);
 router.post("/club-requests", requireRole("TEAM_CAPTAIN"), clubRequestController.create);
 router.get(
   "/club-requests",

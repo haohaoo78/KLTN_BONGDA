@@ -899,6 +899,15 @@ export async function runMigrations(): Promise<void> {
           WHERE waitlist_reason IS NOT NULL;
         `,
       },
+      {
+        version: 36,
+        name: "club-request-withdrawal",
+        sql: `
+          ALTER TABLE club_requests DROP CONSTRAINT IF EXISTS club_requests_status_check;
+          ALTER TABLE club_requests ADD CONSTRAINT club_requests_status_check
+            CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'));
+        `,
+      },
     ];
     const client = await pool.connect();
     try {

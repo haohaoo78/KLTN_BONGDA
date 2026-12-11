@@ -8,12 +8,15 @@ import {
   getMyClubRequests,
   reviewClubRequest,
   submitClubRequest,
+  updateMyClubRequest,
+  withdrawMyClubRequest,
   type ClubRequest,
 } from "../api/competition";
+import { ApiError } from "../api/client";
 
 type Props = {
   roles: UserRole[];
-  mode?: "applicant";
+  mode?: "applicant" | "formation";
   institutionId: string | null;
   institutionName: string | null;
   institutions: Array<{ id: string; name: string }>;
@@ -26,7 +29,14 @@ const statusLabels = {
   PENDING: "Chờ duyệt",
   APPROVED: "Đã duyệt",
   REJECTED: "Đã từ chối",
+  WITHDRAWN: "Đã thu hồi",
 } as const;
+const formationLabel = "Đề nghị thành lập CLB";
+function formatInitialMembers(members: ClubRequest["initialMembers"]) {
+  return members.map(member =>
+    [member.fullName, member.studentId, member.position].map(value => typeof value === "string" ? value : "").join(", "),
+  ).join("\n");
+}
 
 export function ClubRequestsPanel({
   roles,
@@ -38,10 +48,13 @@ export function ClubRequestsPanel({
   captainName,
   onNotice,
 }: Props) {
-  const reviewer = roles.includes("BTC") && mode !== "applicant";
+  const formationOnly = mode === "formation";
+  const reviewer = roles.includes("BTC") && mode === undefined;
   const applicant = roles.includes("TEAM_CAPTAIN");
   const canApply = applicant && Boolean(institutionId && captainName?.trim());
   const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<ClubRequest | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<ClubRequest | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const writing = useRef(false);
   const [applicantStatus, setApplicantStatus] = useState("ALL");
@@ -62,7 +75,7 @@ export function ClubRequestsPanel({
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!reviewer && !applicant) {
+    if (formationOnly || (!reviewer && !applicant)) {
       setLoading(false);
       return;
     }
@@ -78,15 +91,11 @@ export function ClubRequestsPanel({
     } finally {
       setLoading(false);
     }
-  }, [applicant, reviewer, status]);
+  }, [applicant, formationOnly, reviewer, status]);
 
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    setContactEmail(email);
-  }, [email]);
 
   const visibleRequests = useMemo(() => {
     const scoped = requests.filter(request => reviewer || applicantStatus === "ALL" || request.status === applicantStatus);
@@ -97,14 +106,48 @@ export function ClubRequestsPanel({
   const schoolName = (request: ClubRequest) => institutions.find(school => school.id === request.institutionId)?.name
     ?? (institutionId === request.institutionId ? institutionName : null) ?? "Chưa có tên trường";
   const selected = requests.find(request => request.id === selectedId);
+  const canEdit = (request: ClubRequest) => canApply && request.status === "PENDING" && request.institutionId === institutionId;
 
   if (!reviewer && !applicant) return null;
 
+  function openForm(request: ClubRequest | null = null) {
+    setEditing(request);
+    setSelectedId(null);
+    setName(request?.name ?? "");
+    setShortName(request?.shortName ?? "");
+    setUnitName(request?.unitName ?? "");
+    setDescription(request?.description ?? "");
+    setLogoUrl(request?.logoUrl ?? "");
+    setContactEmail(request?.contactEmail ?? email);
+    setContactPhone(request?.contactPhone ?? "");
+    setInitialMembersText(request ? formatInitialMembers(request.initialMembers) : "");
+    setError(null);
+    setFormOpen(true);
+  }
+
+  function closeForm() {
+    if (writing.current) return;
+    setFormOpen(false);
+    setEditing(null);
+    setError(null);
+  }
+
+  function mutationError(cause: unknown, fallback: string) {
+    if (cause instanceof ApiError && cause.code === "CLUB_REQUEST_NOT_PENDING") {
+      return "Hồ sơ không còn chờ duyệt. Hãy đóng và tải lại danh sách để xem trạng thái mới.";
+    }
+    if (cause instanceof ApiError && (cause.code === "CLUB_REQUEST_PENDING" || cause.code === "CLUB_NAME_EXISTS")) {
+      return "Tên CLB này đã có hồ sơ chờ duyệt hoặc đã được dùng tại trường.";
+    }
+    return cause instanceof Error ? cause.message : fallback;
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canApply || writing.current) return;
+    if (!canApply || writing.current || (editing && !canEdit(editing))) return;
     writing.current = true;
-    const initialMembers = initialMembersText
+    const initialMembers = editing && initialMembersText === formatInitialMembers(editing.initialMembers)
+      ? editing.initialMembers : initialMembersText
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
@@ -115,7 +158,7 @@ export function ClubRequestsPanel({
     setSubmitting(true);
     setError(null);
     try {
-      await submitClubRequest({
+      const input = {
         name: name.trim(),
         shortName: shortName.trim() || undefined,
         unitName: unitName.trim() || undefined,
@@ -124,19 +167,49 @@ export function ClubRequestsPanel({
         contactEmail: contactEmail.trim(),
         contactPhone: contactPhone.trim(),
         initialMembers,
-      });
-      setName("");
-      setShortName("");
-      setUnitName("");
-      setDescription("");
-      setLogoUrl("");
-      setContactPhone("");
-      setInitialMembersText("");
+      };
+      if (editing) {
+        await updateMyClubRequest(editing.id, input);
+        onNotice("Đã lưu chỉnh sửa. Hồ sơ thành lập CLB vẫn đang chờ BTC duyệt.");
+      } else {
+        await submitClubRequest(input);
+        onNotice("Đã gửi yêu cầu tạo CLB đến BTC trường để xét duyệt.");
+      }
       setFormOpen(false);
-      onNotice("Đã gửi yêu cầu tạo CLB đến BTC trường để xét duyệt.");
+      setEditing(null);
       await load();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Không gửi được yêu cầu tạo CLB.");
+      setError(mutationError(submitError, editing ? "Không lưu được chỉnh sửa." : "Không gửi được yêu cầu tạo CLB."));
+    } finally {
+      writing.current = false;
+      setSubmitting(false);
+    }
+  }
+
+  function openWithdraw(request: ClubRequest) {
+    setSelectedId(null);
+    setError(null);
+    setWithdrawTarget(request);
+  }
+
+  function closeWithdraw() {
+    if (writing.current) return;
+    setWithdrawTarget(null);
+    setError(null);
+  }
+
+  async function handleWithdraw() {
+    if (!withdrawTarget || writing.current) return;
+    writing.current = true;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await withdrawMyClubRequest(withdrawTarget.id);
+      setWithdrawTarget(null);
+      onNotice("Đã thu hồi hồ sơ thành lập CLB. Hồ sơ vẫn được lưu trong lịch sử.");
+      await load();
+    } catch (cause) {
+      setError(mutationError(cause, "Không thu hồi được hồ sơ."));
     } finally {
       writing.current = false;
       setSubmitting(false);
@@ -166,8 +239,10 @@ export function ClubRequestsPanel({
     }
   }
 
-  const applicationForm = <Modal open={formOpen && canApply} title="Đề nghị thành lập CLB" eyebrow="HỒ SƠ THÀNH LẬP"
-    className="team-request-modal" onClose={() => { if (!submitting) { setFormOpen(false); setError(null); } }}>
+  const formationButton = canApply ? <button type="button" className="primary-button" disabled={submitting} onClick={() => openForm()}>{formationLabel}</button> : null;
+  const formationHelp = !canApply ? <p className="muted-copy">Cần có họ tên và được xác minh trường trước khi gửi đề nghị thành lập CLB.</p> : null;
+  const applicationForm = <Modal open={formOpen && canApply} title={editing ? "Chỉnh sửa hồ sơ thành lập CLB" : formationLabel} eyebrow="HỒ SƠ THÀNH LẬP"
+    className="team-request-modal" onClose={closeForm}>
         <form className="team-request-detail" onSubmit={(event) => void handleSubmit(event)}>
           <p>Trường trực thuộc: <strong>{institutionName ?? "Trường đã được xác minh"}</strong></p>
           <div className="form-grid">
@@ -199,17 +274,21 @@ export function ClubRequestsPanel({
           </div>
           {error ? <p className="message-banner message-error" role="alert">{error}</p> : null}
           <div className="button-row team-request-detail-actions">
-            <button className="secondary-button" type="button" disabled={submitting} onClick={() => { setFormOpen(false); setError(null); }}>Đóng</button>
-            <button className="primary-button" type="submit" disabled={submitting || !canApply}>{submitting ? "Đang gửi…" : "Gửi BTC xét duyệt"}</button>
+            <button className="secondary-button" type="button" disabled={submitting} onClick={closeForm}>Đóng</button>
+            <button className="primary-button" type="submit" disabled={submitting || (editing !== null && !canEdit(editing))}>
+              {submitting ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Gửi BTC xét duyệt"}
+            </button>
           </div>
         </form>
       </Modal>;
 
+  if (formationOnly) return <>{formationButton}{formationHelp}{applicationForm}</>;
+
   if (!reviewer) return <section className="panel data-panel team-request-workspace">
     <header className="panel-heading"><h2>Hồ sơ thành lập CLB</h2>
-      {canApply ? <button type="button" className="primary-button" onClick={() => { setError(null); setFormOpen(true); }}>Đề nghị thành lập CLB</button> : null}
+      {formationButton}
     </header>
-    {!canApply ? <p className="muted-copy">Cần có họ tên và được xác minh trường trước khi gửi đề nghị thành lập CLB.</p> : null}
+    {formationHelp}
     <div className="team-request-filters team-request-club-filters">
       <label className="field">Tìm kiếm<input type="search" maxLength={150} value={search} onChange={event => setSearch(event.target.value)} placeholder="Tên CLB, trường hoặc đội trưởng" /></label>
       <label className="field">Trạng thái hồ sơ<select value={applicantStatus} onChange={event => setApplicantStatus(event.target.value)}>
@@ -218,7 +297,7 @@ export function ClubRequestsPanel({
       </select></label>
       <RequestReload busy={loading || submitting} onClick={() => void load()} />
     </div>
-    {error && !formOpen ? <p className="message-banner message-error" role="alert">{error}</p> : null}
+    {error && !formOpen && !withdrawTarget ? <p className="message-banner message-error" role="alert">{error}</p> : null}
     {loading ? <p className="loading-state" role="status">Đang tải hồ sơ…</p> : visibleRequests.length ? <ul className="team-request-list">
       {visibleRequests.map(request => <li key={request.id} className="team-request-row">
         <div className="team-request-identity"><RequestAvatar url={request.logoUrl} icon="teams" />
@@ -226,7 +305,11 @@ export function ClubRequestsPanel({
         </div>
         <div className="team-request-row-meta"><time dateTime={request.createdAt}>{teamRequestDate(request.createdAt)}</time></div>
         <RequestStatus status={request.status}>{statusLabels[request.status]}</RequestStatus>
-        <button type="button" className="secondary-button" onClick={() => setSelectedId(request.id)}>Xem chi tiết</button>
+        <div className="role-application-table-actions">
+          <button type="button" className="secondary-button" onClick={() => setSelectedId(request.id)}>Xem chi tiết</button>
+          {canEdit(request) ? <button type="button" className="table-action-button" disabled={submitting} onClick={() => openForm(request)}>Chỉnh sửa</button> : null}
+          {request.status === "PENDING" ? <button type="button" className="table-action-button danger-text-button" disabled={submitting} onClick={() => openWithdraw(request)}>Thu hồi</button> : null}
+        </div>
       </li>)}
     </ul> : !error ? <div className="pr-empty"><h3>{requests.length ? "Không có hồ sơ phù hợp" : "Chưa có hồ sơ thành lập CLB"}</h3></div> : null}
     {applicationForm}
@@ -253,15 +336,31 @@ export function ClubRequestsPanel({
         <section><h3>Xét duyệt & phản hồi</h3><RequestFacts items={[
           ["Ngày gửi", teamRequestDate(selected.createdAt)], ["Trạng thái", statusLabels[selected.status]],
           ["Ngày xử lý", selected.reviewedAt ? teamRequestDate(selected.reviewedAt) : null],
+          ["Ngày thu hồi", selected.withdrawnAt ? teamRequestDate(selected.withdrawnAt) : null],
           ["Phản hồi của BTC", selected.decisionNote ?? (selected.status === "PENDING" ? "Chưa có phản hồi" : "Không có ghi chú kèm theo")],
         ]} /></section>
+        {selected.status === "PENDING" ? <div className="modal-actions">
+          {canEdit(selected) ? <button type="button" className="secondary-button" disabled={submitting} onClick={() => openForm(selected)}>Chỉnh sửa hồ sơ</button> : null}
+          <button type="button" className="primary-button discard-confirm-button" disabled={submitting} onClick={() => openWithdraw(selected)}>Thu hồi hồ sơ</button>
+        </div> : null}
       </div> : null}
+    </Modal>
+    <Modal open={withdrawTarget !== null} title="Thu hồi hồ sơ thành lập CLB?" eyebrow="HỒ SƠ THÀNH LẬP CLB"
+      description={withdrawTarget ? `BTC sẽ không xét duyệt hồ sơ «${withdrawTarget.name}» nữa. Hồ sơ vẫn được lưu trong lịch sử.` : undefined}
+      className="discard-changes-modal" onClose={closeWithdraw}>
+      {error ? <p className="message-banner message-error" role="alert">{error}</p> : null}
+      <div className="modal-actions">
+        <button className="secondary-button" type="button" disabled={submitting} onClick={closeWithdraw}>Giữ hồ sơ</button>
+        <button className="primary-button discard-confirm-button" type="button" disabled={submitting} onClick={() => void handleWithdraw()}>
+          {submitting ? "Đang thu hồi…" : "Xác nhận thu hồi"}
+        </button>
+      </div>
     </Modal>
   </section>;
 
   return (
     <div className="institution-manager">
-      {canApply ? <><button className="primary-button" type="button" onClick={() => setFormOpen(true)}>Đề nghị thành lập CLB</button>{applicationForm}</> : null}
+      {formationButton}{applicationForm}
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
       <section className="panel data-panel">{!reviewer ? <label className="field actor-team-filter">Trạng thái hồ sơ CLB<select value={applicantStatus} onChange={event=>setApplicantStatus(event.target.value)}><option value="ALL">Tất cả / lịch sử</option><option value="PENDING">Chờ xử lý</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Đã từ chối</option></select></label> : null}
         <div className="panel-heading panel-heading-wrap">
@@ -280,6 +379,7 @@ export function ClubRequestsPanel({
                   <option value="PENDING">Chờ duyệt</option>
                   <option value="APPROVED">Đã duyệt</option>
                   <option value="REJECTED">Đã từ chối</option>
+                  <option value="WITHDRAWN">Đã thu hồi</option>
                 </select>
               </label>
             ) : null}

@@ -26,9 +26,42 @@
 .actor-fact-strip { display: flex; flex-wrap: wrap; gap: 24px; margin: 16px 0; padding: 18px 0; border-top: 1px solid var(--sc-border); border-bottom: 1px solid var(--sc-border); }
 .actor-fact-strip > span { display: grid; gap: 5px; color: #676767; font-size: 13px; }
 .actor-fact-strip strong { color: #242424; font-size: 24px; line-height: 1.3; }
-.actor-workspace .actor-team-workspace .player-row { align-items: center; padding: 14px 0; border: 0; border-bottom: 1px solid var(--sc-border); border-radius: 0; box-shadow: none; }
-.actor-workspace .actor-team-workspace .player-row-main { min-width: 160px; }
-.actor-workspace .actor-team-workspace .player-row strong { font-size: 15px; }
+.club-roster { container: club-roster / inline-size; }
+.club-roster-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 14px; }
+.club-roster-heading h3 { margin: 0; font-size: 1.08rem; font-weight: 750; }
+.club-roster-heading > span, .club-roster-muted, .club-roster-note { color: #5e6563; font-size: .875rem; }
+.club-roster-table { width: 100%; border-spacing: 0; border: 1px solid var(--sc-border); border-radius: 10px; font-size: .875rem; text-align: left; }
+.club-roster-table :is(th, td) { padding: 12px 14px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.club-roster-table thead th { color: #4c5451; background: #f4f6f5; font-weight: 700; }
+.club-roster-table thead th:first-child { border-radius: 9px 0 0; }
+.club-roster-table thead th:last-child { border-radius: 0 9px 0 0; }
+.club-roster-table tbody :is(th, td) { border-top: 1px solid var(--sc-border); }
+.club-roster-table tbody tr:hover { background: #fafbf9; }
+.club-roster-identity { display: flex; align-items: center; gap: 10px; }
+.club-roster-identity > div { min-width: 0; }
+.club-roster-identity small { display: block; margin-top: 4px; color: #5e6563; font-size: .78rem; font-weight: 500; }
+.club-roster-avatar { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%; color: #9f3c16; background: #fff0e7; font-size: .78rem; font-weight: 750; }
+.club-roster-position { display: inline-block; padding: 3px 9px; border-radius: 5px; color: #335349; background: #edf4ef; font-weight: 650; }
+.club-roster-number { font-variant-numeric: tabular-nums; }
+.club-roster-table .club-roster-action-cell { text-align: right; }
+.club-roster-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.club-roster-actions .secondary-button { min-height: 36px; padding: 6px 10px; font-size: .82rem; white-space: nowrap; }
+.club-roster-note { margin: 12px 0 0; line-height: 1.5; }
+.modal-card.club-member-edit-modal { width: min(100%, 540px); }
+.club-member-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.club-member-edit-fields .field { margin: 0; }
+.club-member-edit-name { grid-column: 1 / -1; }
+.club-member-edit-modal .modal-actions { flex-direction: row; flex-wrap: wrap; }
+.club-member-edit-modal .modal-actions > button { flex: 0 1 auto; min-width: 0; width: auto; }
+@container club-roster (max-width: 640px) {
+  .club-roster-table, .club-roster-table tbody { display: block; border: 0; }
+  .club-roster-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .club-roster-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--sc-border); border-radius: 8px; }
+  .club-roster-table tbody :is(th, td) { padding: 0; border: 0; }
+  .club-roster-table tbody th, .club-roster-table .club-roster-action-cell { grid-column: 1 / -1; }
+  .club-roster-table td[data-label]::before { display: block; margin-bottom: 3px; color: #5e6563; font-size: .75rem; content: attr(data-label); }
+  .club-roster-table .club-roster-action-cell { padding-top: 10px; border-top: 1px solid var(--sc-border); }
+}
 .actor-workspace .actor-team-workspace .team-overview { padding: 16px; border-radius: 6px; background: #f8f9fa; }
 .actor-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; margin: 20px 0; }
 .actor-details > div { padding: 14px 0; border-bottom: 1px solid var(--sc-border); }

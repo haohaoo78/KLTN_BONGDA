@@ -10,6 +10,7 @@ import type {
   PlayerUpdateInput,
 } from "../models/team";
 import { AppError } from "../lib/errors";
+import { joinRequestPosition } from "../lib/playerPosition";
 import { getPool } from "../lib/db";
 import { MAX_SUPPLEMENT_SUBMISSIONS, SUPPLEMENT_SUBMISSION_NOTE, supplementSubmissionCountSql } from "./registrationSupplementHistory";
 
@@ -1053,6 +1054,7 @@ function mapPlayer(row: {
   evidence_url: string | null;
   jersey_number: number | null;
   position: string | null;
+  requested_position?: string | null;
   is_captain: boolean;
   joined_at: string;
   left_at: string | null;
@@ -1067,7 +1069,7 @@ function mapPlayer(row: {
     contactEmail: row.contact_email,
     evidenceUrl: row.evidence_url,
     jerseyNumber: row.jersey_number,
-    position: row.position,
+    position: row.position ?? joinRequestPosition(row.requested_position),
     isCaptain: row.is_captain,
     joinedAt: row.joined_at,
     leftAt: row.left_at,
@@ -1077,17 +1079,24 @@ function mapPlayer(row: {
 export async function listPlayers(teamId: string, includeLeft: boolean = false): Promise<Player[]> {
   const pool = getPool();
   let query = `
-    SELECT id, team_id, user_id, full_name, birth_date, student_id, contact_email, evidence_url, jersey_number, position, is_captain, joined_at, left_at
-    FROM players
-    WHERE team_id = $1
+    SELECT p.id, p.team_id, p.user_id, p.full_name, p.birth_date, p.student_id, p.contact_email,
+           p.evidence_url, p.jersey_number, p.position, p.is_captain, p.joined_at, p.left_at,
+           CASE WHEN p.position IS NULL AND p.user_id IS NOT NULL THEN (
+             SELECT pr.profile_data->>'playingPosition' FROM player_requests pr
+             WHERE pr.team_id = p.team_id AND pr.user_id = p.user_id AND pr.status = 'APPROVED'
+             ORDER BY pr.responded_at DESC NULLS LAST, pr.created_at DESC, pr.id DESC
+             LIMIT 1
+           ) END AS requested_position
+    FROM players p
+    WHERE p.team_id = $1
   `;
   const params: unknown[] = [teamId];
 
   if (!includeLeft) {
-    query += ` AND left_at IS NULL`;
+    query += ` AND p.left_at IS NULL`;
   }
 
-  query += ` ORDER BY joined_at ASC`;
+  query += ` ORDER BY p.joined_at ASC`;
 
   const result = await pool.query(query, params);
   return result.rows.map(mapPlayer);

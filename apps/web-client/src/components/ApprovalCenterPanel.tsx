@@ -40,6 +40,7 @@ const statusLabels: Record<Exclude<RequestStatus, "ALL">, string> = {
 };
 
 const pageSize = 10;
+const clubStatusLabel = (status: ClubRequest["status"]) => status === "WITHDRAWN" ? "Đã thu hồi" : statusLabels[status];
 const profileLabels = {
   birthDate: "Ngày sinh", gender: "Giới tính", phone: "Điện thoại", studentId: "Mã số sinh viên",
   faculty: "Khoa / đơn vị", major: "Ngành học", academicYear: "Niên khóa", representativeType: "Đối tượng đại diện",
@@ -82,7 +83,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
     try {
       if (requestType === "CLUB") {
         const result = await getClubRequests({
-          status: status === "ALL" || status === "WITHDRAWN" ? undefined : status,
+          status: status === "ALL" ? undefined : status,
           search: search || undefined,
           createdFrom: createdFrom || undefined,
           createdTo: createdTo || undefined,
@@ -231,11 +232,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
         {requestType === "CLUB" && !canReviewClub ? <p className="form-help">Bạn chỉ tra cứu hồ sơ CLB; quyền xét duyệt thuộc Ban tổ chức theo phạm vi trường.</p> : null}
         <form className="form-grid" onSubmit={(event) => void applyFilters(event)}>
           <label className="field">Loại yêu cầu
-            <select value={requestTypeDraft} onChange={(event) => {
-              const nextType = event.target.value as RequestType;
-              setRequestTypeDraft(nextType);
-              if (nextType === "CLUB" && statusDraft === "WITHDRAWN") setStatusDraft("ALL");
-            }}>
+            <select value={requestTypeDraft} onChange={(event) => setRequestTypeDraft(event.target.value as RequestType)}>
               <option value="PLAYER">{typeLabels.PLAYER}</option>
               <option value="TEAM_CAPTAIN">{typeLabels.TEAM_CAPTAIN}</option>
               <option value="CLUB">{typeLabels.CLUB}</option>
@@ -246,7 +243,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
               <option value="PENDING">Chờ duyệt</option>
               <option value="APPROVED">Đã duyệt</option>
               <option value="REJECTED">Đã từ chối</option>
-              {requestTypeDraft !== "CLUB" ? <option value="WITHDRAWN">Đã hủy</option> : null}
+              <option value="WITHDRAWN">{requestTypeDraft === "CLUB" ? "Đã thu hồi" : "Đã hủy"}</option>
               <option value="ALL">Tất cả</option>
             </select>
           </label>
@@ -278,7 +275,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
         <div className="active-filter-list">
           <strong>Bộ lọc đang áp dụng:</strong>
           <span>{typeLabels[requestType]}</span>
-          <span>{status === "ALL" ? "Mọi trạng thái" : statusLabels[status]}</span>
+          <span>{status === "ALL" ? "Mọi trạng thái" : requestType === "CLUB" ? clubStatusLabel(status) : statusLabels[status]}</span>
           {search ? <span>Từ khóa: {search}</span> : null}
           {institutionId ? (
             <span>Trường: {institutions.find((item) => item.id === institutionId)?.name ?? institutionId}</span>
@@ -316,7 +313,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
                         <td>{item.kind === "role" ? typeLabels[item.request.requestedRole] : typeLabels.CLUB}</td>
                         <td>{item.kind === "club" ? item.request.name : school ?? "Không có tên trường"}</td>
                         <td>{teamRequestDate(request.createdAt)}</td>
-                        <td><RequestStatus status={request.status}>{statusLabels[request.status]}</RequestStatus></td>
+                        <td><RequestStatus status={request.status}>{item.kind === "club" ? clubStatusLabel(item.request.status) : statusLabels[request.status]}</RequestStatus></td>
                         <td><button className="table-action-button" type="button" aria-haspopup="dialog" onClick={() => setSelectedId(request.id)}>Xem chi tiết yêu cầu</button></td>
                       </tr>
                     );
@@ -344,7 +341,7 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
         className="team-request-modal" eyebrow="DUYỆT YÊU CẦU" onClose={closeRequest}>
         {selected ? (
           <div className="team-request-detail">
-            <RequestStatus status={selected.request.status}>{statusLabels[selected.request.status]}</RequestStatus>
+            <RequestStatus status={selected.request.status}>{selected.kind === "club" ? clubStatusLabel(selected.request.status) : statusLabels[selected.request.status]}</RequestStatus>
             <section>
               <h3>Thông tin người gửi</h3>
               <RequestFacts items={[
@@ -386,9 +383,10 @@ export function ApprovalCenterPanel({ onNavigateToTeams, canReviewClub = false }
             {selected.request.status !== "PENDING" ? <section>
               <h3>Lịch sử xét duyệt</h3>
               <RequestFacts items={[
-                ["Trạng thái", statusLabels[selected.request.status]],
+                ["Trạng thái", selected.kind === "club" ? clubStatusLabel(selected.request.status) : statusLabels[selected.request.status]],
                 ["Người xét duyệt", selected.request.reviewedBy],
                 ["Thời điểm xử lý", selected.request.reviewedAt ? teamRequestDate(selected.request.reviewedAt) : null],
+                ["Thời điểm thu hồi", selected.kind === "club" && selected.request.withdrawnAt ? teamRequestDate(selected.request.withdrawnAt) : null],
                 ["Lý do / ghi chú", selected.request.decisionNote],
               ]} />
             </section> : null}

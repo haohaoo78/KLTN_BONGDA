@@ -52,7 +52,7 @@ export interface TeamUpdateInput {
   isActive?: boolean;
 }
 
-export type ClubRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type ClubRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
 
 export interface ClubRequest {
   id: string;
@@ -68,6 +68,7 @@ export interface ClubRequest {
   contactPhone: string;
   initialMembers: Array<Record<string, unknown>>;
   status: ClubRequestStatus;
+  withdrawnAt: string | null;
   decisionNote: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;

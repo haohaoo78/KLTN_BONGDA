@@ -483,6 +483,8 @@ async function main() {
     invariant(!refreshDemo || (refresh && !vps), "Demo image refresh is only supported by local refresh-ui");
     const refreshNotification = args.includes("--with-notification");
     invariant(!refreshNotification || (refresh && !vps), "Notification image refresh is only supported by local refresh-ui");
+    const refreshOrganization = args.includes("--with-organization");
+    invariant(!refreshOrganization || (refresh && refreshDemo && !vps), "Organization image refresh is only supported by local refresh-ui in Demo");
     const refreshAllServices = args.includes("--with-all-services");
     invariant(!refreshAllServices || (refresh && !vps), "All-service image refresh is only supported by local refresh-ui");
     const refreshGateway = args.includes("--use-local-gateway");
@@ -498,6 +500,7 @@ async function main() {
       snapshot = { ...previousSnapshot, services: { ...previousSnapshot.services } };
       const refreshed = refreshGateway ? ["api-gateway"] : ["auth-service", "api-gateway", "web-client"];
       if (refreshNotification) refreshed.push("notification-service");
+      if (refreshOrganization) refreshed.push("organization-service");
       for (const service of refreshAllServices ? APPLICATIONS : refreshed) {
         const reference = compose.services[service].image ?? `${PROJECT}-${service}`;
         const image = JSON.parse(docker.call(["image", "inspect", reference]))[0].Id;

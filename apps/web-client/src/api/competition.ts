@@ -760,7 +760,8 @@ export type ClubRequest = {
   contactEmail: string;
   contactPhone: string;
   initialMembers: Array<Record<string, unknown>>;
-  status: "PENDING" | "APPROVED" | "REJECTED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "WITHDRAWN";
+  withdrawnAt?: string | null;
   decisionNote: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
@@ -806,7 +807,7 @@ export function getClubRequests(
   return apiFetch(`/club-requests?${query.toString()}`);
 }
 
-export function submitClubRequest(input: {
+type ClubRequestDetails = {
   name: string;
   shortName?: string;
   description?: string;
@@ -815,11 +816,24 @@ export function submitClubRequest(input: {
   contactEmail: string;
   contactPhone: string;
   initialMembers: Array<Record<string, unknown>>;
-}): Promise<{ request: ClubRequest }> {
+};
+
+export function submitClubRequest(input: ClubRequestDetails): Promise<{ request: ClubRequest }> {
   return apiFetch("/club-requests", {
     method: "POST",
     body: JSON.stringify(input),
   });
+}
+
+export function updateMyClubRequest(requestId: string, input: ClubRequestDetails): Promise<{ request: ClubRequest }> {
+  return apiFetch(`/club-requests/my/${encodeURIComponent(requestId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function withdrawMyClubRequest(requestId: string): Promise<{ request: ClubRequest }> {
+  return apiFetch(`/club-requests/my/${encodeURIComponent(requestId)}/withdraw`, { method: "POST" });
 }
 
 export function reviewClubRequest(input: {

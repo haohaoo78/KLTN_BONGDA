@@ -322,11 +322,29 @@ function restoreSQL(target,data,baseDate,delta) {
     COMMIT;`;
 }
 
+function compatibleSchema(entry, target) {
+  if (entry.major !== target.major) return false;
+  if (entry.schemaHash === target.schemaHash) return true;
+  if (entry.logical !== "sfl_team") return false;
+
+  // Organization migration 36 changes only an allowed status value. A pre-36
+  // payload can be loaded unchanged, but every other schema detail must match.
+  const {schemaHash, connections, ...prior} = structuredClone(target);
+  const migration = prior.ledger.findIndex(row => row.version === 36 && row.name === "club-request-withdrawal");
+  const constraint = prior.constraints?.find(row => row[0] === "club_requests" && row[1] === "club_requests_status_check" && row[2] === "c");
+  const oldCheck = "CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying])::text[])))";
+  const newCheck = oldCheck.replace("])::text[]", ", 'WITHDRAWN'::character varying])::text[]");
+  if (migration < 0 || constraint?.[3] !== newCheck) return false;
+  prior.ledger.splice(migration, 1);
+  constraint[3] = oldCheck;
+  return digest(JSON.stringify(prior)) === entry.schemaHash;
+}
+
 function prepareRestore(docker,pg,secrets,snapshot) {
   assertBoundary(docker,pg,secrets);
   return snapshot.entries.map(entry=>{
     const target=readTarget(docker,pg,secrets,entry.logical);
-    invariant(entry.schemaHash===target.schemaHash && entry.major===target.major,"Demo snapshot schema incompatible: "+target.database);
+    invariant(compatibleSchema(entry,target),"Demo snapshot schema incompatible: "+target.database);
     return {...entry,target};
   });
 }

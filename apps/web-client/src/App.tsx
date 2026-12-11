@@ -1,5 +1,5 @@
 import { TeamDirectory } from "./components/TeamDirectory";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AuthUserPublic, UserProfilePublic, UserRole } from "@sfl/shared";
 import {
   AuthApiError,
@@ -16,10 +16,8 @@ import {
 } from "./api/auth";
 import { getMyProfile, listUsers } from "./api/users";
 import {
-  addPlayer,
   deletePlayer,
   canManageTournaments,
-  createTeam,
   createTournament,
   getMatches,
   getMySchedules,
@@ -91,7 +89,9 @@ import { AccountSidebar, AccountHeader, NavigationIcon } from "./components/Acco
 import { ActorOverview } from "./components/ActorOverview";
 import { ActorTabs } from "./components/ActorWorkspaceParts";
 import { findEligibleRegistrationTeam } from "./utils/tournamentRegistrationEligibility";
+import { playerPositionLabel } from "./utils/playerSchedulePresentation";
 import { TeamSchedulePanel } from "./components/TeamSchedulePanel";
+import { TeamMemberTable } from "./components/TeamMemberTable";
 import "./components/actor-workspaces.css";
 import { accountNavigation, canOpenSection, isKnownSection, primaryRole, roleForPath, roleLandingPaths, roleTitles, type Section } from "./components/accountNavigation";
 
@@ -250,15 +250,6 @@ function App() {
   const [submitting, setSubmitting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [teamName, setTeamName] = useState("");
-  const [teamInstitutionId, setTeamInstitutionId] = useState("");
-  const [teamUnitName, setTeamUnitName] = useState("");
-  const [teamContactEmail, setTeamContactEmail] = useState("");
-  const [teamContactPhone, setTeamContactPhone] = useState("");
-  const [teamLogoUrl, setTeamLogoUrl] = useState("");
-  const [teamKitColor, setTeamKitColor] = useState("");
-  const [teamMaxPlayers, setTeamMaxPlayers] = useState("25");
-  const [teamDescription, setTeamDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [activationEmailWarning, setActivationEmailWarning] = useState<string | null>(null);
@@ -379,15 +370,6 @@ function App() {
     if (!pendingSection) return;
     document.querySelectorAll<HTMLFormElement>("form").forEach((form) => form.reset());
     setCreateOpen(false);
-    setTeamName("");
-    setTeamInstitutionId("");
-    setTeamUnitName("");
-    setTeamContactEmail("");
-    setTeamContactPhone("");
-    setTeamLogoUrl("");
-    setTeamKitColor("");
-    setTeamMaxPlayers("25");
-    setTeamDescription("");
     setPendingSection(null);
     applySectionChange(pendingSection);
   }
@@ -441,12 +423,6 @@ function App() {
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
-
-  useEffect(() => {
-    if (profile?.institutionId) {
-      setTeamInstitutionId(profile.institutionId);
-    }
-  }, [profile?.institutionId]);
 
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
@@ -927,41 +903,6 @@ function App() {
     }
   }
 
-  async function handleCreateTeam(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setCreating(true);
-    setError(null);
-    try {
-      await createTeam({
-        name: teamName.trim(),
-        description: teamDescription.trim() || undefined,
-        logoUrl: teamLogoUrl.trim() || undefined,
-        institutionId: teamInstitutionId,
-        unitName: teamUnitName.trim() || undefined,
-        representativeName: profile?.fullName ?? undefined,
-        kitColor: teamKitColor.trim() || undefined,
-        contactEmail: teamContactEmail.trim(),
-        contactPhone: teamContactPhone.trim(),
-        maxPlayers: Number(teamMaxPlayers),
-      });
-      setTeamName("");
-      setTeamInstitutionId("");
-      setTeamUnitName("");
-      setTeamContactEmail("");
-      setTeamContactPhone("");
-      setTeamLogoUrl("");
-      setTeamKitColor("");
-      setTeamMaxPlayers("25");
-      setTeamDescription("");
-      setNotice("Đã tạo đội bóng mới.");
-      setReload((value) => value + 1);
-    } catch (err) {
-      setError(`Không thể tạo đội bóng: ${errorMessage(err)}`);
-    } finally {
-      setCreating(false);
-    }
-  }
-
   const upcomingMatches = useMemo(
     () =>
       [...matches]
@@ -1002,6 +943,17 @@ function App() {
     }
   }, [user, sessionLoading, section, activeRole]);
 
+  const clubApplicant = user ? {
+    roles: user.roles,
+    institutionId: user.institutionId ?? null,
+    institutionName: institutions.find(item => item.id === user.institutionId)?.name ?? null,
+    institutions,
+    email: profile?.email ?? user.email,
+    captainName: user.fullName,
+    onNotice: setNotice,
+  } : null;
+  const canManageTeams = activeRole === "TEAM_CAPTAIN" && Boolean(user?.roles.includes("TEAM_CAPTAIN"));
+
   return (
     <DemoRuntimeContext.Provider value={demoRuntime}>
     <DialogProvider>
@@ -1030,10 +982,11 @@ function App() {
               onOpenTeam={id => window.dispatchEvent(new CustomEvent(PROFILE_OPEN_EVENT,{detail:{kind:'teams',id}}))} onOpenMatch={openPublicMatch}
             /></div> : activeRole ? <ActorOverview role={activeRole} roles={user.roles} name={profile?.fullName ?? user.fullName ?? user.email} revision={reload} onNavigate={requestSectionChange} onOpenPlayerInvitation={openInvitation} onOpenRegistration={openRegistration} onOpenMatch={openPublicMatch} onOpenTournament={id => { const url = new URL(window.location.href); url.searchParams.set("manageTournament", id); window.history.replaceState(window.history.state, "", url); requestSectionChange("managedTournaments"); }} /> : null
           ) : null}
-          {section === "teamRequests" && user?.roles.includes("TEAM_CAPTAIN") ? <>
+          {section === "teamRequests" && user?.roles.includes("TEAM_CAPTAIN") && clubApplicant ? <>
             <ActorTabs label="Nhóm hồ sơ đội trưởng" value={captainRequestTab} onChange={setCaptainRequestTab} items={[["club","Thành lập CLB"],["members","Gia nhập / rời đội & lịch sử"]]} />
             <div hidden={captainRequestTab !== "club"}>
-            <ClubRequestsPanel roles={user.roles} mode="applicant" institutionId={user.institutionId ?? null} institutionName={institutions.find(item => item.id === user.institutionId)?.name ?? null} institutions={institutions} email={profile?.email ?? user.email} captainName={user.fullName} onNotice={setNotice} /></div>
+              <ClubRequestsPanel {...clubApplicant} mode="applicant" />
+            </div>
             <div hidden={captainRequestTab !== "members"}><PlayerTeamRequestsPanel embedded scopeTeamId={actorTeamId} mode="captain" ownedTeams={managedTeams} fullName={profile?.fullName ?? user.fullName ?? ""} studentId={profile?.studentId ?? ""} profileData={profile?.profileData} institutionId={profile?.institutionId ?? user.institutionId ?? null} onNotice={setNotice}
               onMembershipChanged={() => setReload(value => value + 1)} /></div>
           </> : null}
@@ -1071,7 +1024,6 @@ function App() {
                   reviewer={false}
                   email={profile?.email ?? user.email}
                   fullName={profile?.fullName ?? user.email}
-                  accountProfile={profile}
                   onNotice={setNotice}
                 />
 
@@ -1211,8 +1163,8 @@ function App() {
                 teams={section === "myTeams" ? personalTeams : teams}
                 ownedTeams={personalTeams}
                 loading={personalTeamsLoading || sessionLoading}
-                canCreate={Boolean(user?.roles.includes("TEAM_CAPTAIN") && section === "myTeams" && activeRole === "TEAM_CAPTAIN")}
-                canChooseInstitution={false}
+                canManageTeams={canManageTeams}
+                clubFormation={canManageTeams && clubApplicant ? <ClubRequestsPanel {...clubApplicant} mode="formation" /> : null}
                 currentUserId={user?.userId ?? ""}
                 requestMode={user?.roles.includes("TEAM_CAPTAIN") && user.roles.includes("PLAYER") ? "both" : user?.roles.includes("TEAM_CAPTAIN") ? "captain" : user?.roles.includes("PLAYER") ? "player" : null}
                 profileInstitutionId={profile?.institutionId ?? user?.institutionId ?? null}
@@ -1221,27 +1173,6 @@ function App() {
                 profileData={profile?.profileData}
                 institutions={institutions}
                 tournaments={tournaments}
-                teamName={teamName}
-                setTeamName={setTeamName}
-                institutionId={teamInstitutionId}
-                setInstitutionId={setTeamInstitutionId}
-                unitName={teamUnitName}
-                setUnitName={setTeamUnitName}
-                contactEmail={teamContactEmail}
-                setContactEmail={setTeamContactEmail}
-                contactPhone={teamContactPhone}
-                setContactPhone={setTeamContactPhone}
-                logoUrl={teamLogoUrl}
-                setLogoUrl={setTeamLogoUrl}
-                kitColor={teamKitColor}
-                setKitColor={setTeamKitColor}
-                maxPlayers={teamMaxPlayers}
-                setMaxPlayers={setTeamMaxPlayers}
-                description={teamDescription}
-                setDescription={setTeamDescription}
-                representativeName={profile?.fullName ?? ""}
-                creating={creating}
-                onCreate={(event) => void handleCreateTeam(event)}
                 onNotice={(message) => setNotice(message)}
               />}
               {!user && !activationToken ? (
@@ -1722,8 +1653,8 @@ function TeamsView(props: {
   teams: Array<Pick<Team, "id" | "name" | "shortName" | "description" | "logoUrl" | "institutionId" | "unitName" | "kitColor" | "isActive">>;
   ownedTeams: Team[];
   loading: boolean;
-  canCreate: boolean;
-  canChooseInstitution: boolean;
+  canManageTeams: boolean;
+  clubFormation: ReactNode;
   currentUserId: string;
   requestMode: "player" | "captain" | "both" | null;
   profileInstitutionId: string | null;
@@ -1732,44 +1663,15 @@ function TeamsView(props: {
   profileData: UserProfilePublic["profileData"];
   institutions: Institution[];
   tournaments: Tournament[];
-  teamName: string;
-  setTeamName: (name: string) => void;
-  institutionId: string;
-  setInstitutionId: (value: string) => void;
-  unitName: string;
-  setUnitName: (value: string) => void;
-  contactEmail: string;
-  setContactEmail: (value: string) => void;
-  contactPhone: string;
-  setContactPhone: (value: string) => void;
-  logoUrl: string;
-  setLogoUrl: (value: string) => void;
-  kitColor: string;
-  setKitColor: (value: string) => void;
-  maxPlayers: string;
-  setMaxPlayers: (value: string) => void;
-  description: string;
-  setDescription: (value: string) => void;
-  representativeName: string;
-  creating: boolean;
-  onCreate: (event: FormEvent<HTMLFormElement>) => void;
   onNotice: (message: string) => void;
 }) {
   const [mineScope, setMineScope] = useState<"player" | "captain">(props.requestMode === "captain" ? "captain" : "player");
-  const [createTeamFormOpen, setCreateTeamFormOpen] = useState(false);
-  const [teamPanelAction, setTeamPanelAction] = useState<"overview" | "members" | "add" | "requests" | "tournaments" | "schedule" | "info">("overview");
+  const [teamPanelAction, setTeamPanelAction] = useState<"overview" | "members" | "requests" | "tournaments" | "schedule" | "info">("overview");
   const [selectedTeamId, setSelectedTeamId] = useState("");
   const [players, setPlayers] = useState<Awaited<ReturnType<typeof getPlayers>>["players"]>([]);
   const [playersLoading, setPlayersLoading] = useState(false);
   const [playerSubmitting, setPlayerSubmitting] = useState(false);
   const [playerError, setPlayerError] = useState<string | null>(null);
-  const [playerName, setPlayerName] = useState("");
-  const [playerBirthDate, setPlayerBirthDate] = useState("");
-  const [playerStudentId, setPlayerStudentId] = useState("");
-  const [playerEmail, setPlayerEmail] = useState("");
-  const [playerJersey, setPlayerJersey] = useState("");
-  const [playerPosition, setPlayerPosition] = useState("");
-  const [playerEvidenceUrl, setPlayerEvidenceUrl] = useState("");
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [memberForm, setMemberForm] = useState({ fullName: "", studentId: "", jerseyNumber: "", position: "" });
   const [memberDeleteTarget, setMemberDeleteTarget] = useState<Awaited<ReturnType<typeof getPlayers>>["players"][number] | null>(null);
@@ -1796,42 +1698,16 @@ function TeamsView(props: {
     return () => { active = false; };
   }, [selectedTeamId]);
 
-  async function handleAddPlayer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedTeamId) return;
-    setPlayerSubmitting(true);
-    setPlayerError(null);
-    try {
-      await addPlayer({
-        teamId: selectedTeamId,
-        fullName: playerName.trim(),
-        birthDate: playerBirthDate,
-        studentId: playerStudentId.trim() || undefined,
-        contactEmail: playerEmail.trim() || undefined,
-        jerseyNumber: playerJersey ? Number(playerJersey) : undefined,
-        position: playerPosition || undefined,
-        evidenceUrl: playerEvidenceUrl.trim() || undefined,
-      });
-      setPlayerName("");
-      setPlayerBirthDate("");
-      setPlayerStudentId("");
-      setPlayerEmail("");
-      setPlayerJersey("");
-      setPlayerPosition("");
-      setPlayerEvidenceUrl("");
-      const { players: items } = await getPlayers(selectedTeamId);
-      setPlayers(items);
-      props.onNotice("Đã thêm cầu thủ vào hồ sơ đội.");
-    } catch (err) {
-      setPlayerError(errorMessage(err, "Không thể thêm cầu thủ."));
-    } finally {
-      setPlayerSubmitting(false);
-    }
-  }
-
   function startEditingPlayer(player: Awaited<ReturnType<typeof getPlayers>>["players"][number]) {
+    setPlayerError(null);
     setEditingPlayerId(player.id);
     setMemberForm({ fullName: player.fullName ?? "", studentId: player.studentId ?? "", jerseyNumber: player.jerseyNumber ? String(player.jerseyNumber) : "", position: player.position ?? "" });
+  }
+
+  function closePlayerEdit() {
+    if (playerSubmitting) return;
+    setEditingPlayerId(null);
+    setPlayerError(null);
   }
 
   async function savePlayerChanges(event: FormEvent<HTMLFormElement>) {
@@ -1840,14 +1716,13 @@ function TeamsView(props: {
     setPlayerSubmitting(true);
     setPlayerError(null);
     try {
-      await updatePlayer(editingPlayerId, {
+      const { player } = await updatePlayer(editingPlayerId, {
         fullName: memberForm.fullName.trim(),
         studentId: memberForm.studentId.trim() || undefined,
         jerseyNumber: memberForm.jerseyNumber ? Number(memberForm.jerseyNumber) : undefined,
         position: memberForm.position || undefined,
       });
-      const { players: items } = await getPlayers(selectedTeamId);
-      setPlayers(items);
+      setPlayers(current => current.map(member => member.id === player.id ? player : member));
       setEditingPlayerId(null);
       props.onNotice("Đã cập nhật thông tin thành viên.");
     } catch (err) {
@@ -1875,7 +1750,10 @@ function TeamsView(props: {
   }
 
   const selectedTeam = props.ownedTeams.find((team) => team.id === selectedTeamId);
-  const canManageSelectedTeam = Boolean(props.canCreate && selectedTeam && selectedTeam.captainId === props.currentUserId);
+  const canManageSelectedTeam = Boolean(props.canManageTeams && selectedTeam && selectedTeam.captainId === props.currentUserId);
+  const editingPlayer = canManageSelectedTeam
+    ? players.find(player => player.id === editingPlayerId && player.teamId === selectedTeamId)
+    : undefined;
   return (
     <>
       {props.requestMode === "both" && !props.fixedView ? (
@@ -1885,67 +1763,12 @@ function TeamsView(props: {
         </nav>
       ) : null}
       {props.requestMode && !props.hideRequests ? <PlayerTeamRequestsPanel mode={props.requestMode} viewMode={props.requestMode === "both" ? mineScope : undefined} onViewModeChange={setMineScope} ownedTeams={props.ownedTeams} fullName={props.profileFullName} studentId={props.profileStudentId} profileData={props.profileData} institutionId={props.profileInstitutionId} onNotice={props.onNotice} /> : null}
-      {props.canCreate ? (
-        <section className="create-panel">
-          <div className="panel-title-row"><div><span className="eyebrow">HỒ SƠ CÂU LẠC BỘ</span><h2>Tạo đội bóng</h2></div><button className="secondary-button" type="button" onClick={() => setCreateTeamFormOpen((open) => !open)}>{createTeamFormOpen ? "Đóng biểu mẫu" : "Tạo đội bóng mới"}</button></div>
-          {createTeamFormOpen ? <form className="form-grid" onSubmit={props.onCreate}>
-            <label className="field">
-              Tên đội bóng
-              <input value={props.teamName} onChange={(event) => props.setTeamName(event.target.value)} maxLength={255} required />
-            </label>
-            <label className="field">
-              Trường đại diện
-              {props.canChooseInstitution ? (
-                <select value={props.institutionId} onChange={(event) => props.setInstitutionId(event.target.value)} required>
-                  <option value="">Chọn trường</option>
-                  {props.institutions.map((institution) => <option value={institution.id} key={institution.id}>{institution.name}</option>)}
-                </select>
-              ) : (
-                <>
-                  <input value={props.institutions.find((institution) => institution.id === props.institutionId)?.name ?? props.institutionId} readOnly required />
-                  <small>Trường được lấy từ hồ sơ đã được BTC xác minh.</small>
-                </>
-              )}
-            </label>
-            <label className="field">
-              Khoa / đơn vị trực thuộc
-              <input value={props.unitName} onChange={(event) => props.setUnitName(event.target.value)} maxLength={255} />
-            </label>
-            <label className="field">
-              Người đại diện
-              <input value={props.representativeName} readOnly required aria-describedby="representative-help" />
-              <small id="representative-help">Lấy từ hồ sơ tài khoản đang đăng nhập.</small>
-            </label>
-            <label className="field">
-              Email liên hệ
-              <input type="email" value={props.contactEmail} onChange={(event) => props.setContactEmail(event.target.value)} maxLength={255} required />
-            </label>
-            <label className="field">
-              Số điện thoại liên hệ
-              <input type="tel" value={props.contactPhone} onChange={(event) => props.setContactPhone(event.target.value)} pattern="[+()0-9 .-]{7,30}" maxLength={30} required />
-            </label>
-            <label className="field">
-              Logo (URL)
-              <input type="url" value={props.logoUrl} onChange={(event) => props.setLogoUrl(event.target.value)} maxLength={500} />
-            </label>
-            <label className="field">
-              Màu áo
-              <input value={props.kitColor} onChange={(event) => props.setKitColor(event.target.value)} maxLength={40} placeholder="Ví dụ: xanh navy - trắng" />
-            </label>
-            <label className="field">
-              Số cầu thủ tối đa
-              <input type="number" min={1} max={100} value={props.maxPlayers} onChange={(event) => props.setMaxPlayers(event.target.value)} required />
-            </label>
-            <label className="field field-wide">
-              Mô tả đội bóng
-              <textarea value={props.description} onChange={(event) => props.setDescription(event.target.value)} rows={3} maxLength={2000} />
-            </label>
-          
-          {props.institutions.length === 0 ? <p className="form-help">Cần có ít nhất một trường đang hoạt động trước khi tạo đội. Hãy thêm trường trong mục Trường học.</p> : null}
-          <button className="primary-button" disabled={props.creating || !props.institutions.length}>
-            {props.creating ? "Đang tạo…" : "Lưu đội bóng"} <span>↗</span>
-          </button>
-          </form> : null}
+      {props.clubFormation ? (
+        <section className="panel data-panel">
+          <div className="panel-heading panel-heading-wrap">
+            <div><h2>Thành lập CLB</h2><p>CLB sẽ xuất hiện trong danh sách sau khi Ban tổ chức của trường duyệt hồ sơ.</p></div>
+            {props.clubFormation}
+          </div>
         </section>
       ) : null}
       {props.loading ? <LoadingState /> : displayedTeams.length ? (
@@ -1962,7 +1785,7 @@ function TeamsView(props: {
                   <p>{team.description || "Chưa có mô tả đội bóng."}</p>
                   <p>{props.institutions.find((institution) => institution.id === team.institutionId)?.name ?? "Chưa liên kết trường"}{team.unitName ? ` · ${team.unitName}` : ""}</p>
                 </div>
-                <button className="secondary-button" type="button" onClick={() => { setSelectedTeamId(team.id); setTeamPanelAction(team.captainId === props.currentUserId ? "overview" : "members"); }}>{props.canCreate && team.captainId === props.currentUserId ? "Quản lý đội" : "Xem đội"}</button>
+                <button className="secondary-button" type="button" onClick={() => { setSelectedTeamId(team.id); setTeamPanelAction(team.captainId === props.currentUserId ? "overview" : "members"); }}>{props.canManageTeams && team.captainId === props.currentUserId ? "Quản lý đội" : "Xem đội"}</button>
               </article>
             ))}
           </section>
@@ -1970,53 +1793,59 @@ function TeamsView(props: {
             <section className="panel data-panel actor-team-workspace" aria-label="Không gian đội bóng">
               <header className="actor-team-header"><span className="actor-team-crest">{selectedTeam.logoUrl ? <img src={selectedTeam.logoUrl} alt="" /> : <NavigationIcon name="teams" />}</span><div><span className="eyebrow">{canManageSelectedTeam ? "ĐỘI BẠN QUẢN LÝ" : "ĐỘI BẠN THAM GIA"}</span><h2>{selectedTeam.name}</h2><p>{props.institutions.find(item => item.id === selectedTeam.institutionId)?.name ?? "Chưa liên kết trường"} · Đại diện: {selectedTeam.representativeName || "Chưa cập nhật"}</p><span className="status-pill">{selectedTeam.isActive ? "Đang hoạt động" : "Tạm ngưng"}</span></div><label className="field">Đội cần làm việc<select value={selectedTeam.id} onChange={event => { if(hasUnfinishedForm()) { props.onNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi đổi đội."); return; } setSelectedTeamId(event.target.value); setTeamPanelAction("overview"); }}>{displayedTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label></header>
               <p><AchievementAction kind="teams" id={selectedTeam.id} /></p>
-              <ActorTabs label="Chức năng đội bóng" value={teamPanelAction === "add" ? "members" : teamPanelAction} onChange={value=>{if(hasUnfinishedForm()){props.onNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi đổi mục.");return;}setTeamPanelAction(value);}} items={[["overview","Tổng quan"],["members","Thành viên"],["requests","Yêu cầu gia nhập / rời đội"],["tournaments","Giải đấu của đội"],["schedule","Lịch thi đấu"],["info","Thông tin đội"]]} />
+              <ActorTabs label="Chức năng đội bóng" value={teamPanelAction} onChange={value=>{if(hasUnfinishedForm()){props.onNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi đổi mục.");return;}setTeamPanelAction(value);}} items={[["overview","Tổng quan"],["members","Thành viên"],["requests","Yêu cầu gia nhập / rời đội"],["tournaments","Giải đấu của đội"],["schedule","Lịch thi đấu"],["info","Thông tin đội"]]} />
               {teamPanelAction === "overview" ? <div className="actor-team-overview"><h3>{selectedTeam.name}</h3><p>{selectedTeam.description || "Đội chưa cập nhật giới thiệu."}</p><div className="actor-fact-strip"><span>Thành viên CLB <strong>{playersLoading || playerError ? "—" : players.length}</strong></span><span>Tư cách của bạn <strong>{canManageSelectedTeam ? "Đội trưởng / đại diện" : "Thành viên"}</strong></span></div><p className="actor-context-note">Thành viên CLB là danh sách của đội. Roster giải là hồ sơ riêng của từng giải; đội hình trận được chuẩn bị riêng cho từng trận.</p><button type="button" className="button-secondary" onClick={()=>setTeamPanelAction("members")}>Xem thành viên</button></div> : null}
-              {teamPanelAction === "members" && canManageSelectedTeam ? <button className="primary-button" type="button" onClick={()=>setTeamPanelAction("add")}>Thêm cầu thủ</button> : null}
-              {teamPanelAction === "add" ? <button className="text-button" type="button" onClick={()=>setTeamPanelAction("members")}>Quay lại thành viên</button> : null}
               {teamPanelAction === "requests" ? <div className="actor-team-shortcut"><h3>Yêu cầu của đội</h3><p>Gia nhập và rời đội được xử lý trong cùng một danh sách yêu cầu, có trạng thái và lịch sử.</p><button type="button" className="primary-button" onClick={()=>props.onTeamRequests?.(selectedTeam.id)}>Mở yêu cầu gia nhập / rời đội</button></div> : null}
               {teamPanelAction === "tournaments" ? <div className="actor-team-shortcut"><h3>Hồ sơ và giải đấu liên quan</h3><p>{canManageSelectedTeam ? "Theo dõi hồ sơ đăng ký, xác nhận cầu thủ, roster và tiến độ của đội theo từng giải." : "Xem lời mời, hồ sơ đội và tình trạng tham gia cá nhân của bạn."}</p><button type="button" className="primary-button" onClick={()=>props.onTeamTournaments?.(selectedTeam.id)}>Mở giải đấu của đội</button></div> : null}
               {teamPanelAction === "schedule" ? <div className="actor-team-shortcut"><h3>Lịch của đội</h3><p>Lịch được phân theo giải và ngày, chỉ gồm các trận đã công bố trong phạm vi đội của bạn.</p><button type="button" className="primary-button" onClick={()=>props.onTeamSchedule?.(selectedTeam.id)}>Mở lịch thi đấu của đội</button></div> : null}
               {teamPanelAction === "info" ? <div className="team-overview-card"><span className="eyebrow">{selectedTeam.isActive ? "ĐỘI ĐANG HOẠT ĐỘNG" : "ĐỘI TẠM NGƯNG"}</span><p>{selectedTeam.description || "Đội chưa cập nhật phần giới thiệu."}</p><dl><div><dt>Trường</dt><dd>{props.institutions.find((institution) => institution.id === selectedTeam.institutionId)?.name ?? "Chưa liên kết trường"}</dd></div><div><dt>Đơn vị</dt><dd>{selectedTeam.unitName || "Chưa cập nhật"}</dd></div><div><dt>Đại diện</dt><dd>{selectedTeam.representativeName || "Chưa cập nhật"}</dd></div><div><dt>Email liên hệ</dt><dd>{selectedTeam.contactEmail || "Chưa cập nhật"}</dd></div><div><dt>Số điện thoại</dt><dd>{selectedTeam.contactPhone || "Chưa cập nhật"}</dd></div><div><dt>Sức chứa</dt><dd>Tối đa {selectedTeam.maxPlayers} cầu thủ</dd></div></dl>{canManageSelectedTeam ? <p className="form-help">Bạn là đội trưởng và có quyền quản lý danh sách thành viên.</p> : <p className="form-help">Bạn chỉ có quyền xem đội và gửi yêu cầu rời đội ở khu vực Đội tôi tham gia.</p>}</div> : null}
               {players.some((player) => player.userId === props.currentUserId) ? (() => {
                 const myMembership = players.find((player) => player.userId === props.currentUserId)!;
-                return <div className="my-team-role-card"><span className="team-role-icon"><NavigationIcon name="teams" /></span><div><span className="eyebrow">VAI TRÒ CỦA BẠN</span><strong>{myMembership.isCaptain ? "Đội trưởng" : "Cầu thủ"}</strong><p>{myMembership.jerseyNumber ? `Áo số ${myMembership.jerseyNumber}` : "Chưa có số áo"} · {myMembership.position ?? "Chưa cập nhật vị trí"}</p></div></div>;
+                return <div className="my-team-role-card"><span className="team-role-icon"><NavigationIcon name="teams" /></span><div><span className="eyebrow">VAI TRÒ CỦA BẠN</span><strong>{myMembership.isCaptain ? "Đội trưởng" : "Cầu thủ"}</strong><p>{myMembership.jerseyNumber ? `Áo số ${myMembership.jerseyNumber}` : "Chưa có số áo"} · {myMembership.position ? playerPositionLabel(myMembership.position) : "Chưa cập nhật vị trí"}</p></div></div>;
               })() : null}
-              {playerError ? <p className="form-error" role="alert">{playerError}</p> : null}
-              {canManageSelectedTeam && teamPanelAction === "add" ? <form className="form-grid" onSubmit={(event) => void handleAddPlayer(event)}>
-                <label className="field">Họ và tên<input value={playerName} onChange={(event) => setPlayerName(event.target.value)} maxLength={255} required /></label>
-                <label className="field">Ngày sinh<input type="date" value={playerBirthDate} onChange={(event) => setPlayerBirthDate(event.target.value)} required /></label>
-                <label className="field">Mã số sinh viên<input value={playerStudentId} onChange={(event) => setPlayerStudentId(event.target.value)} maxLength={100} /></label>
-                <label className="field">Email liên hệ<input type="email" value={playerEmail} onChange={(event) => setPlayerEmail(event.target.value)} maxLength={255} /></label>
-                <label className="field">Số áo<input type="number" min={1} max={99} value={playerJersey} onChange={(event) => setPlayerJersey(event.target.value)} /></label>
-                <label className="field">Vị trí thi đấu
-                  <select value={playerPosition} onChange={(event) => setPlayerPosition(event.target.value)}>
-                    <option value="">Chưa chọn</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option>
-                  </select>
-                </label>
-                <label className="field field-wide">Liên kết minh chứng tư cách sinh viên<input type="url" value={playerEvidenceUrl} onChange={(event) => setPlayerEvidenceUrl(event.target.value)} maxLength={1000} /></label>
-                {playerError ? <p className="field-wide form-error" role="alert">{playerError}</p> : null}
-                <div className="field-wide form-actions"><button className="primary-button" disabled={playerSubmitting}>{playerSubmitting ? "Đang lưu…" : "Thêm cầu thủ"} <span>↗</span></button></div>
-              </form> : null}
+              {playerError && !editingPlayer ? <p className="form-error" role="alert">{playerError}</p> : null}
               {teamPanelAction === "members" && playersLoading ? <LoadingState /> : null}
               {teamPanelAction === "members" && !playersLoading && players.length ? (
-                <div className="player-list">
-                  {players.map((player) => (
-                    <article className="player-row" key={player.id}>
-                      <div className="player-row-main"><strong><ProfileLink kind="players" id={player.id}>{player.fullName ?? "Cầu thủ chưa cập nhật tên"}</ProfileLink></strong><span>{player.isCaptain ? "Đội trưởng" : "Thành viên"}</span></div>
-                      <span>{player.jerseyNumber ? `Áo số ${player.jerseyNumber}` : "Chưa có số áo"} · {player.position ?? "Chưa rõ vị trí"}</span>
-                      {canManageSelectedTeam ? <><span>{player.studentId || "Chưa có mã sinh viên"}</span>{player.evidenceUrl ? <a href={player.evidenceUrl} target="_blank" rel="noreferrer">Xem minh chứng</a> : <span>Chưa có minh chứng</span>}
-                        <div className="member-actions"><button className="text-button" type="button" onClick={() => startEditingPlayer(player)}>Chỉnh sửa</button>{!player.userId || player.leftAt ? <button className="text-button danger-text" type="button" onClick={() => setMemberDeleteTarget(player)}>Xóa</button> : <small>Thành viên có tài khoản cần gửi yêu cầu rời đội.</small>}</div>
-                      </> : null}
-                      {editingPlayerId === player.id ? <form className="member-edit-form" onSubmit={(event) => void savePlayerChanges(event)}><label className="field">Họ tên<input value={memberForm.fullName} onChange={(event) => setMemberForm({ ...memberForm, fullName: event.target.value })} required /></label><label className="field">Mã sinh viên<input value={memberForm.studentId} onChange={(event) => setMemberForm({ ...memberForm, studentId: event.target.value })} /></label><label className="field">Số áo<input type="number" min={1} max={99} value={memberForm.jerseyNumber} onChange={(event) => setMemberForm({ ...memberForm, jerseyNumber: event.target.value })} /></label><label className="field">Vị trí<select value={memberForm.position} onChange={(event) => setMemberForm({ ...memberForm, position: event.target.value })}><option value="">Chưa chọn</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select></label><div className="form-actions"><button className="primary-button" disabled={playerSubmitting}>Lưu thay đổi</button><button className="text-button" type="button" onClick={() => setEditingPlayerId(null)}>Hủy</button></div></form> : null}
-                    </article>
-                  ))}
-                </div>
-              ) : teamPanelAction === "members" && !playersLoading ? <EmptyState title="Chưa có cầu thủ" detail={canManageSelectedTeam ? "Chọn Thêm cầu thủ để cập nhật danh sách đội." : "Đội chưa công khai danh sách cầu thủ."} /> : null}
+                <TeamMemberTable players={players} canManage={canManageSelectedTeam} busy={playerSubmitting}
+                  onEdit={startEditingPlayer} onDelete={setMemberDeleteTarget} />
+              ) : teamPanelAction === "members" && !playersLoading ? <EmptyState title="Chưa có cầu thủ" detail={canManageSelectedTeam ? "Cầu thủ sẽ xuất hiện sau khi bạn duyệt hồ sơ ở mục Yêu cầu gia nhập / rời đội." : "Đội chưa công khai danh sách cầu thủ."} /> : null}
             </section>
           ) : null}
         </>
       ) : <EmptyState title="Chưa có đội bóng" detail="Đội trưởng sẽ thấy đội mình quản lý; cầu thủ sẽ thấy các đội đã tham gia." />}
+      <Modal open={Boolean(editingPlayer)} title="Chỉnh sửa thành viên" description={editingPlayer?.fullName ?? undefined}
+        eyebrow="THÀNH VIÊN CLB" className="club-member-edit-modal" onClose={closePlayerEdit}>
+        <form onSubmit={(event) => void savePlayerChanges(event)} aria-busy={playerSubmitting}>
+          <div className="club-member-edit-fields">
+            <label className="field club-member-edit-name">Họ và tên
+              <input value={memberForm.fullName} maxLength={255} required disabled={playerSubmitting}
+                onChange={(event) => setMemberForm({ ...memberForm, fullName: event.target.value })} />
+            </label>
+            <label className="field">Mã sinh viên
+              <input value={memberForm.studentId} maxLength={100} disabled={playerSubmitting}
+                onChange={(event) => setMemberForm({ ...memberForm, studentId: event.target.value })} />
+            </label>
+            <label className="field">Số áo
+              <input type="number" min={1} max={99} value={memberForm.jerseyNumber} disabled={playerSubmitting}
+                onChange={(event) => setMemberForm({ ...memberForm, jerseyNumber: event.target.value })} />
+            </label>
+            <label className="field">Vị trí thi đấu
+              <select value={memberForm.position} disabled={playerSubmitting}
+                onChange={(event) => setMemberForm({ ...memberForm, position: event.target.value })}>
+                <option value="">Chưa cập nhật</option>
+                {["GK", "DEF", "MID", "FWD"].map(position => <option key={position} value={position}>{playerPositionLabel(position)}</option>)}
+              </select>
+            </label>
+          </div>
+          {playerError ? <p className="form-error" role="alert">{playerError}</p> : null}
+          <div className="modal-actions">
+            <button className="secondary-button" type="button" disabled={playerSubmitting} onClick={closePlayerEdit}>Hủy</button>
+            <button className="primary-button" type="submit" disabled={playerSubmitting || !memberForm.fullName.trim()}>
+              {playerSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
+            </button>
+          </div>
+        </form>
+      </Modal>
       <Modal open={Boolean(memberDeleteTarget)} title="Xóa thành viên khỏi đội?" onClose={() => setMemberDeleteTarget(null)}>{memberDeleteTarget ? <><p>Bạn muốn xóa hồ sơ <strong>{memberDeleteTarget.fullName}</strong> khỏi danh sách đội?</p><div className="form-actions"><button className="danger-button" type="button" disabled={playerSubmitting} onClick={() => void removeManualPlayer()}>{playerSubmitting ? "Đang xóa…" : "Xóa thành viên"}</button><button className="text-button" type="button" onClick={() => setMemberDeleteTarget(null)}>Hủy</button></div></> : null}</Modal>
     </>
   );

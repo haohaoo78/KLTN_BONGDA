@@ -9,6 +9,7 @@ import type {
 } from "../models/team";
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
+import { joinRequestPosition } from "../lib/playerPosition";
 
 function mapInstitution(row: {
   id: string;
@@ -596,6 +597,7 @@ export async function updatePlayerRequest(
       birth_date: string | null;
       student_id: string | null;
       contact_email: string | null;
+      profile_data: PlayerRequest["profileData"];
       message: string | null;
       status: string;
     }>(
@@ -645,13 +647,14 @@ export async function updatePlayerRequest(
         throw new AppError(409, "Team has reached its player limit", "TEAM_ROSTER_FULL");
       }
       await client.query(
-        `INSERT INTO players (team_id, user_id, full_name, birth_date, student_id, contact_email)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO players (team_id, user_id, full_name, birth_date, student_id, contact_email, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (team_id, user_id) DO UPDATE
            SET full_name = EXCLUDED.full_name,
                birth_date = EXCLUDED.birth_date,
                student_id = EXCLUDED.student_id,
                contact_email = EXCLUDED.contact_email,
+               position = COALESCE(EXCLUDED.position, players.position),
                left_at = NULL`,
         [
           request.team_id,
@@ -660,6 +663,7 @@ export async function updatePlayerRequest(
           request.birth_date,
           request.student_id,
           request.contact_email,
+          joinRequestPosition(request.profile_data?.playingPosition),
         ],
       );
     }
