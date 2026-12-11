@@ -298,6 +298,7 @@ async function deployManaged(previous, origin, previousOrigin) {
   writeState({ ...state, phase: "switching", activeMode: null, operationStage: "release-deploy", modeEpoch: epoch });
   try {
     stop(docker, true);
+    applyManagedMigrations(docker, next, secrets, epoch);
     await startMode(docker, pg, next, secrets, "real", epoch);
     await checkPublicFence(origin);
     // The VPS keeps the SPA available during maintenance. Check the deep link
@@ -339,6 +340,27 @@ async function deployManaged(previous, origin, previousOrigin) {
 function notificationCanFenceMail(docker, snapshot) {
   const [image] = JSON.parse(docker.call(["image", "inspect", snapshot.services["notification-service"].id]));
   return image.Config?.Labels?.["org.sanco.demo-mail-fence"] === "1";
+}
+
+function managedMigrationPlan() {
+  const file = path.join(codeRoot, "migration-plan.json");
+  if (!fs.existsSync(file)) return null;
+  const plan = JSON.parse(fs.readFileSync(file, "utf8"));
+  invariant(plan.kind === "transactional-additive" && plan.service === "organization-service" &&
+    plan.version === 36 && plan.name === "club-request-withdrawal",
+  "Managed migration plan is not an approved migration 36 transition");
+  return plan;
+}
+
+function runManagedMigration(docker, files, job) {
+  docker.compose(files, ["run", "--rm", "--no-deps", "--pull", "never", job]);
+}
+
+function applyManagedMigrations(docker, snapshot, secrets, epoch) {
+  if (!managedMigrationPlan()) return;
+  runManagedMigration(docker, vps.composeFiles, "organization-migrate");
+  const demo = render(root, snapshot, secrets, "demo", epoch, false, true, false);
+  runManagedMigration(docker, [...vps.composeFiles, demo.overlay], "organization-migrate");
 }
 
 async function confirmation(args) {

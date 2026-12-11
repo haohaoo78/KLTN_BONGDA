@@ -3,6 +3,19 @@ set -euo pipefail
 umask 077
 
 die() { printf 'Deploy: %s\n' "$*" >&2; exit 1; }
+resolve_node() {
+  local candidate major
+  candidate=$(command -v node 2>/dev/null || true)
+  for candidate in "$candidate" /usr/bin/node /usr/local/bin/node /root/.nvm/versions/node/v22.24.0/bin/node; do
+    [[ -n "$candidate" && -x "$candidate" ]] || continue
+    major=$("$candidate" -p 'process.versions.node.split(".")[0]' 2>/dev/null) || continue
+    if [[ "$major" =~ ^[0-9]+$ ]] && (( major >= 20 )); then
+      printf '%s\n' "$(realpath -e -- "$candidate")"
+      return 0
+    fi
+  done
+  return 1
+}
 mode=${1:-}
 [[ "$mode" =~ ^(deploy|resume|rollback|health)$ && -n "${2:-}" ]] || die 'usage: deploy-vps.sh deploy ROOT SHA BUNDLE | resume ROOT SHA | rollback ROOT | health ROOT'
 [[ "$(uname -s)" == Linux && -S /var/run/docker.sock ]] || die 'run on the Linux Docker host, not via a remote Docker context'
@@ -159,7 +172,7 @@ active=''
 if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
 if [[ "$managed" == true ]]; then
   [[ -n "$active" && -f "$state/verified/$active" ]] || die 'managed runtime has no verified current release'
-  node -e 'if (+process.versions.node.split(".")[0] < 20) process.exit(1)' || die 'managed deploy needs Node 20+ in the receiver PATH'
+  node_bin=$(resolve_node) || die 'managed deploy needs Node 20+; checked PATH, /usr/bin, /usr/local/bin and root NVM Node v22.24.0'
 fi
 if [[ "$mode" == resume ]]; then
   wanted=${3:-}
@@ -204,8 +217,17 @@ origin=$(check_model "$wanted") || die 'Compose configuration invalid: check ori
 fingerprint="$state/releases/$wanted/migrations.sha256"
 grep -Eq '^[0-9a-f]{64}$' "$fingerprint" || die 'invalid migration fingerprint'
 if [[ -n "$active" ]]; then
-  cmp -s "$state/releases/$active/migrations.sha256" "$fingerprint" ||
-    die 'database files changed; take a backup and use a reviewed migration/recovery plan before deploying'
+  if ! cmp -s "$state/releases/$active/migrations.sha256" "$fingerprint"; then
+    plan="$state/releases/$wanted/migration-plan.json"
+    [[ -f "$plan" && ! -L "$plan" ]] ||
+      die 'database files changed; take a backup and use a reviewed migration/recovery plan before deploying'
+    jq -e --arg from "$(cat "$state/releases/$active/migrations.sha256")" \
+      --arg to "$(cat "$fingerprint")" \
+      '.kind == "transactional-additive" and .service == "organization-service" and
+       .version == 36 and .name == "club-request-withdrawal" and
+       .fromFingerprint == $from and .toFingerprint == $to' "$plan" >/dev/null ||
+      die 'migration plan is not the reviewed organization migration 36 transition'
+  fi
   infra_healthy "$active" || die 'the current database or Redis is not healthy'
   recovery_origin=$(check_model "$active") || die 'cannot resolve current release for recovery'
   # A fallback must be locally available before replacing any running application.
@@ -267,7 +289,7 @@ if [[ "$managed" == true ]]; then
     exit 0
   fi
   set_pointer operation.pending "$wanted"
-  exec env -i PATH="$PATH" HOME="$HOME" node "$helper" deploy-managed "$active" "$origin" "$recovery_origin"
+  exec env -i PATH="$PATH" HOME="$HOME" "$node_bin" "$helper" deploy-managed "$active" "$origin" "$recovery_origin"
 fi
 
 if activate "$wanted" "$origin"; then

@@ -76,6 +76,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -100,6 +101,32 @@ jobs:
           node -e 'const {buildManifest}=require("./scripts/system-test-data/manifest.cjs");for(const a of buildManifest(process.cwd()).accounts)console.log(a.id)' > "$bundle/demo-account-ids.txt"
           git ls-files -z -- infrastructure/postgres/init ':(glob)services/*/src/db/**' ':(glob)packages/shared/src/**Migration*' \
             | xargs -0 sha256sum | sha256sum | cut -d' ' -f1 > "$bundle/migrations.sha256"
+          migration_commit="$(git log --format=%H --reverse -S'club-request-withdrawal' -- services/organization-service/src/db/migrate.ts | head -n 1)"
+          [[ -n "$migration_commit" ]] || { echo 'Cannot locate the reviewed migration 36 commit' >&2; exit 1; }
+          migration_base="$(git rev-parse "$migration_commit^")"
+          max_migration_version="$(git show "$GITHUB_SHA:services/organization-service/src/db/migrate.ts" \
+            | sed -n 's/^[[:space:]]*version: \([0-9][0-9]*\),.*/\1/p' | sort -n | tail -n 1)"
+          [[ "$max_migration_version" == '36' ]] || {
+            echo 'The managed migration plan is limited to migration 36.' >&2
+            exit 1
+          }
+          changed_migrations="$(git diff --name-only "$migration_base" "$GITHUB_SHA" -- infrastructure/postgres/init ':(glob)services/*/src/db/**' ':(glob)packages/shared/src/**Migration*')"
+          if [[ -n "$changed_migrations" ]]; then
+            [[ "$changed_migrations" == 'services/organization-service/src/db/migrate.ts' ]] || {
+              echo 'Unsupported migration change for managed VPS deploy:' >&2
+              printf '%s\n' "$changed_migrations" >&2
+              exit 1
+            }
+            old_bundle="$(mktemp -d)"
+            git archive "$migration_base" | tar -xf - -C "$old_bundle"
+            old_fingerprint="$(cd "$old_bundle" && find infrastructure/postgres/init services packages -type f -print0 \
+              | while IFS= read -r -d '' file; do case "$file" in infrastructure/postgres/init/*|services/*/src/db/*|packages/shared/src/*Migration*) printf '%s\0' "$file";; esac; done \
+              | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+            jq -n --arg from "$old_fingerprint" --arg to "$(cat "$bundle/migrations.sha256")" \
+              '{kind:"transactional-additive",service:"organization-service",version:36,name:"club-request-withdrawal",fromFingerprint:$from,toFingerprint:$to}' \
+              > "$bundle/migration-plan.json"
+            rm -rf -- "$old_bundle"
+          fi
           for service in auth-service organization-service tournament-service match-service notification-service api-gateway web-client; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}/$service"
             digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:$GITHUB_SHA")"
