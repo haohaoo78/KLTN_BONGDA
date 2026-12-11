@@ -166,12 +166,20 @@ function apiSession(
   const path = req.originalUrl.split("?")[0] ?? "";
   // A tunnel can remain connected after APP_PUBLIC_URL is switched back to Localhost.
   const localHost = !config.publicDeployment && isLoopbackHostname(req.hostname ?? "");
+  const managedVps = process.env.SFL_VPS_DEMO_MANAGED === "1";
+  const sameHost = req.hostname?.toLowerCase() === new URL(publicOrigin).hostname;
+  const verifier = req.socket.remoteAddress === "127.0.0.1" || req.socket.remoteAddress === "::ffff:127.0.0.1" || req.socket.remoteAddress === "::1";
+  const protectedDemo = managedVps && process.env.SFL_DATA_MODE === "demo" && (sameHost || verifier);
   const configuredOnline = !runtimeDemo.local && runtimeDemo.enabled
     && req.hostname?.toLowerCase() === new URL(publicOrigin).hostname;
   const runtimeWrite = req.method !== "GET" && /^\/api\/users\/system-demo(?:\/|$)/i.test(path);
   const registrationTestWrite = req.method === "POST" && /^\/api\/tournaments\/[^/]+\/registration-control(?:\/|$)/i.test(path);
-  if ((!localHost && localTestPath.test(path)) ||
-      (!localHost && !configuredOnline && (demoTimePath.test(path) || runtimeWrite || registrationTestWrite))) {
+  const allowTest = localHost || protectedDemo;
+  const allowRuntimeWrite = localHost || configuredOnline ||
+    (managedVps && sameHost && process.env.SFL_DEMO_UI_BRIDGE === "1");
+  if ((!allowTest && localTestPath.test(path)) ||
+      (!allowTest && !configuredOnline && (demoTimePath.test(path) || registrationTestWrite)) ||
+      (!allowRuntimeWrite && runtimeWrite)) {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "Not found" } });
     return;
   }

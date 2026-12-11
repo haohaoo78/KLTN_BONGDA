@@ -88,6 +88,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > "$bundle/release-commit"
           mkdir -p "$bundle/infrastructure/postgres"
           cp -R infrastructure/postgres/init "$bundle/infrastructure/postgres/"
+          bash scripts/package-vps-demo.sh "$bundle"
           node -e 'const {buildManifest}=require("./scripts/system-test-data/manifest.cjs");for(const a of buildManifest(process.cwd()).accounts)console.log(a.id)' > "$bundle/demo-account-ids.txt"
           git ls-files -z -- infrastructure/postgres/init ':(glob)services/*/src/db/**' ':(glob)packages/shared/src/**Migration*' \
             | xargs -0 sha256sum | sha256sum | cut -d' ' -f1 > "$bundle/migrations.sha256"
@@ -98,6 +99,7 @@ jobs:
             printf '%s %s@%s\n' "$service" "$image" "$digest" >> "$bundle/images.lock"
           done
           tar -C "$bundle" -czf "$RUNNER_TEMP/sanco-release.tar.gz" .
+          test "$(wc -c < "$RUNNER_TEMP/sanco-release.tar.gz")" -le 2097152
       - name: Deploy with pinned SSH host identity
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

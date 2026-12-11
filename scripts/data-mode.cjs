@@ -14,11 +14,15 @@ const ui = require("./data-mode/ui.cjs");
 const demoSnapshot = require("./data-mode/snapshot.cjs");
 const { lock } = require("./data-mode/operation-lock.cjs");
 const { runSnapshotReset } = require("./data-mode/reset-cycle.cjs");
+const { releaseContext } = require("./data-mode/vps-release.cjs");
 
-const root = path.resolve(__dirname, "..");
+const codeRoot = path.resolve(__dirname, "..");
+const vps = releaseContext(codeRoot);
+const root = vps?.root ?? codeRoot;
 const locations = privatePaths(root);
 const snapshotFile = path.join(locations.directory, "baseline.private.json");
 const base = path.join(root, "docker-compose.yml");
+const baseFiles = vps?.composeFiles ?? [base];
 const writeState = value => privateWrite(locations.state, JSON.stringify(value, null, 2) + "\n");
 
 function inventory(pg) {
@@ -71,6 +75,11 @@ function restoreProof(pg, file) {
 }
 
 function pinnedAuth(docker, captured, skipBuild) {
+  if (vps) {
+    docker.call(["run","--rm","--pull","never","--network","none","--entrypoint","sh",captured.services["auth-service"].id,
+      "-ec","grep -q userSessionsKey /app/services/auth-service/dist/services/sessionStore.js"]);
+    return;
+  }
   if (!skipBuild) docker.compose([base], ["--profile", "apps", "build", "auth-service"], { show: true });
   const image = JSON.parse(docker.call(["image", "inspect", "sfl/auth-service:local"]))[0];
   docker.call(["run", "--rm", "--pull", "never", "--network", "none", "--entrypoint", "sh", image.Id,
@@ -115,7 +124,7 @@ function redisOverlay(docker, secrets, mode, privateVerifier = false) {
   invariant(volume?.Type === "volume", "Redis is missing its existing named volume");
   const ready = previous.State.Running && containerEnv(previous).SFL_REDIS_HEALTH_PASSWORD === secrets.sfl_health;
   if (!ready) {
-    docker.compose([base, file], ["up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "redis"]);
+    docker.compose([...baseFiles, file], ["up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "redis"]);
     invariant(docker.container("redis").Mounts.find(item => item.Destination === "/data")?.Name === volume.Name, "Redis volume changed");
   }
   verifyRedis(docker, secrets, mode);
@@ -140,13 +149,26 @@ async function probeFence(docker) {
 async function publishWeb(docker, config, snapshot, files) {
   const web = docker.container("web-client", false);
   const keepWeb = ui.ingressClosed(root) && web?.State.Running && web.Image === snapshot.services["web-client"].id &&
-    containerEnv(web).SFL_DEMO_UI_BRIDGE === "1";
+    containerEnv(web).SFL_DEMO_UI_BRIDGE === "1" &&
+    (!vps || web.NetworkSettings.Ports["80/tcp"]?.some(binding=>binding.HostPort===String(config.webPort)));
   if (!keepWeb) docker.compose(files, ["up", "--no-start", "--no-deps", "--no-build", "--pull", "never", "--force-recreate", "web-client"]);
   assertCreated(docker, config, snapshot, ["web-client"]);
   if (!keepWeb) docker.call(["start", docker.container("web-client").Id]);
   await health(docker, ["web-client"]);
   if (ui.ingressClosed(root)) {
     await probeFence(docker);
+    if (config.vpsDemo) {
+      const ingress = `http://127.0.0.1:${config.webPort}/`;
+      const result = await fetch(ingress, { signal: AbortSignal.timeout(3500), redirect: "error" });
+      await result.body?.cancel();
+      invariant(result.status===401 && result.headers.get("www-authenticate")?.includes("San Co Demo"),
+        "VPS Demo access gate was not verified; ingress stays closed");
+      const password = fs.readFileSync(ui.paths(root).vpsDemoPassword, "utf8").trim();
+      const authorization = "Basic " + Buffer.from(`demo:${password}`).toString("base64");
+      const permitted = await fetch(ingress, { headers: { authorization }, signal: AbortSignal.timeout(3500), redirect: "error" });
+      await permitted.body?.cancel();
+      invariant(permitted.status === 200, "VPS Demo access credentials could not be verified; ingress stays closed");
+    }
     return;
   }
   const port = docker.container("web-client").NetworkSettings.Ports["80/tcp"]?.find(item => item.HostIp === "127.0.0.1")?.HostPort;
@@ -162,16 +184,19 @@ async function publishWeb(docker, config, snapshot, files) {
 }
 
 async function startMode(docker, pg, snapshot, secrets, mode, epoch, seed = false, holdWeb = false, privateVerifier = false) {
+  if (vps && mode === "demo") invariant(ui.ingressClosed(root) && fs.existsSync(ui.paths(root).demoAccess),
+    "VPS Demo requires a closed, authenticated ingress before starting its backend");
   verifyModeTargets(docker, pg, secrets, mode);
   const redis = redisOverlay(docker, secrets, mode, privateVerifier);
-  const config = render(root, snapshot, secrets, mode, epoch, seed, privateVerifier);
-  const files = [base, redis, config.overlay];
+  const verifier = privateVerifier || Boolean(vps && mode === "demo");
+  const config = render(root, snapshot, secrets, mode, epoch, seed, verifier);
+  const files = [...baseFiles, redis, config.overlay];
   docker.compose(files, ["--profile", "apps", "config", "--quiet"]);
   docker.compose(files, ["up", "--no-start", "--no-deps", "--no-build", "--pull", "never", "--force-recreate", ...BACKENDS]);
   const ids = assertCreated(docker, config, snapshot, BACKENDS).map(item=>item.Id);
   docker.call(["start", ...ids]);
   await health(docker, BACKENDS);
-  if (privateVerifier) {
+  if (verifier) {
     const gateway=docker.container("api-gateway");
     const checked=docker.call(["exec",gateway.Id,"node","-e",`
       const address=Object.values(require("node:os").networkInterfaces()).flat()
@@ -234,6 +259,22 @@ async function main() {
     }
     let state = readState(root);
     const startedAt = Date.now();
+    if (args.includes("--initialize-only")) {
+      invariant(vps && action === "setup" && !args.includes("--reseed") && !state.demoReady &&
+        !state.pendingSeedRun && !state.snapshotResetPending &&
+        ["unmanaged","provisioned"].includes(state.phase) && !fs.existsSync(demoSnapshot.directory(root)),
+      "Initialization is only for the first VPS Demo seed; inspect the existing state");
+    }
+    if (vps && ["provision","setup","on","snapshot-reset","snapshot-recover"].includes(action)) {
+      const uiFiles = ui.paths(root);
+      invariant(process.env.SFL_PRIVATE_DEMO_INGRESS === "confirmed" && ui.enabled(root) &&
+        fs.existsSync(uiFiles.vpsStatus) && fs.existsSync(uiFiles.demoPasswordFile) && fs.existsSync(uiFiles.vpsDemoPassword),
+        "Configure VPS Demo operators and confirm the protected HTTPS ingress before changing the runtime");
+      const deps = require("node:module").createRequire(path.join(codeRoot,"demo-runtime/package.json"));
+      deps.resolve("pg"); deps.resolve("bcryptjs");
+      const binding = pg.container.NetworkSettings.Ports["5432/tcp"]?.find(item=>item.HostIp==="127.0.0.1");
+      invariant(binding,"VPS seed needs a PostgreSQL IPv4 loopback binding; do not expose the database");
+    }
     if (action === "backup") {
       const proof = backup(root, docker, "real");
       console.log(path.join(proof.directory, "manifest.json"));
@@ -243,7 +284,7 @@ async function main() {
       const backupFile = args.includes("--backup") ? args[args.indexOf("--backup") + 1] : null;
       const proof = backupFile ? restoreProof(pg, backupFile) : backup(root, docker);
       const existing = fs.existsSync(snapshotFile);
-      const release = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      const release = vps?.revision ?? execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
       if (!existing) {
         const captured = capture(root, docker, release, args.includes("--skip-build"));
         pinnedAuth(docker, captured, args.includes("--skip-build"));
@@ -265,6 +306,8 @@ async function main() {
     }
     invariant(fs.existsSync(snapshotFile) && fs.existsSync(locations.credentials), "Provision and verify the managed mode first");
     const previousSnapshot = JSON.parse(fs.readFileSync(snapshotFile, "utf8"));
+    invariant(!vps || previousSnapshot.vps && previousSnapshot.release===vps.revision,
+      "VPS Demo baseline does not match the current release");
     let snapshot = previousSnapshot;
     const secrets = credentials(root);
     if (action==="snapshot-check") {
@@ -364,7 +407,7 @@ async function main() {
       console.log(`Already operating in ${next}; no data or containers changed.`);
       return;
     }
-    if (next === "demo") for (const value of Object.values(snapshot.services)) assertPrivateDemo(value.environment);
+    if (next === "demo" && !vps) for (const value of Object.values(snapshot.services)) assertPrivateDemo(value.environment);
     if (next === "demo") invariant(process.platform === "win32" || process.env.SFL_PRIVATE_DEMO_INGRESS === "confirmed",
       "Confirm protected ingress before disturbing the active stack");
     if (!fastReset) verifyModeTargets(docker, pg, secrets, next);
@@ -373,7 +416,9 @@ async function main() {
     const priorActiveMode = state.activeMode;
     const epoch = state.modeEpoch + 1;
     const web = docker.container("web-client", false);
-    const keepWeb = ui.enabled(root) && web && containerEnv(web).SFL_DEMO_UI_BRIDGE === "1";
+    const targetPort = 5173;
+    const keepWeb = ui.enabled(root) && web && containerEnv(web).SFL_DEMO_UI_BRIDGE === "1" &&
+      (!vps || web.NetworkSettings.Ports["80/tcp"]?.some(binding=>binding.HostPort===String(targetPort)));
     if (fastReset) {
       invariant(keepWeb, "Install the managed Web maintenance bridge before snapshot reset");
       redisOverlay(docker,secrets,"demo",true);
@@ -383,8 +428,9 @@ async function main() {
     }
     function begin() {
       ui.fence(root, true);
+      if (vps && next === "demo") ui.restrictVpsDemo(root,true);
       state = { ...state, activeMode:null, requestedMode:next, phase:"switching", operationStage:"stop", modeEpoch:epoch,
-        release:snapshot.release, privateVerifier:fastReset };
+        release:snapshot.release, privateVerifier:fastReset || Boolean(vps && next === "demo") };
       writeState(state);
     }
     function quiesce() {
@@ -474,13 +520,13 @@ async function main() {
         } else if (!resumeRun) {
           stage("migrations");
           const config = render(root, snapshot, secrets, "demo", epoch, true);
-          for (const job of jobs) docker.compose([base, config.overlay], ["--profile", "apps", "run", "--rm", "--no-deps", job]);
+          for (const job of jobs) docker.compose([...baseFiles, config.overlay], ["--profile", "apps", "run", "--rm", "--no-deps", job]);
           for (const db of DATABASES) {
             const physical = physicalDatabase(db, "demo");
             const tables = JSON.parse(loginProbe(docker, pg, physical, RESET, secrets[RESET],
               "SELECT coalesce(json_agg(tablename ORDER BY tablename),'[]') FROM pg_tables WHERE schemaname='public' AND tablename<>'sfl_schema_migrations';"));
             invariant(tables.length > 0, `Missing migrations in ${physical}`);
-            const catalog = JSON.parse(fs.readFileSync(path.join(root,"services/organization-service/src/db/institution-catalog.json"),"utf8"));
+            const catalog = JSON.parse(fs.readFileSync(path.join(codeRoot,"services/organization-service/src/db/institution-catalog.json"),"utf8"));
             const catalogCodes = catalog.map(school=>literal(school.code)).join(",");
             const occupied = tables.map(name => `EXISTS (SELECT 1 FROM public.${identifier(name)}${
               db === "sfl_team" && name === "institutions"
@@ -522,6 +568,7 @@ async function main() {
       }
       if (refresh || refreshGateway) privateWrite(snapshotFile, JSON.stringify(snapshot));
       writeState({ ...state, activeMode:next, requestedMode:next, phase:"active", operationStage:null, lastFailure:null, recoveryFailure:null });
+      if (vps && next === "real") ui.restrictVpsDemo(root,false);
       ui.fence(root, false);
       console.log(`Verified and active: ${next}, epoch ${epoch}`);
     } catch (error) {
@@ -537,8 +584,9 @@ async function main() {
       const recover = fallback === "demo" && state.demoReady ? "demo" : "real";
       try {
         await startMode(docker, pg, previousSnapshot, secrets, recover, epoch + 1);
-        writeState({ ...state, activeMode:recover, requestedMode:recover, phase:"active", privateVerifier:false,
+        writeState({ ...state, activeMode:recover, requestedMode:recover, phase:"active", privateVerifier:Boolean(vps && recover === "demo"),
           operationStage:"recovery", modeEpoch:epoch+1, lastFailure:error.message });
+        if (vps && recover === "real") ui.restrictVpsDemo(root,false);
         ui.fence(root, false);
       } catch (recovery) {
         stop(docker);

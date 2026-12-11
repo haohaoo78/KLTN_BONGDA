@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { demoRuntimeConfiguration, readDemoRuntime, resolveAppPublicUrl } from "@sfl/shared";
+import { demoRuntimeConfiguration, isManagedVpsDemo, readDemoRuntime, resolveAppPublicUrl } from "@sfl/shared";
 import { config } from "../config";
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
@@ -25,7 +25,8 @@ export async function tournamentDemoActiveFor(tournamentId: string) {
 }
 
 export async function localDrawDemoEnabled() {
-  return runtime.local && ["development", "test"].includes(config.nodeEnv) && await tournamentDemoEnabled();
+  return (runtime.local || isManagedVpsDemo(process.env)) &&
+    ["development", "test"].includes(config.nodeEnv) && await tournamentDemoEnabled();
 }
 
 /** Business time only. Sessions, audit timestamps, leases and published dates use real time. */

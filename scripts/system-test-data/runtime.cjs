@@ -14,7 +14,9 @@ const gatewayRequest = `
     }))).catch(() => { process.exitCode = 1; });
 `;
 async function createContext(root,{runId,resume=false,ubuntu=false,inspectOnly=false}={}){
- const requireAuth=createRequire(path.join(root,"services/auth-service/package.json"));const {Pool}=requireAuth("pg"),bcrypt=requireAuth("bcryptjs");
+ const codeRoot=path.resolve(__dirname,"../..");
+ const deps=fsSyncExists(path.join(codeRoot,"release-commit")) ? "demo-runtime/package.json" : "services/auth-service/package.json";
+ const requireAuth=createRequire(path.join(codeRoot,deps));const {Pool}=requireAuth("pg"),bcrypt=requireAuth("bcryptjs");
  const mode=readState(root);
  invariant(fsSyncExists(privatePaths(root).credentials)&&mode.requestedMode==="demo"&&
    (mode.phase==="seeding"||mode.phase==="active"&&mode.activeMode==="demo"),"Official seed and QA are restricted to the managed Demo realm");
@@ -88,7 +90,7 @@ async function createContext(root,{runId,resume=false,ubuntu=false,inspectOnly=f
   assertEpoch();
   if(!['auth-service','organization-service','tournament-service','match-service','notification-service'].includes(service))throw Error('Seed helper service outside the official five');
   if(!ctx.state.resetSafety?.resetComplete||!ctx.state.resetSafety?.seedModeActive)throw Error('Historical replay requires the authorized reset and active mail boundary');
-  const script=path.resolve(root,localScript),relative=path.relative(root,script);if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Seed helper must be repository-owned');
+  const script=path.resolve(codeRoot,localScript),relative=path.relative(codeRoot,script);if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Seed helper must be repository-owned');
   const selected=localDocker.container(service);
   const helperEnv=containerEnv(selected);
   invariant(selected.State.Running&&helperEnv.SFL_DATA_MODE==="demo"&&helperEnv.SFL_MODE_EPOCH===String(mode.modeEpoch),"Seed helper target is not in this Demo activation");

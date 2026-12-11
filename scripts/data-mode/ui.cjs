@@ -11,6 +11,10 @@ const paths = root => {
   return {
     dir, public: path.join(dir, "public"), inbox: path.join(dir, "inbox"),
     ledger: path.join(dir, "ledger"), maintenance: path.join(dir, "public", "maintenance"),
+    demoAccess: path.join(dir, "public", "demo-access-required"),
+    vpsStatus: path.join(dir, "public", "vps-managed"),
+    demoPasswordFile: path.join(dir, "public", "demo-access.htpasswd"),
+    vpsDemoPassword: path.join(dir, "vps-demo-access.txt"),
     policy: mode => path.join(dir, mode, "policy"),
   };
 };
@@ -26,6 +30,17 @@ function fence(root, closed) {
 
 function ingressClosed(root) {
   return enabled(root) && fs.existsSync(paths(root).maintenance);
+}
+
+function restrictVpsDemo(root, enabled) {
+  const files=paths(root);
+  if (enabled) {
+    invariant(fs.existsSync(files.vpsStatus) && fs.existsSync(files.demoPasswordFile),
+      "Configure the HTTPS Demo access gate before switching");
+    fs.closeSync(fs.openSync(files.demoAccess,"a",0o600));
+  } else {
+    fs.rmSync(files.demoAccess,{force:true});
+  }
 }
 
 function assertRequestState(request, state) {
@@ -64,4 +79,4 @@ function status(root, operation, heartbeat) {
   };
 }
 
-module.exports = { ID, actions, paths, read, enabled, fence, ingressClosed, assertRequestState, status };
+module.exports = { ID, actions, paths, read, enabled, fence, ingressClosed, assertRequestState, status, restrictVpsDemo };

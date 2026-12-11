@@ -22,7 +22,9 @@ function position(jersey) { return jersey <= 2 ? "GK" : jersey <= 8 ? "DEF" : je
 
 function buildManifest(root, { baseDate = today() } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDate) || Number.isNaN(Date.parse(`${baseDate}T00:00:00Z`))) throw Error("Invalid seed base date");
-  const catalog = JSON.parse(fs.readFileSync(path.join(root, "services/organization-service/src/db/institution-catalog.json"), "utf8"));
+  const codeRoot = path.resolve(__dirname, "../..");
+  const catalogRoot = fs.existsSync(path.join(codeRoot, "release-commit")) ? codeRoot : root;
+  const catalog = JSON.parse(fs.readFileSync(path.join(catalogRoot, "services/organization-service/src/db/institution-catalog.json"), "utf8"));
   const additions = [
     { name: "Trường Đại học Công Thương Thành phố Hồ Chí Minh", shortName: "HUIT", code: "SFL-HCM-HUIT", institutionType: "UNIVERSITY", address: null, officialWebsite: "https://huit.edu.vn", dataSourceUrl: "https://huit.edu.vn" },
     { name: "Trường Đại học Công nghệ Kỹ thuật Thành phố Hồ Chí Minh", shortName: "HCMUTE", code: "SFL-HCM-HCMUTE", institutionType: "UNIVERSITY", address: null, officialWebsite: "https://hcmute.edu.vn", dataSourceUrl: "https://hcmute.edu.vn" },

@@ -1,4 +1,4 @@
-import { isLoopbackAppUrl, resolveAppPublicUrl } from "@sfl/shared";
+import { isLoopbackAppUrl, isManagedVpsDemo, resolveAppPublicUrl } from "@sfl/shared";
 
 function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
@@ -8,7 +8,7 @@ function requireEnv(name: string, fallback?: string): string {
   return value;
 }
 
-const allowLocalDemo = isLoopbackAppUrl(resolveAppPublicUrl(process.env.APP_PUBLIC_URL));
+const allowLocalDemo = isLoopbackAppUrl(resolveAppPublicUrl(process.env.APP_PUBLIC_URL)) || isManagedVpsDemo(process.env);
 
 export const config = {
   port: Number(process.env.PORT ?? 3005),

@@ -1,5 +1,9 @@
 import { isLoopbackAppUrl } from "./appPublicUrl";
 
+export function isManagedVpsDemo(env: Record<string, string | undefined>) {
+  return env.SFL_VPS_DEMO_MANAGED === "1" && env.SFL_DATA_MODE === "demo";
+}
+
 export function demoRuntimeConfiguration(env: Record<string, string | undefined>, publicUrl: string) {
   const local = isLoopbackAppUrl(publicUrl);
   const development = ["development", "test"].includes(env.NODE_ENV ?? "development");

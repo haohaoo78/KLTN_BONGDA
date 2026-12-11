@@ -46,15 +46,19 @@ export function DemoOperationGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<HostStatus | null>(null);
   const [observed, setObserved] = useState(loadObserved);
   const [offline, setOffline] = useState(false);
+  const [demoAccessRequired, setDemoAccessRequired] = useState(false);
   const [clock, setClock] = useState(Date.now);
 
   useEffect(() => {
-    if (!["localhost", "127.0.0.1"].includes(window.location.hostname)) return;
     let closed = false;
     let timer: number;
     async function poll() {
       try {
         const response = await fetch("/demo-operation.json", { cache: "no-store", signal: AbortSignal.timeout(3500) });
+        if (response.status === 401 && response.headers.get("www-authenticate")?.includes("San Co Demo")) {
+          if (!closed) setDemoAccessRequired(true);
+          return;
+        }
         if (response.status === 404 || (response.ok && !response.headers.get("content-type")?.includes("application/json"))) {
           if (!closed && loadObserved()) {
             setOffline(true);
@@ -104,6 +108,14 @@ export function DemoOperationGate({ children }: { children: ReactNode }) {
   const blocked = Boolean(status?.maintenance || operation?.status === "running" || waiting || (offline && observed));
   const succeeded = tracked && operation.status === "succeeded";
   const failed = tracked && ["failed","rejected","interrupted"].includes(operation.status);
+
+  if (demoAccessRequired) return <main className="demo-operation-page">
+    <section className="system-settings-panel demo-operation-panel">
+      <h1>Demo cần xác thực</h1>
+      <p>Dùng mã truy cập Demo để tiếp tục trên cùng website.</p>
+      <button type="button" className="primary-button" onClick={() => window.location.reload()}>Mở lại trang</button>
+    </section>
+  </main>;
 
   if (blocked || observed) return <main className="demo-operation-page">
     <section className="system-settings-panel demo-operation-panel" aria-labelledby="demo-operation-heading">

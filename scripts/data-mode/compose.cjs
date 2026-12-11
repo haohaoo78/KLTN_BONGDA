@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const { APPLICATIONS, TARGETS, MIGRATOR, PROJECT, invariant, privatePaths, physicalDatabase, verifyDsn, runtimeRole, assertPrivateDemo, isLoopback } = require("./targets.cjs");
 const { containerEnv } = require("./docker.cjs");
 const ui = require("./ui.cjs");
+const { assertHostBindings } = require("./vps-release.cjs");
 
 const AUTH_COOKIE = { SESSION_COOKIE_NAME: "sid", REFRESH_COOKIE_NAME: "refresh" };
 const WEB_MODE_KEYS = new Set(["SFL_DATA_MODE", "SFL_MODE_EPOCH", "DEMO_TIME_ENABLED", "DEMO_TIME_TOURNAMENT_IDS", "SCHEDULING_TEST_API_ENABLED"]);
@@ -35,13 +36,23 @@ function assertPorts(container) {
 
 function capture(root, docker, release, skipBuild) {
   const base = path.join(root, "docker-compose.yml");
-  const compose = JSON.parse(docker.compose([base], ["--profile", "apps", "config", "--format", "json"]));
-  const result = { release, services: {} };
+  const compose = JSON.parse(docker.compose(docker.release?.composeFiles ?? [base], ["--profile", "apps", "config", "--format", "json"]));
+  const result = { release, vps:Boolean(docker.release), services: {} };
   for (const name of APPLICATIONS) {
     const current = docker.container(name);
     invariant(current.State.Running, `Cannot capture existing runtime: ${name} is not running`);
     const environment = containerEnv(current);
-    assertPrivateDemo(environment);
+    if (docker.release) {
+      const pinned = JSON.parse(docker.call(["image","inspect",docker.release.refs[name]]))[0].Id;
+      invariant(current.Image === pinned && environment.SFL_DATA_MODE !== "demo", `Unexpected active VPS image for ${name}`);
+      if (name === "web-client") assertHostBindings(current,5173);
+      if (name === "api-gateway" || name === "auth-service") {
+        const url=new URL(environment.APP_PUBLIC_URL);
+        invariant(url.protocol==="https:" && !isLoopback(url.hostname), "VPS Demo requires the existing public HTTPS origin");
+      }
+    } else {
+      assertPrivateDemo(environment);
+    }
     assertPorts(current);
     let selected = current.Image;
     try { docker.call(["image", "inspect", selected]); }
@@ -64,9 +75,9 @@ function capture(root, docker, release, skipBuild) {
 
 function validateIsolationAccess(snapshot, mode, seed) {
   if (mode !== "demo") return;
-  for (const entry of Object.values(snapshot.services)) assertPrivateDemo(entry.environment);
+  if (!snapshot.vps) for (const entry of Object.values(snapshot.services)) assertPrivateDemo(entry.environment);
   invariant(process.platform === "win32" || process.env.SFL_PRIVATE_DEMO_INGRESS === "confirmed",
-    "On Linux verify that no reverse proxy, tunnel or public port exposes the fixture; confirm the private ingress in the operator environment");
+    "On Linux, confirm that the Demo fixture is protected by the configured ingress");
   invariant(!seed || mode === "demo", "Seeding outside Demo is forbidden");
 }
 
@@ -78,8 +89,16 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
   const output = ["# PRIVATE - generated configuration; do not print or commit.", "services:"];
   const expected = {};
   const redisIndex = mode === "demo" ? 1 : 0;
+  const vpsDemo = snapshot.vps && mode === "demo";
+  const webPort = 5173;
   for (const name of APPLICATIONS) {
     const env = { ...snapshot.services[name].environment, SFL_DATA_MODE: mode, SFL_MODE_EPOCH: String(epoch) };
+    delete env.SFL_VPS_DEMO_MANAGED;
+    if (snapshot.vps && ui.enabled(root)) {
+      env.SFL_VPS_DEMO_MANAGED = "1";
+      env.DEMO_RUNTIME_MANAGEMENT_ENABLED = "false";
+      if (name === "api-gateway" && !seed) env.SFL_DEMO_UI_BRIDGE = "1";
+    }
     for (const key of ["DATABASE_URL", "ACCOUNT_DATABASE_URL", "SCHEDULING_DATABASE_URL", "DISCIPLINE_DATABASE_URL", "REDIS_URL"]) delete env[key];
     if (TARGETS[name]) {
       const role = runtimeRole(name, mode);
@@ -100,6 +119,7 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
       env.REFRESH_COOKIE_NAME = `sfl_${mode}_${epoch}_${AUTH_COOKIE.REFRESH_COOKIE_NAME}`;
       if (mode === "demo") env.EMAIL_VERIFICATION_REQUIRED = seed ? "false" : "true";
       if (seed) env.NODE_ENV = "test";
+      if (vpsDemo) env.COOKIE_SECURE = "true";
     }
     if (name === "auth-service" || name === "api-gateway") {
       env.SESSION_COOKIE_NAME = `sfl_${mode}_${epoch}_${AUTH_COOKIE.SESSION_COOKIE_NAME}`;
@@ -109,6 +129,7 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
       if (privateVerifier) env.SFL_VERIFIER_PRIVATE = "true";
     }
     if (mode === "demo") {
+      if (vpsDemo && (name === "match-service" || name === "tournament-service")) env.NODE_ENV = "development";
       for (const key of Object.keys(env)) {
         if (/^(SMTP_|EMAIL_FROM|MAIL_FROM|POSTGRES_)/.test(key)) delete env[key];
       }
@@ -134,7 +155,9 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
     }
     // The browser keeps port 5173. Host-side fixture scripts use a private
     // gateway binding which is never reused by the real gateway.
-    if (privateVerifier && BACKENDS.includes(name)) {
+    if (snapshot.vps && name === "web-client") {
+      output.push(`    ports: !override ["127.0.0.1:${webPort}:80"]`);
+    } else if ((privateVerifier || snapshot.vps) && BACKENDS.includes(name)) {
       output.push("    ports: !override []");
     } else if (mode === "demo" && name === "api-gateway") {
       output.push('    ports: !override ["127.0.0.1::8080"]');
@@ -152,7 +175,7 @@ function render(root, snapshot, secrets, mode, epoch, seed = false, privateVerif
     }
   }
   privateWrite(overlay, output.join("\n") + "\n");
-  return { overlay, expected, redisIndex, privateVerifier };
+  return { overlay, expected, redisIndex, privateVerifier, webPort, vpsDemo };
 }
 
 function redisFiles(root, secrets) {
@@ -187,7 +210,7 @@ function assertCreated(docker, config, snapshot, names) {
       if (name === "web-client" && existing.SFL_DEMO_UI_BRIDGE === "1" && WEB_MODE_KEYS.has(key)) continue;
       invariant(existing[key] === value, `Incorrect rendered ${key} for ${name}; refusing to start`);
     }
-    if (existing.SFL_DEMO_UI_BRIDGE === "1" || existing.SFL_VERIFIER_PRIVATE === "true") {
+    if ((existing.SFL_DEMO_UI_BRIDGE === "1" && name !== "api-gateway") || existing.SFL_VERIFIER_PRIVATE === "true") {
       const mount = container.Mounts.find(item => item.Destination === "/run/sanco-demo-public");
       invariant(mount?.Type === "bind" && !mount.RW, "Demo status mount must be read-only");
     }
@@ -203,6 +226,9 @@ function assertCreated(docker, config, snapshot, names) {
       invariant(!container.HostConfig.PublishAllPorts &&
         !Object.values(container.HostConfig.PortBindings ?? {}).some(bindings => bindings?.length),
       `Private verifier cannot use a published port on ${name}`);
+    }
+    if (snapshot.vps) {
+      assertHostBindings(container,name === "web-client" ? config.webPort : null);
     }
   }
   return containers;

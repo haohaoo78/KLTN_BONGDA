@@ -7,6 +7,8 @@ const path = require("node:path");
 const test = require("node:test");
 const { DATABASES, APPLICATIONS, TARGETS, physicalDatabase, runtimeRole, verifyDsn, privatePaths } = require("../data-mode/targets.cjs");
 const { render, redisFiles } = require("../data-mode/compose.cjs");
+const { assertHostBindings } = require("../data-mode/vps-release.cjs");
+const ui = require("../data-mode/ui.cjs");
 
 function withConfig(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "sanco-mode-test-"));
@@ -74,4 +76,49 @@ test("snapshot reset removes all six backend host bindings without removing Web 
   assert.equal(config.expected["api-gateway"].SFL_VERIFIER_PRIVATE,"true");
   assert.equal(fs.readFileSync(config.overlay,"utf8").match(/ports: !override \[\]/g)?.length,6);
   assert.doesNotMatch(fs.readFileSync(config.overlay,"utf8"),/127\.0\.0\.1::8080/);
+}));
+
+test("VPS keeps one HTTPS origin and Web port, with no published backend ports in either realm", () => withConfig((root, snapshot, secrets) => {
+  snapshot.vps=true;
+  for (const service of Object.values(snapshot.services)) service.environment.APP_PUBLIC_URL="https://sanco.example";
+  for (const mode of ["real", "demo"]) {
+    const policy = ui.paths(root).policy(mode);
+    fs.mkdirSync(policy, { recursive: true });
+    fs.writeFileSync(path.join(policy,"operator.json"),"{}");
+  }
+  const real=render(root,snapshot,secrets,"real",5);
+  const demo=render(root,snapshot,secrets,"demo",6,false,true);
+  assert.equal(real.expected["api-gateway"].SFL_DEMO_UI_BRIDGE,"1");
+  assert.equal(demo.expected["api-gateway"].SFL_VPS_DEMO_MANAGED,"1");
+  assert.equal(demo.expected["api-gateway"].SFL_VERIFIER_PRIVATE,"true");
+  assert.equal(real.expected["auth-service"].APP_PUBLIC_URL,"https://sanco.example");
+  assert.equal(demo.expected["auth-service"].APP_PUBLIC_URL,"https://sanco.example");
+  assert.equal(demo.expected["auth-service"].COOKIE_SECURE,"true");
+  assert.equal(demo.expected["notification-service"].SMTP_PASS,undefined);
+  for (const config of [real,demo]) {
+    assert.equal(config.webPort,5173);
+    const overlay=fs.readFileSync(config.overlay,"utf8");
+    assert.match(overlay,/ports: !override \["127\.0\.0\.1:5173:80"\]/);
+    assert.equal(overlay.match(/ports: !override \[\]/g)?.length,6);
+  }
+  assert.doesNotMatch(fs.readFileSync(demo.overlay,"utf8"),/production-secret/);
+  const web={HostConfig:{PortBindings:{"80/tcp":[{HostIp:"127.0.0.1",HostPort:"5173"}]}}};
+  assert.doesNotThrow(()=>assertHostBindings(web,demo.webPort));
+  assert.throws(()=>assertHostBindings(web,null),/Unexpected VPS ingress/);
+  web.HostConfig.PortBindings["80/tcp"][0].HostIp="0.0.0.0";
+  assert.throws(()=>assertHostBindings(web,demo.webPort),/Unexpected VPS ingress/);
+}));
+
+test("VPS Demo gate cannot be enabled without configured credentials; Real recovery may clear it", () => withConfig(root => {
+  const files = ui.paths(root);
+  assert.throws(() => ui.restrictVpsDemo(root,true), /Configure the HTTPS Demo access gate/);
+  fs.mkdirSync(files.public, { recursive: true });
+  fs.writeFileSync(files.vpsStatus, "");
+  fs.writeFileSync(files.demoPasswordFile,"synthetic probe");
+  ui.restrictVpsDemo(root,true);
+  assert(fs.existsSync(files.demoAccess));
+  fs.unlinkSync(files.demoPasswordFile);
+  ui.restrictVpsDemo(root,false);
+  assert(!fs.existsSync(files.demoAccess));
+  assert(fs.existsSync(files.vpsStatus));
 }));

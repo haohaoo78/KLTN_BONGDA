@@ -7,8 +7,11 @@ const { spawn } = require("node:child_process");
 const { readState, PROJECT, invariant } = require("./data-mode/targets.cjs");
 const { privateWrite } = require("./data-mode/compose.cjs");
 const { paths, read, enabled, ID, actions, assertRequestState, status } = require("./data-mode/ui.cjs");
+const { releaseContext } = require("./data-mode/vps-release.cjs");
 
-const root = path.resolve(__dirname, "..");
+const codeRoot = path.resolve(__dirname, "..");
+const vps = releaseContext(codeRoot);
+const root = vps?.root ?? codeRoot;
 const locations = paths(root);
 const current = path.join(locations.ledger, "current.json");
 const REQUEST_TTL = 60_000;
@@ -28,6 +31,15 @@ function configure(real, demo) {
       signingKey: crypto.randomBytes(32).toString("hex"),
     }));
     privateWrite(path.join(locations.dir, mode, "operation-code.txt"), code + "\n");
+  }
+  if (vps) {
+    const password = crypto.randomBytes(24).toString("base64url");
+    const salt = crypto.randomBytes(16);
+    const hash = Buffer.concat([crypto.createHash("sha1").update(password).update(salt).digest(),salt]).toString("base64");
+    fs.writeFileSync(locations.demoPasswordFile,`demo:{SSHA}${hash}\n`,{flag:"wx",mode:0o644});
+    fs.chmodSync(locations.demoPasswordFile,0o644);
+    fs.writeFileSync(locations.vpsDemoPassword,password+"\n",{flag:"wx",mode:0o600});
+    fs.closeSync(fs.openSync(locations.vpsStatus,"wx",0o600));
   }
   console.log("Created private operator policies and separate operation-code.txt files for real/demo. No modes changed.");
 }
@@ -126,7 +138,7 @@ function watch() {
         const logPath = path.join(locations.ledger, request.id + ".log");
         const log = fs.openSync(logPath, "wx", 0o600);
         try {
-          child = spawn(process.execPath, [path.join(root, "scripts/data-mode.cjs"), ...argsFor(request)], {
+          child = spawn(process.execPath, [path.join(codeRoot, "scripts/data-mode.cjs"), ...argsFor(request)], {
             cwd: root, stdio: ["ignore", log, log], windowsHide: true,
           });
         } finally { fs.closeSync(log); }

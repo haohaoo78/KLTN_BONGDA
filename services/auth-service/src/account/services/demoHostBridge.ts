@@ -18,7 +18,9 @@ async function json<T>(file: string): Promise<T> {
 }
 
 export async function hostDemoAccess(publicUrl: string, actor: string) {
-  if (process.env.SFL_DEMO_UI_BRIDGE !== "1" || !isLoopbackAppUrl(publicUrl) || process.env.NODE_ENV === "test") return null;
+  const allowedOrigin = isLoopbackAppUrl(publicUrl) ||
+    (process.env.SFL_VPS_DEMO_MANAGED === "1" && new URL(publicUrl).protocol === "https:");
+  if (process.env.SFL_DEMO_UI_BRIDGE !== "1" || !allowedOrigin || process.env.NODE_ENV === "test") return null;
   try {
     const [policy, status] = await Promise.all([
       json<Operator>("/run/sanco-demo-policy/operator.json"),
@@ -39,7 +41,7 @@ export async function submitDemoOperation(publicUrl: string, origin: string | un
     throw new AppError(400, "Mã thao tác hoặc yêu cầu Demo không hợp lệ.", "DEMO_RUNTIME_INVALID");
   }
   const access = await hostDemoAccess(publicUrl, actor);
-  if (!access?.ready) throw new AppError(503, "Bộ điều phối LOCAL chưa sẵn sàng. Hãy kiểm tra trạng thái trước khi thử lại.", "DEMO_RUNTIME_UNAVAILABLE");
+  if (!access?.ready) throw new AppError(503, "Bộ điều phối trên máy chủ chưa sẵn sàng. Hãy kiểm tra trạng thái trước khi thử lại.", "DEMO_RUNTIME_UNAVAILABLE");
   if (!access.authorized) throw new AppError(403, "Tài khoản không được chỉ định điều phối chế độ này.", "DEMO_RUNTIME_OPERATOR_REQUIRED");
   // The signed session roles can become stale. Check the account in its active realm.
   const account = await findUserById(actor);

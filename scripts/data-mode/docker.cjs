@@ -4,10 +4,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { PROJECT, invariant } = require("./targets.cjs");
+const { releaseContext } = require("./vps-release.cjs");
 
 const normalize = file => process.platform === "win32" ? path.resolve(file).toLowerCase() : path.resolve(file);
 
 function connectDocker(root) {
+  const release = releaseContext(path.resolve(__dirname,"../.."));
+  invariant(!release || release.root===root,"VPS Compose must use the verified project root");
   const locations = process.platform === "win32" ? [
     [process.env.ProgramFiles, "Docker/Docker/resources/bin/docker.exe"],
     [process.env.LOCALAPPDATA, "Programs/DockerDesktop/resources/bin/docker.exe"],
@@ -18,6 +21,12 @@ function connectDocker(root) {
     .find(file => fs.existsSync(file)) || "docker";
   const environment = { ...process.env };
   for (const key of ["DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "COMPOSE_ENV_FILES"]) delete environment[key];
+  if (release) {
+    for (const key of Object.keys(environment)) {
+      if (key !== "PATH" && key !== "HOME" && key !== "DOCKER_CONFIG") delete environment[key];
+    }
+    Object.assign(environment,release.composeEnv);
+  }
   let baseArgs = [];
   let operationFd;
   function call(args, { input, binaryOutput = false, show = false } = {}) {
@@ -44,7 +53,8 @@ function connectDocker(root) {
   invariant(process.platform === "win32" ? /^npipe:\/\/\/\/\.\/pipe\//.test(endpoint) : endpoint === "unix:///var/run/docker.sock",
     "Refusing to use a non-local Docker engine");
   baseArgs = ["--host", endpoint];
-  const composeBase = ["compose", "--project-directory", root, "--project-name", PROJECT];
+  const composeBase = ["compose", "--project-directory", root, "--project-name", PROJECT,
+    ...(release ? ["--env-file",path.join(root,".env")] : [])];
   function container(service, required = true) {
     const ids = call(["ps", "-aq", "--filter", `label=com.docker.compose.project=${PROJECT}`,
       "--filter", `label=com.docker.compose.service=${service}`]).trim().split(/\s+/).filter(Boolean);
@@ -74,6 +84,7 @@ function connectDocker(root) {
   }
   return {
     call,
+    release,
     container,
     containers,
     carryOperationLock(fd) { operationFd = fd; },
