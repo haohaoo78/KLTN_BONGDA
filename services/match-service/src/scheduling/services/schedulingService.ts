@@ -872,6 +872,9 @@ export async function assignScheduleOfficials(
   reason?: string,
 ): Promise<{ assignments: ScheduleRefereeAssignment[]; notificationFailures: string[] }> {
   const schedule = await getSchedule(scheduleId);
+  if (schedule.status === "CANCELLED") {
+    throw new AppError(409, "Lịch đã hủy; hãy lập lịch mới cho trận này trước khi phân công trọng tài.", "SCHEDULE_CANCELLED");
+  }
   validateCrewAssignments(assignments, await configuredPositionsForMatch(schedule.tournamentId, schedule.matchId));
   const before = await listScheduleRefereeAssignments(scheduleId);
   const changesExistingAssignment = before.some((current) => !assignments.some((next) =>

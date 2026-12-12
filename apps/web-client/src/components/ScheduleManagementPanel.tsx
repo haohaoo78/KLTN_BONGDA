@@ -151,7 +151,7 @@ export function ScheduleManagementPanel({ tournaments, teamNames, mode = "venues
         : venueResult.venues.find((venue) => venue.isActive)?.id ?? "");
       setMatchId((current) => matchResult.items.some((match) => match.id === current)
         ? current
-        : matchResult.items.find((match) => match.status === "UNSCHEDULED")?.id ?? "");
+        : matchResult.items.find((match) => ["UNSCHEDULED", "POSTPONED"].includes(match.status))?.id ?? "");
     }).catch((err: unknown) => {
       if (active) setError(err instanceof Error ? err.message : "Không tải được dữ liệu lịch thi đấu.");
     }).finally(() => {
@@ -176,10 +176,10 @@ export function ScheduleManagementPanel({ tournaments, teamNames, mode = "venues
     [schedules],
   );
   const schedulableMatches = matches.filter((match) =>
-    (match.status === "UNSCHEDULED" || match.status === "SCHEDULED") && !scheduledMatchIds.has(match.id),
+    ["UNSCHEDULED", "SCHEDULED", "POSTPONED"].includes(match.status) && !scheduledMatchIds.has(match.id),
   );
   const hasCompletePublishedSchedule = (publishedScheduleIds: ReadonlySet<string>) => {
-    const requiredMatches = matches.filter((match) => match.status === "UNSCHEDULED" || match.status === "SCHEDULED");
+    const requiredMatches = matches.filter((match) => ["UNSCHEDULED", "SCHEDULED", "POSTPONED"].includes(match.status));
     return requiredMatches.length > 0 && requiredMatches.every((match) => schedules.some((schedule) =>
       schedule.matchId === match.id && (publishedScheduleIds.has(schedule.id) || schedule.status === "PUBLISHED"),
     ));
@@ -209,8 +209,8 @@ export function ScheduleManagementPanel({ tournaments, teamNames, mode = "venues
   const visibleSchedules = filteredSchedules.slice((schedulePage - 1) * schedulePageSize, schedulePage * schedulePageSize);
   const activeSchedule = visibleSchedules.find((schedule) => schedule.id === selectedScheduleId) ?? visibleSchedules[0] ?? null;
   const unassignedCount = schedules.filter((schedule) => !(crewDrafts[schedule.id] ?? []).length).length;
-  const totalScheduleMatches = matches.filter((match) => match.status === "UNSCHEDULED" || match.status === "SCHEDULED").length;
-  const scheduledMatchCount = matches.filter((match) => (match.status === "UNSCHEDULED" || match.status === "SCHEDULED") && scheduledMatchIds.has(match.id)).length;
+  const totalScheduleMatches = matches.filter((match) => ["UNSCHEDULED", "SCHEDULED", "POSTPONED"].includes(match.status)).length;
+  const scheduledMatchCount = matches.filter((match) => ["UNSCHEDULED", "SCHEDULED", "POSTPONED"].includes(match.status) && scheduledMatchIds.has(match.id)).length;
   const unscheduledMatchCount = Math.max(0, totalScheduleMatches - scheduledMatchCount);
 
   async function handleCreate() {
@@ -380,6 +380,10 @@ export function ScheduleManagementPanel({ tournaments, teamNames, mode = "venues
   }
 
   async function saveCrew(schedule: TournamentSchedule) {
+    if (schedule.status === "CANCELLED") {
+      setError("Lịch đã hủy. Hãy lập lịch mới cho trận này trước khi phân công trọng tài.");
+      return;
+    }
     const assignments = crewDrafts[schedule.id] ?? [];
     if (assignments.length && assignments.some((item) => !item.refereeId)) { setError("Chọn tài khoản cho từng vị trí trước khi lưu."); return; }
     if (assignments.length && assignments.filter((item) => item.isFinalAuthority).length !== 1) { setError("Chọn đúng một trọng tài có quyền xác nhận kết quả cuối cùng."); return; }
@@ -542,7 +546,8 @@ export function ScheduleManagementPanel({ tournaments, teamNames, mode = "venues
                           <button type="button" className="text-button danger-text-button" onClick={() => setCrewDrafts((current) => ({ ...current, [schedule.id]: (current[schedule.id] ?? []).filter((_, itemIndex) => itemIndex !== index) }))}>Gỡ</button>
                         </div>;
                       })}</div> : <div className="schedule-empty-inline">Chưa có trọng tài. Thêm vị trí để bắt đầu phân công.</div>}
-                      <div className="button-row"><button type="button" className="button button-secondary" disabled={submitting || (crewDrafts[schedule.id] ?? []).length >= REFEREE_POSITIONS.length} onClick={() => addCrewOfficial(schedule.id)}>+ Thêm vị trí</button><button type="button" className="button button-primary" disabled={submitting || loading || (schedule.status === "PUBLISHED" && changesSavedCrew(schedule.id) && !(crewChangeReasons[schedule.id] ?? "").trim())} onClick={() => void saveCrew(schedule)}>Lưu phân công</button></div>
+                      {schedule.status === "CANCELLED" ? <p className="message-banner message-info">Lịch này đã hủy và chỉ giữ để xem lịch sử. Hãy quay lại phần lập lịch, chọn trận đang tạm hoãn và tạo ngày giờ mới trước khi phân công trọng tài.</p> : null}
+                      <div className="button-row"><button type="button" className="button button-secondary" disabled={submitting || schedule.status === "CANCELLED" || (crewDrafts[schedule.id] ?? []).length >= REFEREE_POSITIONS.length} onClick={() => addCrewOfficial(schedule.id)}>+ Thêm vị trí</button><button type="button" className="button button-primary" disabled={submitting || loading || schedule.status === "CANCELLED" || (schedule.status === "PUBLISHED" && changesSavedCrew(schedule.id) && !(crewChangeReasons[schedule.id] ?? "").trim())} onClick={() => void saveCrew(schedule)}>Lưu phân công</button></div>
                       <button type="button" className="text-button" disabled={submitting} onClick={() => void toggleCrewHistory(schedule.id)}>{historyScheduleId === schedule.id ? "Ẩn lịch sử" : "Xem lịch sử phân công"}</button>
                       {historyScheduleId === schedule.id ? <div className="draw-history">{!crewHistory.length ? <p className="muted">Chưa có lần thay đổi tổ trọng tài.</p> : crewHistory.map((entry) => <article className="schedule-history-entry" key={entry.id}><strong>{new Date(entry.changedAt).toLocaleString("vi-VN")}</strong><span>Trước: {entry.beforeAssignments.length ? entry.beforeAssignments.map((item) => `${item.position} · ${item.refereeId.slice(0, 8)}`).join("; ") : "Chưa phân công"}</span><span>Sau: {entry.afterAssignments.length ? entry.afterAssignments.map((item) => `${item.position} · ${item.refereeId.slice(0, 8)}`).join("; ") : "Đã gỡ tổ trọng tài"}</span><small>{entry.reason ?? "Không ghi lý do"}</small></article>)}</div> : null}
                     </div> : <div className="schedule-detail-section">

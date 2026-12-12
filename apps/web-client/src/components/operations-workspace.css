@@ -39,6 +39,341 @@
 .step7-operations-panel .match-report-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .7rem 1rem; margin: .6rem 0; }
 .step7-operations-panel .match-report-summary dt { font-size: .8rem; color: #52525b; }
 .step7-operations-panel .match-report-summary dd { display: grid; gap: .2rem; margin: .2rem 0 0; }
+
+/* Polished BTC operations skin: keep the existing workflow and data model,
+   but give each operational area a clear surface and hierarchy. */
+.match-administration-workspace.sc-ui {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  padding: clamp(18px, 2.4vw, 30px);
+  border: 1px solid #e4e8ed;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f3f5f7 100%);
+  box-shadow: 0 12px 36px rgb(20 29 38 / 6%);
+}
+.match-administration-workspace.sc-ui .step7-heading {
+  padding: 2px 2px 0;
+}
+.match-administration-workspace.sc-ui .step7-heading h2 {
+  letter-spacing: -.045em;
+}
+.match-administration-workspace.sc-ui .match-admin-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.match-administration-workspace.sc-ui .match-admin-metric {
+  position: relative;
+  min-height: 104px;
+  overflow: hidden;
+  border-color: #e1e6eb;
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgb(20 29 38 / 4%);
+}
+.match-administration-workspace.sc-ui .match-admin-metric::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: #e87535;
+  content: "";
+}
+.match-administration-workspace.sc-ui .match-admin-metric:hover,
+.match-administration-workspace.sc-ui .match-admin-metric[aria-pressed="true"] {
+  border-color: #f0a16f;
+  box-shadow: 0 9px 22px rgb(197 81 22 / 12%);
+}
+.match-administration-workspace.sc-ui .step7-workspace-tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #e1e6eb;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(20 29 38 / 3%);
+}
+.match-administration-workspace.sc-ui .step7-workspace-tabs button {
+  min-height: 42px;
+  border-radius: 9px;
+}
+.match-administration-workspace.sc-ui .step7-workspace-tabs button.active {
+  color: #a23e0b;
+  background: #fff1e9;
+}
+.match-administration-workspace.sc-ui .step7-workspace-tabs button.active::after {
+  right: 10px;
+  bottom: 3px;
+  left: 10px;
+  height: 2px;
+  border-radius: 999px;
+}
+.match-administration-workspace.sc-ui .match-admin-filters,
+.match-administration-workspace.sc-ui .step7-history-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 14px;
+  padding: 18px;
+  border-color: #e1e6eb;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 4px 16px rgb(20 29 38 / 3%);
+}
+.match-administration-workspace.sc-ui .match-admin-filters .field,
+.match-administration-workspace.sc-ui .step7-history-filters .field {
+  color: #5d6872;
+}
+.match-administration-workspace.sc-ui .step7-round-group {
+  border-color: #e1e6eb;
+  border-radius: 14px;
+  box-shadow: 0 5px 18px rgb(20 29 38 / 4%);
+}
+.match-administration-workspace.sc-ui .step7-round-group > summary {
+  min-height: 70px;
+  padding-inline: 18px;
+  background: #fff;
+}
+.match-administration-workspace.sc-ui .match-admin-table-wrap {
+  border-color: #e1e6eb;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgb(20 29 38 / 3%);
+}
+.match-administration-workspace.sc-ui .match-admin-table-wrap .data-table th {
+  color: #66727d;
+  background: #f7f9fb;
+  letter-spacing: .055em;
+}
+.match-administration-workspace.sc-ui .match-admin-table-wrap .data-table td {
+  color: #3f4a54;
+}
+.match-administration-workspace.sc-ui .step7-queue-table {
+  min-width: 700px;
+}
+.match-administration-workspace.sc-ui .step7-queue-table th,
+.match-administration-workspace.sc-ui .step7-queue-table td {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.match-administration-workspace.sc-ui .step7-queue > .button-row {
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 0;
+}
+.match-administration-workspace.sc-ui .step7-queue > .button-row > span { margin-inline-end: auto; }
+.match-administration-workspace.sc-ui .step7-empty {
+  display: grid;
+  min-height: 170px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  border-color: #dbe2e8;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff, #f8fafc);
+  text-align: center;
+}
+.match-administration-workspace.sc-ui .step7-match-cancelled {
+  color: #8b2e29;
+  background: #fcebe9;
+}
+.match-administration-workspace.sc-ui .step7-match-drawer {
+  border-radius: 20px 0 0 20px;
+  box-shadow: -16px 0 44px rgb(11 20 29 / 15%);
+  background: #f7f9fb;
+}
+.match-administration-workspace.sc-ui .step7-match-drawer .modal-header {
+  padding: 24px 28px 18px;
+  background: #fff;
+}
+.match-administration-workspace.sc-ui .step7-match-drawer .modal-content {
+  padding: 20px 28px 34px;
+}
+.match-administration-workspace.sc-ui .step7-match-drawer .step7-detail-content {
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+}
+.match-administration-workspace.sc-ui .step7-detail-summary {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e1e6eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(20 29 38 / 3%);
+}
+.match-administration-workspace.sc-ui .step7-detail-tabs {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid #e1e6eb;
+  border-radius: 12px;
+  background: #fff;
+}
+.match-administration-workspace.sc-ui .step7-detail-tabs button {
+  border-radius: 9px;
+}
+.match-administration-workspace.sc-ui .step7-detail-tabs button.active {
+  color: #a23e0b;
+  background: #fff0e7;
+}
+.match-administration-workspace.sc-ui .step7-detail-content > p:not(.message-banner),
+.match-administration-workspace.sc-ui .step7-detail-content > ol,
+.match-administration-workspace.sc-ui .step7-detail-content > ul,
+.match-administration-workspace.sc-ui .match-admin-two-teams > section {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #e1e6eb;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(20 29 38 / 3%);
+}
+.match-administration-workspace.sc-ui .step7-detail-content > ol,
+.match-administration-workspace.sc-ui .step7-detail-content > ul,
+.match-administration-workspace.sc-ui .match-admin-two-teams ul {
+  padding-inline-start: 34px;
+}
+.match-administration-workspace.sc-ui .step7-detail-content > ol li,
+.match-administration-workspace.sc-ui .step7-detail-content > ul li,
+.match-administration-workspace.sc-ui .match-admin-two-teams li {
+  margin: 0;
+  padding: 10px 10px 10px 4px;
+  border-bottom: 1px solid #edf0f3;
+  line-height: 1.55;
+}
+.match-administration-workspace.sc-ui .step7-detail-content > ol li:last-child,
+.match-administration-workspace.sc-ui .step7-detail-content > ul li:last-child,
+.match-administration-workspace.sc-ui .match-admin-two-teams li:last-child {
+  border-bottom: 0;
+}
+.match-administration-workspace.sc-ui .step7-detail-content details,
+.match-administration-workspace.sc-ui .step7-record-detail details {
+  padding: 12px 14px;
+  border: 1px solid #e1e6eb;
+  border-radius: 11px;
+  background: #fff;
+}
+.match-administration-workspace.sc-ui .step7-detail-content details > summary,
+.match-administration-workspace.sc-ui .step7-record-detail details > summary {
+  color: #4d5963;
+  font-weight: 700;
+  cursor: pointer;
+}
+.match-administration-workspace.sc-ui .step7-record-detail {
+  gap: 14px;
+  padding: 2px;
+}
+.match-administration-workspace.sc-ui .step7-detail-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e1e6eb;
+  border-radius: 14px;
+  background: #fff;
+  line-height: 1.6;
+}
+.match-administration-workspace.sc-ui .step7-detail-card > :is(h3, p, ul) { margin: 0; }
+.match-administration-workspace.sc-ui .step7-record-modal .modal-content { background: #f7f9fb; }
+.match-administration-workspace.sc-ui :is(.step7-record-modal, .step7-match-drawer) .step7-overview-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+}
+.match-administration-workspace.sc-ui :is(.step7-record-modal, .step7-match-drawer) .step7-overview-grid > div {
+  border-radius: 10px;
+}
+.match-administration-workspace.sc-ui .step7-lineup h3 { margin: 0 0 12px; }
+.match-administration-workspace.sc-ui .step7-lineup h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #f3f5f7;
+  font-size: .8rem;
+}
+.match-administration-workspace.sc-ui :is(.step7-lineup ul, .step7-event-list, .step7-crew-list) {
+  margin: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+.match-administration-workspace.sc-ui .step7-event-list { padding-inline: 16px; }
+.match-administration-workspace.sc-ui :is(.step7-lineup, .step7-event-list, .step7-crew-list) li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-inline: 0;
+}
+.match-administration-workspace.sc-ui .step7-event-list p { margin: 3px 0 0; color: #5d6872; }
+.match-administration-workspace.sc-ui .step7-crew-list li { flex-wrap: wrap; }
+.match-administration-workspace.sc-ui .step7-crew-authority { color: #30623c; }
+.match-administration-workspace.sc-ui .step7-decision-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.match-administration-workspace.sc-ui .step7-decision-list li {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e1e6eb;
+  border-inline-start: 3px solid #e87535;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.match-administration-workspace.sc-ui .step7-decision-list header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.match-administration-workspace.sc-ui .step7-decision-list p { margin: 0; }
+.match-administration-workspace.sc-ui :is(.step7-shirt-number, .step7-event-minute) {
+  flex: 0 0 auto;
+  min-width: 2.2rem;
+  padding: 2px 5px;
+  border-radius: 6px;
+  color: #963a0d;
+  background: #fff0e7;
+  font-weight: 700;
+  text-align: center;
+}
+.match-administration-workspace.sc-ui .step7-discipline-section {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 20px;
+  border: 1px solid #e1e6eb;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(20 29 38 / 4%);
+}
+.match-administration-workspace.sc-ui .step7-discipline-section > .step7-overview-grid {
+  margin: 0;
+}
+.match-administration-workspace.sc-ui .step7-sanction-actions {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.match-administration-workspace.sc-ui .step7-filter-advanced {
+  padding: 0;
+}
+.match-administration-workspace.sc-ui .step7-filter-advanced > summary {
+  padding: 12px;
+  border: 1px solid #e1e6eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #596772;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 820px) {
+  .match-administration-workspace.sc-ui .match-admin-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .match-administration-workspace.sc-ui .step7-match-drawer .modal-header,
+  .match-administration-workspace.sc-ui .step7-match-drawer .modal-content { padding-inline: 18px; }
+}
 @media (max-width: 640px) {
   .sc-check-reasons > li { align-items: flex-start; flex-direction: column; }
   .sc-check-heading > span { max-width: 8rem; text-align: end; }

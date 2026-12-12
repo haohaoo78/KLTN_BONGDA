@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
 import { getMatchAdministrationWorkspace, getTournamentComplaints, type MatchAdministrationWorkspaceData, type TournamentComplaint, type TournamentOperationsWorkspaceData } from "../api/competition";
 import { useDialog } from "./DialogProvider";
+import { Modal } from "./Modal";
 import type {EffectiveMatchRules} from '@sfl/shared';
 import {getEffectiveMatchRules} from '../api/matchOperationRules';
 import { dateTime, matchTitle } from "./operationsPresentation";
@@ -15,6 +16,8 @@ export function TournamentDisciplineSection({data,teamNames,refresh,onNotice}:{d
   const [cardContext,setCardContext] = useState<MatchAdministrationWorkspaceData | null>(null);
   const [cardError,setCardError] = useState("");
   const [cardLoading,setCardLoading] = useState(false);
+  const [selectedSanctionId, setSelectedSanctionId] = useState<string | null>(null);
+  const selectedSanction = data.dossiers.discipline.suspensions.find(sanction => sanction.id === selectedSanctionId);
   const matchById = new Map(data.matches.map(match => [match.id,match]));
   const teamLabel = (id: string) => data.teams[id]?.name ?? teamNames.get(id) ?? "Đội chưa xác định";
   const playerLabel = (id: string) => data.dossiers.playerNames[id] ?? "Chưa cập nhật tên cầu thủ";
@@ -79,7 +82,24 @@ export function TournamentDisciplineSection({data,teamNames,refresh,onNotice}:{d
     {error?<p className="message-banner message-error" role="alert">{error}</p>:null}
     <dl className="step7-overview-grid">{[["yellowCards","Thẻ vàng"],["redCards","Thẻ đỏ / truất quyền"],["completedSanctions","Án đã chấp hành"],["disciplinaryDecisions","Quyết định kỷ luật"]].map(([key,label]) => <div key={key}><dt>{label}</dt><dd>{statistics[key]}</dd></div>)}</dl>
     <p className="form-help">Thẻ vàng thứ hai được ghi vào thống kê vàng và truất quyền. Án tự động lấy từ điều lệ; án bổ sung phải có hồ sơ làm căn cứ.</p>
-    <div className="match-admin-table-wrap"><table className="data-table step7-queue-table"><thead><tr><th>Cầu thủ / đội</th><th>Nguồn án</th><th>Căn cứ / trận phát sinh</th><th>Thời hạn / số trận</th><th>Trạng thái</th><th/></tr></thead><tbody>{[...data.dossiers.discipline.suspensions].sort((a,b)=>Number(b.is_active)-Number(a.is_active)).map(s=><tr key={s.id}><td>{playerLabel(s.player_id)}<small>{teamLabel(s.team_id)}</small></td><td>{s.projection_key?"Tự động theo điều lệ":"Quyết định bổ sung"}</td><td>{s.reason??"Theo hồ sơ án"}<small>{relatedMatch(s.match_id)}</small></td><td>{s.matches_suspended!==null?`${s.served_match_ids.length}/${s.matches_suspended} trận đã chấp hành · còn ${s.is_active?Math.max(0,s.matches_suspended-s.served_match_ids.length):0}`:`${new Date(s.start_date).toLocaleString("vi-VN")} – ${s.end_date?new Date(s.end_date).toLocaleString("vi-VN"):"Theo quyết định"}`}</td><td>{sanctionStatus(s)}</td><td>{s.is_active?<button className="text-button" type="button" disabled={busy||!s.match_id} onClick={()=>void lift(s.id)}>Gỡ theo quyết định</button>:null}<details><summary>Chi tiết án</summary><dl className="step7-dossier-details"><div><dt>Cầu thủ</dt><dd>{playerLabel(s.player_id)}</dd></div><div><dt>Đội</dt><dd>{teamLabel(s.team_id)}</dd></div><div><dt>Nguồn án</dt><dd>{s.projection_key?"Tự động theo điều lệ":"Quyết định bổ sung"}</dd></div><div><dt>Căn cứ</dt><dd>{s.reason??"Theo hồ sơ án"}</dd></div><div><dt>Trạng thái</dt><dd>{sanctionStatus(s)}</dd></div><div><dt>Thời điểm bắt đầu</dt><dd>{new Date(s.start_date).toLocaleString("vi-VN")}</dd></div><div><dt>Thời điểm kết thúc</dt><dd>{s.end_date?new Date(s.end_date).toLocaleString("vi-VN"):"Theo quyết định"}</dd></div><div><dt>Số trận</dt><dd>{s.matches_suspended!==null?`${s.served_match_ids.length}/${s.matches_suspended} đã chấp hành · còn ${s.is_active?Math.max(0,s.matches_suspended-s.served_match_ids.length):0}`:"Không áp dụng theo số trận"}</dd></div><div><dt>Trận phát sinh</dt><dd>{relatedMatch(s.match_id)}</dd></div></dl></details></td></tr>)}</tbody></table>{!data.dossiers.discipline.suspensions.length?<p className="empty-state">Chưa có án treo giò.</p>:null}</div>
+    <div className="match-admin-table-wrap"><table className="data-table step7-queue-table"><thead><tr><th>Cầu thủ / đội</th><th>Nguồn án</th><th>Căn cứ / trận phát sinh</th><th>Thời hạn / số trận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{[...data.dossiers.discipline.suspensions].sort((a,b)=>Number(b.is_active)-Number(a.is_active)).map(s=><tr key={s.id}><td>{playerLabel(s.player_id)}<small>{teamLabel(s.team_id)}</small></td><td>{s.projection_key?"Tự động theo điều lệ":"Quyết định bổ sung"}</td><td>{s.reason??"Theo hồ sơ án"}<small>{relatedMatch(s.match_id)}</small></td><td>{s.matches_suspended!==null?`${s.served_match_ids.length}/${s.matches_suspended} trận đã chấp hành · còn ${s.is_active?Math.max(0,s.matches_suspended-s.served_match_ids.length):0}`:`${new Date(s.start_date).toLocaleString("vi-VN")} – ${s.end_date?new Date(s.end_date).toLocaleString("vi-VN"):"Theo quyết định"}`}</td><td>{sanctionStatus(s)}</td><td><div className="step7-sanction-actions">{s.is_active?<button className="text-button" type="button" disabled={busy||!s.match_id} onClick={()=>void lift(s.id)}>Gỡ theo quyết định</button>:null}<button className="sc-button sc-button-secondary" type="button" onClick={() => setSelectedSanctionId(s.id)}>Chi tiết án</button></div></td></tr>)}</tbody></table>{!data.dossiers.discipline.suspensions.length?<p className="empty-state">Chưa có án treo giò.</p>:null}</div>
+    <Modal open={Boolean(selectedSanction)} title="Chi tiết án treo giò"
+      description={selectedSanction ? playerLabel(selectedSanction.player_id) : undefined}
+      eyebrow="KỶ LUẬT" className="step7-record-modal" onClose={() => setSelectedSanctionId(null)}>
+      {selectedSanction ? (
+        <dl className="step7-overview-grid">
+          <div><dt>Cầu thủ</dt><dd>{playerLabel(selectedSanction.player_id)}</dd></div>
+          <div><dt>Đội</dt><dd>{teamLabel(selectedSanction.team_id)}</dd></div>
+          <div><dt>Nguồn án</dt><dd>{selectedSanction.projection_key?"Tự động theo điều lệ":"Quyết định bổ sung"}</dd></div>
+          <div><dt>Căn cứ</dt><dd>{selectedSanction.reason??"Theo hồ sơ án"}</dd></div>
+          <div><dt>Trạng thái</dt><dd>{sanctionStatus(selectedSanction)}</dd></div>
+          <div><dt>Thời điểm bắt đầu</dt><dd>{new Date(selectedSanction.start_date).toLocaleString("vi-VN")}</dd></div>
+          <div><dt>Thời điểm kết thúc</dt><dd>{selectedSanction.end_date?new Date(selectedSanction.end_date).toLocaleString("vi-VN"):"Theo quyết định"}</dd></div>
+          <div><dt>Số trận</dt><dd>{selectedSanction.matches_suspended!==null?`${selectedSanction.served_match_ids.length}/${selectedSanction.matches_suspended} đã chấp hành · còn ${selectedSanction.is_active?Math.max(0,selectedSanction.matches_suspended-selectedSanction.served_match_ids.length):0}`:"Không áp dụng theo số trận"}</dd></div>
+          <div><dt>Trận phát sinh</dt><dd>{relatedMatch(selectedSanction.match_id)}</dd></div>
+        </dl>
+      ) : null}
+    </Modal>
     <section className="sc-card-lookup">
       <h3>Thẻ phạt theo trận</h3>
       <label className="field">Trận đấu<select value={cardMatchId} onChange={event => setCardMatchId(event.target.value)}>

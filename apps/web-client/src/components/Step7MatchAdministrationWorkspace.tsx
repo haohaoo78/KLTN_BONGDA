@@ -112,6 +112,14 @@ const decisionText: Record<string, string> = {
 };
 
 
+const crewPositionText: Record<string, string> = {
+  REFEREE: "Trọng tài chính",
+  MAIN_REFEREE: "Trọng tài chính",
+  ASSISTANT_REFEREE_1: "Trợ lý trọng tài 1",
+  ASSISTANT_REFEREE_2: "Trợ lý trọng tài 2",
+  FOURTH_OFFICIAL: "Trọng tài thứ tư",
+};
+
 const eventText: Record<string, string> = {
   GOAL: "Bàn thắng",
   PENALTY_GOAL: "Phạt đền trong trận",
@@ -684,7 +692,7 @@ export function Step7MatchAdministrationWorkspace({
 
   function renderDossiers(history: boolean) {
     const quickKinds = [...new Set(dossierQueue.map(item => item.kind))];
-    return <section className="step7-queue">
+    return <section className="step7-queue" aria-label={history ? "Lịch sử xử lý" : "Hồ sơ cần xử lý"}>
       <header className="step7-print-heading"><h2>{tournamentName}</h2><p>{history?'Lịch sử xử lý':'Hồ sơ cần xử lý'} · {filteredRecords.length} bản ghi theo bộ lọc · {new Date().toLocaleString('vi-VN')}</p></header>
       {!history ? <div className="step7-case-quick-filters" aria-label="Lọc nhanh hồ sơ cần xử lý">
         <button type="button" className={!historyKind ? "active" : ""} onClick={() => setHistoryKind("")}>Tất cả <span>{dossierQueue.length}</span></button>
@@ -892,12 +900,19 @@ export function Step7MatchAdministrationWorkspace({
 
       {workspaceTab === "history" && data ? renderDossiers(true) : null}
 
-      <Modal open={Boolean(selectedHistory)} title="Hồ sơ và lịch sử quyết định" description={selectedHistory?`${dossierText[selectedHistory.kind]??selectedHistory.kind} · ${selectedHistory.id}`:undefined} onClose={()=>setSelectedHistory(null)}>
+      <Modal open={Boolean(selectedHistory)} title="Hồ sơ và lịch sử quyết định" description={selectedHistory?dossierText[selectedHistory.kind]??selectedHistory.kind:undefined} className="step7-record-modal" eyebrow="LỊCH SỬ XỬ LÝ" onClose={()=>setSelectedHistory(null)}>
         {selectedHistory?<div className="step7-record-detail">
 <dl className="step7-overview-grid"><div><dt>Trạng thái bản ghi</dt><dd>{dossierStateText[selectedHistory.state]??selectedHistory.state}</dd></div><div><dt>Người xử lý / gửi</dt><dd>{selectedHistory.submittedBy ? "Đã ghi nhận trong hồ sơ" : "Theo hồ sơ"}</dd></div><div><dt>Thời gian</dt><dd>{selectedHistory.createdAt?displayDate(selectedHistory.createdAt):"—"}</dd></div><div><dt>Trận liên quan</dt><dd>{data?.matches.find(match => match.id === selectedHistory.matchId) ? `${teamName(data.matches.find(match => match.id === selectedHistory.matchId)!,"home",teamNames)} – ${teamName(data.matches.find(match => match.id === selectedHistory.matchId)!,"away",teamNames)}` : "Trận liên quan chưa xác định"}</dd></div></dl>
-          <h3>Nội dung sự việc</h3><p>{selectedHistory.description||"Xem dữ liệu hồ sơ gốc bên dưới."}</p>
+          <section className="step7-detail-card">
+            <h3>Nội dung sự việc</h3>
+            <p>{selectedHistory.description || "Xem dữ liệu hồ sơ gốc bên dưới."}</p>
+          </section>
           {selectedHistory.evidence?<details><summary>Minh chứng / ghi chú đã tiếp nhận</summary><pre className="step7-evidence-text">{typeof selectedHistory.evidence==="string"?selectedHistory.evidence:JSON.stringify(selectedHistory.evidence,null,2)}</pre></details>:null}
-          <h3>Quyết định và căn cứ</h3><p>{selectedHistory.decision??"Theo trạng thái xử lý"}</p><p>{selectedHistory.basis??"Hồ sơ cũ chưa có trường căn cứ riêng; xem bản ghi gốc."}</p>
+          <section className="step7-detail-card">
+            <h3>Quyết định và căn cứ</h3>
+            <p><strong>{selectedHistory.decision ?? "Theo trạng thái xử lý"}</strong></p>
+            <p>{selectedHistory.basis ?? "Hồ sơ cũ chưa ghi căn cứ riêng."}</p>
+          </section>
           <details><summary>Dữ liệu trước và sau khi xử lý</summary><pre className="step7-evidence-text">{JSON.stringify({truoc:selectedHistory.before,sau:selectedHistory.after},null,2)}</pre></details>
           <p className="form-help">Lịch sử được bảo toàn. Bản ghi đã ghi nhận không tự khẳng định mọi ảnh hưởng của quyết định đã hoàn tất.</p>
         </div>:null}
@@ -913,7 +928,7 @@ export function Step7MatchAdministrationWorkspace({
           eyebrow="CHI TIẾT TRẬN ĐẤU"
         >
           <div className="step7-detail-summary">
-            <span className="status-pill">{statusText[selected.status] ?? selected.status}</span>
+            <span className={selected.status === "CANCELLED" ? "status-pill step7-match-cancelled" : "status-pill"}>{statusText[selected.status] ?? selected.status}</span>
             <span>{selected.venue ?? "Chưa xác định sân"}</span>
             <span>{selected.crew.length ? selected.crew.map((member) => member.fullName).join(" · ") : "Chưa công bố tổ trọng tài"}</span>
           </div>
@@ -960,32 +975,71 @@ export function Step7MatchAdministrationWorkspace({
 
           {detail && detailTab === "lineups" ? (
             <div className="match-admin-content step7-detail-content">
-              <div className="match-admin-two-teams">{[[selected.homeTeamId, detail.teams.home?.name], [selected.awayTeamId, detail.teams.away?.name]].map(([id, name]) => <section key={String(id)}><h3>{String(name ?? "Đội")}</h3><ul>{detail.lineups.filter((lineup) => lineup.teamId === id).map((lineup) => <li key={lineup.id}><strong>{lineup.jerseyNumber ? `#${lineup.jerseyNumber} · ` : ""}{lineup.fullName}</strong> · {lineup.isStarting ? "Đá chính" : "Dự bị"}{lineup.position ? ` · ${lineup.position}` : ""}</li>)}</ul>{!detail.lineups.some((lineup) => lineup.teamId === id) ? <p>Chưa có đội hình hiển thị.</p> : null}</section>)}</div>
+              <div className="match-admin-two-teams">
+                {(["home", "away"] as const).map(side => {
+                  const teamId = side === "home" ? selected.homeTeamId : selected.awayTeamId;
+                  const lineup = detail.lineups.filter(player => player.teamId === teamId);
+                  return <section key={side} className="step7-lineup">
+                    <h3>{detail.teams[side]?.name ?? teamName(selected, side, teamNames)}</h3>
+                    {!lineup.length && <p>Chưa có đội hình hiển thị.</p>}
+                    {[true, false].map(starting => {
+                      const players = lineup.filter(player => player.isStarting === starting);
+                      return players.length > 0 && <div key={String(starting)}>
+                        <h4>{starting ? "Đá chính" : "Dự bị"} <span>{players.length}</span></h4>
+                        <ul>{players.map(player => <li key={player.id}>
+                          <span className="step7-shirt-number">{player.jerseyNumber ?? "—"}</span>
+                          <strong>{player.fullName}</strong>
+                          {player.position && <span>{player.position}</span>}
+                        </li>)}</ul>
+                      </div>;
+                    })}
+                  </section>;
+                })}
+              </div>
             </div>
           ) : null}
 
           {detail && detailTab === "events" ? (
             <div className="match-admin-content step7-detail-content">
-              <ol>{detail.events.map((event) => <li key={event.id}><strong>{event.minute ?? "—"}′ · {eventText[event.eventType] ?? "Diễn biến"}</strong> · {event.playerName ?? "Chưa gắn cầu thủ"}{event.description ? ` · ${event.description}` : ""}</li>)}</ol>
+              {detail.events.length > 0 && <ol className="step7-event-list">{detail.events.map(event => (
+                <li key={event.id}>
+                  <span className="step7-event-minute">{event.minute == null ? "—" : `${event.minute}′`}</span>
+                  <div>
+                    <strong>{eventText[event.eventType] ?? "Diễn biến"}</strong>
+                    {event.playerName && <span> · {event.playerName}</span>}
+                    {event.description && <p>{event.description}</p>}
+                  </div>
+                </li>
+              ))}</ol>}
               {!detail.events.length ? <p>Chưa có diễn biến được ghi nhận.</p> : null}
             </div>
           ) : null}
 
           {detail && detailTab === "crew" ? (
             <div className="match-admin-content step7-detail-content">
-              <ul>{selected.crew.map((member, index) => <li key={`${member.position}-${index}`}>{member.fullName} · {member.position} · {member.isFinalAuthority ? "Quyền xác nhận cuối" : "Nhiệm vụ theo phân công"}</li>)}</ul>
-              {!selected.crew.length ? <p>Chưa công bố tổ trọng tài.</p> : null}
-              <p>Không có thao tác xác nhận nhận lịch phân công tại Bước 7.</p>
+              <section className="step7-detail-card">
+                <h3>Tổ trọng tài</h3>
+                {selected.crew.length ? <ul className="step7-crew-list">{selected.crew.map((member, index) => (
+                  <li key={`${member.position}-${index}`}>
+                    <strong>{member.fullName}</strong>
+                    <span>{crewPositionText[member.position] ?? member.position}</span>
+                    {member.isFinalAuthority && <span className="step7-crew-authority">Quyền xác nhận cuối</span>}
+                  </li>
+                ))}</ul> : <p>Chưa công bố tổ trọng tài.</p>}
+              </section>
             </div>
           ) : null}
 
           {detail && detailTab === "report" ? (
             <div className="match-admin-content step7-detail-content">
               {detail.report ? <>
-                <p><strong>Trạng thái:</strong> {detail.report.status}</p>
-                <p><strong>Hiệp một:</strong> {detail.report.homeScoreAtHalfTime ?? "—"}–{detail.report.awayScoreAtHalfTime ?? "—"}</p>
-                <p><strong>Khán giả / thời tiết:</strong> {detail.report.attendance ?? "—"} · {detail.report.weather ?? "Chưa ghi nhận"}</p>
-                <p>{detail.report.notes || "Không có ghi chú."}</p>
+                <dl className="step7-overview-grid">
+                  <div><dt>Trạng thái</dt><dd>{dossierStateText[detail.report.status] ?? detail.report.status}</dd></div>
+                  <div><dt>Tỷ số hiệp một</dt><dd>{detail.report.homeScoreAtHalfTime ?? "—"}–{detail.report.awayScoreAtHalfTime ?? "—"}</dd></div>
+                  <div><dt>Khán giả</dt><dd>{detail.report.attendance ?? "—"}</dd></div>
+                  <div><dt>Thời tiết</dt><dd>{detail.report.weather ?? "Chưa ghi nhận"}</dd></div>
+                </dl>
+                <section className="step7-detail-card"><h3>Ghi chú biên bản</h3><p>{detail.report.notes || "Không có ghi chú."}</p></section>
                 {detail.report.submissionSnapshots?.map((snapshot, index) => <details key={`${snapshot.submittedAt}-${index}`}><summary>Lần nộp {index + 1} · {displayDate(snapshot.submittedAt)}</summary><p>Đội hình: {snapshot.lineups.length} · Diễn biến: {snapshot.events.length}</p></details>)}
               </> : <p>Chưa có biên bản. Quyết định hành chính không tạo biên bản thi đấu giả.</p>}
             </div>
@@ -1113,8 +1167,14 @@ export function Step7MatchAdministrationWorkspace({
               </details>
 
               {detail.administration.decisions.length ? <section className="step7-case-section">
-                <span className="eyebrow">LỊCH SỬ QUYẾT ĐỊNH CỦA TRẬN</span>
-                <ol>{detail.administration.decisions.map((decision) => <li key={decision.id}><strong>{decisionText[decision.action] ?? decision.action}</strong> · {displayDate(decision.created_at)}<p>Căn cứ: {decision.basis}</p><p>Lý do: {decision.reason}</p></li>)}</ol>
+                <h3>Lịch sử quyết định của trận</h3>
+                <ol className="step7-decision-list">{detail.administration.decisions.map(decision => (
+                  <li key={decision.id}>
+                    <header><strong>{decisionText[decision.action] ?? decision.action}</strong><span>{displayDate(decision.created_at)}</span></header>
+                    <p><strong>Căn cứ:</strong> {decision.basis}</p>
+                    <p><strong>Lý do:</strong> {decision.reason}</p>
+                  </li>
+                ))}</ol>
               </section> : null}
             </div>
           ) : null}
