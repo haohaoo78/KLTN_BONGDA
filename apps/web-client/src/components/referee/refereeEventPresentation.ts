@@ -4,6 +4,21 @@ import { projectMatchPlayers } from "../../../../../packages/shared/src/matchEve
 import { canRecordAdministrativeEvent, canRecordEvents } from "./refereeOperation";
 
 export type EventType = MatchEvent["eventType"];
+export const structuredIncidentTypes = ["PENALTY_MISSED", "PENALTY_SAVED", "FOUL", "OFFSIDE", "CORNER", "VAR_REVIEW"] as const;
+export type StructuredIncidentType = (typeof structuredIncidentTypes)[number];
+export const structuredIncidentLabels: Record<StructuredIncidentType, string> = {
+  PENALTY_MISSED: "Phạt đền không thành công",
+  PENALTY_SAVED: "Phạt đền bị thủ môn cản phá",
+  FOUL: "Phạm lỗi",
+  OFFSIDE: "Việt vị",
+  CORNER: "Phạt góc",
+  VAR_REVIEW: "Kiểm tra VAR / xem lại tình huống",
+};
+export function structuredIncidentDescription(type: StructuredIncidentType, detail?: string) {
+  const label = structuredIncidentLabels[type];
+  const text = detail?.trim();
+  return text ? `${label} — ${text}` : label;
+}
 export type PlayingState = ReturnType<typeof projectMatchPlayers>;
 export function playerState(state: PlayingState, id: string) {
   return state.dismissed.has(id) ? "Bị truất quyền" : state.temporarilyOff.has(id) ? "Rời sân tạm thời" : state.onField.has(id) ? "Đang trên sân" : state.used.has(id) ? "Đã thay ra" : "Dự bị";

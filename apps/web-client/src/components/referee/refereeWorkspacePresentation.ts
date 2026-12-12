@@ -11,11 +11,13 @@ export function assignmentAction(item: RefereeAssignment, now = Date.now()) {
   });
   if (!assignment.capabilities.includes("READ")) return { ...readOnly, href: null, note: "Vị trí được giao không có quyền mở trận." };
   const final = assignment.isFinalAuthority && assignment.capabilities.includes("FINALIZE");
+  const canOpenOperation = final || assignment.capabilities.includes("RECORD_EVENT") || assignment.capabilities.includes("EDIT_EVENT");
   const kickoff = Date.parse(schedule.scheduledDate);
   const effective = workflow ? Date.parse(workflow.effectiveNow) + Math.max(0, now - Date.parse(workflow.checkedAt)) : now;
-  if (match.status === "IN_PROGRESS" && workflow?.canOperate &&
-    (final || assignment.capabilities.includes("RECORD_EVENT") || assignment.capabilities.includes("EDIT_EVENT"))) {
-    return operate("Điều hành trận đấu", 0, "Trận đang diễn ra. Tiếp tục nhiệm vụ được phân công.");
+  if (match.status === "IN_PROGRESS" && canOpenOperation) {
+    return operate("Điều hành trận đấu", 0, workflow?.canOperate
+      ? "Trận đang diễn ra. Tiếp tục nhiệm vụ được phân công."
+      : "Màn hình đã mở; các thao tác sẽ được mở theo trạng thái điều hành.");
   }
   if (match.status === "FINISHED" && workflow?.canWorkOnReport) {
     if (assignment.capabilities.includes("MANAGE_REPORT") && (!report || ["DRAFT", "REVISION_REQUIRED"].includes(report.status))) {
@@ -31,6 +33,8 @@ export function assignmentAction(item: RefereeAssignment, now = Date.now()) {
     if (final && workflow?.canStart) return operate("Điều hành trận đấu", 1, "Đã đủ điều kiện để bắt đầu trận.");
     if (window.canCheck) return operate("Kiểm tra đội hình trước trận", 1,
       workflow?.lineupConfirmed ? "Đội hình đã xác nhận; theo dõi giờ bắt đầu." : "Kiểm tra tình trạng đội hình của hai đội tại sân.");
+    if (canOpenOperation) return operate("Điều hành trận đấu", 1,
+      "Có thể mở màn hình điều hành ngay. Các nút thao tác sẽ tự mở khi đủ thời gian và trạng thái trận.");
     if (authorized && !window.open && typeof workflow?.preparationMinutes === "number") {
       const opensAt = new Date(kickoff - workflow.preparationMinutes * 60000);
       return { ...readOnly, note: "Mở kiểm tra tại sân lúc " + opensAt.toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }) + "." };
