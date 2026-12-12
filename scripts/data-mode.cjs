@@ -359,8 +359,19 @@ function runManagedMigration(docker, files, job) {
 function applyManagedMigrations(docker, snapshot, secrets, epoch) {
   if (!managedMigrationPlan()) return;
   runManagedMigration(docker, vps.composeFiles, "organization-migrate");
-  const demo = render(root, snapshot, secrets, "demo", epoch, false, true, false);
-  runManagedMigration(docker, [...vps.composeFiles, demo.overlay], "organization-migrate");
+  // deployManaged has already fenced the public HTTPS ingress and verified the
+  // maintenance response before reaching this point. Keep the Linux-only
+  // confirmation scoped to rendering this private migration overlay; the
+  // deploy wrapper intentionally runs the helper with a clean environment.
+  const previousIngressConfirmation = process.env.SFL_PRIVATE_DEMO_INGRESS;
+  process.env.SFL_PRIVATE_DEMO_INGRESS = "confirmed";
+  try {
+    const demo = render(root, snapshot, secrets, "demo", epoch, false, true, false);
+    runManagedMigration(docker, [...vps.composeFiles, demo.overlay], "organization-migrate");
+  } finally {
+    if (previousIngressConfirmation === undefined) delete process.env.SFL_PRIVATE_DEMO_INGRESS;
+    else process.env.SFL_PRIVATE_DEMO_INGRESS = previousIngressConfirmation;
+  }
 }
 
 async function confirmation(args) {
