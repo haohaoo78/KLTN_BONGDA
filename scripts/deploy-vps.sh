@@ -168,6 +168,16 @@ activate() {
     health "$revision" "$origin"
 }
 
+pull_release() {
+  local revision=$1 attempt
+  shift
+  for attempt in 1 2 3 4 5; do
+    if release_compose "$revision" pull "$@"; then return 0; fi
+    [[ "$attempt" == 5 ]] || sleep $((attempt * 5))
+  done
+  return 1
+}
+
 active=''
 if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
 if [[ "$managed" == true ]]; then
@@ -256,7 +266,7 @@ elif [[ "$mode" == rollback ]]; then
       release_compose "$wanted" pull "$service"
   done < "$state/releases/$wanted/images.lock"
 else
-  release_compose "$wanted" pull "${services[@]}"
+  pull_release "$wanted" "${services[@]}"
 fi
 if [[ "$managed" == false ]]; then set_pointer operation.pending "$wanted"; fi
 if [[ -z "$active" ]]; then

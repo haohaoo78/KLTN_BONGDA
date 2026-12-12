@@ -51,7 +51,12 @@ jobs:
           set -euo pipefail
           printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}/$SERVICE:$GITHUB_SHA"
+          existing_digest=''
           if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            existing_digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image" 2>/dev/null || true)"
+          fi
+          if [[ "$existing_digest" =~ ^sha256:[a-f0-9]{64}$ ]] &&
+             docker buildx imagetools inspect "${image%:*}@$existing_digest" >/dev/null 2>&1; then
             printf 'Reused `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -131,6 +136,7 @@ jobs:
             image="ghcr.io/${GITHUB_REPOSITORY,,}/$service"
             digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image:$GITHUB_SHA")"
             [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            docker buildx imagetools inspect "$image@$digest" >/dev/null
             printf '%s %s@%s\n' "$service" "$image" "$digest" >> "$bundle/images.lock"
           done
           tar -C "$bundle" -czf "$RUNNER_TEMP/sanco-release.tar.gz" .
