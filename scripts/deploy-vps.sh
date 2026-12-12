@@ -178,6 +178,26 @@ pull_release() {
   return 1
 }
 
+refresh_demo_dispatcher() {
+  local revision=$1 unit=/etc/systemd/system/sanco-demo-watch.service tmp
+  [[ -f "$unit" && ! -L "$unit" ]] || return 0
+  grep -Fqx 'Description=San Co Demo operation dispatcher' "$unit" || return 0
+  tmp=$(mktemp)
+  awk -v command="ExecStart=$node_bin $state/releases/$revision/scripts/demo-ui.cjs watch" '
+    /^ExecStart=.*demo-ui\.cjs watch$/ { print command; next }
+    { print }
+  ' "$unit" > "$tmp"
+  if ! cmp -s "$tmp" "$unit"; then
+    chown --reference="$unit" "$tmp"
+    chmod --reference="$unit" "$tmp"
+    mv -- "$tmp" "$unit"
+    systemctl daemon-reload
+  else
+    rm -f -- "$tmp"
+  fi
+  systemctl restart sanco-demo-watch.service
+}
+
 active=''
 if [[ -e "$state/current" ]]; then active=$(read_pointer "$state/current") || die 'invalid current pointer'; fi
 if [[ "$managed" == true ]]; then
@@ -295,11 +315,14 @@ if [[ "$managed" == true ]]; then
   [[ -f "$helper" ]] || die 'signed release is missing the managed runtime updater'
   if [[ "$wanted" == "$active" ]]; then
     health "$active" "$origin" || die 'current managed release failed verification'
+    refresh_demo_dispatcher "$active"
     printf 'Verified release %s (already active)\n' "$active"
     exit 0
   fi
   set_pointer operation.pending "$wanted"
-  exec env -i PATH="$PATH" HOME="$HOME" "$node_bin" "$helper" deploy-managed "$active" "$origin" "$recovery_origin"
+  env -i PATH="$PATH" HOME="$HOME" "$node_bin" "$helper" deploy-managed "$active" "$origin" "$recovery_origin"
+  refresh_demo_dispatcher "$wanted"
+  exit 0
 fi
 
 if activate "$wanted" "$origin"; then
