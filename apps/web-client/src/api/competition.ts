@@ -1486,6 +1486,20 @@ export function getTeams(): Promise<{ items: Team[]; total: number }> {
   return apiFetch("/teams?limit=100&offset=0");
 }
 
+export async function getJoinableTeams(): Promise<Team[]> {
+  const items: Team[] = [];
+  let total = Infinity;
+  while (items.length < total) {
+    const page = await apiFetch<{ items: Team[]; total: number }>(
+      `/teams?acceptingMembers=true&limit=100&offset=${items.length}`,
+    );
+    if (!page.items.length) break;
+    items.push(...page.items);
+    total = page.total;
+  }
+  return items;
+}
+
 export function getPublicTeams(filters: { institutionId?: string; search?: string; isActive?: boolean; sortBy?: "NAME" | "CREATED_AT"; limit?: number; offset?: number } = {}): Promise<{ items: PublicTeam[]; total: number }> {
   const params = new URLSearchParams({
     limit: String(filters.limit ?? 20),

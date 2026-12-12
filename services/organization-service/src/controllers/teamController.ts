@@ -288,6 +288,17 @@ export const teamController = {
       const offset = Number(req.query.offset) || 0;
       const isActive = req.query.isActive === "true" ? true : req.query.isActive === "false" ? false : undefined;
       const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 120) : undefined;
+      if (req.query.acceptingMembers === "true") {
+        if (!authenticated.userRoles?.includes("PLAYER")) {
+          throw new AppError(403, "Only players can look up clubs accepting members", "FORBIDDEN");
+        }
+        if (!authenticated.userInstitutionId) {
+          res.json({ items: [], total: 0 });
+          return;
+        }
+        res.json(await getTeams(Math.max(1, Math.min(limit, 100)), Math.max(0, offset), true, authenticated.userInstitutionId, search, "NAME", true));
+        return;
+      }
       const institutionId =
         authenticated.userRoles?.includes("BTC") &&
         !authenticated.userRoles.includes("ADMIN")

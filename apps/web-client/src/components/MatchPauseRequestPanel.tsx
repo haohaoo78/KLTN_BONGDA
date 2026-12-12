@@ -14,11 +14,18 @@ type Props = {
   onNotice: (message: string) => void;
 };
 
+const pauseStatusText: Record<MatchPauseRequest["status"], string> = {
+  PENDING: "Chờ BTC xử lý",
+  APPROVED: "Đã chấp thuận",
+  REJECTED: "Đã từ chối",
+};
+
 export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
   const [tournamentId, setTournamentId] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
   const [matchId, setMatchId] = useState("");
   const [requests, setRequests] = useState<MatchPauseRequest[]>([]);
+  const [requestRefresh, setRequestRefresh] = useState(0);
   const [reason, setReason] = useState("");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -56,10 +63,8 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
   }, [tournamentId]);
 
   useEffect(() => {
-    if (!matchId || mode !== "btc") {
-      setRequests([]);
-      return;
-    }
+    setRequests([]);
+    if (!matchId) return;
     let active = true;
     getMatchPauseRequests(matchId)
       .then(({ requests: items }) => { if (active) setRequests(items); })
@@ -67,7 +72,7 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
         if (active) setError(cause instanceof Error ? cause.message : "Không tải được yêu cầu tạm dừng.");
       });
     return () => { active = false; };
-  }, [matchId, mode]);
+  }, [matchId, requestRefresh]);
 
   const selectedMatch = matches.find((match) => match.id === matchId);
 
@@ -79,6 +84,7 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
       await createMatchPauseRequest(matchId, reason.trim());
       setReason("");
       onNotice("Đã gửi yêu cầu tạm dừng trận đấu đến BTC phụ trách.");
+      setRequestRefresh(current => current + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Không gửi được yêu cầu tạm dừng.");
     } finally {
@@ -116,6 +122,7 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
           <span className="eyebrow">{mode === "admin" ? "GIÁM SÁT BẤT THƯỜNG" : "YÊU CẦU TẠM DỪNG"}</span>
           <h2>{mode === "admin" ? "Gửi yêu cầu tạm dừng trận" : "Duyệt yêu cầu tạm dừng trận"}</h2>
         </div>
+        <button type="button" className="button button-secondary" disabled={!matchId} onClick={() => setRequestRefresh(current => current + 1)}>Tải lại hồ sơ</button>
       </div>
       <div className="form-grid">
         <label className="field">Giải đấu
@@ -151,16 +158,16 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
         ) : null}
       </div>
       {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
-      {mode === "btc" ? loading ? <div className="loading-state">Đang tải dữ liệu…</div> : requests.length ? (
+      {loading ? <div className="loading-state">Đang tải dữ liệu…</div> : requests.length ? (
         <div className="institution-list">
           {requests.map((request) => (
             <article className="institution-row" key={request.id}>
               <div>
-                <span className="eyebrow">{request.status} · {new Date(request.createdAt).toLocaleString("vi-VN")}</span>
+                <span className="eyebrow">{pauseStatusText[request.status]} · {new Date(request.createdAt).toLocaleString("vi-VN")}</span>
                 <p>{request.reason}</p>
                 {request.reviewNote ? <p>Lý do xử lý: {request.reviewNote}</p> : null}
               </div>
-              {request.status === "PENDING" ? (
+              {mode === "btc" && request.status === "PENDING" ? (
                 <div className="form-grid">
                   <label className="field">Lý do nếu từ chối
                     <textarea value={reviewNotes[request.id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [request.id]: event.target.value }))} maxLength={2000} rows={2} />
@@ -174,7 +181,7 @@ export function MatchPauseRequestPanel({ mode, tournaments, onNotice }: Props) {
             </article>
           ))}
         </div>
-      ) : <div className="empty-state"><p>Không có yêu cầu tạm dừng cho trận đang chọn.</p></div> : null}
+      ) : <div className="empty-state"><p>Không có yêu cầu tạm dừng cho trận đang chọn.</p></div>}
       {selectedMatch?.status === "POSTPONED" && mode === "btc" ? (
         <p className="form-help">Trận đang hoãn. Hãy cập nhật lịch thi đấu sau khi xử lý bất thường.</p>
       ) : null}

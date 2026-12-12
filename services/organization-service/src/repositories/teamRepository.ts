@@ -197,11 +197,15 @@ export async function listTeams(
   institutionId?: string,
   search?: string,
   sortBy: "NAME" | "CREATED_AT" = "CREATED_AT",
+  acceptingMembers = false,
 ): Promise<{ items: Team[]; total: number }> {
   const pool = getPool();
 
   const conditions: string[] = [];
   const filterParams: unknown[] = [];
+  if (acceptingMembers) {
+    conditions.push("is_active AND max_players > (SELECT COUNT(*) FROM players WHERE players.team_id = teams.id AND players.left_at IS NULL)");
+  }
   if (isActive !== undefined) {
     filterParams.push(isActive);
     conditions.push(`is_active = $${filterParams.length}`);

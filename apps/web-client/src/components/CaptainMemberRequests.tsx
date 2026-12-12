@@ -15,7 +15,7 @@ const itemKey = (item: Item) => `${item.kind}:${item.request.id}`;
 const sentAt = (item: Item) => item.kind === "join" ? item.request.createdAt : item.request.requestedAt;
 const kindName = (item: Item) => item.kind === "join" ? "Gia nhập đội" : "Rời đội";
 
-export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeamId, loading, submitting, error, reload, onDecision }: {
+export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeamId, loading, submitting, error, joinDecisionError, reload, onDecision }: {
   teams: Team[];
   joins: PlayerTeamRequest[];
   leaves: PlayerLeaveRequest[];
@@ -24,6 +24,7 @@ export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeam
   loading: boolean;
   submitting: boolean;
   error: string | null;
+  joinDecisionError: { requestId: string; message: string } | null;
   reload: () => void;
   onDecision: (item: Item, decision: Decision, reason: string) => Promise<boolean>;
 }) {
@@ -61,6 +62,10 @@ export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeam
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
   const activePage = Math.min(page, pageCount - 1);
   const selected = items.find(item => itemKey(item) === selectedKey && teamNames.has(item.request.teamId));
+  const selectedTeam = selected?.kind === "join" ? teams.find(item => item.id === selected.request.teamId) : undefined;
+  const activeMemberCount = selectedTeam ? members.filter(member => member.teamId === selectedTeam.id && !member.leftAt).length : 0;
+  const rosterFull = Boolean(selectedTeam && activeMemberCount >= selectedTeam.maxPlayers);
+  const selectedJoinError = selected?.kind === "join" && joinDecisionError?.requestId === selected.request.id ? joinDecisionError.message : null;
   const selectedPlayer = selected ? getMember(selected) : undefined;
   const selectedProfile = selected?.kind === "join" ? selected.request.profileData : undefined;
   const settledAt = selected?.kind === "join" ? selected.request.respondedAt : selected?.request.reviewedAt;
@@ -162,7 +167,10 @@ export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeam
           ["Thời gian gửi", teamRequestDate(sentAt(selected))], ["Kết quả", getStatus(selected)],
           ["Thời gian xử lý", settledAt ? teamRequestDate(settledAt) : null], ["Phản hồi", selected.request.decisionReason],
         ]} /></section>
-        {error ? <p className="message-banner message-error" role="alert">{error}</p> : null}
+        {rosterFull && selected?.request.status === "PENDING" ? (
+          <p className="message-banner message-warning">CLB đã đủ {activeMemberCount}/{selectedTeam?.maxPlayers} thành viên. Bạn vẫn có thể từ chối hoặc chờ có chỗ trống.</p>
+        ) : null}
+        {error || selectedJoinError ? <p className="message-banner message-error" role="alert">{error ?? selectedJoinError}</p> : null}
         {selected.request.status === "PENDING" ? <footer className="team-request-detail-actions">
           {decision ? <form onSubmit={event => void submit(event)}>
             <h3>{decision === "APPROVED" ? `Xác nhận chấp thuận yêu cầu ${kindName(selected).toLowerCase()}?` : "Xác nhận từ chối yêu cầu?"}</h3>
@@ -180,7 +188,7 @@ export function CaptainMemberRequests({ teams, joins, leaves, members, scopeTeam
             </button>
             <button type="button" className="text-button danger-text-button" disabled={!canDecide || submitting} onClick={() => setDecision("REJECTED")}>Từ chối</button>
           </div>}
-          {error ? <button type="button" className="text-button" onClick={reload} disabled={loading || submitting}>Tải lại hồ sơ</button> : null}
+          {error || selectedJoinError ? <button type="button" className="text-button" onClick={reload} disabled={loading || submitting}>Tải lại hồ sơ</button> : null}
         </footer> : null}
       </div> : null}
     </Modal>

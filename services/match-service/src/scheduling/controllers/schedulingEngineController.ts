@@ -25,7 +25,7 @@ import { AppError } from "../../lib/errors";
 import { assertCanManageTournament } from "../authorization";
 import type { AutoRefereePlannerInput } from "@sfl/shared";
 import { deleteScheduleTestSnapshot, getScheduleTestSnapshot, saveScheduleTestSnapshot } from "../repositories/testSnapshotRepository";
-import { assertOfficialEntriesUnchanged, assertOfficialScheduleCanRegenerate, getOfficialScheduleContext, parseOfficialScheduleEntries, saveOfficialScheduleDraft } from "../services/schedulingService";
+import { assertOfficialEntriesUnchanged, assertOfficialScheduleCanRegenerate, getOfficialScheduleContext, parseOfficialScheduleEntries, saveOfficialScheduleDraft, scheduleLocalDateTime } from "../services/schedulingService";
 
 type EngineSnapshot = {
   tournamentId: string;
@@ -331,7 +331,9 @@ export const schedulingEngineController = {
       const fixture = context.fixtures.find((item) => item.id === req.body?.fixtureId);
       if (!fixture) throw new AppError(404, "Trận không thuộc sơ đồ chính thức đã công bố", "FIXTURE_NOT_FOUND");
       const { getManualScheduleCandidates } = await import("@sfl/shared");
-      const candidates = getManualScheduleCandidates(fixture, context.fixtures, context.entries, context.resources, context.pitchType);
+      const now = Date.now();
+      const candidates = getManualScheduleCandidates(fixture, context.fixtures, context.entries, context.resources, context.pitchType)
+        .filter(candidate => Date.parse(scheduleLocalDateTime(candidate.scheduledAt)) > now);
       res.json({ tournamentId: context.tournamentId, diagramVersion: context.diagramVersion, candidates });
     } catch (error) { next(error); }
   },

@@ -136,7 +136,7 @@ async function notifyScheduleChange(schedule: Schedule, match: Awaited<ReturnTyp
   const title = schedule.status === "CANCELLED" ? "Trận đấu đã hoãn/hủy lịch" : "Lịch thi đấu đã thay đổi";
   const body = schedule.status === "CANCELLED"
     ? `Lịch trận ${schedule.matchId} đã bị hủy. Lý do: ${reason?.trim() || "BTC cập nhật lịch"}.`
-    : `Trận ${schedule.matchId} được xếp lúc ${new Date(schedule.scheduledDate).toLocaleString("vi-VN")}. ${reason?.trim() ? `Lý do: ${reason.trim()}` : ""}`.trim();
+    : `Trận ${schedule.matchId} được xếp lúc ${new Date(schedule.scheduledDate).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}. ${reason?.trim() ? `Lý do: ${reason.trim()}` : ""}`.trim();
     await Promise.all([...recipients].map(async (userId) => {
     try {
       const response = await fetch(new URL("/internal/notifications", matchConfig.notificationServiceUrl), {
@@ -144,7 +144,7 @@ async function notifyScheduleChange(schedule: Schedule, match: Awaited<ReturnTyp
         headers: { "content-type": "application/json", "x-internal-api-key": matchConfig.internalApiKey },
         body: JSON.stringify({
           userId,
-          type: "MATCH_SCHEDULE_CHANGED",
+          type: "SYSTEM",
           title,
           body,
           data: { category: "MATCH_SCHEDULE_CHANGED", scheduleId: schedule.id, matchId: schedule.matchId, tournamentId: schedule.tournamentId, status: schedule.status },
@@ -164,7 +164,7 @@ async function assertScheduleDateAndMatch(
 ): Promise<{ matchDate: Date; endDate: Date; minimumRestMinutes: number }> {
   const matchDate = new Date(input.scheduledDate);
   if (!Number.isFinite(matchDate.getTime()) || matchDate.getTime() <= Date.now()) {
-    throw new AppError(400, "A future scheduledDate is required", "INVALID_DATE");
+    throw new AppError(400, "Giờ khai cuộc phải hợp lệ và chưa đến. Hãy chọn giờ khác.", "INVALID_DATE");
   }
   const durationMinutes = input.durationMinutes ?? 90;
   if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240) {
@@ -668,6 +668,9 @@ export async function saveOfficialScheduleDraft(tournamentId: string, value: unk
     return { tournamentId, matchId, venueId: venue.id, scheduledDate: scheduleLocalDateTime(entry.scheduledAt), durationMinutes: matchPlayMinutes(fixture, context.resources!), notes: entry.notes, slotId: entry.slotId, locked: entry.locked };
   });
   for (const input of inputs) {
+    // Published entries are required to be unchanged above. Historical kickoffs
+    // must not prevent saving a replacement draft for a different fixture.
+    if (context.entries[input.matchId]?.officialStatus === "PUBLISHED") continue;
     const { matchDate, endDate } = await assertScheduleDateAndMatch(input);
     const venue = await getVenue(input.venueId);
     if (!venue.isActive) throw new AppError(409, "Sân đã ngừng hoạt động", "VENUE_NOT_ACTIVE");
@@ -1157,7 +1160,7 @@ export async function updateScheduleInfo(id: string, input: ScheduleUpdateInput,
       throw error;
     }
   }
-  if (updated.status === "CANCELLED" && existing.status === "PUBLISHED") {
+  if (updated.status === "CANCELLED" && existing.status === "PUBLISHED" && match.status !== "POSTPONED") {
     try {
       await updateMatchInfo(updated.matchId, { status: "POSTPONED" });
     } catch (error) {

@@ -139,8 +139,9 @@ export async function getTeams(
   institutionId?: string,
   search?: string,
   sortBy: "NAME" | "CREATED_AT" = "CREATED_AT",
+  acceptingMembers = false,
 ): Promise<{ items: Team[]; total: number }> {
-  return listTeams(limit, offset, isActive, institutionId, search, sortBy);
+  return listTeams(limit, offset, isActive, institutionId, search, sortBy, acceptingMembers);
 }
 
 export async function listTournamentDrawCandidates(tournamentId: string) {

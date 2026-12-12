@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const test = require("node:test");
 
-test("club membership uses the approved position and recovers it for legacy records", {
+test("club review respects capacity, allows rejection on full teams and preserves approved positions", {
   skip: !process.env.SFL_PLAYER_JOIN_TEST_DB,
 }, async () => {
   const database = new URL(process.env.SFL_PLAYER_JOIN_TEST_DB);
@@ -13,6 +13,7 @@ test("club membership uses the approved position and recovers it for legacy reco
   const { getPool, closePool } = require("../dist/lib/db");
   const { createPlayerRequest, updatePlayerRequest } = require("../dist/repositories/institutionRepository");
   const { listPlayers } = require("../dist/repositories/teamRepository");
+  const { listTeams } = require("../dist/repositories/teamRepository");
 
   await runMigrations();
   const pool = getPool();
@@ -48,6 +49,30 @@ test("club membership uses the approved position and recovers it for legacy reco
     const missing = await createPlayerRequest({ teamId, userId: missingId, fullName: "Unknown position", profileData: {} });
     await updatePlayerRequest(missing.id, "APPROVED", captainId, null);
     assert.equal((await listPlayers(teamId)).find(player => player.userId === missingId).position, null);
+
+    const nextMemberId = randomUUID();
+    const rejectedMemberId = randomUUID();
+    const waiting = await createPlayerRequest({ teamId, userId: nextMemberId, fullName: "Waiting for a slot" });
+    const declined = await createPlayerRequest({ teamId, userId: rejectedMemberId, fullName: "Applicant to decline" });
+    await pool.query("UPDATE teams SET max_players=3 WHERE id=$1", [teamId]);
+    const available = () => listTeams(100, 0, true, undefined, teamId, "NAME", true);
+    assert.equal((await available()).items.some(team => team.id === teamId), false);
+    assert.equal((await listTeams(100, 0, true, undefined, teamId)).items.some(team => team.id === teamId), true);
+    await assert.rejects(createPlayerRequest({ teamId, userId: randomUUID(), fullName: "Too late" }), { code: "TEAM_NOT_ACCEPTING_MEMBERS" });
+    await assert.rejects(updatePlayerRequest(waiting.id, "APPROVED", captainId, null), { code: "TEAM_ROSTER_FULL" });
+    assert.equal((await pool.query("SELECT status FROM player_requests WHERE id=$1", [waiting.id])).rows[0].status, "PENDING");
+
+    const rejection = await updatePlayerRequest(declined.id, "REJECTED", captainId, "No slots left in the club.");
+    assert.equal(rejection.status, "REJECTED");
+    assert.equal(rejection.decisionReason, "No slots left in the club.");
+    assert.equal((await listPlayers(teamId)).some(player => player.userId === rejectedMemberId), false);
+
+    await pool.query("UPDATE teams SET max_players=4 WHERE id=$1", [teamId]);
+    assert.equal((await available()).items.some(team => team.id === teamId), true);
+    const approval = await updatePlayerRequest(waiting.id, "APPROVED", captainId, null);
+    assert.equal(approval.status, "APPROVED");
+    assert.equal((await listPlayers(teamId)).filter(player => player.userId === nextMemberId && !player.leftAt).length, 1);
+    await assert.rejects(updatePlayerRequest(waiting.id, "APPROVED", captainId, null), { code: "REQUEST_ALREADY_REVIEWED" });
   } finally {
     await closePool();
   }

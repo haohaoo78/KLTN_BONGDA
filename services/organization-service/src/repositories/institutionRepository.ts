@@ -514,8 +514,8 @@ export async function createPlayerRequest(input: PlayerRequestCreateInput): Prom
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const team = await client.query<{ is_active: boolean }>(
-      "SELECT is_active FROM teams WHERE id = $1 FOR UPDATE",
+    const team = await client.query<{ is_active: boolean; max_players: number }>(
+      "SELECT is_active, max_players FROM teams WHERE id = $1 FOR UPDATE",
       [input.teamId],
     );
     if (!team.rowCount || !team.rows[0].is_active) {
@@ -527,6 +527,13 @@ export async function createPlayerRequest(input: PlayerRequestCreateInput): Prom
     );
     if (activeMembership.rowCount) {
       throw new AppError(409, "Player already belongs to an active team", "PLAYER_ALREADY_IN_TEAM");
+    }
+    const roster = await client.query<{ active_count: number }>(
+      "SELECT COUNT(*)::int AS active_count FROM players WHERE team_id = $1 AND left_at IS NULL",
+      [input.teamId],
+    );
+    if (roster.rows[0].active_count >= team.rows[0].max_players) {
+      throw new AppError(409, "Team is no longer accepting members", "TEAM_NOT_ACCEPTING_MEMBERS");
     }
     const result = await client.query(
       `INSERT INTO player_requests

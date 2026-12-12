@@ -5,9 +5,11 @@ import {
   createTournamentVenue, getTournamentVenues, getDrawManagement,
   getOfficialSchedulingContext, requestOfficialScheduling, saveOfficialScheduleDraft,
   publishOfficialTournamentSchedules, saveTournamentScheduleResources, updateTournamentVenue,
+  updateTournamentSchedule,
   type OfficialSchedulingContext, type Tournament, type TournamentRules, type Venue,
 } from "../api/competition";
 import { DrawDemoScheduleWorkspace, type OfficialSchedulingBridge } from "./DrawDemoScheduleWorkspace";
+import { useDialog } from "./DialogProvider";
 import { emptyDemoStep5State, type DemoStep5State, type DrawTestState, type DemoPublishedAllocation, type ScheduleSettingProvenance } from "../utils/drawTestStorage";
 
 type Props = {
@@ -15,6 +17,8 @@ type Props = {
   competitionFormat: NonNullable<Tournament["competitionFormat"]>; footballFormat: 5 | 7 | 11;
   startDate?: string | null; endDate?: string | null; regulation?: TournamentRules | null;
   teamNames: Map<string, string>; onNotice: (message: string) => void; onPublished?: () => void;
+  initialMatchId?: string;
+  onInitialMatchOpened?: () => void;
 };
 const defaultWeekdays = [0, 1, 2, 3, 4, 5, 6];
 function defaultResources(startDate: string, endDate: string, rules: TournamentRules | null): DemoScheduleResources {
@@ -46,6 +50,9 @@ function defaultResources(startDate: string, endDate: string, rules: TournamentR
 
 /** Data controller only: all layout and interactions belong to the restored Step 5 workspace. */
 export function OfficialScheduleWorkspace(props: Props) {
+  const { prompt } = useDialog();
+  const [retiringSchedule, setRetiringSchedule] = useState(false);
+  const [retireError, setRetireError] = useState("");
   const { tournamentId, tournamentName, competitionFormat, footballFormat, startDate, endDate, regulation, onNotice } = props;
   const [state, setState] = useState<DrawTestState | null>(null);
   const [error, setError] = useState("");
@@ -172,8 +179,41 @@ export function OfficialScheduleWorkspace(props: Props) {
 
   if (error) return <section className="panel"><p className="form-error" role="alert">{error}</p><button className="button button-secondary" type="button" onClick={() => void load()}>Tải lại</button></section>;
   if (!state || !authority.current) return <section className="panel"><p>Đang tải lịch thi đấu từ Match Service…</p></section>;
+  const previousSchedule = authority.current.schedules.find(schedule => schedule.matchId === props.initialMatchId && schedule.status === "PUBLISHED");
+  if (previousSchedule) {
+    async function retireSchedule(scheduleId: string) {
+      const reason = await prompt({
+        title: "Ngừng lịch cũ để lập lịch mới",
+        description: "Chỉ ngừng sử dụng giờ và sân đã công bố, không hủy trận hay xóa lịch sử. Hai đội cần chờ lịch mới; kiểm tra lại phân công trọng tài sau khi công bố.",
+        label: "Lý do thay lịch (ít nhất 10 ký tự)",
+        required: true,
+        confirmLabel: "Ngừng lịch cũ",
+      });
+      if (reason == null) return;
+      if (reason.trim().length < 10) { setRetireError("Nhập lý do thay lịch ít nhất 10 ký tự."); return; }
+      setRetiringSchedule(true);
+      setRetireError("");
+      try {
+        const result = await updateTournamentSchedule(scheduleId, { status: "CANCELLED", reason: reason.trim() });
+        await load();
+        onNotice(result.notificationFailures?.length ? "Đã ngừng lịch cũ, nhưng một số thông báo chưa gửi được." : "Đã ngừng lịch cũ. Hãy lưu và công bố lịch thay thế.");
+      } catch (cause) {
+        setRetireError(cause instanceof Error ? cause.message : "Không ngừng được lịch cũ.");
+      } finally { setRetiringSchedule(false); }
+    }
+    return <section className="panel data-panel">
+      <h2>Lập lịch lại trận đang hoãn</h2>
+      <p>Lịch cũ đã công bố. Ngừng lịch cũ trước khi lưu phương án thay thế.</p>
+      {retireError && <p className="message-banner message-error" role="alert">{retireError}</p>}
+      <div className="button-row">
+        <button type="button" className="button button-primary" disabled={retiringSchedule} onClick={() => void retireSchedule(previousSchedule.id)}>Ngừng lịch cũ</button>
+        <button type="button" className="button button-secondary" disabled={retiringSchedule} onClick={props.onInitialMatchOpened}>Quay lại xem lịch</button>
+      </div>
+    </section>;
+  }
   return <DrawDemoScheduleWorkspace mode="schedule" tournamentId={tournamentId} tournamentName={tournamentName}
     startDate={startDate} endDate={endDate} footballFormat={footballFormat} competitionFormat={competitionFormat}
     regulation={authority.current.rules ?? regulation} onNotice={onNotice}
+    initialMatchId={props.initialMatchId} onInitialMatchOpened={props.onInitialMatchOpened}
     official={{ state, diagramVersion: authority.current.diagramVersion, request, commit, publish }} />;
 }

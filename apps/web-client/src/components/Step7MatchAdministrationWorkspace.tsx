@@ -309,6 +309,7 @@ export function Step7MatchAdministrationWorkspace({
   teamNames,
   onNotice,
   onTournamentStart,
+  onReschedule,
   initialFocus,
   rosterRequests,
 }: {
@@ -317,6 +318,7 @@ export function Step7MatchAdministrationWorkspace({
   teamNames: Map<string, string>;
   onNotice: (message: string) => void;
   onTournamentStart: () => Promise<void>;
+  onReschedule?: (matchId: string) => void;
   initialFocus?: Step7Focus | null;
   rosterRequests?: ReactNode;
 }) {
@@ -613,12 +615,16 @@ export function Step7MatchAdministrationWorkspace({
       ? " Hồ sơ vẫn mở; yêu cầu này không mở lại quyền nộp hoặc chỉnh sửa đội hình đã hết hạn."
       : caseAction === "FORFEIT"
         ? ` Kết quả chính thức, bảng xếp hạng và nhánh đấu có thể được cập nhật theo quy trình hiện hành.${scorePreview}`
-        : " Quyết định được lưu vào lịch sử; các cập nhật tiếp theo tuân theo trạng thái trận và quy trình hiện có.";
+        : caseAction === "CANCEL"
+          ? ` Hủy trận không tự đặt tỷ số hay xác định đội thắng.${selected.stage === "KNOCKOUT" && selected.slotType !== "THIRD_PLACE" && selected.roundNumber === finalRound ? " Hủy chung kết sẽ không xác định nhà vô địch. Nếu vẫn tổ chức thi đấu, hãy chọn Hoãn trận." : " Nếu chỉ cần đổi giờ, hãy chọn Hoãn trận."}`
+          : caseAction === "REPLAY"
+            ? " Quyết định đá lại giữ hồ sơ lượt cũ và chưa tạo trận hay lịch thay thế."
+            : " Quyết định được lưu vào lịch sử; các cập nhật tiếp theo tuân theo trạng thái trận và quy trình hiện có.";
     const accepted = await confirm({
       title: decisionText[caseAction] ?? caseAction,
       description: `Hệ thống sẽ lưu căn cứ, lý do và trạng thái trước/sau.${consequence}`,
       confirmLabel: "Ghi quyết định",
-      danger: caseAction === "FORFEIT",
+      danger: caseAction === "FORFEIT" || caseAction === "CANCEL",
     });
     if (!accepted) return;
     setBusy(true);
@@ -716,7 +722,7 @@ export function Step7MatchAdministrationWorkspace({
         const match=data?.matches.find(m=>m.id===item.matchId);
         return <tr key={`${item.kind}:${item.id}`}><td><strong>{dossierText[item.kind]??item.kind}</strong></td>
           <td>{match?`${teamName(match,"home",teamNames)} – ${teamName(match,"away",teamNames)}`:"Trận liên quan chưa xác định"}<small>{match?.round}{item.teamId?` · ${teamNames.get(item.teamId)??"Đội liên quan"}`:""}{item.playerId?` · ${data?.dossiers.playerNames[item.playerId]??"Cầu thủ liên quan"}`:""}</small></td>
-          <td>{history ? (item.decision ?? "Đã ghi nhận") : item.state === "NEEDS_SUPPLEMENT" ? "Chờ người gửi bổ sung" : "Ban tổ chức"}</td><td>{item.createdAt ? displayDate(item.createdAt) : "Chưa ghi nhận"}</td>
+          <td>{history ? (item.decision ?? "Đã ghi nhận") : item.kind === "PAUSE" ? "Quản trị viên" : item.state === "NEEDS_SUPPLEMENT" ? "Chờ người gửi bổ sung" : "Ban tổ chức"}</td><td>{item.createdAt ? displayDate(item.createdAt) : "Chưa ghi nhận"}</td>
           <td><strong>{item.decision??item.description}</strong>{item.decision?<small>{item.description}</small>:null}</td><td>{dossierStateText[item.state]??item.state}</td>
           <td>{history?<button className="sc-button sc-button-secondary" type="button" onClick={()=>setSelectedHistory(item)}>Xem lịch sử</button>:<button className="sc-button sc-button-secondary" type="button" onClick={() => visitFocus(focusDossier(item))}>Mở hồ sơ</button>}</td></tr>;
       })}</tbody></table></div>:<div className="empty-state step7-empty"><p>{history?"Không có lịch sử phù hợp bộ lọc.":"Không có hồ sơ cần xử lý phù hợp bộ lọc."}</p></div>}
@@ -934,6 +940,16 @@ export function Step7MatchAdministrationWorkspace({
           </div>
           {detailError ? <div className="message-banner message-error" role="alert">{detailError}</div> : null}
           {error ? <div className="message-banner message-error" role="alert">{error}</div> : null}
+          {selected.status === "POSTPONED" && detail && !detail.clock.actualStartedAt && onReschedule && detail.administration.decisions[0]?.action !== "REPLAY" ? (
+            <section className="step7-case-section">
+              <h3>Đã hoãn · Cần rà soát lịch</h3>
+              <p>Lưu lịch mới và công bố trước khi các bên sử dụng giờ, sân mới.</p>
+              <div><button type="button" className="sc-button sc-button-primary"
+                disabled={!detail.administration.synchronization.complete}
+                onClick={() => onReschedule(selected.id)}>Lập lịch lại</button></div>
+              {!detail.administration.synchronization.complete && <p role="status">Đang chờ đồng bộ quyết định hoãn.</p>}
+            </section>
+          ) : null}
           <nav className="match-admin-tabs step7-detail-tabs" aria-label="Thông tin chi tiết trận">
             {detailTabs.map(([id, label]) => <button key={id} type="button" className={detailTab === id ? "active" : ""} aria-current={detailTab === id ? "page" : undefined} onClick={() => setDetailTab(id)}>{label}</button>)}
           </nav>

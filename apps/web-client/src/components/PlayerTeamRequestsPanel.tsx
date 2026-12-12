@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { UserProfilePublic } from "@sfl/shared";
 import { Modal } from "./Modal";
-import { NOTIFICATION_REALTIME_EVENT } from '../api/client';
+import { ApiError, NOTIFICATION_REALTIME_EVENT } from '../api/client';
 import { useDialog } from './DialogProvider';
 import { matchesRequestSearch, requestDate, requestProfileValue, RequestStatus, RequestTimeline } from './playerRequestPresentation';
 import './player-requests.css';
@@ -14,7 +14,7 @@ import {
   getTeamPlayerLeaveRequests,
   getTeamPlayerRequests,
   getMyManagedTeams,
-  getTeams,
+  getJoinableTeams,
   respondPlayerLeaveRequest,
   respondPlayerTeamRequest,
   submitPlayerLeaveRequest,
@@ -124,6 +124,7 @@ export function PlayerTeamRequestsPanel({
   const deciding = useRef(false);
   const loadVersion = useRef(0);
   const [error, setError] = useState<string | null>(null);
+  const [joinDecisionError, setJoinDecisionError] = useState<{ requestId: string; message: string } | null>(null);
   const { confirm } = useDialog();
   const [playerKind, setPlayerKind] = useState<'ALL'|'JOIN'|'LEAVE'>('ALL');
   const [selectedLeaveId, setSelectedLeaveId] = useState('');
@@ -138,13 +139,14 @@ export function PlayerTeamRequestsPanel({
     setError(null);
     try {
       if (mode === "player") {
-        const [teamResult, requestResult, leaveResult] = await Promise.all([
-          getTeams(),
+        const [joinableTeams, requestResult, leaveResult] = await Promise.all([
+          institutionId ? getJoinableTeams() : Promise.resolve([]),
           getMyPlayerTeamRequests(),
           getMyPlayerLeaveRequests(),
         ]);
         if (loadVersion.current !== loadId) return;
-        setTeams(teamResult.items.filter((team) => team.isActive && Boolean(institutionId) && team.institutionId === institutionId));
+        setTeams(joinableTeams);
+        setSelectedTeamId(current => joinableTeams.some(team => team.id === current) ? current : "");
         setRequests(requestResult.requests);
         setLeaveRequests(leaveResult.requests);
         const currentTeam = ownedTeams.find((team) => team.isActive);
@@ -158,14 +160,16 @@ export function PlayerTeamRequestsPanel({
           Promise.all(captainTeams.map((team) => getTeamPlayerLeaveRequests(team.id))),
         ]);
         const leaves = leaveLists.flatMap(result => result.requests);
-        // The leave request does not carry student/contact details. Use the
-        // existing roster read for managed teams, including past members.
+        const joins = joinLists.flatMap(result => result.requests);
         const memberLists = embedded ? await Promise.allSettled(
-          captainTeams.filter(team => leaves.some(request => request.teamId === team.id)).map(team => getPlayers(team.id, true)),
+          captainTeams
+            .filter(team => joins.some(request => request.teamId === team.id && request.status === "PENDING")
+              || leaves.some(request => request.teamId === team.id))
+            .map(team => getPlayers(team.id, leaves.some(request => request.teamId === team.id))),
         ) : [];
         if (loadVersion.current !== loadId) return;
         setTeams(captainTeams);
-        setRequests(joinLists.flatMap(result => result.requests));
+        setRequests(joins);
         setLeaveRequests(leaves);
         setMembers(memberLists.flatMap(result => result.status === "fulfilled" ? result.value.players : []));
       }
@@ -208,6 +212,7 @@ export function PlayerTeamRequestsPanel({
 
   async function handleJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || loading || !teams.some(team => team.id === selectedTeamId)) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -224,6 +229,11 @@ export function PlayerTeamRequestsPanel({
       onNotice("Đã gửi yêu cầu tham gia đội bóng.");
       await load();
     } catch (err) {
+      if (err instanceof ApiError && (err.code === "TEAM_NOT_ACCEPTING_MEMBERS" || err.code === "TEAM_NOT_FOUND")) {
+        setSelectedTeamDetail(null);
+        setSelectedTeamId("");
+        await load();
+      }
       setError(err instanceof Error ? err.message : "Không gửi được yêu cầu.");
     } finally {
       setSubmitting(false);
@@ -282,6 +292,7 @@ export function PlayerTeamRequestsPanel({
     deciding.current = true;
     setSubmitting(true);
     setError(null);
+    setJoinDecisionError(null);
     try {
       await respondPlayerTeamRequest(request.id, status, reason || undefined);
       onNotice(status === "APPROVED"
@@ -291,7 +302,9 @@ export function PlayerTeamRequestsPanel({
       onMembershipChanged?.();
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không xử lý được yêu cầu.");
+      const message = err instanceof Error ? err.message : "Không xử lý được yêu cầu.";
+      if (embedded) setJoinDecisionError({ requestId: request.id, message });
+      else setError(message);
       return false;
     } finally {
       deciding.current = false;
@@ -347,7 +360,8 @@ export function PlayerTeamRequestsPanel({
 
   if (embedded && mode === "captain") {
     return <CaptainMemberRequests teams={teams} joins={requests} leaves={leaveRequests} members={members} scopeTeamId={scopeTeamId}
-      loading={loading} submitting={submitting} error={error} reload={() => void load()}
+      loading={loading} submitting={submitting} error={error} joinDecisionError={joinDecisionError}
+      reload={() => { setJoinDecisionError(null); void load(); }}
       onDecision={(item, decision, reason) => item.kind === "join"
         ? handleJoinDecision(item.request, decision, reason)
         : handleLeaveDecision(item.request, decision, reason)} />;
@@ -567,16 +581,17 @@ export function PlayerTeamRequestsPanel({
         <div className="button-row">{mode === "captain" && !embedded ? <button className="secondary-button" type="button" onClick={() => setManagerRequestsOpen(true)}>Yêu cầu đội bóng <span>{requests.filter((item) => item.status === "PENDING").length + leaveRequests.filter((item) => item.status === "PENDING").length}</span></button> : null}<button className="text-button" type="button" onClick={() => void load()}>Tải lại</button></div>
       </div>
 
-      {mode === "player" && !loading && !currentTeam && !hasPendingJoin ? (
+      {mode === "player" && !currentTeam && !hasPendingJoin && (!loading || playerActionOpen === "join") ? (
         <>
         {!institutionId ? <div className="message-banner message-error">Tài khoản chưa có trường trong hồ sơ nên chưa thể gửi yêu cầu tham gia câu lạc bộ.</div> : null}
-        <button className="secondary-button" type="button" onClick={() => setPlayerActionOpen("join")}>Tìm đội và gửi yêu cầu tham gia</button>
-        <Modal open={playerActionOpen === "join"} title="Yêu cầu tham gia đội" description="Chọn câu lạc bộ cùng trường, xem thông tin và gửi hồ sơ cầu thủ cho đội trưởng." onClose={() => setPlayerActionOpen(null)} className="player-request-action-modal">
+        {institutionId && !error && !teams.length ? <p className="form-help">Chưa có câu lạc bộ cùng trường còn chỗ nhận thành viên.</p> : null}
+        {teams.length > 0 ? <button className="secondary-button" type="button" onClick={() => { setPlayerActionOpen("join"); void load(); }}>Tìm đội và gửi yêu cầu tham gia</button> : null}
+        <Modal open={playerActionOpen === "join"} title="Yêu cầu tham gia đội" description="Chọn câu lạc bộ cùng trường đang còn chỗ để gửi hồ sơ cho đội trưởng." onClose={() => setPlayerActionOpen(null)} className="player-request-action-modal">
         <form className="form-grid player-request-form" onSubmit={(event) => void handleJoin(event)}>
           <label className="field">
             Đội bóng
-            <select value={selectedTeamId} onChange={(event) => { setSelectedTeamId(event.target.value); setSelectedTeamDetail(null); setTeamPreviewOpen(false); setError(null); }} required>
-              <option value="">Chọn câu lạc bộ cùng trường</option>
+            <select value={selectedTeamId} onChange={(event) => { setSelectedTeamId(event.target.value); setSelectedTeamDetail(null); setTeamPreviewOpen(false); setError(null); }} required disabled={loading || !teams.length}>
+              <option value="">{loading ? "Đang tải câu lạc bộ…" : teams.length ? "Chọn câu lạc bộ còn chỗ" : "Không có câu lạc bộ còn chỗ"}</option>
               {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
             </select>
           </label>
@@ -596,7 +611,7 @@ export function PlayerTeamRequestsPanel({
           <div className="field-wide form-actions">
             {error?<p className="pr-inline-error" role="alert">{error}</p>:null}
             <button className="secondary-button" type="button" disabled={submitting} onClick={()=>setPlayerActionOpen(null)}>Hủy</button>
-            <button className="primary-button" disabled={submitting || !teams.length || !institutionId || !selectedTeamDetail || teamDetailLoading}>
+            <button className="primary-button" disabled={submitting || loading || !teams.some(team => team.id === selectedTeamId) || !selectedTeamDetail || teamDetailLoading}>
               {submitting ? "Đang gửi…" : "Gửi yêu cầu gia nhập"}
             </button>
           </div>
@@ -679,7 +694,7 @@ export function PlayerTeamRequestsPanel({
 
       <Modal open={mode === "player" && Boolean(editingJoinRequest)} title="Cập nhật yêu cầu gia nhập" description="Kiểm tra thông tin trước khi gửi lại cho đội trưởng." onClose={() => setEditingJoinRequest(null)} className="join-request-modal">
         <form className="form-grid" onSubmit={(event) => void handleEditJoin(event)}>
-          <label className="field field-wide">Câu lạc bộ<input value={teamById.get(editingJoinRequest?.teamId ?? "") ?? "Đội bóng"} readOnly /></label>
+          <label className="field field-wide">Câu lạc bộ<input value={teamById.get(editingJoinRequest?.teamId ?? "") ?? editingJoinRequest?.teamName ?? "Đội bóng"} readOnly /></label>
           <label className="field">Họ và tên<input value={applicantName} onChange={(event) => setApplicantName(event.target.value)} maxLength={255} required /></label>
           <label className="field">Mã sinh viên<input value={applicantStudentId} onChange={(event) => setApplicantStudentId(event.target.value)} maxLength={100} /></label>
           <label className="field field-wide">Lời nhắn<textarea value={joinMessage} onChange={(event) => setJoinMessage(event.target.value)} maxLength={2000} rows={4} /></label>

@@ -32,6 +32,11 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   if (code === "BTC_ASSIGNMENT_REQUIRED") return "Trường cần ít nhất một BTC đã xác minh email và đang hoạt động trước khi kích hoạt.";
   if (code === "LAST_BTC_ASSIGNMENT") return "Đây là BTC hoạt động cuối cùng của trường. Hãy phân công BTC đã xác minh khác hoặc tạm khóa trường trước.";
   if (code === "INVALID_INSTITUTION_TYPE") return "Chỉ có thể phân công BTC cho trường đại học hoặc cao đẳng.";
+  if (code === "TEAM_ROSTER_FULL") return "CLB đã đủ số thành viên tối đa nên chưa thể chấp thuận. Bạn vẫn có thể giữ yêu cầu ở trạng thái chờ hoặc từ chối kèm lý do.";
+  if (code === "TEAM_NOT_ACCEPTING_MEMBERS") return "CLB vừa đủ thành viên nên không nhận yêu cầu mới. Vui lòng chọn CLB khác còn chỗ.";
+  if (code === "PLAYER_ALREADY_IN_TEAM") return "Cầu thủ đã là thành viên của một CLB. Cầu thủ cần rời CLB hiện tại trước khi gia nhập CLB khác.";
+  if (code === "REQUEST_ALREADY_REVIEWED") return "Yêu cầu không còn chờ xử lý. Tải lại hồ sơ để xem trạng thái mới nhất.";
+  if (code === "TEAM_INACTIVE") return "CLB chưa hoạt động hoặc đã ngừng hoạt động nên không thể nhận thành viên.";
   if (status === 0) return "Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.";
   if (status === 401) return "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.";
   if ((code?.startsWith("DEMO_RUNTIME_") || code === "DEMO_CLOCK_ACTIVE") && message) return message;

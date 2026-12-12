@@ -10,6 +10,8 @@ Match Service lấy kết quả chia bảng công bố từ Tournament Service v
 
 ## API chính thức
 
+Từ Bước 7, BTC có thể chọn **Lập lịch lại** cho trận hoãn chưa khai cuộc sau khi quyết định đã đồng bộ. Nếu còn lịch công bố, chọn **Ngừng lịch cũ** và ghi lý do; thao tác này không hủy trận hay xóa lịch sử. Lưu điều chỉnh tạo lịch nháp; tiếp tục **Kiểm tra & công bố** để đưa lịch mới vào sử dụng, sau đó kiểm tra lại phân công trọng tài. Giờ gợi ý dùng giờ Việt Nam (UTC+07:00), không trả khung giờ đã qua và được kiểm tra lại khi lưu. Quyết định đá lại không dùng đường tắt này vì lượt thay thế phải được xử lý riêng để bảo toàn lịch sử.
+
 Tất cả đường dẫn dưới đây đi qua Gateway, JWT và kiểm tra quyền quản lý giải tại Match Service:
 
 | API | Mục đích |

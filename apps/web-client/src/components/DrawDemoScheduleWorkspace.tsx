@@ -38,13 +38,16 @@ export type OfficialSchedulingBridge = {
   request: <T>(action: string, input: Record<string, unknown>, signal?: AbortSignal) => Promise<T>;
   publish: () => Promise<DrawTestState>;
 };
-type Props = { mode: "schedule" | "referees"; tournamentId: string; tournamentName: string; operatorName?: string; onNotice?: (message: string) => void; onGoToTournamentInfo?: () => void; startDate?: string | null; endDate?: string | null; footballFormat?: 5 | 7 | 11; competitionFormat?: "ROUND_ROBIN" | "GROUP_AND_KNOCKOUT" | "KNOCKOUT"; regulation?: TournamentRules | null; official?: OfficialSchedulingBridge };
+type Props = { mode: "schedule" | "referees"; tournamentId: string; tournamentName: string; operatorName?: string; onNotice?: (message: string) => void; onGoToTournamentInfo?: () => void; startDate?: string | null; endDate?: string | null; footballFormat?: 5 | 7 | 11; competitionFormat?: "ROUND_ROBIN" | "GROUP_AND_KNOCKOUT" | "KNOCKOUT"; regulation?: TournamentRules | null; official?: OfficialSchedulingBridge; initialMatchId?: string; onInitialMatchOpened?: () => void };
 type Tab = "schedule" | "referees" | "review";
 type Method = "MANUAL" | "AUTO";
 type ScheduleView = "DIAGRAM" | "CALENDAR" | "LIST";
 const tabLabels: Record<Tab, string> = { schedule: "Lập lịch thi đấu", referees: "Phân công trọng tài", review: "Kiểm tra và công bố" };
 const emptyEntry = (): DemoScheduleEntry => ({ scheduledAt: "", durationMinutes: 90, venue: "", refereeNames: [], notes: "" });
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const officialKickoffTime = (value: string) => Date.parse(
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? `${value}+07:00` : value,
+);
 const settingSource = (source: ScheduleSettingProvenance["source"], sourceLabel: string, explanation: string, confirmed: boolean, adjustable: boolean): ScheduleSettingProvenance => ({ source, sourceLabel, explanation, confirmed, adjustable });
 function settingValueAt(resources: DemoScheduleResources, key: string): unknown {
   return key.split(".").reduce<unknown>((value, part) => value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined, resources);
@@ -104,7 +107,7 @@ export function DrawDemoScheduleWorkspace(props: Props) {
   return allowed ? <DrawDemoScheduleContent {...props} /> : null;
 }
 
-function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorName, onNotice, onGoToTournamentInfo, startDate, endDate, footballFormat = 7, competitionFormat = "ROUND_ROBIN", regulation, official }: Props) {
+function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorName, onNotice, onGoToTournamentInfo, startDate, endDate, footballFormat = 7, competitionFormat = "ROUND_ROBIN", regulation, official, initialMatchId, onInitialMatchOpened }: Props) {
   const { confirm } = useDialog();
   const [state, setState] = useState(() => official?.state ?? legacyReadDrawState(tournamentId));
   const stateRef = useRef(state);
@@ -456,6 +459,19 @@ function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorN
     setSelectedFixture(null);
   }, [defaults, snapshotKey, storedStep5, tournamentId, validStep4]);
   useEffect(() => { setTab(mode === "schedule" ? "schedule" : "referees"); setSelectedFixture(null); }, [mode, tournamentId]);
+  useEffect(() => {
+    if (!initialMatchId || mode !== "schedule" || !validStep4) return;
+    const match = fixtures.find(fixture => fixture.id === initialMatchId);
+    if (match) {
+      setActiveStage(isSchedulePublished ? 4 : 3);
+      setScheduleView("LIST");
+      setMethod("MANUAL");
+      setSelectedFixture(match);
+    } else {
+      onNotice?.("Không tìm thấy trận trong sơ đồ lịch đã công bố.");
+    }
+    onInitialMatchOpened?.();
+  }, [initialMatchId, mode, validStep4, fixtures, isSchedulePublished, onInitialMatchOpened, onNotice]);
 
   useEffect(() => {
     if (!selectedFixture) { setEditing(false); setDraft({ date: "", venue: "", scheduledAt: "", notes: "" }); return; }
@@ -482,7 +498,7 @@ function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorN
       .catch((error: unknown) => { if (active) setCandidateLoadError(error instanceof Error ? error.message : "Không thể tính lựa chọn lịch trên Match Service."); });
     return () => { active = false; };
   }, [activeStage, mode, selectedFixture?.id, tab, method, tournamentId, snapshotKey, fixtures, visibleEntries, step5.autoPreview, step5.scheduleByFixture, resources, footballFormat]);
-  const candidates = serverCandidates;
+  const candidates = official ? serverCandidates.filter(candidate => officialKickoffTime(candidate.scheduledAt) > Date.now()) : serverCandidates;
   const dateOptions = [...new Set(candidates.map((candidate) => candidate.date))];
   const venueOptions = [...new Map(candidates.filter((candidate) => candidate.date === draft.date).map((candidate) => [candidate.venue.id, candidate.venue])).values()];
   const timeOptions = candidates.filter((candidate) => candidate.date === draft.date && candidate.venue.id === venueOptions.find((venue) => venue.code === draft.venue || venue.name === draft.venue)?.id);
@@ -694,6 +710,10 @@ function DrawDemoScheduleContent({ mode, tournamentId, tournamentName, operatorN
          : latestStep5.scheduleByFixture;
       const serverChoices = await requestEngine<{ tournamentId: string; diagramVersion: string; candidates: ManualScheduleCandidate[] }>("manual-candidates", { tournamentId, diagramVersion: snapshotKey, fixtureId: latestFixture.id, fixtures: latest.fixtures.filter((fixture) => !fixture.bye), entries: candidateEntries, resources: latestStep5.resources ?? resources, pitchType: footballFormat });
       if (serverChoices.tournamentId !== tournamentId || serverChoices.diagramVersion !== snapshotKey) { setSaveError("Lựa chọn trả về không thuộc phiên bản sơ đồ hiện tại."); return; }
+      if (official && !(officialKickoffTime(draft.scheduledAt) > Date.now())) {
+        setSaveError("Giờ khai cuộc đã qua hoặc không hợp lệ. Hãy chọn giờ khác.");
+        return;
+      }
       const freshChoices = serverChoices.candidates;
       const freshChoice = freshChoices.find((candidate) => candidate.scheduledAt === draft.scheduledAt && candidate.venue.code === draft.venue);
       if (!freshChoice) { setSaveError("Lựa chọn vừa không còn khả dụng do lịch hoặc cấu hình thay đổi ở tab khác. Chọn ngày, sân và giờ mới."); return; }
