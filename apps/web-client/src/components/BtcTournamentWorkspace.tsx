@@ -587,6 +587,8 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
         {currentStep === 7 && returnToWrapUp ? <button className="text-button sc-operation-return" type="button" disabled={workflowLoading || maxUnlockedStep < 8} onClick={returnToCompletion}>← Quay lại kiểm tra điều kiện kết thúc</button> : null}
         {currentStep === 7 ? <MatchAdministrationWorkspace key={`step7-${managedTournament.id}`} tournamentId={managedTournament.id} tournamentName={managedTournament.name} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} onTournamentStart={()=>changeTournamentStatus("IN_PROGRESS")} initialFocus={step7Focus}
           onReschedule={(matchId) => { setRescheduleTarget({ tournamentId: managedTournament.id, matchId }); setCurrentStep(5); }}
+          onGoToSchedule={() => setCurrentStep(5)}
+          onGoToReferee={() => setCurrentStep(6)}
           rosterRequests={<BtcRosterRequests tournamentId={managedTournament.id} teamNames={teamNames} onNotice={noticeAndRefreshWorkflow} />} /> : null}
         {currentStep === 8 ? <TournamentWrapUpStep tournament={managedTournament} onNotice={noticeAndRefreshWorkflow} onStatusChange={changeTournamentStatus} onGoToStep={(step, focus) => { setStep7Focus(focus ?? null); setReturnToWrapUp(step === 7); void selectWorkflowStep(step); }} /> : null}
         </> : null}

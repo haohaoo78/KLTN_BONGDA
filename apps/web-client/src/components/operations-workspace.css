@@ -13,6 +13,24 @@
 .sc-operation-priority > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .65rem; }
 .sc-operation-return { margin-bottom: .65rem; }
 .sc-operation-attention { color: #a03400; font-weight: 700; }
+.step7-match-work-status {
+  display: grid;
+  gap: 2px;
+  margin-top: 6px;
+  min-width: 170px;
+}
+.step7-match-work-status strong { font-size: .82rem; }
+.step7-match-work-status small { color: #66727d; line-height: 1.35; }
+.step7-match-work-status.is-warning strong { color: #93600a; }
+.step7-match-work-status.is-info strong { color: #285d83; }
+.step7-match-work-status.is-success strong { color: #26703e; }
+.step7-match-work-status.is-danger strong { color: #8b2e29; }
+.step7-match-work-status .text-button {
+  justify-self: start;
+  padding: 2px 0;
+  font-size: .78rem;
+  text-align: start;
+}
 .sc-focused-dossier { outline: 2px solid #ff5000; outline-offset: 3px; }
 .sc-completion-checklist,
 .sc-check-reasons { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }

@@ -213,6 +213,49 @@ function displayDate(value: string | null): string {
   return value ? new Date(value).toLocaleString("vi-VN") : "Chưa xếp lịch";
 }
 
+type MatchWorkStatus = {
+  tone: "warning" | "info" | "success" | "danger";
+  title: string;
+  detail: string;
+  action: "SCHEDULE" | "REFEREE" | null;
+};
+
+function matchWorkStatus(match: TournamentOperationsMatch): MatchWorkStatus {
+  const crewNames = match.crew.map((official) => official.fullName).filter(Boolean);
+  const crewSummary = crewNames.length
+    ? `Đã phân công: ${crewNames.join(", ")}.`
+    : "Chưa có tổ trọng tài được công bố.";
+
+  if (match.status === "CANCELLED") {
+    return { tone: "danger", title: "Trận đã hủy", detail: "Xem chi tiết để theo dõi quyết định và lịch sử xử lý.", action: null };
+  }
+  if (match.status === "POSTPONED") {
+    return { tone: "warning", title: "Đang hoãn · cần lập lịch lại", detail: "Lịch thay thế chưa được công bố cho trận này.", action: "SCHEDULE" };
+  }
+  if (!match.matchDate || !match.venue || match.status === "UNSCHEDULED" || match.scheduleStatus === "DRAFT") {
+    return { tone: "warning", title: "Chưa hoàn tất lịch", detail: "Cần lập và công bố ngày giờ, sân thi đấu.", action: "SCHEDULE" };
+  }
+  if (!crewNames.length) {
+    return { tone: "warning", title: "Chưa phân công trọng tài", detail: "Cần phân công và công bố tổ trọng tài trước khi điều hành trận.", action: "REFEREE" };
+  }
+  if (match.needsOrganizer) {
+    return { tone: "warning", title: "Cần BTC xử lý", detail: `${crewSummary} Có hồ sơ hoặc sự việc đang chờ quyết định.`, action: null };
+  }
+  if (match.status === "IN_PROGRESS") {
+    return { tone: "info", title: "Đang điều hành trận", detail: crewSummary, action: null };
+  }
+  if (match.missingReport) {
+    return { tone: "warning", title: "Chưa hoàn tất biên bản", detail: `${crewSummary} Chờ trọng tài gửi hoặc BTC tiếp nhận biên bản.`, action: null };
+  }
+  if (["FINISHED", "VERIFIED", "LOCKED"].includes(match.status) && match.resultStatus !== "APPROVED" && !match.resolved) {
+    return { tone: "info", title: "Đã thi đấu · chờ công nhận", detail: `${crewSummary} Cần kiểm tra biên bản và kết quả chính thức.`, action: null };
+  }
+  if (match.resultStatus === "APPROVED" || match.resolved) {
+    return { tone: "success", title: "Đã hoàn tất điều hành", detail: `${crewSummary} Kết quả và hồ sơ đã được xử lý.`, action: null };
+  }
+  return { tone: "info", title: "Sẵn sàng điều hành", detail: `${crewSummary} Chờ đến giờ thi đấu.`, action: null };
+}
+
 function teamName(match: TournamentOperationsMatch, side: "home" | "away", names: Map<string, string>): string {
   const team = side === "home" ? match.homeTeam : match.awayTeam;
   const id = side === "home" ? match.homeTeamId : match.awayTeamId;
@@ -310,6 +353,8 @@ export function Step7MatchAdministrationWorkspace({
   onNotice,
   onTournamentStart,
   onReschedule,
+  onGoToSchedule,
+  onGoToReferee,
   initialFocus,
   rosterRequests,
 }: {
@@ -319,6 +364,8 @@ export function Step7MatchAdministrationWorkspace({
   onNotice: (message: string) => void;
   onTournamentStart: () => Promise<void>;
   onReschedule?: (matchId: string) => void;
+  onGoToSchedule?: () => void;
+  onGoToReferee?: () => void;
   initialFocus?: Step7Focus | null;
   rosterRequests?: ReactNode;
 }) {
@@ -868,10 +915,16 @@ export function Step7MatchAdministrationWorkspace({
                               : match.homeScore != null && match.awayScore != null
                               ? <><strong>{match.homeScore + (match.homeExtraTimeScore ?? 0)}–{match.awayScore + (match.awayExtraTimeScore ?? 0)}</strong><small>{match.resultStatus === "APPROVED" ? "Chính thức" : "Chờ công nhận"}</small></>
                               : match.resolved ? "Đã có quyết định" : "Chưa có kết quả"}{match.homePenaltyScore != null && match.awayPenaltyScore != null ? <small>Luân lưu {match.homePenaltyScore}–{match.awayPenaltyScore}</small> : null}</td>
-                            <td><span className="status-pill">{statusText[match.status] ?? "Chưa cập nhật"}</span>
-                              {match.needsOrganizer && <small className="sc-operation-attention">Cần BTC xử lý</small>}
-                              {match.missingReport && <small>Chưa hoàn tất biên bản</small>}
-                              {!match.resolved && !match.missingReport && ["FINISHED","VERIFIED","LOCKED"].includes(match.status) && <small>Chưa đủ kết quả hoặc quyết định</small>}
+                            <td><span className={`status-pill status-${matchWorkStatus(match).tone}`}>{statusText[match.status] ?? "Chưa cập nhật"}</span>
+                              {(() => {
+                                const work = matchWorkStatus(match);
+                                return <div className={`step7-match-work-status is-${work.tone}`}>
+                                  <strong>{work.title}</strong>
+                                  <small>{work.detail}</small>
+                                  {work.action === "SCHEDULE" && (onGoToSchedule || onReschedule) ? <button type="button" className="text-button" onClick={() => onGoToSchedule ? onGoToSchedule() : onReschedule?.(match.id)}>Quay lại lập lịch →</button> : null}
+                                  {work.action === "REFEREE" && onGoToReferee ? <button type="button" className="text-button" onClick={onGoToReferee}>Quay lại phân công trọng tài →</button> : null}
+                                </div>;
+                              })()}
                             </td>
                             <td><button className="sc-button sc-button-secondary" type="button" onClick={() => openMatch(match.id)}>Xem chi tiết</button></td>
                           </tr>
