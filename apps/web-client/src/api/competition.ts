@@ -1684,9 +1684,9 @@ export function getTeamRegistrationApprovalReviews(registrationId: string): Prom
   return apiFetch(`/registrations/${encodeURIComponent(registrationId)}/approval-reviews`);
 }
 
-export function openTeamRegistrationApprovalReview(registrationId: string, reason: string, responseDeadline: string): Promise<{ review: ApprovalReview }> {
+export function openTeamRegistrationApprovalReview(registrationId: string, reason: string, responseDeadline: string, notify = true): Promise<{ review: ApprovalReview }> {
   return apiFetch(`/registrations/${encodeURIComponent(registrationId)}/approval-reviews`, {
-    method: "POST", body: JSON.stringify({ reason, responseDeadline }),
+    method: "POST", body: JSON.stringify({ reason, responseDeadline, notify }),
   });
 }
 

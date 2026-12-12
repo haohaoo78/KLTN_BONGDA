@@ -75,7 +75,7 @@ function formatViDateTime(value: string | null | undefined): string {
   return `${part("day")}/${part("month")}/${part("year")} ${part("hour")}:${part("minute")}`;
 }
 
-type ApprovalReviewAction = "RETAIN_APPROVAL" | "REQUEST_EXPLANATION" | "REVOKE_APPROVAL" | "REQUEST_SUPPLEMENT";
+type ApprovalReviewAction = "RETAIN_APPROVAL" | "REVOKE_APPROVAL" | "REQUEST_SUPPLEMENT";
 type RegistrationDetailTab = "application" | "history";
 type RegistrationPlayerSnapshot = {
   playerId: string;
@@ -117,9 +117,8 @@ function getRegistrationIfPresent(teamId: string, tournamentId: string) {
 
 function approvalReviewActionLabel(action: ApprovalReviewAction): string {
   return action === "RETAIN_APPROVAL" ? "Giữ nguyên phê duyệt"
-    : action === "REQUEST_EXPLANATION" ? "Yêu cầu giải trình/bổ sung"
-      : action === "REQUEST_SUPPLEMENT" ? "Yêu cầu bổ sung thêm"
-        : "Thu hồi phê duyệt";
+    : action === "REQUEST_SUPPLEMENT" ? "Yêu cầu bổ sung"
+      : "Thu hồi phê duyệt";
 }
 
 function approvalHistoryActionLabel(action: TeamRegistrationVersion["action"]): string {
@@ -576,7 +575,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         if (!active) return;
         setRegistrations(result);
         setApprovalReviewsByRegistrationId(Object.fromEntries(approvalReviewStatuses.map((item) => [item.registrationId, item.reviews])));
-        setApprovalReviewOpenRegistrationIds(approvalReviewStatuses.filter((item) => item.reviews.some((review) => review.status === "OPEN")).map((item) => item.registrationId));
+        setApprovalReviewOpenRegistrationIds(approvalReviewStatuses.filter((item) => item.reviews.some((review) => ["OPEN", "RESPONDED", "SUPPLEMENT_REQUIRED"].includes(review.status))).map((item) => item.registrationId));
         setWithdrawalRequests(withdrawals);
         setSchoolCounts(counts);
         setTeams(teamList);
@@ -1220,7 +1219,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
       setApprovalReviews(reviews);
       setApprovalReviewsByRegistrationId((current) => ({ ...current, [registration.id]: reviews }));
       setApprovalReviewOpenRegistrationIds((current) => {
-        const hasOpen = reviews.some((review) => review.status === "OPEN");
+        const hasOpen = reviews.some((review) => ["OPEN", "RESPONDED", "SUPPLEMENT_REQUIRED"].includes(review.status));
         return hasOpen ? (current.includes(registration.id) ? current : [...current, registration.id]) : current.filter((id) => id !== registration.id);
       });
       setRegistrationHistory(historyResult.versions);
@@ -1232,34 +1231,29 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
 
   async function submitApprovalReviewAction() {
     if (!approvalReviewTarget || !approvalReviewAction || !approvalReviewDeadline || submitting) return;
-    if (["REQUEST_EXPLANATION", "REQUEST_SUPPLEMENT", "REVOKE_APPROVAL"].includes(approvalReviewAction) && approvalReviewReason.trim().length < 10) return;
+    if (["REQUEST_SUPPLEMENT", "REVOKE_APPROVAL"].includes(approvalReviewAction) && approvalReviewReason.trim().length < 10) return;
     if (new Date(approvalReviewDeadline).getTime() <= Date.now()) return;
     setSubmitting(true); setError(null);
     try {
       const reason = approvalReviewAction === "RETAIN_APPROVAL"
         ? approvalReviewReason.trim() || "BTC xác nhận đã rà soát và giữ nguyên phê duyệt."
         : approvalReviewReason.trim();
-      const { review } = await openTeamRegistrationApprovalReview(approvalReviewTarget.id, reason, new Date(approvalReviewDeadline).toISOString());
+      const deadline = new Date(approvalReviewDeadline).toISOString();
+      const { review } = await openTeamRegistrationApprovalReview(approvalReviewTarget.id, reason, deadline, false);
       setApprovalReviews((current) => [review, ...current]);
-      if (approvalReviewAction === "REQUEST_EXPLANATION") {
-        setApprovalReviewOpenRegistrationIds((current) => current.includes(approvalReviewTarget.id) ? current : [...current, approvalReviewTarget.id]);
-        setApprovalReviewsByRegistrationId((current) => ({ ...current, [approvalReviewTarget.id]: [review, ...(current[approvalReviewTarget.id] ?? [])] }));
-        setApprovalReviewAction(null);
-        setApprovalReviewReason("");
-        void Promise.all([getTeamRegistrationApprovalReviews(approvalReviewTarget.id), getTeamRegistrationHistory(approvalReviewTarget.id)])
-          .then(([reviewResult, historyResult]) => {
-            setApprovalReviews(reviewResult.reviews);
-            setApprovalReviewsByRegistrationId((current) => ({ ...current, [approvalReviewTarget.id]: reviewResult.reviews }));
-            setRegistrationHistory(historyResult.versions);
-          }).catch(() => undefined);
-        onNotice("Đã gửi yêu cầu giải trình; đội vẫn giữ suất trong khi chờ phản hồi của đội trưởng.");
-        return;
-      }
-      const finalDecision = approvalReviewAction === "REVOKE_APPROVAL" ? "REVOKE_APPROVAL" : "RETAIN_APPROVAL";
-      const { review: updated, registration } = await decideTeamRegistrationApprovalReview(review.id, finalDecision, approvalReviewReason.trim());
+      const finalDecision = approvalReviewAction === "REVOKE_APPROVAL" ? "REVOKE_APPROVAL"
+        : approvalReviewAction === "REQUEST_SUPPLEMENT" ? "REQUEST_SUPPLEMENT" : "RETAIN_APPROVAL";
+      const { review: updated, registration } = await decideTeamRegistrationApprovalReview(
+        review.id,
+        finalDecision,
+        reason,
+        finalDecision === "REQUEST_SUPPLEMENT" ? deadline : undefined,
+      );
       setApprovalReviews((current) => current.map((item) => item.id === updated.id ? updated : item));
       setApprovalReviewsByRegistrationId((current) => ({ ...current, [approvalReviewTarget.id]: (current[approvalReviewTarget.id] ?? []).map((item) => item.id === updated.id ? updated : item) }));
-      setApprovalReviewOpenRegistrationIds((current) => current.filter((id) => id !== registration.id));
+      setApprovalReviewOpenRegistrationIds((current) => updated.status === "OPEN" || updated.status === "RESPONDED" || updated.status === "SUPPLEMENT_REQUIRED"
+        ? current.includes(registration.id) ? current : [...current, registration.id]
+        : current.filter((id) => id !== registration.id));
       setRegistrations((current) => current.map((item) => item.id === registration.id ? registration : item));
       setApprovalReviewAction(null);
       setApprovalReviewReason("");
@@ -1275,8 +1269,10 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           setApprovalReviewsByRegistrationId((current) => ({ ...current, [registration.id]: reviewResult.reviews }));
           setRegistrationHistory(historyResult.versions);
         }).catch(() => undefined);
-      onNotice(finalDecision === "REVOKE_APPROVAL" ? "Đã thu hồi phê duyệt, giải phóng suất và thông báo đội trưởng." : "Đã giữ nguyên phê duyệt và lưu lịch sử xử lý.");
-    } catch (err) { setError(err instanceof Error ? err.message : "Không thể mở yêu cầu xem xét lại."); }
+      onNotice(finalDecision === "REVOKE_APPROVAL" ? "Đã thu hồi phê duyệt, giải phóng suất và thông báo đội trưởng."
+        : finalDecision === "REQUEST_SUPPLEMENT" ? "Đã gửi yêu cầu bổ sung và thông báo cho đội trưởng."
+          : "Đã giữ nguyên phê duyệt và lưu lịch sử xử lý.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Không thể hoàn tất xem xét lại."); }
     finally { setSubmitting(false); }
   }
 
@@ -1288,7 +1284,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     try {
       const { review: updated, registration } = await decideTeamRegistrationApprovalReview(review.id, decision, approvalReviewDecisionNote.trim(), decision === "REQUEST_SUPPLEMENT" ? new Date(approvalReviewDeadline).toISOString() : undefined);
       setApprovalReviews((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setApprovalReviewOpenRegistrationIds((current) => current.filter((id) => id !== registration.id));
+      setApprovalReviewOpenRegistrationIds((current) => decision === "REQUEST_SUPPLEMENT"
+        ? current.includes(registration.id) ? current : [...current, registration.id]
+        : current.filter((id) => id !== registration.id));
       setRegistrations((current) => current.map((item) => item.id === registration.id ? registration : item));
       setApprovalReviewDecisionNote("");
       setApprovalReviewsByRegistrationId((current) => ({ ...current, [approvalReviewTarget.id]: (current[approvalReviewTarget.id] ?? []).map((item) => item.id === updated.id ? updated : item) }));
@@ -1312,7 +1310,6 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
 
   async function submitExistingApprovalReviewAction() {
     if (!activeApprovalReview || !approvalReviewAction) return;
-    if (approvalReviewAction === "REQUEST_EXPLANATION") return;
     const decision = approvalReviewAction === "RETAIN_APPROVAL" ? "RETAIN_APPROVAL"
       : approvalReviewAction === "REVOKE_APPROVAL" ? "REVOKE_APPROVAL" : "REQUEST_SUPPLEMENT";
     if (await resolveApprovalReview(activeApprovalReview, decision)) setApprovalReviewAction(null);
@@ -1697,13 +1694,13 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
           </section> : approvalReviewTarget.status === "APPROVED" && canOpenApprovedRegistrationReview(selectedTournament) ? <section className="approval-review-section approval-review-actions">
             <h3>Chọn hướng xử lý</h3>
             <div className="approval-review-choice-grid">
-              {(["RETAIN_APPROVAL", "REQUEST_EXPLANATION", "REVOKE_APPROVAL"] as ApprovalReviewAction[]).map((action) => <button type="button" key={action} className={`approval-review-choice${approvalReviewAction === action ? " selected" : ""}${action === "REVOKE_APPROVAL" ? " is-danger" : ""}`} aria-pressed={approvalReviewAction === action} onClick={() => { setApprovalReviewAction(action); setApprovalReviewReason(""); }}>{approvalReviewActionLabel(action)}<small>{action === "RETAIN_APPROVAL" ? "Kết thúc xem xét, giữ APPROVED và suất." : action === "REQUEST_EXPLANATION" ? "Gửi yêu cầu có lý do và hạn phản hồi; đội vẫn giữ suất." : "Thu hồi phê duyệt sau khi xác nhận lý do."}</small></button>)}
+              {(["RETAIN_APPROVAL", "REQUEST_SUPPLEMENT", "REVOKE_APPROVAL"] as ApprovalReviewAction[]).map((action) => <button type="button" key={action} className={`approval-review-choice${approvalReviewAction === action ? " selected" : ""}${action === "REVOKE_APPROVAL" ? " is-danger" : ""}`} aria-pressed={approvalReviewAction === action} onClick={() => { setApprovalReviewAction(action); setApprovalReviewReason(""); }}>{approvalReviewActionLabel(action)}<small>{action === "RETAIN_APPROVAL" ? "Kết thúc xem xét, giữ APPROVED và suất." : action === "REQUEST_SUPPLEMENT" ? "Gửi nội dung cần bổ sung và hạn phản hồi cho đội." : "Thu hồi phê duyệt sau khi xác nhận lý do."}</small></button>)}
             </div>
             {approvalReviewAction ? <div className="approval-review-action-form">
-              {approvalReviewAction === "REQUEST_EXPLANATION" || approvalReviewAction === "REVOKE_APPROVAL" ? <label className="field">{approvalReviewAction === "REVOKE_APPROVAL" ? "Lý do thu hồi phê duyệt *" : "Lý do / nội dung cần giải trình *"}<textarea value={approvalReviewReason} maxLength={2000} rows={3} onChange={(event) => setApprovalReviewReason(event.target.value)} placeholder="Nêu rõ căn cứ và nội dung đội cần xử lý…" /></label> : <label className="field">Ghi chú (không bắt buộc)<textarea value={approvalReviewReason} maxLength={2000} rows={2} onChange={(event) => setApprovalReviewReason(event.target.value)} placeholder="Ghi nhận nội dung rà soát nếu cần" /></label>}
+              {approvalReviewAction === "REQUEST_SUPPLEMENT" || approvalReviewAction === "REVOKE_APPROVAL" ? <label className="field">{approvalReviewAction === "REVOKE_APPROVAL" ? "Lý do thu hồi phê duyệt *" : "Nội dung cần bổ sung *"}<textarea value={approvalReviewReason} maxLength={2000} rows={3} onChange={(event) => setApprovalReviewReason(event.target.value)} placeholder="Nêu rõ căn cứ và nội dung đội cần xử lý…" /></label> : <label className="field">Ghi chú (không bắt buộc)<textarea value={approvalReviewReason} maxLength={2000} rows={2} onChange={(event) => setApprovalReviewReason(event.target.value)} placeholder="Ghi nhận nội dung rà soát nếu cần" /></label>}
               {approvalReviewAction !== "RETAIN_APPROVAL" ? <label className="field">Hạn phản hồi *<input type="datetime-local" value={approvalReviewDeadline} onChange={(event) => setApprovalReviewDeadline(event.target.value)} /></label> : null}
               {approvalReviewAction === "REVOKE_APPROVAL" ? <p className="message-banner message-warning">Xác nhận sẽ chuyển hồ sơ sang APPROVAL_REVOKED và giải phóng suất tham gia.</p> : null}
-              <button type="button" className={approvalReviewAction === "REVOKE_APPROVAL" ? "danger-button" : "primary-button"} disabled={submitting || (["REQUEST_EXPLANATION", "REVOKE_APPROVAL"].includes(approvalReviewAction) && approvalReviewReason.trim().length < 10) || (approvalReviewAction !== "RETAIN_APPROVAL" && (!approvalReviewDeadline || new Date(approvalReviewDeadline).getTime() <= Date.now()))} onClick={() => void submitApprovalReviewAction()}>{submitting ? "Đang lưu…" : approvalReviewAction === "REVOKE_APPROVAL" ? "Xác nhận thu hồi phê duyệt" : approvalReviewAction === "REQUEST_EXPLANATION" ? "Gửi yêu cầu giải trình" : "Xác nhận giữ nguyên phê duyệt"}</button>
+              <button type="button" className={approvalReviewAction === "REVOKE_APPROVAL" ? "danger-button" : "primary-button"} disabled={submitting || (["REQUEST_SUPPLEMENT", "REVOKE_APPROVAL"].includes(approvalReviewAction) && approvalReviewReason.trim().length < 10) || (approvalReviewAction !== "RETAIN_APPROVAL" && (!approvalReviewDeadline || new Date(approvalReviewDeadline).getTime() <= Date.now()))} onClick={() => void submitApprovalReviewAction()}>{submitting ? "Đang lưu…" : approvalReviewAction === "REVOKE_APPROVAL" ? "Xác nhận thu hồi phê duyệt" : approvalReviewAction === "REQUEST_SUPPLEMENT" ? "Gửi yêu cầu bổ sung" : "Xác nhận giữ nguyên phê duyệt"}</button>
             </div> : null}
           </section> : <p className="message-banner message-info">Đã hết hạn hoặc đăng ký đã đóng. Không thể mở yêu cầu xem xét lại mới; lịch sử hồ sơ vẫn được xem.</p>}
         </>}

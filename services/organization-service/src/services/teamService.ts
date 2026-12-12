@@ -762,7 +762,7 @@ export async function decideApprovedTeamWithdrawal(
 }
 
 export async function openApprovedRegistrationReview(input: {
-  registrationId: string; requestedBy: string; reason: string; responseDeadline: string;
+  registrationId: string; requestedBy: string; reason: string; responseDeadline: string; notify?: boolean;
 }) {
   const registration = await findTeamRegistrationById(input.registrationId);
   if (!registration) throw new AppError(404, "Team registration not found", "REGISTRATION_NOT_FOUND");
@@ -776,7 +776,7 @@ export async function openApprovedRegistrationReview(input: {
   }
   const review = await createApprovalReview({ ...input, reason, responseDeadline: deadline.toISOString() });
   const team = await findTeamById(registration.teamId);
-  if (team) {
+  if (team && input.notify !== false) {
     try { await queueOrganizationNotifications([{
       userId: team.captainId, type: "TOURNAMENT_REGISTRATION", title: "BTC yêu cầu giải trình hồ sơ đã duyệt",
       body: `${reason}\nHạn phản hồi: ${deadline.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}`,

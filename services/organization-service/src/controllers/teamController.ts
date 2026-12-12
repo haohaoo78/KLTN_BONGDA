@@ -664,7 +664,7 @@ export const teamController = {
       await assertCanManageTournament(req, registration.tournamentId);
       const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
       const responseDeadline = typeof req.body?.responseDeadline === "string" ? req.body.responseDeadline : "";
-      const review = await openApprovedRegistrationReview({ registrationId: registration.id, requestedBy: requireUserId(req), reason, responseDeadline });
+      const review = await openApprovedRegistrationReview({ registrationId: registration.id, requestedBy: requireUserId(req), reason, responseDeadline, notify: req.body?.notify !== false });
       res.status(201).json({ review });
     } catch (err) { next(err); }
   },
