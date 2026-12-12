@@ -35,9 +35,7 @@ function ingressClosed(root) {
 function restrictVpsDemo(root, enabled) {
   const files=paths(root);
   if (enabled) {
-    invariant(fs.existsSync(files.vpsStatus) && fs.existsSync(files.demoPasswordFile),
-      "Configure the HTTPS Demo access gate before switching");
-    fs.closeSync(fs.openSync(files.demoAccess,"a",0o600));
+    invariant(fs.existsSync(files.vpsStatus), "Configure the managed HTTPS ingress before switching");
   } else {
     fs.rmSync(files.demoAccess,{force:true});
   }

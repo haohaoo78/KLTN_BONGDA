@@ -143,15 +143,12 @@ test("VPS keeps one HTTPS origin and Web port, with no published backend ports i
   assert.throws(()=>assertHostBindings(web,demo.webPort),/Unexpected VPS ingress/);
 }));
 
-test("VPS Demo gate cannot be enabled without configured credentials; Real recovery may clear it", () => withConfig(root => {
+test("VPS Demo requires the managed ingress marker; Real recovery keeps it", () => withConfig(root => {
   const files = ui.paths(root);
-  assert.throws(() => ui.restrictVpsDemo(root,true), /Configure the HTTPS Demo access gate/);
+  assert.throws(() => ui.restrictVpsDemo(root,true), /Configure the managed HTTPS ingress/);
   fs.mkdirSync(files.public, { recursive: true });
   fs.writeFileSync(files.vpsStatus, "");
-  fs.writeFileSync(files.demoPasswordFile,"synthetic probe");
   ui.restrictVpsDemo(root,true);
-  assert(fs.existsSync(files.demoAccess));
-  fs.unlinkSync(files.demoPasswordFile);
   ui.restrictVpsDemo(root,false);
   assert(!fs.existsSync(files.demoAccess));
   assert(fs.existsSync(files.vpsStatus));

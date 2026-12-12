@@ -33,12 +33,6 @@ function configure(real, demo) {
     privateWrite(path.join(locations.dir, mode, "operation-code.txt"), code + "\n");
   }
   if (vps) {
-    const password = crypto.randomBytes(24).toString("base64url");
-    const salt = crypto.randomBytes(16);
-    const hash = Buffer.concat([crypto.createHash("sha1").update(password).update(salt).digest(),salt]).toString("base64");
-    fs.writeFileSync(locations.demoPasswordFile,`demo:{SSHA}${hash}\n`,{flag:"wx",mode:0o644});
-    fs.chmodSync(locations.demoPasswordFile,0o644);
-    fs.writeFileSync(locations.vpsDemoPassword,password+"\n",{flag:"wx",mode:0o600});
     fs.closeSync(fs.openSync(locations.vpsStatus,"wx",0o600));
   }
   console.log("Created private operator policies and separate operation-code.txt files for real/demo. No modes changed.");

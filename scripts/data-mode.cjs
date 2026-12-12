@@ -162,13 +162,7 @@ async function publishWeb(docker, config, snapshot, files) {
       const ingress = `http://127.0.0.1:${config.webPort}/`;
       const result = await fetch(ingress, { signal: AbortSignal.timeout(3500), redirect: "error" });
       await result.body?.cancel();
-      invariant(result.status===401 && result.headers.get("www-authenticate")?.includes("San Co Demo"),
-        "VPS Demo access gate was not verified; ingress stays closed");
-      const password = fs.readFileSync(ui.paths(root).vpsDemoPassword, "utf8").trim();
-      const authorization = "Basic " + Buffer.from(`demo:${password}`).toString("base64");
-      const permitted = await fetch(ingress, { headers: { authorization }, signal: AbortSignal.timeout(3500), redirect: "error" });
-      await permitted.body?.cancel();
-      invariant(permitted.status === 200, "VPS Demo access credentials could not be verified; ingress stays closed");
+      invariant(result.status === 200, "VPS Demo public ingress could not be verified; ingress stays closed");
     }
     return;
   }
@@ -185,8 +179,8 @@ async function publishWeb(docker, config, snapshot, files) {
 }
 
 async function startMode(docker, pg, snapshot, secrets, mode, epoch, seed = false, holdWeb = false, privateVerifier = false) {
-  if (vps && mode === "demo") invariant(ui.ingressClosed(root) && fs.existsSync(ui.paths(root).demoAccess),
-    "VPS Demo requires a closed, authenticated ingress before starting its backend");
+  if (vps && mode === "demo") invariant(ui.ingressClosed(root) && fs.existsSync(ui.paths(root).vpsStatus),
+    "VPS Demo requires a closed managed ingress before starting its backend");
   verifyModeTargets(docker, pg, secrets, mode);
   const redis = redisOverlay(docker, secrets, mode, privateVerifier);
   const verifier = privateVerifier || Boolean(vps && mode === "demo");
@@ -430,8 +424,8 @@ async function main() {
     if (vps && ["provision","setup","on","snapshot-reset","snapshot-recover"].includes(action)) {
       const uiFiles = ui.paths(root);
       invariant(process.env.SFL_PRIVATE_DEMO_INGRESS === "confirmed" && ui.enabled(root) &&
-        fs.existsSync(uiFiles.vpsStatus) && fs.existsSync(uiFiles.demoPasswordFile) && fs.existsSync(uiFiles.vpsDemoPassword),
-        "Configure VPS Demo operators and confirm the protected HTTPS ingress before changing the runtime");
+        fs.existsSync(uiFiles.vpsStatus),
+        "Configure VPS Demo operators and confirm the managed HTTPS ingress before changing the runtime");
       const deps = require("node:module").createRequire(path.join(codeRoot,"demo-runtime/package.json"));
       deps.resolve("pg"); deps.resolve("bcryptjs");
       if (action === "setup" || action === "snapshot-reset" || action === "snapshot-recover") {
