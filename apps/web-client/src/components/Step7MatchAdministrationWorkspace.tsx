@@ -413,6 +413,8 @@ export function Step7MatchAdministrationWorkspace({
   const [recordRound,setRecordRound]=useState("");
   const [recordSearch,setRecordSearch]=useState("");
   const [selectedHistory,setSelectedHistory]=useState<TournamentDossier|null>(null);
+  const [advancedFiltersOpen,setAdvancedFiltersOpen]=useState(false);
+  const [newIncidentOpen,setNewIncidentOpen]=useState(false);
 
   const selected = data?.matches.find((match) => match.id === selectedId) ?? null;
   const caseRows = useMemo(() => data ? buildCaseRows(data) : [], [data]);
@@ -756,14 +758,14 @@ export function Step7MatchAdministrationWorkspace({
         <label className="field">Trạng thái<select value={recordState} onChange={e=>setRecordState(e.target.value)}><option value="">Tất cả trạng thái</option>{[...new Set(records.map(r=>r.state))].map(id=><option key={id} value={id}>{dossierStateText[id]??id}</option>)}</select></label>
         <label className="field">Đội bóng<select value={recordTeam} onChange={e=>setRecordTeam(e.target.value)}><option value="">Tất cả đội</option>{Object.entries(data?.teams??{}).map(([id,team])=><option key={id} value={id}>{team.name}</option>)}</select></label>
       </div>
-      <details className="step7-filter-advanced"><summary>Bộ lọc bổ sung · Trận, giai đoạn, vòng và thời gian{[recordMatch,recordStage,recordRound,historyFrom,historyTo,recordSearch].some(Boolean)?" · Đang áp dụng":""}</summary><div className="match-admin-filters">
+      <div className="step7-filter-advanced"><button type="button" className="step7-disclosure-button" aria-expanded={advancedFiltersOpen} onClick={()=>setAdvancedFiltersOpen(value=>!value)}><span>Bộ lọc bổ sung · Trận, giai đoạn, vòng và thời gian{[recordMatch,recordStage,recordRound,historyFrom,historyTo,recordSearch].some(Boolean)?" · Đang áp dụng":""}</span><span aria-hidden="true">{advancedFiltersOpen?"Ẩn":"Mở"}</span></button>{advancedFiltersOpen?<div className="match-admin-filters">
         <label className="field">Trận đấu<select value={recordMatch} onChange={e=>setRecordMatch(e.target.value)}><option value="">Tất cả trận</option>{(data?.matches??[]).map(m=><option key={m.id} value={m.id}>{teamName(m,"home",teamNames)} – {teamName(m,"away",teamNames)}</option>)}</select></label>
         <label className="field">Giai đoạn<select value={recordStage} onChange={e=>{setRecordStage(e.target.value);setRecordRound("");}}><option value="">Tất cả giai đoạn</option>{[...new Set((data?.matches??[]).map(m=>m.stage).filter(Boolean))].map(id=><option key={id} value={id!}>{id==="GROUP"?"Vòng bảng / vòng tròn":"Loại trực tiếp"}</option>)}</select></label>
         <label className="field">Vòng đấu<select value={recordRound} onChange={e=>setRecordRound(e.target.value)}><option value="">Tất cả vòng</option>{[...new Set((data?.matches??[]).filter(m=>!recordStage||m.stage===recordStage).map(m=>m.round).filter(Boolean))].map(id=><option key={id} value={id!}>{id}</option>)}</select></label>
         <label className="field">Từ ngày<input type="date" value={historyFrom} onChange={e=>setHistoryFrom(e.target.value)}/></label>
         <label className="field">Đến ngày<input type="date" value={historyTo} onChange={e=>setHistoryTo(e.target.value)}/></label>
         <label className="field">Nội dung / đối tượng<input value={recordSearch} onChange={e=>setRecordSearch(e.target.value)} placeholder="Tên, mã cầu thủ hoặc nội dung…"/></label>
-      </div></details>
+      </div>:null}</div>
       <div className="button-row"><span>{filteredRecords.length}/{records.length} {history?"bản ghi xử lý":"hồ sơ cần xử lý"}</span><button className="text-button" type="button" onClick={()=>{setHistoryKind("");setRecordTeam("");setRecordMatch("");setRecordState("");setRecordStage("");setRecordRound("");setHistoryFrom("");setHistoryTo("");setRecordSearch("");}}>Đặt lại bộ lọc</button><button type="button" className="sc-button sc-button-secondary" disabled={!filteredRecords.length} onClick={()=>downloadReportCsv(`san-co-${history?'lich-su':'ho-so'}-${tournamentId}.csv`,[['Giải đấu','Mã hồ sơ','Loại','Trận','Vòng','Đội','Cầu thủ','Người gửi / xử lý','Thời gian','Trạng thái','Nội dung','Quyết định','Căn cứ'],...filteredRecords.map(item=>{const match=data?.matches.find(m=>m.id===item.matchId);return[tournamentName,item.id,dossierText[item.kind]??item.kind,match?`${teamName(match,'home',teamNames)} – ${teamName(match,'away',teamNames)}`:item.matchId,match?.round,item.teamId?teamNames.get(item.teamId)??item.teamId:'',item.playerId?data?.dossiers.playerNames[item.playerId]??item.playerId:'',item.submittedBy,item.createdAt,dossierStateText[item.state]??item.state,item.description,item.decision,item.basis];})])}>Xuất CSV (Excel)</button><button type="button" className="sc-button sc-button-secondary" disabled={!filteredRecords.length} onClick={printAdministrationReport}>In / lưu PDF</button></div>
       {filteredRecords.length?<div className="match-admin-table-wrap"><table className="data-table step7-queue-table"><thead><tr><th>Loại hồ sơ</th><th>Trận / đối tượng</th><th>Người gửi / xử lý</th><th>Thời gian</th><th>Nội dung</th><th>Trạng thái</th><th/></tr></thead><tbody>{filteredRecords.map(item=>{
         const match=data?.matches.find(m=>m.id===item.matchId);
@@ -1213,8 +1215,9 @@ export function Step7MatchAdministrationWorkspace({
                 {!currentCaseRows.some((row) => row.incident) ? <p>Chưa có hồ sơ sự cố chính thức cho trận này.</p> : null}
               </section>
 
-              <details className="step7-new-incident">
-                <summary>Ghi nhận sự việc mới cho trận này</summary>
+              <section className="step7-new-incident">
+                <button type="button" className="step7-disclosure-button" aria-expanded={newIncidentOpen} onClick={()=>setNewIncidentOpen(value=>!value)}><span>Ghi nhận sự việc mới cho trận này</span><span aria-hidden="true">{newIncidentOpen?"Đóng":"Mở form"}</span></button>
+                {newIncidentOpen?<div className="step7-new-incident-form">
                 <label className="field">Loại hồ sơ
                   <select value={kind} onChange={(event) => setKind(event.target.value)}>
                     {Object.entries(incidentText).filter(([value]) => !["PREPARATION_ISSUE", "PAUSE_REQUEST", "POSTPONED_MATCH", "PROJECTION_CONFLICT"].includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -1233,7 +1236,8 @@ export function Step7MatchAdministrationWorkspace({
                   <textarea rows={2} maxLength={4000} value={evidence} onChange={(event) => setEvidence(event.target.value)} />
                 </label>
                 <button className="sc-button sc-button-secondary" type="button" disabled={busy || description.trim().length < 5 || ["TEAM_ABSENT", "WITHDRAWAL"].includes(kind) && !incidentTeamId} onClick={() => void addIncident()}>Lưu hồ sơ sự việc</button>
-              </details>
+                </div>:null}
+              </section>
 
               {detail.administration.decisions.length ? <section className="step7-case-section">
                 <h3>Lịch sử quyết định của trận</h3>

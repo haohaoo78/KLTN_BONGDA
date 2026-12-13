@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import { reviewSquad,reportPreparationIssue,checkFieldPlayer,reportQd11,requestLateSubmission } from "../../api/matchSquad";
 import { createMatchAdministrativeCase } from "../../api/competition";
@@ -10,8 +10,9 @@ import "./referee-preparation.css";
 import { RefereeFieldCheckList } from "./RefereeFieldCheckList";
 import { fieldAdjustmentPlayers, fieldCheckProgress, fieldCheckWindow, fieldPositionLabel, fieldStatusLabels } from "../../utils/fieldCheckPresentation";
 import type { FieldCheck } from "@sfl/shared";
-export function RefereePreparationPanel({context,refresh,disabled}:{context:RefereeMatchContext;refresh:()=>void;disabled:boolean}){
+export function RefereePreparationPanel({context,refresh,disabled,openIssueRequest=0}:{context:RefereeMatchContext;refresh:()=>void;disabled:boolean;openIssueRequest?:number}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[open,setOpen]=useState(false),[kind,setKind]=useState("TEAM_ABSENT"),[teamId,setTeamId]=useState(context.home.id??""),[description,setDescription]=useState("");const {prompt}=useDialog();
+ const previousIssueRequest=useRef(openIssueRequest);
  const [selectedTeam,setSelectedTeam]=useState(context.home.id??"");
  const [request,setRequest]=useState<{teamId:string;revision:number}|null>(null),[requestNote,setRequestNote]=useState("");
  const [now,setNow]=useState(()=>Date.parse(context.clock.serverNow??new Date().toISOString()));
@@ -47,6 +48,7 @@ export function RefereePreparationPanel({context,refresh,disabled}:{context:Refe
  ].join("\n");
  const reportIssueCount=context.lineups.filter(player=>player.teamId===selectedTeam&&context.preparation?.squads.find(squad=>squad.teamId===selectedTeam)?.fieldChecks?.some(check=>check.playerId===player.playerId&&check.status!=="PRESENT_VALID")).length;
  function openIssueForm(){setTeamId(selectedTeam);setDescription("");setOpen(true);}
+ useEffect(()=>{if(openIssueRequest!==previousIssueRequest.current){previousIssueRequest.current=openIssueRequest;if(openIssueRequest>0)openIssueForm();}},[openIssueRequest,selectedTeam]);
  const forfeitRules=context.operationRules?.base.rules;
  const noShowPolicyReady=Boolean(context.operationRules?.supplement?.status==="PUBLISHED"&&context.operationRules.rules.values.noLineupForfeitPolicy==="FORFEIT_0_3"&&forfeitRules&&["ORGANIZER_DECISION","WALKOVER"].includes(String(forfeitRules.forfeitPolicy))&&forfeitRules.forfeitWinnerScore===3&&forfeitRules.forfeitLoserScore===0);
  const bothTeamsNoShow=Boolean(context.preparation?.squads.length===2&&context.preparation.squads.every(s=>!s.submittedAt));
