@@ -237,21 +237,45 @@ export async function getComplaintAppeals(tournamentId: string, status?: string)
   return listComplaintAppeals(tournamentId, status);
 }
 
+async function requireComplaintAppealWindow(complaint: Complaint, actorId: string) {
+  if (!["APPROVED", "REJECTED", "CLOSED"].includes(complaint.status)) {
+    throw new AppError(409, "Chỉ có thể kháng nghị sau khi BTC ban hành quyết định.", "COMPLAINT_NOT_APPEALABLE");
+  }
+  if (complaint.submittedBy !== actorId) {
+    throw new AppError(403, "Chỉ người gửi khiếu nại ban đầu mới có thể kháng nghị.", "APPEAL_SUBMITTER_MISMATCH");
+  }
+  if (!complaint.reviewedAt) {
+    throw new AppError(409, "Hồ sơ chưa có thời điểm công bố quyết định.", "COMPLAINT_REVIEW_TIME_MISSING");
+  }
+  const { complaintDeadline } = await import('../../services/complaintDeadlineService');
+  return complaintDeadline(complaint.matchId, complaint.reviewedAt);
+}
+
+export async function getComplaintAppealAvailability(complaint: Complaint, actorId: string, appeal: ComplaintAppeal | null) {
+  if (appeal) return { canSubmit: false, deadlineAt: null, reason: "Hồ sơ này đã có đơn kháng nghị." };
+  try {
+    const deadline = await requireComplaintAppealWindow(complaint, actorId);
+    return {
+      canSubmit: !deadline.expired,
+      deadlineAt: deadline.deadline,
+      reason: deadline.expired ? "Đã hết hạn kháng nghị theo điều lệ giải." : null,
+    };
+  } catch (error) {
+    if (error instanceof AppError && [403, 409].includes(error.status)) {
+      return { canSubmit: false, deadlineAt: null, reason: error.message };
+    }
+    throw error;
+  }
+}
+
 export async function submitComplaintAppeal(input: ComplaintAppealCreateInput): Promise<ComplaintAppeal> {
   if(typeof input.description!=='string'||!input.description.trim()||input.description.length>4000
     ||input.evidence!==undefined&&(typeof input.evidence!=='string'||input.evidence.length>8000)){
     throw new AppError(400,'Nhập lý do kháng nghị (tối đa 4000 ký tự) và minh chứng tối đa 8000 ký tự.','APPEAL_INVALID');
   }
   const current = await getComplaint(input.complaintId);
-  if (!["APPROVED", "REJECTED", "CLOSED"].includes(current.status)) {
-    throw new AppError(409, "Only a decided complaint can be appealed", "COMPLAINT_NOT_APPEALABLE");
-  }
-  if (current.submittedBy !== input.submittedBy) {
-    throw new AppError(403, "Only the original complainant may submit an appeal", "APPEAL_SUBMITTER_MISMATCH");
-  }
-  const { complaintDeadline } = await import('../../services/complaintDeadlineService');
-  const deadline = await complaintDeadline(current.matchId,current.reviewedAt??undefined);
-  if (!current.reviewedAt || deadline.expired) throw new AppError(409,'Đã hết thời hạn kháng nghị hoặc chưa có quyết định được công bố.','APPEAL_WINDOW_CLOSED');
+  const deadline = await requireComplaintAppealWindow(current, input.submittedBy);
+  if (deadline.expired) throw new AppError(409,'Đã hết thời hạn kháng nghị theo điều lệ giải.','APPEAL_WINDOW_CLOSED');
   input.deadlineSnapshot = deadline;
   if (!input.description.trim()) throw new AppError(400, "Appeal grounds are required", "INVALID_APPEAL_DESCRIPTION");
   try {

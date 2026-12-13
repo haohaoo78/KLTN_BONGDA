@@ -131,9 +131,6 @@
 
 .participation-complaint-panel .panel-heading { flex-wrap: wrap; gap: 10px; }
 .participation-complaint-panel .panel-heading h2 { font-size: 1.18rem; margin: 0; }
-.participation-complaint-panel .team-complaint-card-heading { align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; }
-.participation-complaint-panel .team-complaint-card-heading h4 { font-size: 1rem; margin: 0; }
-.participation-complaint-panel .team-complaint-card-heading p, .participation-deadline { font-size: .82rem; color: #545a64; margin: 4px 0; }
 .participation-complaint-panel .form-grid > label { min-width: 0; }
 .participation-complaint-panel select { max-width: 100%; }
 

@@ -196,6 +196,7 @@ export function BtcTournamentWorkspace({
   const managedContext = useRef(manageTournamentId);
   managedContext.current = manageTournamentId;
   const workflowLoadSequence = useRef(0);
+  const schedulingTransitionTarget = useRef<string | null>(null);
   const assignmentPublicationTarget = useRef("");
   const [managedSummaries, setManagedSummaries] = useState<Record<string, { registrationCount: number; currentStep: number }>>({});
   const [createOpen, setCreateOpen] = useState(false);
@@ -364,7 +365,7 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
         setMaxUnlockedStep(maxUnlocked);
         // A successful publication owns navigation until its fresh readiness
         // and workflow write finish. A notification refresh must not undo it.
-        if (assignmentPublicationTarget.current === manageTournamentId) return;
+        if (assignmentPublicationTarget.current === manageTournamentId || schedulingTransitionTarget.current === manageTournamentId) return;
         let nextStep = visibleWorkflowStep(workflow.currentStep);
         // Step 3 used to be a standalone roster-lock screen. Roster lock now
         // lives inside registration review (step 2), so normalize saved state.
@@ -442,12 +443,13 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
   async function selectWorkflowStep(step: number) {
     if (!manageTournamentId || workflowLoadedTournamentId !== manageTournamentId || step < 1) return;
     if (step > maxUnlockedStep) return;
+    if (step === 5) return advanceToSchedulingStep();
     if (step === 6) { setCurrentStep(6); return; }
     setWorkflowLoading(true);
     setManagedError(null);
     try {
       const { workflow } = await updateTournamentWorkflowStep(manageTournamentId, apiWorkflowStepForVisibleStep(step));
-      setCurrentStep(step === 5 ? 5 : visibleWorkflowStep(workflow.currentStep));
+      setCurrentStep(visibleWorkflowStep(workflow.currentStep));
     } catch (error) {
       setManagedError(error instanceof Error ? error.message : "Không lưu được bước đang chọn.");
     } finally { setWorkflowLoading(false); }
@@ -477,17 +479,27 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
   }
 
   async function advanceToSchedulingStep() {
-    if (!manageTournamentId) return;
+    const tournamentId = manageTournamentId;
+    if (!tournamentId || schedulingTransitionTarget.current === tournamentId) return;
+    schedulingTransitionTarget.current = tournamentId;
+    ++workflowLoadSequence.current;
     setWorkflowLoading(true);
     setManagedError(null);
     try {
-      if (managedTournament?.status === "ROSTER_LOCKED") {
-        const { tournament } = await updateTournament(manageTournamentId, { status: "PREPARING" });
-        setManagedTournaments((items) => items.map((item) => item.id === tournament.id ? tournament : item));
-      }
-      const { workflow } = await updateTournamentWorkflowStep(manageTournamentId, 6);
+      // Publication may have succeeded on another tab, or the previous attempt
+      // may have changed the status but failed before saving the workflow step.
+      const { tournament } = await getTournament(tournamentId);
+      if (managedContext.current !== tournamentId) return;
+      const readyTournament = tournament.status === "ROSTER_LOCKED"
+        ? (await updateTournament(tournamentId, { status: "PREPARING" })).tournament
+        : tournament;
+      if (managedContext.current !== tournamentId) return;
+      await updateTournamentWorkflowStep(tournamentId, apiWorkflowStepForVisibleStep(5));
+      if (managedContext.current !== tournamentId) return;
+      ++workflowLoadSequence.current;
+      setManagedTournaments(items => items.map(item => item.id === tournamentId ? readyTournament : item));
       setCurrentStep(5);
-      setMaxUnlockedStep((current) => Math.max(current, 6));
+      setMaxUnlockedStep((current) => Math.max(current, 5));
       setCompletedSteps((current) => {
         const next = [...current];
         next[3] = true;
@@ -495,11 +507,13 @@ const [step7Focus, setStep7Focus] = useState<Step7Focus | null>(null);
       });
       setWorkflowRevision((revision) => revision + 1);
     } catch (error) {
-      setCurrentStep(5);
+      if (managedContext.current !== tournamentId) return;
+      ++workflowLoadSequence.current;
       setMaxUnlockedStep((current) => Math.max(current, 5));
       setManagedError(error instanceof Error ? `Sơ đồ đã công bố, nhưng chưa hoàn tất chuyển sang Lập lịch: ${error.message}` : "Sơ đồ đã công bố, nhưng chưa hoàn tất chuyển sang Lập lịch.");
     } finally {
-      setWorkflowLoading(false);
+      if (schedulingTransitionTarget.current === tournamentId) schedulingTransitionTarget.current = null;
+      if (managedContext.current === tournamentId) setWorkflowLoading(false);
     }
   }
 

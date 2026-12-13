@@ -8,7 +8,6 @@ import {
   getMyTeamRegistrations,
   submitComplaintAppeal,
   supplementTournamentComplaint,
-  type ComplaintAppeal,
   type Match,
   type Team,
   type Tournament,
@@ -19,6 +18,7 @@ import { AppealDecisionSummary } from "./AppealDecisionSummary";
 import { useMatchFeedInvalidation } from "../hooks/useMatchFeedInvalidation";
 import { dossierTextError } from "./administrationFormValidation";
 import "./dossier-forms.css";
+import "./team-complaints.css";
 import {TeamDisciplineSummary} from './TeamDisciplineSummary';
 
 type Props = {
@@ -29,7 +29,14 @@ type Props = {
   fixedScope?: { teamId: string; tournamentId: string };
 };
 
-const finalMatchStatuses = new Set(["FINISHED", "VERIFIED", "LOCKED"]);
+const finalMatchStatuses = new Set(["FINISHED", "VERIFIED", "LOCKED", "CANCELLED"]);
+const complaintTypes: Record<string, string> = {
+  RESULT: "Kết quả trận đấu",
+  REFEREE: "Công tác trọng tài",
+  ELIGIBILITY: "Tư cách cầu thủ",
+  DISCIPLINE: "Kỷ luật",
+  OTHER: "Vấn đề khác liên quan đến trận",
+};
 const complaintStatusLabels: Record<TournamentComplaint["status"], string> = {
   PENDING: "Chờ BTC tiếp nhận",
   UNDER_REVIEW: "Đang xem xét",
@@ -38,6 +45,9 @@ const complaintStatusLabels: Record<TournamentComplaint["status"], string> = {
   REJECTED: "Không chấp thuận",
   CLOSED: "Đã đóng",
 };
+const appealStatusLabels = { PENDING: "Chờ BTC xem xét", APPROVED: "Chấp thuận xem xét lại", REJECTED: "Không chấp thuận" };
+const emptyDraft = { description: "", evidence: "" };
+type AppealStatus = Awaited<ReturnType<typeof getComplaintAppealStatus>>;
 
 function formatDate(value: string): string {
   const date = new Date(value);
@@ -64,8 +74,6 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
   const [matchById, setMatchById] = useState(new Map<string, Match>());
   const [publishedTeamNames,setPublishedTeamNames]=useState<Record<string,string>>({});
   const [complaints, setComplaints] = useState<TournamentComplaint[]>([]);
-  const [appeals, setAppeals] = useState<Record<string, ComplaintAppeal | null>>({});
-  const [appealStatusErrors, setAppealStatusErrors] = useState<Record<string, string>>({});
   const [matchId, setMatchId] = useState("");
   const [complaintType, setComplaintType] = useState("RESULT");
   const [description, setDescription] = useState("");
@@ -85,7 +93,14 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
   const [search,setSearch]=useState('');
   const [draftErrors,setDraftErrors]=useState<Record<string,string>>({});
   const [showCreate, setShowCreate] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [editMode, setEditMode] = useState<"appeal" | "supplement" | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [appealCheck, setAppealCheck] = useState<{ key: string; data?: AppealStatus; error?: string }>();
+  const [appealRetry, setAppealRetry] = useState(0);
   const refreshEpoch=useRef(0);
+  const viewHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (!fixedTeamId) setTeamId(current => captainTeams.some(team => team.id === current) ? current : captainTeams[0]?.id ?? "");
@@ -95,7 +110,7 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
     if (fixedTeamId) return;
     let active=true;
     ++refreshEpoch.current;
-    setTournamentId('');setRegisteredTournamentIds([]);setMatches([]);setMatchById(new Map());setPublishedTeamNames({});setComplaints([]);setAppeals({});setAppealStatusErrors({});setMatchId('');setLoading(false);
+    setTournamentId('');setRegisteredTournamentIds([]);setMatches([]);setMatchById(new Map());setPublishedTeamNames({});setComplaints([]);setMatchId('');setLoading(false);
     setDescription('');setEvidence('');setTouched({});setAppealDrafts({});setSupplementDrafts({});setDraftErrors({});setError(null);setScopeError('');
     if(!teamId){setScopeLoading(false);return;}
     setScopeLoading(true);
@@ -115,12 +130,15 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
     setTournamentId(current => ids.includes(current) ? current : ids[0] ?? "");
   }, [availableTournamentKey, fixedTournamentId]);
 
-  useEffect(()=>{setDescription('');setEvidence('');setTouched({});setDraftErrors({});setStatusFilter('');setSearch('');},[tournamentId]);
+  useEffect(() => {
+    setDescription(""); setEvidence(""); setTouched({}); setDraftErrors({}); setStatusFilter(""); setSearch("");
+    setShowCreate(false); setCreateError(""); setSelectedId(""); setEditMode(null); setShowHistory(false); setAppealCheck(undefined);
+  }, [teamId, tournamentId]);
 
   const refresh = useCallback(async (showLoading=true) => {
     const epoch=++refreshEpoch.current;
     if (!teamId || !tournamentId) {
-      setMatches([]); setComplaints([]); setAppeals({}); setAppealStatusErrors({}); setMatchId("");
+      setMatches([]); setComplaints([]); setMatchId(""); setLoading(false);
       return;
     }
     if(showLoading)setLoading(true);
@@ -140,23 +158,6 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
       setPublishedTeamNames(Object.fromEntries(teamResponse.teams.map(team=>[team.id,team.name])));
       setMatchId((current) => ownFinalMatches.some((match) => match.id === current) ? current : ownFinalMatches[0]?.id ?? "");
       setComplaints(complaintResponse.complaints);
-      const appealStatuses = await Promise.all(complaintResponse.complaints.map(async (complaint) => {
-        try {
-          const response = await getComplaintAppealStatus(complaint.id);
-          return { complaintId: complaint.id, appeal: response.appeal, error: null };
-        } catch (cause) {
-          return {
-            complaintId: complaint.id,
-            appeal: null,
-            error: errorMessage(cause, "Không kiểm tra được trạng thái kháng nghị."),
-          };
-        }
-      }));
-      if(epoch!==refreshEpoch.current)return;
-      setAppeals(Object.fromEntries(appealStatuses.map(({ complaintId, appeal }) => [complaintId, appeal])));
-      setAppealStatusErrors(Object.fromEntries(appealStatuses
-        .filter((item): item is typeof item & { error: string } => item.error !== null)
-        .map(({ complaintId, error: statusError }) => [complaintId, statusError])));
     } catch (cause) {
       if(epoch===refreshEpoch.current)setError(errorMessage(cause, "Không tải được khiếu nại của đội. Vui lòng thử lại."));
     } finally {
@@ -169,17 +170,60 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
   useMatchFeedInvalidation(refreshLive);
   useEffect(()=>{const timer=window.setInterval(refreshLive,30000);return()=>window.clearInterval(timer);},[refreshLive]);
 
+  const selectedComplaint = complaints.find(item => item.id === selectedId && item.teamId === teamId && item.tournamentId === tournamentId);
+  const complaintDetailId = selectedComplaint?.id;
+  const appealKey = selectedComplaint ? `${selectedComplaint.id}:${selectedComplaint.version}:${appealRetry}` : "";
+  const currentAppealCheck = appealCheck?.key === appealKey ? appealCheck : undefined;
+  const availability = currentAppealCheck?.data?.availability;
+  const appeal = currentAppealCheck?.data?.appeal;
+
+  useEffect(() => {
+    if (!complaintDetailId) return;
+    let active = true;
+    let checking = false;
+    async function checkAppeal(id: string) {
+      if (checking) return;
+      checking = true;
+      try {
+        const data = await getComplaintAppealStatus(id);
+        if (active) setAppealCheck({ key: appealKey, data });
+      } catch (cause) {
+        if (active) setAppealCheck({ key: appealKey, error: errorMessage(cause, "Không kiểm tra được trạng thái kháng nghị.") });
+      } finally {
+        checking = false;
+      }
+    }
+    void checkAppeal(complaintDetailId);
+    const timer = window.setInterval(() => void checkAppeal(complaintDetailId), 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [complaintDetailId, appealKey]);
+
+  useEffect(() => {
+    if (complaintDetailId || selectedId || showCreate) viewHeading.current?.focus();
+  }, [complaintDetailId, selectedId, showCreate]);
+
   const selectedTeam = captainTeams.find((team) => team.id === teamId);
   const selectedMatch = matches.find((match) => match.id === matchId);
   const availableTournaments=tournaments.filter(item=>registeredTournamentIds.includes(item.id));
   const descriptionError=dossierTextError(description,'Nội dung',5,4000);
   const evidenceError=evidence.length>8000?'Minh chứng tối đa 8000 ký tự.':'';
-  const visibleComplaints=complaints.filter(item=>(!statusFilter||item.status===statusFilter)&&(!search||`${item.description} ${item.decisionReason??''} ${item.id}`.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))));
   const teamName=(id:string|null,fallback:string)=>teams.find(team=>team.id===id)?.name??(id?publishedTeamNames[id]:null)??fallback;
-  const matchLabel=(match:Match)=>`${teamName(match.homeTeamId,'Chưa xác định đội nhà')} – ${teamName(match.awayTeamId,'Chưa xác định đội khách')} · ${match.round??'Trận đấu'} · ${formatDate(match.matchDate??'Chưa công bố lịch')}`;
+  const matchTeams = (match: Match) => `${teamName(match.homeTeamId, "Đội nhà")} – ${teamName(match.awayTeamId, "Đội khách")}`;
+  const complaintMatch = (complaint: TournamentComplaint) => {
+    const match = matchById.get(complaint.matchId);
+    return match ? matchTeams(match) : `Trận ${complaint.matchId.slice(0, 8)}`;
+  };
+  const matchLabel=(match:Match)=>`${matchTeams(match)} · ${match.round??'Trận đấu'} · ${formatDate(match.matchDate??'Chưa công bố lịch')}`;
+  const scopedComplaints = complaints.filter(item => item.teamId === teamId && item.tournamentId === tournamentId);
+  const searchTerm = search.trim().toLocaleLowerCase("vi");
+  const visibleComplaints = scopedComplaints.filter(item =>
+    (!statusFilter || item.status === statusFilter) &&
+    `${complaintMatch(item)} ${complaintTypeLabel(item.complaintType)} ${item.description} ${item.decisionReason ?? ""} ${item.id}`
+      .toLocaleLowerCase("vi").includes(searchTerm),
+  ).sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
 
   function closeComplaintForm() {
-    setDescription(""); setEvidence(""); setTouched({}); setError(null);
+    setDescription(""); setEvidence(""); setTouched({}); setCreateError("");
     setShowCreate(false);
   }
 
@@ -187,7 +231,7 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
     event.preventDefault();
     setTouched({description:true,evidence:true});
     if (!selectedMatch || !teamId || !tournamentId || descriptionError || evidenceError) return;
-    setSubmitting(true); setError(null);
+    setSubmitting(true); setCreateError("");
     try {
       await createTournamentComplaint({
         matchId, tournamentId, teamId, complaintType,
@@ -197,122 +241,281 @@ export function TeamComplaintPanel({ userId, teams, tournaments, onNotice, fixed
       setRevision((value) => value + 1);
       onNotice("Đã gửi khiếu nại đến ban tổ chức giải.");
     } catch (cause) {
-      setError(errorMessage(cause, "Không gửi được khiếu nại. Hãy kiểm tra thời hạn và quyền của đội."));
+      setCreateError(errorMessage(cause, "Không gửi được khiếu nại. Hãy kiểm tra thời hạn và quyền của đội."));
     } finally { setSubmitting(false); }
   }
 
   async function submitAppeal(complaint: TournamentComplaint) {
+    if (!availability?.canSubmit || appeal || submitting) return;
     const draft = appealDrafts[complaint.id];
     const validation=dossierTextError(draft?.description??'','Lý do kháng nghị',1,4000)||(draft?.evidence.length>8000?'Minh chứng tối đa 8000 ký tự.':'');
     setDraftErrors(old=>({...old,[complaint.id]:validation}));
-    if (validation) return;
+    if (validation || !draft) return;
     setSubmitting(true); setError(null);
     try {
-      await submitComplaintAppeal(complaint.id, {
+      const result = await submitComplaintAppeal(complaint.id, {
         description: draft.description.trim(), evidence: draft.evidence.trim() || undefined,
       });
       setAppealDrafts((current) => ({ ...current, [complaint.id]: { description: "", evidence: "" } }));
-      setRevision((value) => value + 1);
+      setAppealCheck({ key: appealKey, data: { appeal: result.appeal } });
+      setEditMode(null);
+      setAppealRetry(value => value + 1);
+      void refresh(false);
       onNotice("Đã gửi kháng nghị đến ban tổ chức.");
     } catch (cause) {
-      setDraftErrors(old=>({...old,[complaint.id]:errorMessage(cause, "Không gửi được kháng nghị. Hãy kiểm tra thời hạn khiếu nại.")}));
+      setDraftErrors(old=>({...old,[complaint.id]:errorMessage(cause, "Không gửi được kháng nghị. Hãy kiểm tra thời hạn kháng nghị.")}));
+      setAppealRetry(value => value + 1);
     } finally { setSubmitting(false); }
   }
 
   async function submitSupplement(complaint:TournamentComplaint){
     const draft=supplementDrafts[complaint.id];const validation=dossierTextError(draft?.description??'','Nội dung bổ sung',5,4000)||(draft?.evidence.length>8000?'Minh chứng tối đa 8000 ký tự.':'');setDraftErrors(old=>({...old,[complaint.id]:validation}));if(validation||!draft)return;
     setSubmitting(true);setError(null);
-    try{await supplementTournamentComplaint(complaint.id,{expectedVersion:complaint.version,description:draft.description.trim(),evidence:draft.evidence.trim()||undefined});setSupplementDrafts(old=>({...old,[complaint.id]:{description:"",evidence:""}}));await refresh(false);onNotice("Đã gửi bổ sung. Hồ sơ được chuyển lại BTC xem xét.");}
+    try {
+      const { complaint: updated } = await supplementTournamentComplaint(complaint.id, {
+        expectedVersion: complaint.version, description: draft.description.trim(), evidence: draft.evidence.trim() || undefined,
+      });
+      setComplaints(items => items.map(item => item.id === updated.id && item.version <= updated.version ? updated : item));
+      setSupplementDrafts(old => ({ ...old, [complaint.id]: emptyDraft }));
+      setEditMode(null);
+      await refresh(false);
+      onNotice("Đã gửi bổ sung. Hồ sơ được chuyển lại BTC xem xét.");
+    }
     catch(cause){setDraftErrors(old=>({...old,[complaint.id]:errorMessage(cause,"Không gửi được bổ sung. Hãy tải lại yêu cầu hiện tại.")}));}finally{setSubmitting(false);}
   }
 
+  function openComplaint(complaintId: string) {
+    setSelectedId(complaintId);
+    setEditMode(null);
+    setShowHistory(false);
+    setAppealRetry(value => value + 1);
+  }
+
+  const draftMap = editMode === "appeal" ? appealDrafts : supplementDrafts;
+  const setDraftMap = editMode === "appeal" ? setAppealDrafts : setSupplementDrafts;
+  const draft = selectedComplaint ? draftMap[selectedComplaint.id] ?? emptyDraft : emptyDraft;
+  const canSupplement = selectedComplaint?.status === "NEEDS_SUPPLEMENT";
+  const showDossierForm = selectedComplaint && (
+    (editMode === "appeal" && !appeal) || (editMode === "supplement" && canSupplement)
+  );
+
   return (
     <section className={`panel data-panel team-complaint-panel${fixedScope ? " participation-complaint-panel" : ""}`}>
-      <div className="panel-heading">
-        <div>{!fixedScope && <span className="eyebrow">ĐỘI TRƯỞNG</span>}<h2>Khiếu nại và kháng nghị</h2>
-          {!fixedScope && <p>Theo dõi quyết định của BTC và gửi khiếu nại trong thời hạn quy định của giải.</p>}</div>
-        {fixedScope ? <div className="form-actions">
-          <button className="button-secondary" type="button" onClick={() => setRevision(value => value + 1)} disabled={loading || !tournamentId || submitting}>Tải lại</button>
-          {!showCreate && !loading && tournamentId && <button className="primary-button" type="button" onClick={() => setShowCreate(true)}>Gửi khiếu nại</button>}
-        </div> : <button className="button-secondary" type="button" onClick={() => setRevision(value => value + 1)} disabled={loading}>Tải lại</button>}
+      <div className="panel-heading team-complaint-header">
+        <div>
+          <h2>Khiếu nại và kháng nghị</h2>
+          {!selectedComplaint && !showCreate && <p>Gửi khiếu nại về một trận đấu hoặc theo dõi quyết định của ban tổ chức (BTC).</p>}
+        </div>
+        <div className="form-actions">
+          <button className="button-secondary" type="button" disabled={loading || !tournamentId || submitting} onClick={() => {
+            setRevision(value => value + 1);
+            setAppealRetry(value => value + 1);
+          }}>Tải lại</button>
+          {!showCreate && !selectedComplaint && teamId && tournamentId && (
+            <button className="primary-button" type="button" disabled={loading || !matches.length || submitting} onClick={() => setShowCreate(true)}>
+              Gửi khiếu nại
+            </button>
+          )}
+        </div>
       </div>
 
-      {captainTeams.length === 0 ? <div className="empty-state"><h3>Chưa có đội do bạn điều hành</h3><p>Chức năng này chỉ dành cho đội trưởng của đội tham gia giải.</p></div> : (
-        <>
-          {!fixedScope && <div className="form-grid team-complaint-filters">
-            <label className="field">Đội bóng<select value={teamId} disabled={submitting} onChange={(event) => setTeamId(event.target.value)}>
-              {captainTeams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-            </select></label>
-            <label className="field">Giải đấu<select value={tournamentId} disabled={submitting||scopeLoading} onChange={(event) => setTournamentId(event.target.value)}>
-              <option value="">{scopeLoading?'Đang tải giải của đội…':'Chọn giải đấu'}</option>{availableTournaments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-          </div>}
+      {!captainTeams.length ? <div className="empty-state"><h3>Chưa có đội do bạn điều hành</h3><p>Chức năng này chỉ dành cho đội trưởng của đội tham gia giải.</p></div> : <>
+        {!fixedScope && <div className="form-grid team-complaint-filters">
+          <label className="field">Đội bóng<select value={teamId} disabled={submitting} onChange={event => setTeamId(event.target.value)}>
+            {captainTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+          </select></label>
+          <label className="field">Giải đấu<select value={tournamentId} disabled={submitting || scopeLoading} onChange={event => setTournamentId(event.target.value)}>
+            <option value="">{scopeLoading ? "Đang tải giải của đội…" : "Chọn giải đấu"}</option>
+            {availableTournaments.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+        </div>}
 
-          {scopeError?<p className="form-error" role="alert">{scopeError}<button type="button" className="text-button" onClick={()=>setScopeRetry(value=>value+1)}>Thử tải lại giải của đội</button></p>:null}
-          {!fixedScope&&!scopeLoading&&!scopeError&&teamId&&!availableTournamentKey?<p>Đội chưa có hồ sơ đăng ký giải để gửi khiếu nại.</p>:null}
-          {error ? <div className="form-error" role="alert">{error}</div> : null}
-          {loading ? <div className="schedule-empty-state"><span>Đang tải khiếu nại và trận đấu…</span></div> : null}
+        {scopeError && <p className="form-error" role="alert">{scopeError} <button type="button" className="text-button" onClick={() => setScopeRetry(value => value + 1)}>Thử tải lại giải của đội</button></p>}
+        {!fixedScope && !scopeLoading && !scopeError && teamId && !availableTournamentKey && <p>Đội chưa có hồ sơ đăng ký giải để gửi khiếu nại.</p>}
+        {error && <div className="form-error" role="alert">{error}</div>}
+        {loading && <p className="team-complaint-meta" role="status">Đang tải hồ sơ và trận đấu…</p>}
 
-          {!loading && teamId && tournamentId ? <>
-            {!fixedScope && <TeamDisciplineSummary teamId={teamId} tournamentId={tournamentId}/>}
-            {(!fixedScope || showCreate) && <form className="team-complaint-form dossier-form" onSubmit={submitComplaint} noValidate>
-              <h3>Gửi khiếu nại trận đấu</h3>
-              <p>Chỉ các trận của đội đã kết thúc mới hiện ở đây. Máy chủ vẫn kiểm tra quyền và thời hạn theo điều lệ.</p>
-              <div className="form-grid">
-                <label className="field">Trận đấu<select value={matchId} onChange={(event) => setMatchId(event.target.value)} required disabled={!matches.length}>
-                  <option value="">{matches.length ? "Chọn trận" : "Chưa có trận đã kết thúc đủ điều kiện"}</option>
-                  {matches.map((match) => <option key={match.id} value={match.id}>{matchLabel(match)}</option>)}
-                </select></label>
-                <label className="field">Nội dung khiếu nại<select value={complaintType} onChange={(event) => setComplaintType(event.target.value)}>
-                  <option value="RESULT">Kết quả trận đấu</option><option value="REFEREE">Công tác trọng tài</option>
-                  <option value="ELIGIBILITY">Tư cách cầu thủ</option><option value="DISCIPLINE">Kỷ luật</option><option value="OTHER">Nội dung khác</option>
-                </select></label>
+        {teamId && tournamentId && (showCreate ? (
+          <form className="team-complaint-form dossier-form" onSubmit={submitComplaint} noValidate>
+            <h3 ref={viewHeading} tabIndex={-1}>Gửi khiếu nại trận đấu</h3>
+            <p>Chọn một trận đã kết thúc hoặc đã hủy của đội. BTC tiếp nhận hồ sơ trong thời hạn quy định tại điều lệ giải.</p>
+            <div className="form-grid dossier-form-grid">
+              <label className="field">Trận đấu<select value={matchId} onChange={event => setMatchId(event.target.value)} required disabled={!matches.length || submitting}>
+                <option value="">{matches.length ? "Chọn trận" : "Chưa có trận để khiếu nại"}</option>
+                {matches.map(match => <option key={match.id} value={match.id}>{matchLabel(match)}</option>)}
+              </select></label>
+              <label className="field">Loại khiếu nại<select value={complaintType} onChange={event => setComplaintType(event.target.value)} disabled={submitting}>
+                {Object.entries(complaintTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>
+            </div>
+            <label className="field">Nội dung <textarea value={description} onBlur={() => setTouched(old => ({ ...old, description: true }))}
+              onChange={event => setDescription(event.target.value)} aria-invalid={!!(touched.description && descriptionError)}
+              aria-describedby={touched.description && descriptionError ? "complaint-description-error" : undefined}
+              minLength={5} maxLength={4000} rows={4} required disabled={submitting} placeholder="Nêu sự việc, thời điểm và đề nghị BTC xem xét…" />
+              {touched.description && descriptionError && <small id="complaint-description-error" className="form-error" role="alert">{descriptionError}</small>}
+            </label>
+            <label className="field">Minh chứng (không bắt buộc)<textarea value={evidence} onChange={event => setEvidence(event.target.value)}
+              aria-invalid={!!evidenceError} maxLength={8000} rows={2} disabled={submitting} placeholder="Dán liên kết hoặc mô tả tài liệu, hình ảnh, video liên quan." />
+              {evidenceError && <small className="form-error" role="alert">{evidenceError}</small>}
+            </label>
+            {createError && <div className="form-error" role="alert">{createError}</div>}
+            <div className="button-row">
+              <span>{selectedTeam?.name} · {description.trim().length}/4000 ký tự</span>
+              <div className="form-actions">
+                <button className="button-secondary" type="button" disabled={submitting} onClick={closeComplaintForm}>Quay lại danh sách</button>
+                <button className="primary-button" type="submit" disabled={submitting || !selectedMatch}>{submitting ? "Đang gửi…" : "Gửi khiếu nại"}</button>
               </div>
-              <label className="field">Nội dung<textarea value={description} onBlur={()=>setTouched(old=>({...old,description:true}))} onChange={(event) => setDescription(event.target.value)} aria-invalid={!!(touched.description&&descriptionError)} aria-describedby="complaint-description-error" minLength={5} maxLength={4000} rows={3} required placeholder="Mô tả sự việc, thời điểm và căn cứ đề nghị BTC xem xét…" />{touched.description&&descriptionError?<small id="complaint-description-error" className="form-error" role="alert">{descriptionError}</small>:null}</label>
-              <label className="field">Minh chứng (nếu có)<textarea value={evidence} onBlur={()=>setTouched(old=>({...old,evidence:true}))} onChange={(event) => setEvidence(event.target.value)} aria-invalid={!!evidenceError} maxLength={8000} rows={2} placeholder="Liên kết hoặc mô tả tài liệu/video liên quan" />{evidenceError?<small className="form-error">{evidenceError}</small>:<small>Liên kết hoặc nội dung minh chứng được lưu cùng hồ sơ gốc.</small>}</label>
-              <div className="button-row"><span>{selectedTeam?.name} · {description.trim().length}/4000 ký tự</span><div className="form-actions"><button className="button-secondary" type="button" disabled={submitting} onClick={closeComplaintForm}>{fixedScope ? "Quay lại hồ sơ" : "Hủy nhập"}</button><button className="primary-button" type="submit" disabled={submitting || !selectedMatch}>{submitting ? "Đang gửi…" : "Gửi khiếu nại"}</button></div></div>
-            </form>}
+            </div>
+          </form>
+        ) : selectedComplaint ? (
+          <article className="team-complaint-detail">
+            <button type="button" className="button-secondary" disabled={submitting} onClick={() => openComplaint("")}>← Quay lại danh sách</button>
+            <header className="team-complaint-detail-header">
+              <div>
+                <span className="team-complaint-kind">{complaintTypeLabel(selectedComplaint.complaintType)}</span>
+                <h3 ref={viewHeading} tabIndex={-1}>{complaintMatch(selectedComplaint)}</h3>
+                <p className="team-complaint-meta">Mã {selectedComplaint.id.slice(0, 8)} · Gửi lúc {formatDate(selectedComplaint.submittedAt)}</p>
+              </div>
+              <ComplaintStatusBadge status={selectedComplaint.status} />
+            </header>
 
-            {(!fixedScope || !showCreate) && <div className="team-complaint-list" role={fixedScope ? "region" : undefined} aria-label={fixedScope ? "Theo dõi hồ sơ" : undefined}>
-              <div className="section-heading"><div><h3>Hồ sơ đã gửi</h3>{(!fixedScope || complaints.length > 0) && <p>{visibleComplaints.length}/{complaints.length} khiếu nại của đội trong giải này</p>}</div></div>
-              {(!fixedScope || complaints.length > 0) && <div className="dossier-toolbar"><label className="field">Trạng thái<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(complaintStatusLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label><label className="field">Tìm hồ sơ<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nội dung, phản hồi hoặc mã hồ sơ"/></label>{statusFilter||search?<button type="button" className="text-button" onClick={()=>{setStatusFilter('');setSearch('');}}>Đặt lại</button>:null}</div>}
-              {visibleComplaints.length === 0 ? fixedScope && error ? null : <div className="schedule-empty-state"><strong>{complaints.length?'Không có hồ sơ phù hợp':'Chưa có khiếu nại'}</strong><span>Các hồ sơ đội gửi sẽ xuất hiện tại đây cùng quyết định của BTC.</span></div> : visibleComplaints.map((complaint) => {
-                const appeal = appeals[complaint.id];
-                const appealStatusError = appealStatusErrors[complaint.id];
-                const canAppeal = ["APPROVED", "REJECTED", "CLOSED"].includes(complaint.status)
-                  && complaint.submittedBy === userId && !appeal && !appealStatusError;
-                const draft = appealDrafts[complaint.id] ?? { description: "", evidence: "" };
-                const match = matchById.get(complaint.matchId);
-                return <article className="team-complaint-card" key={complaint.id}>
-                  {fixedScope ? <div className="team-complaint-card-heading">
-                    <div><h4>{match ? `${teamName(match.homeTeamId, "Đội nhà")} – ${teamName(match.awayTeamId, "Đội khách")}` : "Trận đấu chưa có thông tin hiển thị"}</h4>
-                      <p>{complaintTypeLabel(complaint.complaintType)} · Gửi lúc {formatDate(complaint.submittedAt)}{match?.round ? ` · ${match.round}` : ""}</p></div>
-                    <span className={`status-badge status-${complaint.status.toLowerCase()}`}>{complaintStatusLabels[complaint.status]}</span>
-                  </div> : <div className="team-complaint-card-heading"><div><span className={`status-badge status-${complaint.status.toLowerCase()}`}>{complaintStatusLabels[complaint.status]}</span>
-                    <h4>{complaintTypeLabel(complaint.complaintType)} · {formatDate(complaint.submittedAt)}</h4></div><span>Trận {complaint.matchId.slice(0, 8)}</span></div>}
-                  {fixedScope && canAppeal && <p className="participation-deadline">Hạn kháng nghị theo điều lệ giải; hồ sơ chưa cung cấp mốc hạn cụ thể.</p>}
-                  <p>{complaint.description}</p>{complaint.evidence ? <p className="team-complaint-evidence"><strong>Minh chứng:</strong> {complaint.evidence}</p> : null}
-                  {complaint.decisionReason ? <div className="team-complaint-decision"><strong>Phản hồi của BTC</strong><p>{complaint.decisionReason}</p>{complaint.decision ? <span>{complaint.decision}</span> : null}</div> : null}
-                  <ComplaintHistory complaint={complaint}/>
-                  {appeal?<AppealDecisionSummary appeal={appeal}/>:null}
-                  {complaint.status==="NEEDS_SUPPLEMENT"?(()=>{const supplement=supplementDrafts[complaint.id]??{description:"",evidence:""};return <div className="team-complaint-appeal"><label className="field">Nội dung bổ sung<textarea rows={3} maxLength={4000} value={supplement.description} onChange={e=>setSupplementDrafts(old=>({...old,[complaint.id]:{...supplement,description:e.target.value}}))}/>{draftErrors[complaint.id]?<small className="form-error" role="alert">{draftErrors[complaint.id]}</small>:null}</label><label className="field">Minh chứng bổ sung<textarea rows={2} maxLength={8000} value={supplement.evidence} onChange={e=>setSupplementDrafts(old=>({...old,[complaint.id]:{...supplement,evidence:e.target.value}}))}/></label><div className="form-actions"><button className="button-secondary" type="button" disabled={submitting} onClick={()=>{setSupplementDrafts(old=>({...old,[complaint.id]:{description:'',evidence:''}}));setDraftErrors(old=>({...old,[complaint.id]:''}));}}>Hủy nhập</button><button className="primary-button" type="button" disabled={submitting} onClick={()=>void submitSupplement(complaint)}>Gửi bổ sung hồ sơ</button></div></div>;})():null}
-                  {appeal ? <div className="team-complaint-decision"><strong>Kháng nghị · {appeal.status === "PENDING" ? "Đang chờ BTC" : appeal.status === "APPROVED" ? "Đã chấp thuận" : "Không chấp thuận"}</strong><p>{appeal.description}</p>{appeal.decisionReason ? <span>{appeal.decisionReason}</span> : null}</div> : null}
-                  {appealStatusError ? <div className="message-banner message-error" role="alert">{appealStatusError} Hãy tải lại trước khi gửi kháng nghị.</div> : null}
-                  {canAppeal ? <details className="team-complaint-appeal"><summary>Kháng nghị quyết định</summary><p>Chỉ người gửi hồ sơ ban đầu được kháng nghị; thời hạn do máy chủ kiểm tra theo điều lệ.</p><label className="field">Lý do kháng nghị<textarea value={draft.description} onChange={(event) => setAppealDrafts((current) => ({ ...current, [complaint.id]: { ...draft, description: event.target.value } }))} rows={2} maxLength={4000} placeholder="Nêu căn cứ đề nghị xem xét lại quyết định…" />{draftErrors[complaint.id]?<small className="form-error" role="alert">{draftErrors[complaint.id]}</small>:null}</label>
-                    <label className="field">Minh chứng bổ sung<textarea value={draft.evidence} onChange={(event) => setAppealDrafts((current) => ({ ...current, [complaint.id]: { ...draft, evidence: event.target.value } }))} rows={2} maxLength={8000} /></label>
-                    <div className="form-actions"><button className="button-secondary" type="button" disabled={submitting} onClick={()=>{setAppealDrafts(old=>({...old,[complaint.id]:{description:'',evidence:''}}));setDraftErrors(old=>({...old,[complaint.id]:''}));}}>Hủy nhập</button><button className="primary-button" type="button" disabled={submitting} onClick={() => void submitAppeal(complaint)}>Gửi kháng nghị</button></div></details> : null}
-                </article>;
-              })}
+            <section className="team-complaint-section">
+              <h4>Nội dung khiếu nại</h4>
+              <p>{selectedComplaint.description}</p>
+              {selectedComplaint.evidence && <p className="team-complaint-evidence"><strong>Minh chứng:</strong> {selectedComplaint.evidence}</p>}
+            </section>
+
+            {(!appeal || canSupplement || !appeal.originalDecision) && (selectedComplaint.decision || selectedComplaint.decisionReason) && (
+              <section className="team-complaint-section team-complaint-decision">
+                <h4>{canSupplement ? "Nội dung BTC yêu cầu bổ sung" : "Phản hồi của BTC"}</h4>
+                {selectedComplaint.decision && <p><strong>{selectedComplaint.decision}</strong></p>}
+                {selectedComplaint.decisionReason && <p>{selectedComplaint.decisionReason}</p>}
+              </section>
+            )}
+
+            {appeal && (
+              <section className="team-complaint-section team-complaint-appeal-result">
+                <div className="team-complaint-section-title">
+                  <h4>Đơn kháng nghị</h4>
+                  <span className={`team-complaint-badge is-${appeal.status.toLowerCase()}`}>{appealStatusLabels[appeal.status]}</span>
+                </div>
+                <p>{appeal.description}</p>
+                {appeal.evidence && <p className="team-complaint-evidence"><strong>Minh chứng:</strong> {appeal.evidence}</p>}
+                {appeal.decisionReason && appeal.decisionReason !== appeal.finalDecision?.decisionReason && <p><strong>Phản hồi về đơn kháng nghị:</strong> {appeal.decisionReason}</p>}
+                <AppealDecisionSummary appeal={appeal} />
+              </section>
+            )}
+
+            {!!selectedComplaint.reviewHistory?.length && (
+              <section className="team-complaint-section">
+                <div className="team-complaint-section-title">
+                  <h4>Lịch sử xử lý</h4>
+                  <button className="button-secondary" type="button" aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}>
+                    {showHistory ? "Ẩn lịch sử" : `Xem lịch sử (${selectedComplaint.reviewHistory.length})`}
+                  </button>
+                </div>
+                {showHistory && <ComplaintHistory complaint={selectedComplaint} inline />}
+              </section>
+            )}
+
+            <div className="team-complaint-next">
+              {currentAppealCheck?.error ? <p className="form-error" role="alert">{currentAppealCheck.error}{" "}
+                <button type="button" className="text-button" onClick={() => setAppealRetry(value => value + 1)}>Thử lại</button>
+              </p> : !currentAppealCheck && !canSupplement ? <p className="team-complaint-meta" role="status">Đang kiểm tra trạng thái kháng nghị…</p>
+                : !appeal && !canSupplement && !availability && <p className="team-complaint-meta">Chưa xác minh được điều kiện kháng nghị. Hãy tải lại hồ sơ.</p>}
+              {!appeal && !canSupplement && availability && (
+                <div className="team-complaint-next-copy">
+                  {availability.reason && <p>{availability.reason}</p>}
+                  {availability.deadlineAt && <p>Hạn kháng nghị: <strong>{formatDate(availability.deadlineAt)}</strong></p>}
+                </div>
+              )}
+              {!showDossierForm && canSupplement && <button type="button" className="primary-button" onClick={() => setEditMode("supplement")}>Bổ sung hồ sơ</button>}
+              {!showDossierForm && availability?.canSubmit && !appeal && <button type="button" className="primary-button" onClick={() => setEditMode("appeal")}>Gửi kháng nghị</button>}
+            </div>
+
+            {showDossierForm && (
+              <form className="team-complaint-form dossier-form" noValidate onSubmit={event => {
+                event.preventDefault();
+                if (editMode === "appeal") void submitAppeal(selectedComplaint);
+                else if (!submitting) void submitSupplement(selectedComplaint);
+              }}>
+                <div>
+                  <h4>{editMode === "appeal" ? "Kháng nghị quyết định của BTC" : "Bổ sung hồ sơ khiếu nại"}</h4>
+                  <p>{editMode === "appeal" ? "Nêu rõ phần quyết định bạn đề nghị xem lại và căn cứ của mình." : "Trả lời nội dung BTC yêu cầu và gửi kèm minh chứng nếu có."}</p>
+                </div>
+                <label className="field">{editMode === "appeal" ? "Lý do kháng nghị" : "Nội dung bổ sung"}
+                  <textarea rows={4} maxLength={4000} required disabled={submitting} value={draft.description}
+                    onChange={event => setDraftMap(items => ({ ...items, [selectedComplaint.id]: { ...draft, description: event.target.value } }))} />
+                </label>
+                <label className="field">Minh chứng bổ sung (không bắt buộc)
+                  <textarea rows={2} maxLength={8000} disabled={submitting} value={draft.evidence}
+                    onChange={event => setDraftMap(items => ({ ...items, [selectedComplaint.id]: { ...draft, evidence: event.target.value } }))} />
+                </label>
+                {draftErrors[selectedComplaint.id] && <small className="form-error" role="alert">{draftErrors[selectedComplaint.id]}</small>}
+                <div className="form-actions">
+                  <button type="button" className="button-secondary" disabled={submitting} onClick={() => {
+                    setDraftMap(items => ({ ...items, [selectedComplaint.id]: emptyDraft }));
+                    setDraftErrors(items => ({ ...items, [selectedComplaint.id]: "" }));
+                    setEditMode(null);
+                  }}>Hủy nhập</button>
+                  <button type="submit" className="primary-button" disabled={submitting || (editMode === "appeal" && !availability?.canSubmit)}>
+                    {submitting ? "Đang gửi…" : editMode === "appeal" ? "Xác nhận gửi kháng nghị" : "Gửi bổ sung hồ sơ"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </article>
+        ) : <>
+          <div className="team-complaint-guide">
+            <p><strong>Khiếu nại:</strong> về kết quả, công tác trọng tài, tư cách cầu thủ, kỷ luật hoặc vấn đề khác của một trận đã kết thúc hoặc đã hủy.</p>
+            <p><strong>Kháng nghị:</strong> nếu BTC không chấp thuận khiếu nại, mở hồ sơ đó để đề nghị xem lại quyết định. Chỉ người gửi ban đầu được gửi một lần, trong hạn của điều lệ.</p>
+            {!loading && !error && !matches.length && <p className="team-complaint-meta">Đội chưa có trận đã kết thúc hoặc đã hủy để gửi khiếu nại.</p>}
+          </div>
+          <div className="team-complaint-list">
+            <div className="team-complaint-section-title">
+              <h3 ref={viewHeading} tabIndex={-1}>Hồ sơ đã gửi</h3>
+              <span className="team-complaint-meta">{visibleComplaints.length}/{scopedComplaints.length} hồ sơ</span>
+            </div>
+            {!!scopedComplaints.length && (
+              <div className="dossier-toolbar">
+                <label className="field">Tìm hồ sơ<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tên đội, loại khiếu nại hoặc mã hồ sơ" /></label>
+                <label className="field">Trạng thái<select value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+                  <option value="">Tất cả trạng thái</option>
+                  {Object.entries(complaintStatusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select></label>
+                {(statusFilter || search) && <button type="button" className="button-secondary" onClick={() => { setStatusFilter(""); setSearch(""); }}>Đặt lại</button>}
+              </div>
+            )}
+            {visibleComplaints.length ? (
+              <ul className="team-complaint-records">
+                {visibleComplaints.map(complaint => <li className="team-complaint-card" key={complaint.id}>
+                  <div className="team-complaint-record-main">
+                    <span className="team-complaint-kind">{complaintTypeLabel(complaint.complaintType)}</span>
+                    <h4>{complaintMatch(complaint)}</h4>
+                    <p className="team-complaint-meta">Mã {complaint.id.slice(0, 8)} · Gửi lúc {formatDate(complaint.submittedAt)}</p>
+                  </div>
+                  <div className="team-complaint-record-actions">
+                    <ComplaintStatusBadge status={complaint.status} />
+                    <button type="button" className="button-secondary" aria-label={`Xem chi tiết hồ sơ ${complaint.id.slice(0, 8)}`} onClick={() => openComplaint(complaint.id)}>Xem chi tiết</button>
+                  </div>
+                </li>)}
+              </ul>
+            ) : !loading && !error && <div className="schedule-empty-state">
+              <strong>{scopedComplaints.length ? "Không có hồ sơ phù hợp" : "Chưa có khiếu nại"}</strong>
+              <span>{scopedComplaints.length ? "Hãy đổi bộ lọc hoặc từ khóa tìm kiếm." : "Hồ sơ đội gửi và trạng thái xử lý sẽ hiện tại đây."}</span>
             </div>}
-            {fixedScope && !showCreate && <TeamDisciplineSummary teamId={teamId} tournamentId={tournamentId}/>}
-          </> : null}
-        </>
-      )}
+          </div>
+          <TeamDisciplineSummary teamId={teamId} tournamentId={tournamentId} />
+        </>)}
+      </>}
     </section>
   );
 }
 
+function ComplaintStatusBadge({ status }: { status: TournamentComplaint["status"] }) {
+  return <span className={`team-complaint-badge is-${status.toLowerCase()}`}>{complaintStatusLabels[status]}</span>;
+}
+
 function complaintTypeLabel(type: string): string {
-  const labels: Record<string, string> = { RESULT: "Kết quả", REFEREE: "Trọng tài", ELIGIBILITY: "Tư cách cầu thủ", DISCIPLINE: "Kỷ luật", OTHER: "Khác" };
-  return labels[type] ?? type;
+  return complaintTypes[type] ?? type;
 }

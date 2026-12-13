@@ -130,6 +130,8 @@ Chọn trận cụ thể theo lịch và trạng thái chính thức trước t�
 | F16 | Trận sau đã gửi đội hình rồi phát sinh án | Cảnh báo ngay đội trưởng/cầu thủ/trọng tài; bản xác nhận sai không còn được coi hợp lệ. |
 | F17 | Quyết định bị thay thế sau kháng nghị/đính chính | Giữ lịch sử; áp dụng trạng thái cuối đúng một lần; thống kê và điều kiện cập nhật. |
 
+Ở phía đội trưởng, tab **Khiếu nại / Kháng nghị** mở danh sách hồ sơ mới nhất trước. Chọn **Xem chi tiết** để xem phản hồi, lịch sử, đơn kháng nghị hoặc thực hiện bổ sung. Kiểm tra một hồ sơ bị từ chối còn hạn và một hồ sơ hết hạn: nút **Gửi kháng nghị** chỉ xuất hiện khi máy chủ xác nhận người gửi ban đầu có quyền gửi và chưa có đơn kháng nghị. Hạn hiển thị lấy từ điều lệ và đồng hồ nghiệp vụ của trận, kể cả ở chế độ Demo.
+
 ## G. Hành trình, thống kê, tổng kết và đồng bộ UI
 
 | ID | Actor / thao tác | Kết quả mong đợi |

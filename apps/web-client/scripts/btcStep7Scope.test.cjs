@@ -40,15 +40,67 @@ test('report tab excludes empty future fixtures but retains results, reports and
  props.reportFilter='OFFICIAL';tree=h.render();assert.deepEqual(nodes(tree).filter(x=>x.type==='tr'&&x.key).map(x=>x.key),['report']);
  }finally{h.close()}
 });
-function workflowHarness(){
- let step=6,readiness={allAssignmentsPublished:false,canOpenOperations:false,stats:{total:2,published:0,ready:0,inProgress:0}};const writes=[];
- const tournament={id:'t1',name:'Tournament 1',status:'PREPARING',competitionFormat:'ROUND_ROBIN',maxTeams:4,minTeams:2};
+function workflowHarness({startStep=6,tournamentStatus='PREPARING',schedulesPublished=true}={}){
+ let step=startStep,readiness={allAssignmentsPublished:false,canOpenOperations:false,stats:{total:2,published:0,ready:0,inProgress:0}};const writes=[], transitions=[];
+ let tournament={id:'t1',name:'Tournament 1',status:tournamentStatus,competitionFormat:'ROUND_ROBIN',maxTeams:4,minTeams:2};
  const api={getTournament:async()=>({tournament}),getTournamentWorkflowState:async()=>({workflow:{currentStep:step}}),updateTournamentWorkflowStep:async(id,value)=>{writes.push([id,value]);step=value;return{workflow:{currentStep:step}}},getTournamentRegistrations:async()=>({registrations:[]}),getTournamentWithdrawalRequests:async()=>({withdrawalRequests:[]}),getTournamentRegistrationReviewSummary:async()=>({pendingApprovalReviewCount:0}),getDrawManagement:async()=>({latestVersion:{id:'draw',status:'PUBLISHED'}}),getManagedTournamentFixtures:async()=>({stages:[{drawVersionId:'draw',status:'PUBLISHED',matches:[{}]}]}),getAllMatches:async()=>({items:[{id:'match'}]}),getManagedTournamentSchedules:async()=>({schedules:[{matchId:'match',status:'PUBLISHED'}]}),getTournamentOperationsSummary:async()=>({stats:{total:1,resolved:0,needsOrganizer:0},blockers:[{code:'MATCH_UNRESOLVED',matchId:'match'}],canComplete:false,synchronization:{pending:0,disciplinePending:0}})};
+ if(!schedulesPublished) api.getManagedTournamentSchedules=async()=>({schedules:[]});
+ api.updateTournament=async(id,patch)=>{
+   transitions.push([id,patch.status]);
+   tournament={...tournament,...patch};
+   return {tournament};
+ };
+ const saveStep=api.updateTournamentWorkflowStep;
+ api.updateTournamentWorkflowStep=async(id,value)=>{
+   if(value===6 && tournament.status==='ROSTER_LOCKED')throw new Error('WORKFLOW_STEP_LOCKED');
+   return saveStep(id,value);
+ };
  let response;
  const readinessApi={getTournamentOperationReadiness:async()=>response?response:({readiness})};
  const h=harness('BtcTournamentWorkspace.tsx',{'../api/competition':api,'../api/matchOperationReadiness':readinessApi},{view:'mine',assignedTournaments:[tournament],institutions:[],userInstitutionId:null,creating:false,onCreateTournament:async()=>{},teamNames:new Map(),onNotice(){},onOpenSection(){}});
- return Object.assign(h,{writes,setReadiness:value=>{readiness={...readiness,...value}},defer:promise=>response=promise});
+ return Object.assign(h,{writes,transitions,setReadiness:value=>{readiness={...readiness,...value}},defer:promise=>response=promise});
 }
+test('opening Step 5 directly from a published diagram transitions the tournament before saving the step', async()=>{
+ const h=workflowHarness({startStep:5,tournamentStatus:'ROSTER_LOCKED',schedulesPublished:false});
+ try{
+   const tree=await h.load();
+   assert(nodes(tree).some(node=>node.type==='FixtureDiagramPanel'));
+   const step5=nodes(tree).find(node=>node.type==='button' && node.props.title==='Lập lịch thi đấu');
+   assert(step5 && !step5.props.disabled);
+   step5.props.onClick();
+   const after=await h.load();
+   assert.deepEqual(h.transitions,[['t1','PREPARING']]);
+   assert.deepEqual(h.writes,[['t1',6]]);
+   assert(nodes(after).some(node=>node.type==='OfficialScheduleWorkspace'));
+ }finally{h.close()}
+});
+test('publishing the fixture diagram opens scheduling without a separate Continue click', async()=>{
+ let published=false, fails=true;
+ const actions=[];
+ const api={
+   getManagedTournamentFixtures:async()=>({bracket:[],stages:[{drawVersionId:'draw',stage:'GROUP',status:published?'PUBLISHED':'DRAFT',matches:[{id:'match',status:'SCHEDULED'}]}]}),
+   getDrawManagement:async()=>({latestVersion:{id:'draw',status:'PUBLISHED',config:{}},eligibleTeams:[],ineligibleTeams:[]}),
+   getFixtureGroupStandings:async()=>({groups:[]}),
+   getHybridLotDrawHistory:async()=>({lotDraws:[]}),
+   publishTournamentFixtureStructure:async()=>{
+     actions.push('publish');
+     if(fails)throw new Error('Publication rejected');
+     published=true;
+   },
+ };
+ const h=harness('FixtureDiagramPanel.tsx',{
+   '../api/competition':api,
+   '../utils/officialFixtureViewState':{buildOfficialFixturePresentation:()=>({state:{}})},
+ },{tournaments:[{id:'t1',status:'ROSTER_LOCKED'}],teamNames:new Map(),onNotice(){},onContinue:async()=>{assert(published);actions.push('schedule')}});
+ try{
+   const fixtureView=tree=>nodes(tree).find(node=>node.type==='DrawDemoFixtureWorkspace').props.officialData;
+   await fixtureView(await h.load()).onPublish();
+   assert.deepEqual(actions,['publish']);
+   fails=false;
+   await fixtureView(await h.load()).onPublish();
+   assert.deepEqual(actions,['publish','publish','schedule']);
+ }finally{h.close()}
+});
 test('publication reloads readiness, persists step 7 and opens it without manual reload, including partial publication',async()=>{const h=workflowHarness();try{
  let tree=await h.load();const step6=nodes(tree).find(x=>x.type==='Step6RefereeWorkspace');assert(step6);h.setReadiness({canOpenOperations:true,allAssignmentsPublished:false,stats:{total:2,published:1,ready:1,inProgress:0}});
  await step6.props.onPublished();tree=await h.load();assert.deepEqual(h.writes,[['t1',7]]);assert(nodes(tree).some(x=>x.type==='MatchAdministrationWorkspace'));

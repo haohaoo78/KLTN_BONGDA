@@ -25,6 +25,52 @@ test('appeals reject malformed or oversized grounds before loading a dossier',as
   await reject(service.submitComplaintAppeal(input),'APPEAL_INVALID');
  }
 });
+test('appeal availability and submission share the same decision window', async () => {
+ const deadlines = require('../dist/services/complaintDeadlineService');
+ const originalDeadline = deadlines.complaintDeadline;
+ const originalFind = repo.findComplaintById;
+ const originalCreate = repo.createComplaintAppeal;
+ const complaint = {id:'case', matchId:'match', status:'REJECTED', submittedBy:'captain', reviewedAt:'2026-12-12T10:00:00Z'};
+ const appeal = {id:'appeal', complaintId:'case', status:'PENDING'};
+ const deadline = '2026-12-13T10:00:00Z';
+ let expired = false;
+ let checks = 0;
+ let created = 0;
+ deadlines.complaintDeadline = async (matchId, anchor) => {
+  checks++;
+  assert.equal(matchId, complaint.matchId);
+  assert.equal(anchor, complaint.reviewedAt);
+  return {deadline, expired};
+ };
+ repo.findComplaintById = async () => complaint;
+ repo.createComplaintAppeal = async () => { created++; return appeal; };
+ try {
+  for (const [item, actor, existing] of [
+   [{...complaint, status:'UNDER_REVIEW'}, 'captain', null],
+   [complaint, 'another-captain', null],
+   [{...complaint, reviewedAt:null}, 'captain', null],
+   [complaint, 'captain', appeal],
+  ]) {
+   const result = await service.getComplaintAppealAvailability(item, actor, existing);
+   assert.equal(result.canSubmit, false);
+   assert.ok(result.reason);
+  }
+  assert.equal(checks, 0);
+  assert.deepEqual(await service.getComplaintAppealAvailability(complaint, 'captain', null), {canSubmit:true, deadlineAt:deadline, reason:null});
+  const input = {complaintId:'case', submittedBy:'captain', description:'Cần xem lại minh chứng.'};
+  assert.equal(await service.submitComplaintAppeal(input), appeal);
+  expired = true;
+  const result = await service.getComplaintAppealAvailability(complaint, 'captain', null);
+  assert.equal(result.canSubmit, false);
+  assert.equal(result.deadlineAt, deadline);
+  await reject(service.submitComplaintAppeal(input), 'APPEAL_WINDOW_CLOSED');
+  assert.equal(created, 1);
+ } finally {
+  deadlines.complaintDeadline = originalDeadline;
+  repo.findComplaintById = originalFind;
+  repo.createComplaintAppeal = originalCreate;
+ }
+});
 test('a lift must have an audited reason',async()=>{
  await reject(service.liftSuspension('s','actor',undefined),'SUSPENSION_REVIEW_REASON_REQUIRED');
  await reject(service.liftSuspension('s','actor','short'),'SUSPENSION_REVIEW_REASON_REQUIRED');

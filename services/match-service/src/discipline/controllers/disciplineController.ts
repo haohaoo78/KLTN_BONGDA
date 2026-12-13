@@ -28,6 +28,7 @@ import {
   getDisciplinaryDecisions,
   getComplaintAppeal,
   getComplaintAppealByComplaintId,
+  getComplaintAppealAvailability,
   getComplaintAppeals,
   submitComplaintAppeal,
   reviewComplaintAppeal,
@@ -309,7 +310,6 @@ export const disciplineController = {
         throw new AppError(403, "Only the original team's captain may appeal this complaint", "FORBIDDEN");
       }
       if (!authenticatedReq.userId) throw new AppError(401, "Missing user authentication", "UNAUTHENTICATED");
-      if (!complaint.reviewedAt) throw new AppError(409, "The complaint decision has no review timestamp", "COMPLAINT_REVIEW_TIME_MISSING");
       const appeal = await submitComplaintAppeal({
         complaintId: complaint.id,
         submittedBy: authenticatedReq.userId,
@@ -332,7 +332,10 @@ export const disciplineController = {
         throw new AppError(403, "Only the team's captain or assigned organizer may view the appeal", "FORBIDDEN");
       }
       const appeal = await getComplaintAppealByComplaintId(complaint.id);
-      res.json({ appeal });
+      const availability = authenticatedReq.userId
+        ? await getComplaintAppealAvailability(complaint, authenticatedReq.userId, appeal)
+        : null;
+      res.json({ appeal, availability });
     } catch (err) { next(err); }
   },
 

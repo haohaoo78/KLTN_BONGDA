@@ -553,7 +553,10 @@ export function getComplaintAppeals(tournamentId: string, status?: ComplaintAppe
   return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/complaint-appeals${query}`);
 }
 
-export function getComplaintAppealStatus(complaintId: string): Promise<{ appeal: ComplaintAppeal | null }> {
+export function getComplaintAppealStatus(complaintId: string): Promise<{
+  appeal: ComplaintAppeal | null;
+  availability?: { canSubmit: boolean; deadlineAt: string | null; reason: string | null } | null;
+}> {
   return apiFetch(`/complaints/${encodeURIComponent(complaintId)}/appeals`);
 }
 

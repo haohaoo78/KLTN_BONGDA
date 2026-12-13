@@ -5461,25 +5461,17 @@ textarea:focus-visible { outline: 3px solid rgb(34 120 74 / 26%); outline-offset
 .team-complaint-form p { margin: 0; }
 .team-complaint-form h3 { color: #20382a; }
 .team-complaint-form > p { color: #68786f; font-size: 13px; }
-.team-complaint-form textarea,
-.team-complaint-appeal textarea { width: 100%; resize: vertical; }
+.team-complaint-form textarea { width: 100%; resize: vertical; }
 .team-complaint-form .button-row { align-items: center; justify-content: space-between; gap: 12px; }
 .team-complaint-form .button-row > span { color: #68786f; font-size: 12px; }
 .team-complaint-list { display: grid; gap: 12px; margin-top: 22px; }
 .team-complaint-list .section-heading { margin-bottom: 0; }
 .team-complaint-card { display: grid; gap: 10px; padding: 16px; border: 1px solid #e0e8e2; border-radius: 13px; background: #fff; }
-.team-complaint-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.team-complaint-card-heading h4 { margin: 8px 0 0; color: #24372b; }
-.team-complaint-card-heading > span:last-child { color: #748078; font-size: 12px; }
-.team-complaint-card > p { margin: 0; white-space: pre-wrap; line-height: 1.55; }
 .team-complaint-evidence { color: #637169; font-size: 13px; }
 .team-complaint-decision { padding: 12px 14px; border-left: 3px solid #77a889; border-radius: 5px 10px 10px 5px; background: #f4f8f4; }
 .team-complaint-decision p { margin: 5px 0 0; white-space: pre-wrap; }
 .team-complaint-decision span { display: block; margin-top: 7px; color: #68786f; font-size: 13px; }
-.team-complaint-appeal { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid #e8eee9; }
-.team-complaint-appeal .button-secondary { justify-self: end; }
 @media (max-width: 650px) {
-  .team-complaint-card-heading { flex-direction: column; }
   .team-complaint-form .button-row { align-items: stretch; flex-direction: column; }
   .team-complaint-form .button-row .primary-button { width: 100%; }
 }

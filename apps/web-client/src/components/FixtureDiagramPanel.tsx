@@ -129,7 +129,8 @@ export function FixtureDiagramPanel({ tournaments, teamNames, onNotice, onContin
     try {
       await publishTournamentFixtureStructure(tournamentId);
       await load();
-      onNotice("Đã công bố sơ đồ và danh sách trận chính thức. Có thể chuyển đến Bước 5.");
+      if (onContinue) await onContinue();
+      else onNotice("Đã công bố sơ đồ và danh sách trận chính thức.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Không thể công bố sơ đồ."); }
     finally { setSubmitting(false); }
   }

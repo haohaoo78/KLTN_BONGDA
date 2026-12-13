@@ -15,8 +15,6 @@
 .dossier-compose>summary{color:#d84600}
 .dossier-history-row{padding:12px 0;border-top:1px solid #e5e7eb;overflow-wrap:anywhere}
 .dossier-history-row p{white-space:pre-wrap}
-.team-complaint-appeal>summary{cursor:pointer;font-weight:600}
-.team-complaint-appeal .form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .team-complaint-form .button-row{align-items:center;gap:12px;flex-wrap:wrap}
 .team-discipline-summary{margin:12px 0;padding:12px 0;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;overflow-wrap:anywhere}
 .team-discipline-summary>summary{cursor:pointer;font-weight:600}
