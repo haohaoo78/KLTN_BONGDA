@@ -22,7 +22,7 @@ import { useDialog } from "../DialogProvider";
 import { RefereeBreadcrumb, RefereeCrewCard, RefereeLineups, RefereeRulesCard } from "./RefereeMatchDetailPage";
 import { dateLabel, timeLabel, eventLabels, phaseLabels, RefereeLink, StatusBadge, TeamMark, EmptyState } from "./RefereeShared";
 import { refereePaths } from "./refereeRoutes";
-import { canRecordEvents, canRecordAdministrativeEvent, canReportMatchIncident, clockActions, clockActionLabels, clockActionLabel, clockSeconds, currentEventTiming, defaultOperationStage, refereeError, scoreFromEvents } from "./refereeOperation";
+import { canRecordEvents, canRecordAdministrativeEvent, canReportMatchIncident, clockActions, clockActionLabels, clockActionLabel, clockSeconds, currentEventTiming, correctionUnavailableReason, defaultOperationStage, refereeError, scoreFromEvents } from "./refereeOperation";
 
 export function RefereeTimeline(props: Parameters<typeof RefereeEventTimeline>[0]) { return <RefereeEventTimeline {...props}/>; }
 export function RefereeOperationPage({ context, refresh, refreshing = false,connected=false }: { context: RefereeMatchContext; refresh: () => void; refreshing?: boolean;connected?:boolean }) {
@@ -55,6 +55,8 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
   const [weather,setWeather] = useState(context.report?.weather ?? ""), [attendance,setAttendance] = useState(context.report?.attendance?.toString() ?? ""), [notes,setNotes] = useState(context.report?.notes ?? context.result?.notes ?? "");
   const [exception,setException] = useState(false), [dirty,setDirty] = useState(false);
   const [quickIssueRequest,setQuickIssueRequest] = useState(0), [quickReportRequest,setQuickReportRequest] = useState(0), [correctionOpen,setCorrectionOpen] = useState(false), [incidentPlayerOpen,setIncidentPlayerOpen] = useState(false);
+  const [resultCorrectionReason, setResultCorrectionReason] = useState("");
+  const [resultCorrectionError, setResultCorrectionError] = useState<string | null>(null);
   const mounted=useRef(true);
   useEffect(() => { mounted.current=true; return () => {mounted.current=false;}; },[]);
   useEffect(() => { receivedAt.current=performance.now();setNow(performance.now()); },[context.clock]);
@@ -68,6 +70,7 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
   const isEnded=["FINISHED","VERIFIED","LOCKED"].includes(context.match.status);
   const locked=["VERIFIED","LOCKED","CANCELLED","POSTPONED"].includes(context.match.status);
   const disabled=busy||refreshing;
+  const correctionBlocker = correctionUnavailableReason(context);
   const eventsEditable=can("EDIT_EVENT")&&!locked&&(!context.report||context.report.status==="REVISION_REQUIRED");
   const deltaMilliseconds=Math.max(0,now-receivedAt.current),serverNow=Date.parse(context.clock.serverNow??new Date().toISOString())+deltaMilliseconds;
   const elapsed=Math.floor(clockElapsedMilliseconds(context.clock,deltaMilliseconds)/1000);
@@ -151,7 +154,40 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
   }
   const scoreInput=()=>({matchId:context.match.id,homeScore:Number(homeScore),awayScore:Number(awayScore),homeExtraTimeScore:homeExtra===""?undefined:Number(homeExtra),awayExtraTimeScore:awayExtra===""?undefined:Number(awayExtra),homePenaltyScore:homePenalty===""?undefined:Number(homePenalty),awayPenaltyScore:awayPenalty===""?undefined:Number(awayPenalty),notes:notes.trim()||undefined});
   const validScores=[homeScore,awayScore].every((value)=>value!==""&&Number.isInteger(Number(value))&&Number(value)>=0)&&[homeExtra,awayExtra,homePenalty,awayPenalty].every((value)=>value===""||Number.isInteger(Number(value))&&Number(value)>=0)&&Boolean(homeExtra)===Boolean(awayExtra)&&Boolean(homePenalty)===Boolean(awayPenalty);
-  async function requestCorrection():Promise<boolean>{const reason=await prompt({title:"Yêu cầu đính chính kết quả",description:"BTC sẽ xét duyệt yêu cầu; kết quả chính thức được giữ nguyên đến khi có quyết định.",label:"Lý do đính chính (ít nhất 10 ký tự)",required:true,confirmLabel:"Gửi yêu cầu"});if(!reason||reason.trim().length<10){if(reason)setError("Nhập lý do ít nhất 10 ký tự.");return false;}let succeeded=false;await action(async()=>{await createResultCorrectionRequest(context.match.id,{...scoreInput(),notes:context.result?.notes??undefined,eventChanges:professionalEvents,lineupChanges:professionalLineups,reportChanges:professionalReport,reason:reason.trim()});setNotice("Đã gửi yêu cầu đính chính cho BTC.");setProfessionalEvents([]);setProfessionalLineups([]);setProfessionalReport(undefined);setDirty(false);succeeded=true;});return succeeded;}
+  async function requestCorrection() {
+    if (disabled || correctionBlocker) return;
+    const reason = resultCorrectionReason.trim();
+    if (reason.length < 10) {
+      setResultCorrectionError("Nhập lý do đính chính ít nhất 10 ký tự.");
+      return;
+    }
+    setBusy(true);
+    setResultCorrectionError(null);
+    setNotice(null);
+    try {
+      await createResultCorrectionRequest(context.match.id, {
+        ...scoreInput(),
+        notes: context.result?.notes ?? undefined,
+        eventChanges: professionalEvents,
+        lineupChanges: professionalLineups,
+        reportChanges: professionalReport,
+        reason,
+      });
+      if (!mounted.current) return;
+      setNotice("Đã gửi yêu cầu đính chính cho BTC.");
+      setProfessionalEvents([]);
+      setProfessionalLineups([]);
+      setProfessionalReport(undefined);
+      setResultCorrectionReason("");
+      setDirty(false);
+      setCorrectionOpen(false);
+    } catch (cause) {
+      if (mounted.current) setResultCorrectionError(refereeError(cause));
+      if (cause instanceof ApiError && (cause.status === 403 || cause.code === "RESULT_NOT_APPROVED")) refresh();
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
   function change(setter:(value:string)=>void,value:string){setter(value);setDirty(true);}
   const eventSide=eventTeam===context.home.id?context.home:context.away;
   const selectedPlayer=context.lineups.find(player=>player.playerId===eventPlayer);
@@ -216,9 +252,42 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
       <div className="rf-quick-action-grid">
         <button className="rf-quick-action" type="button" disabled={disabled} onClick={()=>{setStage("pre");setQuickIssueRequest(value=>value+1);}}><strong>Vấn đề trước trận</strong><span>Đội hình, điều kiện sân hoặc vấn đề cần BTC xử lý</span></button>
         <button className="rf-quick-action" type="button" disabled={disabled || !canReportMatchIncident(context)} onClick={()=>setQuickReportRequest(value=>value+1)}><strong>Báo cáo sự cố</strong><span>{canReportMatchIncident(context) ? "Gửi hồ sơ sự cố, vi phạm và minh chứng cho BTC" : "Chỉ trọng tài có quyền ghi nhận trong tổ đã công bố mới được gửi."}</span></button>
-        <button className="rf-quick-action" type="button" disabled={disabled} onClick={()=>setCorrectionOpen(true)}><strong>Yêu cầu đính chính</strong><span>Đề xuất sửa kết quả, biên bản hoặc diễn biến đã công nhận</span></button>
+        <button className="rf-quick-action" type="button" disabled={disabled || Boolean(correctionBlocker)}
+          onClick={() => { setResultCorrectionError(null); setCorrectionOpen(true); }}>
+          <strong>Yêu cầu đính chính</strong>
+          <span>{correctionBlocker ?? "Đề xuất sửa kết quả, biên bản hoặc diễn biến đã công nhận"}</span>
+        </button>
       </div>
     </section>
-    <Modal open={correctionOpen} title="Yêu cầu đính chính kết quả" description="Kết quả chính thức được giữ nguyên cho đến khi BTC ban hành quyết định đúng thẩm quyền." onClose={()=>{if(!busy)setCorrectionOpen(false);}} className="rf-dossier-modal"><div className="rf-report-form"><label className="rf-field">Tỷ số đề xuất · {context.home.name}<input type="number" min="0" step="1" value={homeScore} onChange={(e)=>change(setHomeScore,e.target.value)}/></label><label className="rf-field">Tỷ số đề xuất · {context.away.name}<input type="number" min="0" step="1" value={awayScore} onChange={(e)=>change(setAwayScore,e.target.value)}/></label></div><RefereeReportCorrectionFields context={context} value={professionalReport} onChange={value=>{setProfessionalReport(value);setDirty(true);}}/><RefereeProfessionalCorrectionFields context={context} events={professionalEvents} lineups={professionalLineups} onEvents={value=>{setProfessionalEvents(value);setDirty(true);}} onLineups={value=>{setProfessionalLineups(value);setDirty(true);}}/><div className="rf-card-actions"><button className="rf-button" type="button" disabled={disabled} onClick={()=>setCorrectionOpen(false)}>Hủy</button><button className="rf-button primary" disabled={disabled||!validScores||professionalReport?.attendance!=null&&(!Number.isInteger(professionalReport.attendance)||professionalReport.attendance<0)||professionalLineups.some(p=>!Number.isInteger(p.jerseyNumber)||p.jerseyNumber<1||context.operationRules?.rules.values.shirtNumbers==='UNIQUE_1_99'&&p.jerseyNumber>99)||professionalEvents.some(e=>e.eventType!=="INCIDENT"&&!e.playerId)} type="button" onClick={()=>void requestCorrection().then(succeeded=>{if(succeeded)setCorrectionOpen(false);})}>Gửi yêu cầu đính chính</button></div></Modal>
+    <Modal open={correctionOpen} title="Yêu cầu đính chính kết quả"
+      description="Kết quả chính thức được giữ nguyên cho đến khi BTC ban hành quyết định đúng thẩm quyền."
+      onClose={() => { if (!busy) setCorrectionOpen(false); }} className="rf-dossier-modal">
+      <div className="rf-report-form">
+        <label className="rf-field">Tỷ số đề xuất · {context.home.name}
+          <input type="number" min="0" step="1" value={homeScore} onChange={e => change(setHomeScore, e.target.value)} />
+        </label>
+        <label className="rf-field">Tỷ số đề xuất · {context.away.name}
+          <input type="number" min="0" step="1" value={awayScore} onChange={e => change(setAwayScore, e.target.value)} />
+        </label>
+      </div>
+      <RefereeReportCorrectionFields context={context} value={professionalReport} onChange={value => { setProfessionalReport(value); setDirty(true); }} />
+      <RefereeProfessionalCorrectionFields context={context} events={professionalEvents} lineups={professionalLineups}
+        onEvents={value => { setProfessionalEvents(value); setDirty(true); }} onLineups={value => { setProfessionalLineups(value); setDirty(true); }} />
+      <label className="rf-field">Lý do đính chính (ít nhất 10 ký tự)
+        <textarea required minLength={10} maxLength={2000} rows={3} value={resultCorrectionReason}
+          onChange={event => change(setResultCorrectionReason, event.target.value)} disabled={busy} />
+      </label>
+      {resultCorrectionError || correctionBlocker ? <p className="rf-inline-error" role="alert">{resultCorrectionError ?? correctionBlocker}</p> : null}
+      <div className="rf-card-actions">
+        <button className="rf-button" type="button" disabled={busy} onClick={() => setCorrectionOpen(false)}>Hủy</button>
+        <button className="rf-button primary" type="button"
+          disabled={disabled || Boolean(correctionBlocker) || resultCorrectionReason.trim().length < 10 || !validScores
+            || (professionalReport?.attendance != null && (!Number.isInteger(professionalReport.attendance) || professionalReport.attendance < 0))
+            || professionalLineups.some(player => !Number.isInteger(player.jerseyNumber) || player.jerseyNumber < 1
+              || (context.operationRules?.rules.values.shirtNumbers === "UNIQUE_1_99" && player.jerseyNumber > 99))
+            || professionalEvents.some(event => event.eventType !== "INCIDENT" && !event.playerId)}
+          onClick={() => void requestCorrection()}>{busy ? "Đang gửi…" : "Gửi yêu cầu đính chính"}</button>
+      </div>
+    </Modal>
   </>;
 }

@@ -7,6 +7,19 @@ export function canReportMatchIncident(context: Pick<RefereeMatchContext, "assig
     && !["PAUSED", "COMPLETED", "CANCELLED"].includes(context.readiness.tournamentStatus);
 }
 
+export function correctionUnavailableReason(context: Pick<RefereeMatchContext, "assignment" | "readiness" | "match" | "result">): string | null {
+  if (!context.assignment.isFinalAuthority || !context.assignment.capabilities.includes("FINALIZE")) {
+    return "Chỉ trọng tài có quyền xác nhận kết quả cuối mới được gửi đính chính.";
+  }
+  if (!["VERIFIED", "LOCKED"].includes(context.match.status) || context.result?.status !== "APPROVED") {
+    return "Chỉ được đính chính sau khi kết quả trận đã được công nhận.";
+  }
+  if (context.readiness?.crewPublished !== true) {
+    return "Chưa xác minh được tổ trọng tài đã công bố cho trận này.";
+  }
+  return null;
+}
+
 export function scoreFromEvents(events: MatchEvent[], homeId: string | null, awayId: string | null, phase?:MatchClockPhase) {
   const score = { home: 0, away: 0 };
   for (const event of events) {

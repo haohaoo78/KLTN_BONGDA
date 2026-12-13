@@ -26,6 +26,21 @@ function load(file) {
   return module.exports;
 }
 const modules = (file) => load(path.join(root, 'components/referee', file));
+test('result correction requires the final referee, published crew and an official result', () => {
+  const { correctionUnavailableReason } = modules('refereeOperation.ts');
+  const context = {
+    assignment: { isFinalAuthority: true, capabilities: ['READ', 'FINALIZE'] },
+    readiness: { crewPublished: true, tournamentStatus: 'COMPLETED' },
+    match: { status: 'LOCKED' },
+    result: { status: 'APPROVED' },
+  };
+  assert.equal(correctionUnavailableReason(context), null);
+  assert.equal(correctionUnavailableReason({ ...context, match: { status: 'VERIFIED' } }), null);
+  assert.match(correctionUnavailableReason({ ...context, assignment: { ...context.assignment, isFinalAuthority: false } }), /quyền xác nhận/);
+  assert.match(correctionUnavailableReason({ ...context, match: { status: 'FINISHED' } }), /được công nhận/);
+  assert.match(correctionUnavailableReason({ ...context, result: { status: 'PENDING' } }), /được công nhận/);
+  assert.match(correctionUnavailableReason({ ...context, readiness: { crewPublished: false } }), /chưa xác minh/i);
+});
 test('incident report requires record-event permission and a published active crew', () => {
   const { canReportMatchIncident } = modules('refereeOperation.ts');
   const context = { assignment: { capabilities: ['READ', 'RECORD_EVENT'] }, readiness: { crewPublished: true, tournamentStatus: 'IN_PROGRESS' } };

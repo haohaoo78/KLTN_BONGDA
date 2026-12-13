@@ -2,6 +2,11 @@ import type { Player, RosterEntry, TeamRegistration, TeamRegistrationVersion, To
 
 export const MAX_REGISTRATION_SUPPLEMENTS = 3;
 
+/** Refetch on a different submission, not every time a registration object is refreshed. */
+export function registrationRosterReadKey(registration?: Pick<TeamRegistration, "id" | "version" | "status">): string {
+  return registration ? `${registration.id}:${registration.version ?? 0}:${registration.status}` : "";
+}
+
 export function getCaptainInvitationCandidates(
   players: readonly Player[],
   eligiblePlayerIds: readonly string[],

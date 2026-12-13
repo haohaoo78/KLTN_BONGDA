@@ -16,8 +16,18 @@ function loadModule(relativePath, imports = {}) {
   return exports;
 }
 
-const { getCaptainInvitationCandidates, isRegistrationPeriodOpen, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
+const { getCaptainInvitationCandidates, isRegistrationPeriodOpen, registrationRosterReadKey, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
   loadModule("../src/utils/teamRegistrationActions.ts");
+
+test("roster load stays scoped to the same registration across list refreshes", () => {
+  const registration = { id: "registration-1", status: "NEEDS_SUPPLEMENT", version: 2 };
+  const current = registrationRosterReadKey(registration);
+  assert.equal(registrationRosterReadKey({ ...registration, notes: "Updated feedback" }), current);
+  assert.notEqual(registrationRosterReadKey({ ...registration, version: 3 }), current);
+  assert.notEqual(registrationRosterReadKey({ ...registration, status: "APPROVED" }), current);
+  assert.notEqual(registrationRosterReadKey({ ...registration, id: "registration-2" }), current);
+  assert.equal(registrationRosterReadKey(undefined), "");
+});
 
 test("the captain can only select eligible new players, including a player whose previous invitation was declined", () => {
   const players = ["new", "rostered", "accepted", "pending", "declined", "conflict", "ineligible", "left"].map(id => ({

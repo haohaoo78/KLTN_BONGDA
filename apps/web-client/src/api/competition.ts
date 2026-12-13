@@ -1781,11 +1781,11 @@ export function cancelTeamWithdrawalRequest(requestId: string): Promise<{ withdr
   return apiFetch(`/withdrawal-requests/${encodeURIComponent(requestId)}/cancel`, { method: "POST", body: JSON.stringify({}) });
 }
 
-export function getTournamentRosters(tournamentId: string, teamId?: string): Promise<{
+export function getTournamentRosters(tournamentId: string, teamId?: string, signal?: AbortSignal): Promise<{
   rosters: RosterEntry[];
 }> {
   const query = teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
-  return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/rosters${query}`);
+  return apiFetch(`/tournaments/${encodeURIComponent(tournamentId)}/rosters${query}`, { signal });
 }
 
 export function createTournamentRoster(input: {
@@ -2152,9 +2152,9 @@ export function getMySchedules(): Promise<{ schedules: RefereeSchedule[] }> {
   return apiFetch("/my/schedules");
 }
 
-export function getPlayers(teamId: string, includeLeft = false): Promise<{ players: Player[] }> {
+export function getPlayers(teamId: string, includeLeft = false, signal?: AbortSignal): Promise<{ players: Player[] }> {
   const query = includeLeft ? "?includeLeft=true" : "";
-  return apiFetch(`/teams/${encodeURIComponent(teamId)}/players${query}`);
+  return apiFetch(`/teams/${encodeURIComponent(teamId)}/players${query}`, { signal });
 }
 
 export function addPlayer(input: {
