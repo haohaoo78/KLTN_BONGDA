@@ -28,20 +28,22 @@ export function buildResubmissionRoster(
   accepted: AcceptedInvitation[],
   draft: TournamentRegistrationDraft | null,
 ): ResubmissionRosterEntry[] {
-  const editingDraft = draft?.editingSubmitted ? draft.roster : [];
-  const acceptedById = new Map(accepted.map((entry) => [entry.player_id, entry]));
-  const draftById = new Map(editingDraft.map((entry) => [entry.playerId, entry]));
-
-  if (draftById.size !== editingDraft.length) {
+  const savedDraft = draft?.editingSubmitted ? draft.roster : [];
+  if (new Set(savedDraft.map(entry => entry.playerId)).size !== savedDraft.length) {
     throw new Error("DRAFT_ROSTER_DUPLICATE_PLAYER");
   }
+  const excludedIds = new Set(savedDraft.filter(entry => entry.excludedFromSubmission).map(entry => entry.playerId));
+  const editingDraft = savedDraft.filter(entry => !entry.excludedFromSubmission);
+  const eligibleInvitations = accepted.filter(entry => !excludedIds.has(entry.player_id));
+  const acceptedById = new Map(eligibleInvitations.map(entry => [entry.player_id, entry]));
+  const draftById = new Map(editingDraft.map(entry => [entry.playerId, entry]));
   if ([...draftById.keys()].some((playerId) => !acceptedById.has(playerId))) {
     throw new Error("DRAFT_ROSTER_INVITATION_NOT_ACCEPTED");
   }
 
   const orderedIds = [
     ...editingDraft.map((entry) => entry.playerId),
-    ...accepted.map((entry) => entry.player_id),
+    ...eligibleInvitations.map((entry) => entry.player_id),
   ].filter((playerId, index, ids) => ids.indexOf(playerId) === index);
 
   return orderedIds.map((playerId) => {

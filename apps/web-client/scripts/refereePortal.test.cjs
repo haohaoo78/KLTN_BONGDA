@@ -26,6 +26,15 @@ function load(file) {
   return module.exports;
 }
 const modules = (file) => load(path.join(root, 'components/referee', file));
+test('incident report requires record-event permission and a published active crew', () => {
+  const { canReportMatchIncident } = modules('refereeOperation.ts');
+  const context = { assignment: { capabilities: ['READ', 'RECORD_EVENT'] }, readiness: { crewPublished: true, tournamentStatus: 'IN_PROGRESS' } };
+  assert.equal(canReportMatchIncident(context), true);
+  assert.equal(canReportMatchIncident({ ...context, assignment: { capabilities: ['READ'] } }), false);
+  assert.equal(canReportMatchIncident({ ...context, readiness: undefined }), false);
+  assert.equal(canReportMatchIncident({ ...context, readiness: { ...context.readiness, crewPublished: false } }), false);
+  assert.equal(canReportMatchIncident({ ...context, readiness: { ...context.readiness, tournamentStatus: 'PAUSED' } }), false);
+});
 test('public statistics show an official goalless result without inventing unrecorded event counts',()=>{
  const {PublicMatchDetailView}=load(path.join(root,'components/PublicMatchDetailView.tsx'));
  const original=Object.fromEntries(['useState','useEffect','useMemo','useRef'].map(k=>[k,React[k]]));

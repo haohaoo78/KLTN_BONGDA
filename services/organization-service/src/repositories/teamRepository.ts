@@ -953,6 +953,7 @@ export async function resubmitTeamRegistration(
   captainId: string,
   roster: Array<{ playerId: string; lineupRole: "STARTER" | "SUBSTITUTE"; isGoalkeeper: boolean; competitionRole: string; jerseyNumber: number | null; position: string | null; playerName: string; studentId: string; birthDate?: string | null }>,
   expected?: { version: number | undefined; status: TeamRegistration["status"] },
+  excludedInvitationIds: string[] = [],
 ): Promise<TeamRegistration | null> {
   const client = await getPool().connect();
   try {
@@ -1027,6 +1028,14 @@ export async function resubmitTeamRegistration(
        [id, snapshot, supplement],
     );
     if (!saved.rowCount) throw new AppError(409, "Đã hết hạn bổ sung hồ sơ.", "SUPPLEMENT_DEADLINE_EXPIRED");
+    if (excludedInvitationIds.length) {
+      await client.query(
+        `UPDATE tournament_player_invitations
+         SET status='CANCELLED',status_reason=$4,updated_at=NOW()
+         WHERE team_id=$1 AND tournament_id=$2 AND id=ANY($3::uuid[]) AND status='ACCEPTED'`,
+        [row.team_id, row.tournament_id, excludedInvitationIds, "Đội trưởng đã loại cầu thủ khỏi roster khi gửi lại hồ sơ."],
+      );
+    }
     await client.query(
        `INSERT INTO team_registration_versions(registration_id,version,action,roster_snapshot,actor_id,note)
        SELECT id,version,CASE WHEN $4::boolean THEN 'ADJUSTMENT_RESUBMITTED' ELSE 'RESUBMITTED' END,$2::jsonb,$3,$5

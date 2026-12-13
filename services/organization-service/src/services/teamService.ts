@@ -68,6 +68,7 @@ import {
   assertApprovalRevocationAllowed,
   syncApprovedRegistrationPlayerClaims as reconcileTournamentPlayerClaims,
   reserveTournamentInvitationParticipation,
+  releaseTournamentInvitationParticipation,
 } from "../lib/teamAuthorization";
 import {
   claimRegistrationDecision,
@@ -611,8 +612,24 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
       isResubmission: true,
       roster: normalized.map(({ playerId, lineupRole, isGoalkeeper, position }) => ({ playerId, lineupRole, isGoalkeeper, position })),
     });
-    let updated = await resubmitTeamRegistrationRecord(id, captainId, normalized, { version: current.version, status: current.status });
+    const excludedPlayerIds = new Set(registrationDraft?.editingSubmitted
+      ? registrationDraft.roster.filter(entry => entry.excludedFromSubmission).map(entry => entry.playerId)
+      : []);
+    const excludedInvitationIds = accepted.filter(entry => excludedPlayerIds.has(entry.player_id)).map(entry => String(entry.id));
+    let updated = await resubmitTeamRegistrationRecord(id, captainId, normalized, { version: current.version, status: current.status }, excludedInvitationIds);
     if (!updated) throw new AppError(409, "Hồ sơ đã thay đổi hoặc không còn thuộc quyền gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
+    await Promise.all(excludedInvitationIds.map(async invitationId => {
+      try {
+        await releaseTournamentInvitationParticipation(invitationId);
+      } catch {
+        try {
+          await releaseTournamentInvitationParticipation(invitationId);
+        } catch (error) {
+          // The roster and cancellation are already committed. Do not tell the captain to submit twice.
+          console.error("[organization-service] excluded roster invitation claim release failed", error);
+        }
+      }
+    }));
     if (reservationStatus === "WAITLIST") {
       updated = await updateTeamRegistration(id, { status: "WAITLIST", waitlistReason: "TOURNAMENT_CAPACITY", notes: "Giải hoặc trường đã đủ chỉ tiêu; hồ sơ hoàn thiện nằm trong danh sách chờ suất." }, captainId) ?? updated;
       await appendTeamRegistrationHistory({ registrationId: id, action: "WAITLISTED", actorId: captainId, note: "Roster đã điều chỉnh hợp lệ nhưng giải hoặc trường đã đủ chỉ tiêu; hồ sơ chuyển sang chờ suất." });

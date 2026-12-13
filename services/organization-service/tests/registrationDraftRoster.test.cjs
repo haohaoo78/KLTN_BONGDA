@@ -46,6 +46,21 @@ test("draft cannot reintroduce a player without an accepted invitation", () => {
   );
 });
 
+test("explicit roster removal stays removed while newly confirmed players can still be added", () => {
+  const savedDraft = draft([
+    draftPlayer("keep"),
+    draftPlayer("remove", { excludedFromSubmission: true }),
+  ]);
+  const accepted = [invite("keep"), invite("remove"), invite("new")];
+  assert.deepEqual(buildResubmissionRoster(accepted, savedDraft).map(row => row.playerId), ["keep", "new"]);
+  assert.deepEqual(buildResubmissionRoster(accepted.filter(row => row.player_id !== "remove"), savedDraft).map(row => row.playerId), ["keep", "new"]);
+});
+
+test("an older draft that simply omits a confirmed player does not silently remove them", () => {
+  const accepted = [invite("keep"), invite("other")];
+  assert.deepEqual(buildResubmissionRoster(accepted, draft([draftPlayer("keep")])).map(row => row.playerId), ["keep", "other"]);
+});
+
 test("draft cannot submit duplicate player rows", () => {
   assert.throws(
     () => buildResubmissionRoster([invite("p1")], draft([draftPlayer("p1"), draftPlayer("p1")])),

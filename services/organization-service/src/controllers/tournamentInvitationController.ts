@@ -77,13 +77,32 @@ export const tournamentInvitationController = {
         throw new AppError(409, "Đã hết hạn đăng ký; không thể bắt đầu hoặc tiếp tục chỉnh sửa hồ sơ.", "REGISTRATION_CLOSED");
       }
       const rawRoster = req.body?.roster;
-      if (!Array.isArray(rawRoster) || rawRoster.length > 40) throw new AppError(400, "Roster draft must contain at most 40 players", "INVALID_REGISTRATION_DRAFT");
+      if (!Array.isArray(rawRoster) || rawRoster.length > 80) throw new AppError(400, "Bản nháp vượt giới hạn cầu thủ.", "INVALID_REGISTRATION_DRAFT");
+      const excludedCount = rawRoster.filter(item => item?.excludedFromSubmission === true).length;
+      if (rawRoster.length - excludedCount > 40 || excludedCount > 40) {
+        throw new AppError(400, "Bản nháp chỉ lưu tối đa 40 cầu thủ trong roster và 40 cầu thủ được loại.", "INVALID_REGISTRATION_DRAFT");
+      }
       const roster = [];
       const seen = new Set<string>();
       for (const item of rawRoster) {
         if (!item || typeof item.playerId !== "string" || seen.has(item.playerId)) throw new AppError(400, "Draft players must be unique", "INVALID_REGISTRATION_DRAFT");
         seen.add(item.playerId);
         const player = await getPlayer(item.playerId);
+        if (item.excludedFromSubmission === true) {
+          if (!editableRegistration || player.teamId !== teamId) {
+            throw new AppError(400, "Chỉ được loại cầu thủ của đội khi chỉnh sửa hồ sơ đã gửi.", "INVALID_DRAFT_PLAYER");
+          }
+          roster.push({
+            playerId: player.id,
+            competitionRole: "PLAYER" as const,
+            lineupRole: "SUBSTITUTE" as const,
+            isGoalkeeper: false,
+            proposedJerseyNumber: null,
+            position: null,
+            excludedFromSubmission: true as const,
+          });
+          continue;
+        }
         if (player.teamId !== teamId || player.leftAt || !player.userId) throw new AppError(400, "Draft can only include active players in this club", "INVALID_DRAFT_PLAYER");
         if (!(["PLAYER", "PLAYING_CAPTAIN", "VICE_CAPTAIN"].includes(item.competitionRole)
           && ["STARTER", "SUBSTITUTE"].includes(item.lineupRole)

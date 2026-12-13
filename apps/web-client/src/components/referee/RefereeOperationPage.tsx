@@ -22,7 +22,7 @@ import { useDialog } from "../DialogProvider";
 import { RefereeBreadcrumb, RefereeCrewCard, RefereeLineups, RefereeRulesCard } from "./RefereeMatchDetailPage";
 import { dateLabel, timeLabel, eventLabels, phaseLabels, RefereeLink, StatusBadge, TeamMark, EmptyState } from "./RefereeShared";
 import { refereePaths } from "./refereeRoutes";
-import { canRecordEvents, canRecordAdministrativeEvent, clockActions, clockActionLabels, clockActionLabel, clockSeconds, currentEventTiming, defaultOperationStage, refereeError, scoreFromEvents } from "./refereeOperation";
+import { canRecordEvents, canRecordAdministrativeEvent, canReportMatchIncident, clockActions, clockActionLabels, clockActionLabel, clockSeconds, currentEventTiming, defaultOperationStage, refereeError, scoreFromEvents } from "./refereeOperation";
 
 export function RefereeTimeline(props: Parameters<typeof RefereeEventTimeline>[0]) { return <RefereeEventTimeline {...props}/>; }
 export function RefereeOperationPage({ context, refresh, refreshing = false,connected=false }: { context: RefereeMatchContext; refresh: () => void; refreshing?: boolean;connected?:boolean }) {
@@ -215,7 +215,7 @@ export function RefereeOperationPage({ context, refresh, refreshing = false,conn
       <header className="rf-card-header"><div><h2>Hồ sơ cần gửi BTC</h2><p>Chọn đúng nghiệp vụ để mở form trong cửa sổ riêng.</p></div><span className="rf-count">3 thao tác</span></header>
       <div className="rf-quick-action-grid">
         <button className="rf-quick-action" type="button" disabled={disabled} onClick={()=>{setStage("pre");setQuickIssueRequest(value=>value+1);}}><strong>Vấn đề trước trận</strong><span>Đội hình, điều kiện sân hoặc vấn đề cần BTC xử lý</span></button>
-        <button className="rf-quick-action" type="button" disabled={disabled} onClick={()=>setQuickReportRequest(value=>value+1)}><strong>Báo cáo sự cố</strong><span>Gửi hồ sơ sự cố, vi phạm và minh chứng cho BTC</span></button>
+        <button className="rf-quick-action" type="button" disabled={disabled || !canReportMatchIncident(context)} onClick={()=>setQuickReportRequest(value=>value+1)}><strong>Báo cáo sự cố</strong><span>{canReportMatchIncident(context) ? "Gửi hồ sơ sự cố, vi phạm và minh chứng cho BTC" : "Chỉ trọng tài có quyền ghi nhận trong tổ đã công bố mới được gửi."}</span></button>
         <button className="rf-quick-action" type="button" disabled={disabled} onClick={()=>setCorrectionOpen(true)}><strong>Yêu cầu đính chính</strong><span>Đề xuất sửa kết quả, biên bản hoặc diễn biến đã công nhận</span></button>
       </div>
     </section>

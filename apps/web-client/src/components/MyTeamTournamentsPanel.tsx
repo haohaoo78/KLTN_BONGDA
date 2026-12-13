@@ -289,7 +289,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   }, [detailTab, registrationId]);
   function openEntry(entry: Entry, tab: typeof detailTab = "overview") {
     setError(null); setSelected(entry);
-    setRegistrationOpened(tab === "registration" || tab === "officialRoster"); setDetailTab(tab);
+    setRegistrationOpened(tab === "registration"); setDetailTab(tab);
   }
   const handledFocus = useRef("");
   useEffect(() => {
@@ -351,7 +351,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
         {selected ? <div className="my-tournament-detail">
           <div className="participation-tab-bar" ref={tabBar}>
             <button className="participation-tab-scroll" type="button" aria-label="Cuộn thanh tab về trước" onClick={() => tabBar.current?.querySelector(".actor-tabs")?.scrollBy({ left: -180 })}>‹</button>
-            <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab => { setDetailTab(tab); if (tab === "registration" || tab === "officialRoster") setRegistrationOpened(true); }}
+            <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab => { setDetailTab(tab); if (tab === "registration") setRegistrationOpened(true); }}
               items={[["overview", "Tổng quan"], ["officialRoster", "Danh sách chính thức"], ["registration", "Hồ sơ tham gia"], ["matches", "Lịch & kết quả"], ["standings", "Sơ đồ thi đấu"], ["requests", "Yêu cầu & lịch sử"], ["complaints", "Khiếu nại / Kháng nghị"]]} />
             <button className="participation-tab-scroll" type="button" aria-label="Cuộn thanh tab về sau" onClick={() => tabBar.current?.querySelector(".actor-tabs")?.scrollBy({ left: 180 })}>›</button>
           </div>
@@ -385,11 +385,15 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
             official status={statusLabels.APPROVED}
             roster={rosters.filter(row => row.teamId === selected.team.id && row.tournamentId === selected.registration.tournamentId)} players={players} canManage={selectedCanManage}
             loading={detailLoading} error={detailError} revision={realtimeRevision} />}
+          {detailTab === "officialRoster" && selected.registration.status !== "APPROVED" ? <p className="message-banner message-info">
+            Chưa có danh sách chính thức. Trạng thái hồ sơ: {statusLabels[selected.registration.status]}. Danh sách chỉ hiển thị sau khi BTC duyệt.
+          </p> : null}
           </div>
           <div hidden={detailTab !== "registration"}>
-          {detailTab === "registration" && registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
+          {registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
             <TournamentWorkflowPanel embedded key={selected.registration.id} mode="captain" assignedTournaments={noAssignedTournaments}
               initialTeamId={selected.team.id} initialTournamentId={selected.registration.tournamentId}
+              initialRegistration={selected.registration}
               onRegistrationChange={registration => {
                 const update = (entry: Entry) => entry.registration.id === registration.id ? { ...entry, registration } : entry;
                 setEntries(current => current.map(update));

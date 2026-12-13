@@ -2,6 +2,11 @@ import type { MatchClockAction, MatchEvent } from "../../api/competition";
 import type { RefereeMatchContext } from "../../api/refereePortal";
 import {PLAYING_CLOCK_PHASES,periodTiming,clockBreakSeconds,type MatchClockPhase} from "../../../../../packages/shared/src/matchTiming";
 
+export function canReportMatchIncident(context: Pick<RefereeMatchContext, "assignment" | "readiness">): boolean {
+  return context.assignment.capabilities.includes("RECORD_EVENT") && context.readiness?.crewPublished === true
+    && !["PAUSED", "COMPLETED", "CANCELLED"].includes(context.readiness.tournamentStatus);
+}
+
 export function scoreFromEvents(events: MatchEvent[], homeId: string | null, awayId: string | null, phase?:MatchClockPhase) {
   const score = { home: 0, away: 0 };
   for (const event of events) {

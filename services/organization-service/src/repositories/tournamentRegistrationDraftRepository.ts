@@ -12,6 +12,7 @@ export type TournamentRegistrationDraft = {
     isGoalkeeper: boolean;
     proposedJerseyNumber: number | null;
     position: string | null;
+    excludedFromSubmission?: true;
   }>;
   notes: string;
   updatedAt: string;
