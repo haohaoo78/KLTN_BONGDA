@@ -1,5 +1,6 @@
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
+import { enqueueOrganizationNotification } from "./organizationNotificationOutboxRepository";
 
 export type WithdrawalRequest = {
   id: string;
@@ -110,6 +111,10 @@ export async function beginWithdrawalDecision(input: {
     const locked = await client.query(`SELECT * FROM team_registration_withdrawal_requests WHERE id=$1 FOR UPDATE`, [input.id]);
     if (!locked.rowCount) throw new AppError(404, "Withdrawal request not found", "WITHDRAWAL_REQUEST_NOT_FOUND");
     const row = locked.rows[0];
+    if (row.status === input.decision) {
+      await client.query("COMMIT");
+      return mapRow(row);
+    }
     if (row.status === "PENDING") {
       const updated = await client.query(
         `UPDATE team_registration_withdrawal_requests
@@ -168,14 +173,21 @@ export async function completeWithdrawalDecision(id: string, expectedDecision: "
     if (row.desired_decision === "APPROVED") {
       if (row.registration_status !== "APPROVED") throw new AppError(409, "Hồ sơ đội không còn ở trạng thái đã duyệt", "REGISTRATION_WITHDRAWAL_CONFLICT");
       await client.query(
-        `UPDATE team_registrations SET status='WITHDRAWN', notes=concat_ws(E'\\n\\n', NULLIF(BTRIM(notes), ''), $2), approved_at=NULL, approved_by=NULL WHERE id=$1`,
+        `UPDATE team_registrations SET status='WITHDRAWN', version=version+1, notes=concat_ws(E'\\n\\n', NULLIF(BTRIM(notes), ''), $2), approved_at=NULL, approved_by=NULL WHERE id=$1`,
         [row.registration_id, `BTC đã chấp thuận yêu cầu rút đội: ${row.reason}${row.decision_note?.trim() ? `\\nQuyết định: ${row.decision_note.trim()}` : ""}`],
       );
       await client.query(
         `INSERT INTO team_registration_versions(registration_id,version,action,roster_snapshot,note,actor_id)
          SELECT id,version,'WITHDRAWN',submitted_roster,$2,$3 FROM team_registrations WHERE id=$1
          ON CONFLICT DO NOTHING`,
-        [row.registration_id, row.reason, row.decided_by],
+        [row.registration_id, row.decision_note ?? row.reason, row.decided_by],
+      );
+      await client.query(
+        `UPDATE tournament_player_invitations
+         SET status=CASE WHEN status='ACCEPTED' THEN 'WITHDRAWN' ELSE 'CANCELLED' END,
+             status_reason='BTC đã chấp thuận yêu cầu rút đội.', updated_at=NOW()
+         WHERE team_id=$1 AND tournament_id=$2 AND status IN ('ACCEPTED','PENDING')`,
+        [row.team_id, row.tournament_id],
       );
     }
     const result = await client.query(
@@ -185,6 +197,15 @@ export async function completeWithdrawalDecision(id: string, expectedDecision: "
       [id],
     );
     if (!result.rowCount) throw new AppError(409, "Yêu cầu rút đã được xử lý", "WITHDRAWAL_REQUEST_ALREADY_DECIDED");
+    const recipient = await client.query<{ captain_id: string }>("SELECT captain_id FROM teams WHERE id=$1", [row.team_id]);
+    await enqueueOrganizationNotification(client, {
+      userId: recipient.rows[0]?.captain_id ?? row.requested_by,
+      type: "TOURNAMENT_REGISTRATION",
+      title: expectedDecision === "APPROVED" ? "BTC đã chấp thuận rút đội" : "BTC đã từ chối yêu cầu rút đội",
+      body: row.decision_note ?? "Đội đã được rút khỏi danh sách đăng ký giải.",
+      data: { registrationId: row.registration_id, tournamentId: row.tournament_id, withdrawalRequestId: id, status: expectedDecision },
+      idempotencyKey: `team-withdrawal:${id}:${expectedDecision}`,
+    });
     await client.query("COMMIT");
     return mapRow(result.rows[0]);
   } catch (error) {

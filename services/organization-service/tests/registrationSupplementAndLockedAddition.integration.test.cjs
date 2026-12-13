@@ -28,6 +28,7 @@ test.before(async () => {
     if (req.method === "PATCH" && req.url.startsWith("/internal/registration-reservations/")) return res.end("{}");
     if (req.method === "POST" && req.url === "/internal/player-participation/reconcile") return res.end("{}");
     if (req.method === "POST" && req.url === "/internal/player-participation/invitations/reserve") return res.end("{}");
+    if (req.method === "POST" && /^\/internal\/player-participation\/invitations\/[^/]+\/release$/.test(req.url)) return res.end("{}");
     if (req.method === "GET" && req.url.startsWith("/tournaments/")) {
       return res.end(JSON.stringify({ tournament: { ...rules, id: req.url.split("/").pop(), name: "Giải kiểm thử riêng" } }));
     }
@@ -55,6 +56,7 @@ async function fixture(t, status) {
   const teamId = randomUUID(), captainId = randomUUID(), tournamentId = randomUUID(), registrationId = randomUUID(), btc = randomUUID();
   await pool.query("INSERT INTO teams (id,name,captain_id) VALUES ($1,'Đội kiểm thử',$2)", [teamId, captainId]);
   t.after(async () => {
+    await pool.query("DELETE FROM organization_notification_outbox WHERE user_id=$1", [captainId]);
     await pool.query("DELETE FROM team_registrations WHERE id=$1", [registrationId]);
     await pool.query("DELETE FROM teams WHERE id=$1", [teamId]);
   });
@@ -114,6 +116,48 @@ test("BTC returns specific player notes; only 3 successful supplement updates co
   assert.equal(rejection.resubmissionAllowed, false);
   assert.match(rejection.notes, /3 lượt bổ sung/);
   assert.equal((await repository.findTeamRegistrationById(id)).supplementSubmissionCount, 3);
+});
+
+test("amendment approval replaces the official roster, records history and queues only one notice", { skip: !isolated }, async t => {
+  locked = false;
+  const { pool, teamId, tournamentId, registrationId, original, player, captainId, btc } = await fixture(t, "APPROVED");
+  const replacement = await player("Cầu thủ thay thế", 11);
+  const request = await changes.requestRegistrationChange({
+    registrationId, requestedBy: captainId, kind: "APPROVED_AMENDMENT",
+    reason: "Thay cầu thủ trong danh sách dự giải", playerIds: [replacement.playerId],
+  });
+  const officialIds = async () => (await readMatchRoster(tournamentId, teamId)).players.filter(row => row.eligible).map(row => row.id);
+  assert.deepEqual(await officialIds(), [original.playerId]);
+  const decision = { id: request.id, decision: "APPROVED", actorId: btc, note: "Cầu thủ thay thế đủ điều kiện." };
+  assert.equal((await changes.decideRegistrationChange(decision)).status, "APPROVED");
+  assert.equal((await changes.decideRegistrationChange(decision)).status, "APPROVED");
+  assert.deepEqual(await officialIds(), [replacement.playerId]);
+  assert.deepEqual((await repository.listTeamRegistrationVersions(registrationId)).map(row => row.action), ["APPROVED_ROSTER_AMENDED"]);
+  const notices = await pool.query("SELECT user_id,body FROM organization_notification_outbox WHERE idempotency_key=$1",
+    [`registration-change:${request.id}:APPROVED`]);
+  assert.deepEqual(notices.rows, [{ user_id: captainId, body: decision.note }]);
+});
+
+test("withdrawal decisions record the response and change the approved registration only on acceptance", { skip: !isolated }, async t => {
+  const { pool, teamId, tournamentId, registrationId, original, captainId, btc } = await fixture(t, "APPROVED");
+  const withdrawals = require("../dist/repositories/teamWithdrawalRepository");
+  for (const decision of ["REJECTED", "APPROVED"]) {
+    const request = await withdrawals.createWithdrawalRequest({
+      registrationId, teamId, tournamentId, requestedBy: captainId, reason: "Đội không thể tiếp tục tham gia giải.",
+    });
+    const note = decision === "APPROVED" ? "Đã kiểm tra điều kiện rút đội." : "Chưa đủ điều kiện rút đội.";
+    await withdrawals.beginWithdrawalDecision({ id: request.id, decision, decidedBy: btc, note });
+    const saved = await withdrawals.completeWithdrawalDecision(request.id, decision);
+    assert.equal(saved.decisionNote, note);
+    assert.equal((await withdrawals.completeWithdrawalDecision(request.id, decision)).status, decision);
+    const registration = await repository.findTeamRegistrationById(registrationId);
+    assert.equal(registration.status, decision === "APPROVED" ? "WITHDRAWN" : "APPROVED");
+    const invitation = await pool.query("SELECT status FROM tournament_player_invitations WHERE id=$1", [original.invitationId]);
+    assert.equal(invitation.rows[0].status, decision === "APPROVED" ? "WITHDRAWN" : "ACCEPTED");
+    const notices = await pool.query("SELECT body FROM organization_notification_outbox WHERE idempotency_key=$1",
+      [`team-withdrawal:${request.id}:${decision}`]);
+    assert.deepEqual(notices.rows, [{ body: note }]);
+  }
 });
 
 test("overdue supplementation does not overwrite the submitted version and expires via the normal decision path", { skip: !isolated }, async t => {

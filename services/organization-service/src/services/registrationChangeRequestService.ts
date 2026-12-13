@@ -7,8 +7,8 @@ import {
   getChangeRequestRegistration, getRegistrationChangeRequestById, resetRegistrationChangeDecision, listRegistrationChangeRequests, type RegistrationChangeKind,
 } from "../repositories/teamRegistrationChangeRequestRepository";
 import { releaseTournamentInvitationParticipation } from "../lib/teamAuthorization";
-import { getTeam } from "./teamService";
-import { queueOrganizationNotifications } from "./organizationNotificationOutboxService";
+import { syncApprovedRegistrationPlayerClaims } from "../lib/teamAuthorization";
+import { listApprovedRegistrationPlayerClaims } from "../repositories/teamRepository";
 
 function rosterEntry(invite: Record<string, unknown>) {
   return {
@@ -76,7 +76,9 @@ export async function decideRegistrationChange(input: { id:string; actorId:strin
     const approveBefore = input.decision === "APPROVED" && started.status !== "APPROVED"
       ? await validateApprovalEligibility(started, String(registration.tournament_id))
       : null;
-    completed = await finalizeRegistrationChangeRequest({ ...input, approveBefore });
+    completed = await finalizeRegistrationChangeRequest({
+      ...input, actorId: started.decidedBy ?? input.actorId, note: started.decisionNote ?? input.note, approveBefore,
+    });
   } catch (error) {
     if (input.decision === "APPROVED") {
       await resetRegistrationChangeDecision(input.id, input.actorId, error instanceof AppError ? error.message : "Chưa thể lưu phê duyệt danh sách.");
@@ -84,28 +86,29 @@ export async function decideRegistrationChange(input: { id:string; actorId:strin
     throw error;
   }
   const registrationAfter = await getChangeRequestRegistration(completed.registrationId);
+  if (completed.status === "APPROVED" && registrationAfter?.status === "APPROVED") {
+    await syncApprovedRegistrationPlayerClaims(await listApprovedRegistrationPlayerClaims(completed.registrationId));
+  }
   const previousIds = new Set(started.previousRoster.map((x) => String(x.playerId ?? x.player_id ?? "")).filter(Boolean));
   const proposedIds = new Set(started.proposedRoster.map((x) => String(x.playerId ?? x.player_id ?? "")).filter(Boolean));
   const releasedPlayerIds = input.decision === "APPROVED"
     ? [...previousIds].filter((id) => !proposedIds.has(id))
     : [...proposedIds].filter((id) => !previousIds.has(id));
-  const invitations = registrationAfter && releasedPlayerIds.length
-    ? await getAcceptedTournamentInvitations(String(registrationAfter.team_id),String(registrationAfter.tournament_id),releasedPlayerIds)
+  const officialIds = new Set<string>((Array.isArray(registrationAfter?.submitted_roster) ? registrationAfter.submitted_roster : [])
+    .map((entry: Record<string, unknown>) => String(entry.playerId ?? entry.player_id ?? "")));
+  const excludedIds = releasedPlayerIds.filter(id => !officialIds.has(id));
+  const invitations = registrationAfter && excludedIds.length
+    ? await getAcceptedTournamentInvitations(String(registrationAfter.team_id),String(registrationAfter.tournament_id),excludedIds)
     : [];
-  const invitationIds = invitations.map((item) => String(item.id));
+  const excludedSnapshot = input.decision === "APPROVED" ? started.previousRoster : started.proposedRoster;
+  const invitationByPlayer = new Map(excludedSnapshot.map(entry => [String(entry.playerId ?? entry.player_id), entry.invitationId]));
+  const invitationIds = invitations.filter(item => {
+    const originalId = invitationByPlayer.get(String(item.player_id));
+    return originalId ? String(item.id) === String(originalId)
+      : Boolean(completed.decidedAt && new Date(item.created_at).getTime() <= Date.parse(completed.decidedAt));
+  }).map(item => String(item.id));
   for (const invitationId of invitationIds) await releaseTournamentInvitationParticipation(invitationId);
   await markTournamentInvitationsWithdrawn(invitationIds);
-  if (registrationAfter) {
-    const team = await getTeam(String(registrationAfter.team_id));
-    if (team.captainId) await queueOrganizationNotifications([{
-      userId: team.captainId,
-      type: "TOURNAMENT_REGISTRATION" as const,
-      title: input.decision === "APPROVED" ? "Yêu cầu thay đổi roster đã được chấp thuận" : "Yêu cầu thay đổi roster bị từ chối",
-      body: input.note.trim(),
-      data: { registrationId: completed.registrationId, changeRequestId: completed.id, decision: input.decision },
-      idempotencyKey: `registration-change:${completed.id}:${input.decision}`,
-    }]);
-  }
   return completed;
 }
 
@@ -113,18 +116,18 @@ async function validateApprovalEligibility(request: {
   requestKind: RegistrationChangeKind; previousRoster: Array<Record<string, unknown>>;
   proposedRoster: Array<Record<string, unknown>>;
 }, knownTournamentId?: string) {
-  let tournamentId = knownTournamentId;
+  const tournamentId = knownTournamentId;
   if (!tournamentId) throw new AppError(409,"Không thể xác minh giải đấu của yêu cầu","CHANGE_REQUEST_CONTEXT_MISSING");
   const state = await getTournamentRegistrationReviewState(tournamentId);
   const locked = ["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(state.status);
   if (request.requestKind === "APPROVED_AMENDMENT" && !["OPEN_REGISTRATION","REGISTRATION_CLOSED"].includes(state.status)) throw new AppError(409,"Roster đã khóa trong lúc BTC xử lý yêu cầu","ROSTER_LOCKED");
+  if (request.proposedRoster.length < (state.minPlayers ?? 1) || request.proposedRoster.length > (state.maxPlayersPerTeam ?? 40)) {
+    throw new AppError(409, "Danh sách đề xuất không còn đúng giới hạn số cầu thủ của giải.", "ROSTER_SIZE_INVALID");
+  }
+  if (request.proposedRoster.filter(player => isRosterGoalkeeper(player.position, player.isGoalkeeper)).length < (state.minGoalkeepers ?? 0)) {
+    throw new AppError(409, "Danh sách đề xuất không còn đủ số thủ môn theo điều lệ.", "ROSTER_GOALKEEPERS_INVALID");
+  }
   if (request.requestKind === "LOCKED_PLAYER_ADDITION") {
-    if (request.proposedRoster.length < (state.minPlayers ?? 1) || request.proposedRoster.length > (state.maxPlayersPerTeam ?? 40)) {
-      throw new AppError(409, "Danh sách đề xuất không còn đúng giới hạn số cầu thủ của giải.", "ROSTER_SIZE_INVALID");
-    }
-    if (request.proposedRoster.filter(player => isRosterGoalkeeper(player.position, player.isGoalkeeper)).length < (state.minGoalkeepers ?? 0)) {
-      throw new AppError(409, "Danh sách đề xuất không còn đủ số thủ môn theo điều lệ.", "ROSTER_GOALKEEPERS_INVALID");
-    }
     const officialIds = new Set(request.previousRoster.map((x) => String(x.playerId ?? x.player_id ?? "")));
     const ids = request.proposedRoster.map((x) => String(x.playerId ?? x.player_id ?? "")).filter((id) => !officialIds.has(id));
     const check = await getLockedRosterAdditionEligibility(tournamentId, ids);

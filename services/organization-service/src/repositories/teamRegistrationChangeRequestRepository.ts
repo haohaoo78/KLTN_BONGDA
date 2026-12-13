@@ -1,6 +1,7 @@
 import { getPool } from "../lib/db";
 import { AppError } from "../lib/errors";
 import type { PoolClient } from "pg";
+import { enqueueOrganizationNotification } from "./organizationNotificationOutboxRepository";
 
 export type RegistrationChangeKind = "APPROVED_AMENDMENT" | "LOCKED_PLAYER_ADDITION";
 export type RegistrationChangeRequest = {
@@ -90,7 +91,7 @@ export async function decideRegistrationChangeRequest(input: { id: string; actor
     if (r.status === input.decision) { await client.query("COMMIT"); return map(r); }
     if (r.status === "PROCESSING" && r.desired_decision === input.decision) { await client.query("COMMIT"); return map(r); }
     if (r.status !== "PENDING") throw new AppError(409,"Yêu cầu đã được xử lý hoặc đang được xử lý","CHANGE_REQUEST_NOT_PENDING");
-    if (r.registration_status !== "APPROVED" || Number(r.registration_version) !== Number(r.base_version)) throw new AppError(409,"Hồ sơ đã thay đổi; cần tải lại trước khi quyết định","CHANGE_REQUEST_VERSION_CONFLICT");
+    if (input.decision === "APPROVED" && (r.registration_status !== "APPROVED" || Number(r.registration_version) !== Number(r.base_version))) throw new AppError(409,"Hồ sơ đã thay đổi. Không thể áp dụng danh sách cũ; hãy từ chối và ghi rõ lý do.","CHANGE_REQUEST_VERSION_CONFLICT");
     const pending = await client.query(`UPDATE team_registration_change_requests SET status='PROCESSING',desired_decision=$2,decided_by=$3,decision_note=$4 WHERE id=$1 AND status='PENDING' RETURNING *`,[input.id,input.decision,input.actorId,input.note.trim()]);
     await client.query(`INSERT INTO team_registration_change_request_events(request_id,event_type,actor_id,note) VALUES($1,$2,$3,$4)`,[input.id,input.decision==="APPROVED"?"APPROVAL_STARTED":"REJECTION_STARTED",input.actorId,input.note.trim()]);
     await client.query("COMMIT"); return map(pending.rows[0]);
@@ -115,22 +116,28 @@ async function insertApprovedLockedRosterPlayer(client: PoolClient, request: {
   if (player.isGoalkeeper === true && request.current_roster.some(entry => entry.isGoalkeeper === true && entry.lineupRole === "STARTER")) {
     throw new AppError(409, "Danh sách đã có thủ môn đá chính. Không thể thay đổi vai trò đã khóa.", "STARTING_GOALKEEPER_ALREADY_SET");
   }
+  return [...request.current_roster, await upsertApprovedRosterPlayer(client, request, player, actorId)];
+}
+
+async function upsertApprovedRosterPlayer(client: PoolClient, scope: { team_id: string; tournament_id: string }, player: Record<string, unknown>, actorId: string) {
+  const playerId = String(player.playerId ?? player.player_id ?? "");
+  const jersey = player.jerseyNumber ?? player.proposedJerseyNumber ?? null;
   const identity = await client.query<{ user_id: string; student_id: string | null }>(
     `SELECT p.user_id, p.student_id FROM players p
      JOIN tournament_player_invitations i ON i.player_id=p.id AND i.team_id=p.team_id AND i.player_user_id=p.user_id
      WHERE p.id=$1 AND p.team_id=$2 AND p.left_at IS NULL AND i.id=$3 AND i.tournament_id=$4 AND i.status='ACCEPTED'
      FOR SHARE OF p,i`,
-    [playerId(player), request.team_id, player.invitationId, request.tournament_id],
+    [playerId, scope.team_id, player.invitationId, scope.tournament_id],
   );
   if (!identity.rowCount) throw new AppError(409, "Cầu thủ không còn là thành viên hợp lệ đã xác nhận lời mời.", "ROSTER_INVITATION_NOT_ACCEPTED");
   const { user_id: userId, student_id: studentId } = identity.rows[0];
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`tournament-roster:${request.tournament_id}:${userId}`]);
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`tournament-roster:${scope.tournament_id}:${userId}`]);
   const duplicate = await client.query(
     `SELECT 1 FROM rosters r JOIN team_registrations tr ON tr.team_id=r.team_id AND tr.tournament_id=r.tournament_id
      JOIN players p ON p.id=r.player_id
      WHERE r.tournament_id=$1 AND r.team_id<>$2 AND tr.status IN ('PENDING','APPROVED')
        AND (p.user_id=$3 OR (NULLIF(BTRIM($4::text),'') IS NOT NULL AND LOWER(BTRIM(p.student_id))=LOWER(BTRIM($4::text))))
-     LIMIT 1`, [request.tournament_id, request.team_id, userId, studentId],
+     LIMIT 1`, [scope.tournament_id, scope.team_id, userId, studentId],
   );
   if (duplicate.rowCount) throw new AppError(409, "Cầu thủ đã nằm trong hồ sơ dự giải của đội khác.", "DUPLICATE_TOURNAMENT_PLAYER");
   await client.query(
@@ -142,11 +149,24 @@ async function insertApprovedLockedRosterPlayer(client: PoolClient, request: {
        jersey_number_snapshot=EXCLUDED.jersey_number_snapshot,position_snapshot=EXCLUDED.position_snapshot,
        player_name_snapshot=EXCLUDED.player_name_snapshot,student_id_snapshot=EXCLUDED.student_id_snapshot,
        review_status='APPROVED',is_verified=TRUE,verified_at=NOW(),review_note=NULL,reviewed_by=$9,reviewed_at=NOW()`,
-    [request.team_id,request.tournament_id,playerId(player),player.lineupRole,player.isGoalkeeper,
+    [scope.team_id,scope.tournament_id,playerId,player.lineupRole,player.isGoalkeeper,
       player.competitionRole,jersey,player.position ?? null,actorId],
   );
-  // Keep the exact approved records for existing players, including legacy requests.
-  return [...request.current_roster, { ...player, jerseyNumber: jersey, playerName: player.playerName ?? player.fullName, studentId }];
+  return { ...player, playerId, jerseyNumber: jersey, playerName: player.playerName ?? player.fullName, studentId };
+}
+
+async function applyApprovedAmendment(client: PoolClient, request: {
+  team_id: string; tournament_id: string; proposed_roster: Array<Record<string, unknown>>;
+}, actorId: string) {
+  const roster = [];
+  for (const player of request.proposed_roster) {
+    roster.push(await upsertApprovedRosterPlayer(client, request, player, actorId));
+  }
+  await client.query(
+    "DELETE FROM rosters WHERE team_id=$1 AND tournament_id=$2 AND NOT (player_id=ANY($3::uuid[]))",
+    [request.team_id, request.tournament_id, roster.map(player => player.playerId)],
+  );
+  return roster;
 }
 
 export async function finalizeRegistrationChangeRequest(input: {
@@ -168,7 +188,7 @@ export async function finalizeRegistrationChangeRequest(input: {
       const action=r.request_kind === "LOCKED_PLAYER_ADDITION" ? "LOCKED_ROSTER_PLAYER_ADDED" : "APPROVED_ROSTER_AMENDED";
       const roster = r.request_kind === "LOCKED_PLAYER_ADDITION"
         ? await insertApprovedLockedRosterPlayer(client, r, input.actorId)
-        : r.proposed_roster;
+        : await applyApprovedAmendment(client, r, input.actorId);
       const saved = await client.query(
         `UPDATE team_registrations SET submitted_roster=$2::jsonb,version=$3
          WHERE id=$1 AND ($4::timestamptz IS NULL OR clock_timestamp() < $4::timestamptz)`,
@@ -183,6 +203,15 @@ export async function finalizeRegistrationChangeRequest(input: {
       [input.id,input.decision,input.actorId,input.note.trim()],
     );
     await client.query(`INSERT INTO team_registration_change_request_events(request_id,event_type,actor_id,note) VALUES($1,$2,$3,$4)`,[input.id,input.decision==="APPROVED"?"APPROVED":"REJECTED",input.actorId,input.note.trim()]);
+    const recipient = await client.query<{ captain_id: string }>("SELECT captain_id FROM teams WHERE id=$1", [r.team_id]);
+    await enqueueOrganizationNotification(client, {
+      userId: recipient.rows[0]?.captain_id ?? r.requested_by,
+      type: "TOURNAMENT_REGISTRATION",
+      title: input.decision === "APPROVED" ? "BTC đã chấp thuận cập nhật danh sách" : "BTC đã từ chối cập nhật danh sách",
+      body: input.note.trim(),
+      data: { registrationId: r.registration_id, tournamentId: r.tournament_id, changeRequestId: input.id, decision: input.decision },
+      idempotencyKey: `registration-change:${input.id}:${input.decision}`,
+    });
     await client.query("COMMIT"); return map(done.rows[0]);
   } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
 }

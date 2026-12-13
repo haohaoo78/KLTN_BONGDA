@@ -8,6 +8,7 @@
 - Yêu cầu rút có trạng thái `PENDING`, `PROCESSING`, `APPROVED`, `REJECTED` hoặc `CANCELLED`; đội trưởng chỉ hủy được khi yêu cầu còn `PENDING`.
 - Sau khi đồng bộ `WITHDRAWN`, lời mời `PENDING` chuyển `CANCELLED`, lời mời `ACCEPTED` chuyển `WITHDRAWN`; lịch sử lời mời và hồ sơ không bị xóa.
 - `DISQUALIFIED` là một lý do loại riêng do BTC quyết định, không được đồng nhất với đội chủ động rút.
+- BTC lưu phản hồi trong hộp thoại quyết định. Khi hoàn tất, phản hồi và thông báo cho đội trưởng được ghi cùng giao dịch tại Organization. Đội trưởng có thể mở thông báo để xem trạng thái, lý do gửi và phản hồi trong **Yêu cầu & lịch sử**.
 
 ## API
 

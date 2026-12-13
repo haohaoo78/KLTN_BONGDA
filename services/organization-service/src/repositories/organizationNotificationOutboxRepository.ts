@@ -1,4 +1,5 @@
 import { getPool } from "../lib/db";
+import type { PoolClient } from "pg";
 
 export type OrganizationNotificationInput = {
   userId: string;
@@ -7,17 +8,21 @@ export type OrganizationNotificationInput = {
 };
 export type OrganizationNotificationOutboxItem = OrganizationNotificationInput & { id: string; attempts: number };
 
+export async function enqueueOrganizationNotification(client: PoolClient, item: OrganizationNotificationInput): Promise<void> {
+  await client.query(
+    `INSERT INTO organization_notification_outbox(user_id,type,title,body,data,idempotency_key)
+     VALUES ($1,$2,$3,$4,$5::jsonb,$6)
+     ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
+    [item.userId,item.type,item.title,item.body,JSON.stringify(item.data ?? {}),item.idempotencyKey ?? null],
+  );
+}
+
 export async function enqueueOrganizationNotifications(items: OrganizationNotificationInput[]): Promise<void> {
   if (!items.length) return;
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
-    for (const item of items) await client.query(
-      `INSERT INTO organization_notification_outbox(user_id,type,title,body,data,idempotency_key)
-       VALUES ($1,$2,$3,$4,$5::jsonb,$6)
-       ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
-      [item.userId,item.type,item.title,item.body,JSON.stringify(item.data ?? {}),item.idempotencyKey ?? null],
-    );
+    for (const item of items) await enqueueOrganizationNotification(client, item);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }

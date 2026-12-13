@@ -346,7 +346,7 @@ function App() {
     setShowTournamentDetails(false);setSection("matches");
   }
 
-  function openActorTarget(role: "PLAYER" | "TEAM_CAPTAIN", target: Section, key: string, id: string) {
+  function openActorTarget(role: "PLAYER" | "TEAM_CAPTAIN", target: Section, key: string, id: string, showRequestHistory = false) {
     if (!user?.roles.includes(role) || !canOpenSection(target, user.roles)
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       setNotice("Mục này không tồn tại hoặc bạn không có quyền mở."); return;
@@ -354,6 +354,7 @@ function App() {
     if (hasUnfinishedForm()) { setNotice("Hãy lưu hoặc hủy biểu mẫu đang nhập trước khi mở hồ sơ."); return; }
     const path = roleLandingPaths[role];
     const query = new URLSearchParams({ section: target, [key]: id });
+    if (showRequestHistory) query.set("registrationTab", "requests");
     window.history.pushState({ section: target }, "", path + "?" + query.toString());
     setDashboardPath(path);
     setSection(target);
@@ -364,7 +365,7 @@ function App() {
   }
 
   const openInvitation = (id: string, participation = false) => openActorTarget("PLAYER", participation ? "playerWorkspace" : "playerRequests", "invitation", id);
-  const openRegistration = (id: string) => openActorTarget("TEAM_CAPTAIN", "myTeamTournaments", "registration", id);
+  const openRegistration = (id: string, showRequestHistory = false) => openActorTarget("TEAM_CAPTAIN", "myTeamTournaments", "registration", id, showRequestHistory);
 
   function discardAndNavigate() {
     if (!pendingSection) return;
@@ -1099,6 +1100,7 @@ function App() {
           {section === "myTeamTournaments" && user?.roles.includes("TEAM_CAPTAIN") ? (
             <MyTeamTournamentsPanel
               focusRegistrationId={actorQuery.get("registration") ?? ""}
+              focusRequestHistory={actorQuery.get("registrationTab") === "requests"}
               canManage managedOnly scopeTeamId={actorTeamId} userId={user.userId} institutions={institutions} onNotice={setNotice} onOpenMatch={openPublicMatch}
               onManage={(teamId, tournamentId) => { setMyTeamManageTarget({ teamId, tournamentId }); requestSectionChange("tournaments"); }}
               onViewTournament={(tournamentId) => { setSelectedTournamentId(tournamentId); setShowTournamentDetails(true); requestSectionChange("tournaments"); }}

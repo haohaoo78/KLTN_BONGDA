@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   decideRegistrationChangeRequest,
   getTournamentRegistrationChangeRequests,
   getTournamentRegistrations,
   type RegistrationChangeRequest,
   type TeamRegistration,
+  type TeamWithdrawalRequest,
+  getRegistrationWithdrawalRequests,
 } from "../api/competition";
 import { NOTIFICATION_REALTIME_EVENT } from "../api/client";
 
@@ -18,6 +20,83 @@ const statusLabels = {
   APPROVED: "Đã chấp thuận",
   REJECTED: "Đã từ chối",
 };
+
+const withdrawalStatusLabels = {
+  ...statusLabels,
+  CANCELLED: "Đội đã hủy yêu cầu",
+};
+
+function RequestCard({ title, detailId, status, statusLabel, createdAt, meta, expanded, actionable, onToggle, children }: {
+  title: string;
+  detailId: string;
+  status: string;
+  statusLabel: string;
+  createdAt: string;
+  meta?: string;
+  expanded: boolean;
+  actionable?: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return <article className={`roster-request-card${expanded ? " is-expanded" : ""}`}>
+    <header className="registration-request-heading">
+      <div className="registration-request-title">
+        <strong>{title}</strong>
+        <small><time dateTime={createdAt}>{new Date(createdAt).toLocaleString("vi-VN")}</time>{meta ? ` · ${meta}` : ""}</small>
+      </div>
+      <span className={`status-pill status-${status.toLowerCase()}`}>{statusLabel}</span>
+      <button type="button" className="button-secondary registration-request-toggle" aria-expanded={expanded} aria-controls={detailId} onClick={onToggle}>
+        {expanded ? "Thu gọn" : actionable ? "Xem và xử lý" : "Xem chi tiết"}
+      </button>
+    </header>
+    <div className="roster-request-body" id={detailId} hidden={!expanded}>{expanded ? children : null}</div>
+  </article>;
+}
+
+export function TeamWithdrawalRequestList({ requests, teamLabel, actions }: {
+  requests: TeamWithdrawalRequest[];
+  teamLabel?: (request: TeamWithdrawalRequest) => string;
+  actions?: (request: TeamWithdrawalRequest) => ReactNode;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const groupId = useId();
+  const ordered = [...requests].sort((a, b) => Number(["PENDING", "PROCESSING"].includes(b.status)) - Number(["PENDING", "PROCESSING"].includes(a.status))
+    || b.createdAt.localeCompare(a.createdAt));
+  if (!ordered.length) return <p>Chưa có yêu cầu rút đội.</p>;
+  return <div className="registration-change-requests">
+    {ordered.map(request => <RequestCard key={request.id} title={teamLabel?.(request) ?? "Rút đội khỏi giải"}
+      detailId={`${groupId}-${request.id}`} status={request.status} statusLabel={withdrawalStatusLabels[request.status]} createdAt={request.createdAt}
+      expanded={openId === request.id} actionable={Boolean(actions && teamLabel && ["PENDING", "PROCESSING"].includes(request.status))}
+      onToggle={() => setOpenId(current => current === request.id ? null : request.id)}>
+        <div className="registration-request-note"><strong>Lý do gửi</strong><p>{request.reason}</p></div>
+        {request.decisionNote ? <div className="registration-request-note">
+          <strong>{request.status === "CANCELLED" ? "Ghi nhận hủy" : "Phản hồi của BTC"}</strong>
+          <p>{request.decisionNote}</p>
+          {request.decidedAt && <small>Xử lý lúc {new Date(request.decidedAt).toLocaleString("vi-VN")}</small>}
+        </div> : null}
+        {openId === request.id ? actions?.(request) : null}
+    </RequestCard>)}
+  </div>;
+}
+
+export function TeamWithdrawalHistory({ registrationId, revision }: { registrationId: string; revision: number }) {
+  const [requests, setRequests] = useState<TeamWithdrawalRequest[] | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError(false);
+    getRegistrationWithdrawalRequests(registrationId)
+      .then(result => { if (active) setRequests(result.withdrawalRequests); })
+      .catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [registrationId, revision, retry]);
+  return <section className="actor-history">
+    <h3>Yêu cầu rút đội</h3>
+    {error ? <p role="alert">Không tải được lịch sử rút đội. <button type="button" className="text-button" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>
+      : requests ? <TeamWithdrawalRequestList requests={requests} /> : <p role="status">Đang tải lịch sử rút đội…</p>}
+  </section>;
+}
 
 type Snapshot = RegistrationChangeRequest["previousRoster"][number];
 
@@ -48,34 +127,49 @@ export function RosterRequestList({
   decisionError?: { id: string; message: string } | null;
 }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [compareId, setCompareId] = useState<string | null>(null);
+  const groupId = useId();
   const ordered = [...requests].sort((a, b) => Number(isOpenRosterRequest(b)) - Number(isOpenRosterRequest(a)) || b.createdAt.localeCompare(a.createdAt));
   if (!ordered.length) return <p>Chưa có yêu cầu thay đổi danh sách cầu thủ.</p>;
   return <div className="registration-change-requests">
     {ordered.map(request => {
       const { added, removed } = rosterChanges(request);
       const note = notes[request.id] ?? "";
-      return <details className="roster-request-card" key={request.id}>
-        <summary>
-          <strong>{teamLabel ? `${teamLabel(request)} · ` : ""}{request.requestKind === "LOCKED_PLAYER_ADDITION" ? "Bổ sung cầu thủ" : "Cập nhật danh sách"}</strong>
-          <span className={`status-pill status-${request.status.toLowerCase()}`}>{statusLabels[request.status]}</span>
-          <small>{new Date(request.createdAt).toLocaleString("vi-VN")}</small>
-          {added.length ? <small>Thêm: {added.map(playerLabel).join(", ")}</small> : null}
-          {removed.length ? <small>Loại: {removed.map(playerLabel).join(", ")}</small> : null}
-          <span className="roster-request-action">{onDecision && isOpenRosterRequest(request) ? "Xem & xử lý" : "Xem chi tiết"}</span>
-        </summary>
-        <div className="roster-request-body">
-          <p><strong>Lý do gửi:</strong> {request.reason}</p>
-          <div className="roster-compare">
+      const expanded = openId === request.id;
+      const detailId = `${groupId}-${request.id}`;
+      const title = request.requestKind === "LOCKED_PLAYER_ADDITION" ? "Bổ sung cầu thủ" : "Cập nhật danh sách";
+      const showComparison = expanded && compareId === request.id;
+      return <RequestCard key={request.id} title={teamLabel ? `${teamLabel(request)} · ${title}` : title}
+        detailId={detailId} status={request.status} statusLabel={statusLabels[request.status]} createdAt={request.createdAt}
+        meta={`${request.previousRoster.length} → ${request.proposedRoster.length} cầu thủ`}
+        expanded={expanded} actionable={Boolean(onDecision && isOpenRosterRequest(request))}
+        onToggle={() => { setOpenId(expanded ? null : request.id); setCompareId(null); }}>
+          <div className="registration-request-note"><strong>Lý do gửi</strong><p>{request.reason}</p></div>
+          <div className="registration-request-delta">
+            <div>
+              {added.length ? <p><strong>Thêm:</strong> {added.map(playerLabel).join(", ")}</p> : null}
+              {removed.length ? <p><strong>Loại:</strong> {removed.map(playerLabel).join(", ")}</p> : null}
+              {!added.length && !removed.length ? <p>Không thay đổi thành viên trong danh sách.</p> : null}
+            </div>
+            <button type="button" className="button-secondary" aria-expanded={showComparison} aria-controls={`${detailId}-compare`}
+              onClick={() => setCompareId(showComparison ? null : request.id)}>{showComparison ? "Ẩn hai danh sách" : "So sánh hai danh sách"}</button>
+          </div>
+          <div className="roster-compare" id={`${detailId}-compare`} hidden={!showComparison}>
+            {showComparison ? <>
             <section><h4>Danh sách trước thay đổi ({request.previousRoster.length})</h4>
               <ul>{request.previousRoster.map((player, index) => <li key={index}>{playerLabel(player)}
                 {removed.includes(player) ? <strong> · Đề xuất loại</strong> : null}</li>)}</ul>
             </section>
+            </> : null}
             <section><h4>Danh sách đề xuất ({request.proposedRoster.length})</h4>
               <ul>{request.proposedRoster.map((player, index) => <li key={index}>{playerLabel(player)}
                 {added.includes(player) ? <strong> · Bổ sung</strong> : null}</li>)}</ul>
             </section>
           </div>
-          {request.decisionNote ? <p><strong>Phản hồi của BTC:</strong> {request.decisionNote}</p> : null}
+          {request.decisionNote ? <div className="registration-request-note"><strong>Phản hồi của BTC</strong><p>{request.decisionNote}</p>
+            {request.decidedAt && <small>Xử lý lúc {new Date(request.decidedAt).toLocaleString("vi-VN")}</small>}
+          </div> : null}
           {decisionError?.id === request.id ? <p className="message-banner message-error" role="alert">{decisionError.message}</p> : null}
           {onDecision && request.status === "PENDING" ? <>
             <label className="field">Căn cứ chấp thuận hoặc lý do từ chối
@@ -92,8 +186,10 @@ export function RosterRequestList({
                 void onDecision(request, request.desiredDecision, request.decisionNote);
               }
             }}>Tiếp tục áp dụng quyết định</button> : null}
-        </div>
-      </details>;
+          {onDecision && decisionError?.id === request.id && request.decisionNote
+            && (request.status === "APPROVED" || request.status === "REJECTED") ? <button type="button" className="button-secondary" disabled={busy}
+              onClick={() => void onDecision(request, request.status as "APPROVED" | "REJECTED", request.decisionNote!)}>Thử đồng bộ lại</button> : null}
+      </RequestCard>;
     })}
   </div>;
 }
@@ -137,7 +233,7 @@ export function BtcRosterRequests({ tournamentId, teamNames, onNotice }: {
 
   async function decide(request: RegistrationChangeRequest, decision: "APPROVED" | "REJECTED", note: string) {
     if (submitting.current || !note || loading || error) return;
-    if (!window.confirm(decision === "APPROVED" ? "Chấp thuận thay đổi danh sách cầu thủ?" : "Từ chối yêu cầu thay đổi danh sách?")) return;
+    if (request.status === "PENDING" && !window.confirm(decision === "APPROVED" ? "Chấp thuận thay đổi danh sách cầu thủ?" : "Từ chối yêu cầu thay đổi danh sách?")) return;
     submitting.current = true;
     setBusy(true);
     setDecisionError(null);

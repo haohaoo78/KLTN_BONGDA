@@ -51,7 +51,7 @@ import {
 } from "../services/teamService";
 import { getUnavailableTournamentPlayerIds, getTournamentRegistrationReviewState } from "../lib/teamAuthorization";
 import { requestRegistrationChange, getTournamentRegistrationChangeRequests, decideRegistrationChange } from "../services/registrationChangeRequestService";
-import { getChangeRequestRegistration, listRegistrationChangeRequestsForRegistration } from "../repositories/teamRegistrationChangeRequestRepository";
+import { getChangeRequestRegistration, getRegistrationChangeRequestById, listRegistrationChangeRequestsForRegistration } from "../repositories/teamRegistrationChangeRequestRepository";
 
 export const teamController = {
   async internalPlayerOwnership(req: Request, res: Response, next: NextFunction) {
@@ -102,13 +102,15 @@ export const teamController = {
   async decideRegistrationChangeRequest(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
       if (!isTournamentStaff(req)) throw new AppError(403,"Only tournament staff can decide roster change requests","FORBIDDEN");
-      const request = await getChangeRequestRegistration(req.params.id);
-      if (!request) throw new AppError(404,"Roster change request not found","CHANGE_REQUEST_NOT_FOUND");
-      await assertCanManageTournament(req,String(request.tournament_id));
+      const request = await getRegistrationChangeRequestById(req.params.id);
+      if (!request) throw new AppError(404,"Không tìm thấy yêu cầu thay đổi danh sách.","CHANGE_REQUEST_NOT_FOUND");
+      const registration = await getChangeRequestRegistration(request.registrationId);
+      if (!registration) throw new AppError(404,"Không tìm thấy hồ sơ đăng ký của yêu cầu.","REGISTRATION_NOT_FOUND");
+      await assertCanManageTournament(req,String(registration.tournament_id));
       const decision=req.body?.decision;
       if (decision !== "APPROVED" && decision !== "REJECTED") throw new AppError(400,"decision must be APPROVED or REJECTED","VALIDATION_ERROR");
       const note=typeof req.body?.note === "string" ? req.body.note.trim() : "";
-      if (!note) throw new AppError(400,"BTC must include a decision note","DECISION_NOTE_REQUIRED");
+      if (!note || note.length > 2000) throw new AppError(400,"BTC cần ghi căn cứ xử lý (tối đa 2000 ký tự).","DECISION_NOTE_REQUIRED");
       res.json({ changeRequest: await decideRegistrationChange({id:req.params.id,actorId:requireUserId(req),decision,note}) });
     } catch (err) { next(err); }
   },

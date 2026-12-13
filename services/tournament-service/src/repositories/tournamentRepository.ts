@@ -665,6 +665,11 @@ export async function reconcileApprovedPlayerParticipationClaims(claims: Array<{
       );
       if (claim.status === "APPROVED") {
         await client.query(
+          `DELETE FROM tournament_player_participation_reservations
+           WHERE registration_id=$1 AND NOT (player_id=ANY($2::uuid[]))`,
+          [claim.registrationId, playerIds],
+        );
+        await client.query(
           `INSERT INTO tournament_player_participation_reservations (registration_id,tournament_id,player_id)
            SELECT $1,$2,unnest($3::uuid[]) ON CONFLICT (registration_id,player_id) DO NOTHING`,
           [claim.registrationId, claim.tournamentId, playerIds],

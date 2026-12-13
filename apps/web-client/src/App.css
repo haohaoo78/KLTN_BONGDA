@@ -5165,7 +5165,7 @@ input[type="time"]:focus {
 .registration-change-history { display: grid; gap: 8px; }
 .registration-change-history article { padding: 10px 12px; border-left: 3px solid var(--primary, #15803d); background: #f6faf7; border-radius: 7px; }
 .registration-change-history p { margin: 4px 0; }
-.registration-change-requests { display: grid; gap: 12px; margin-block: 18px; }
+.registration-change-requests { display: grid; gap: .6rem; margin-block: .85rem; }
 .registration-change-requests > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .team-tournament-statuses { display: flex; gap: .4rem; flex-wrap: wrap; margin-block: .5rem; }
 .team-participation-modal.modal-card { width: min(1240px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
@@ -5175,18 +5175,34 @@ input[type="time"]:focus {
 .team-participation-modal [hidden] { display: none; }
 .team-participation-modal .actor-tabs { display: flex; flex-wrap: wrap; gap: .35rem; }
 .roster-request-panel { margin-block: 1rem; }
-.roster-request-card { border: 1px solid var(--border, #dedede); border-radius: .75rem; }
-.roster-request-card > summary { padding: .85rem; cursor: pointer; }
-.roster-request-card > summary > :not(:first-child) { margin-inline-start: .5rem; }
-.roster-request-card > summary small { display: inline-block; }
-.roster-request-action { font-weight: 650; text-decoration: underline; }
-.roster-request-body { display: grid; gap: .65rem; padding: 0 .85rem .85rem; }
+.roster-request-card { background: var(--surface, #fff); border: 1px solid var(--border, #dedede); border-radius: .75rem; overflow: hidden; }
+.roster-request-card.is-expanded { border-color: #dba47f; }
+.registration-request-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .65rem .9rem; padding: .75rem 1rem; }
+.roster-request-card.is-expanded .registration-request-heading { background: #fff7ef; border-bottom: 1px solid #f0e1d6; }
+.registration-request-title { overflow-wrap: anywhere; }
+.registration-request-heading small { display: block; margin-top: .3rem; color: var(--muted, #59655d); }
+.registration-request-toggle { white-space: nowrap; }
+.roster-request-body { display: grid; gap: .85rem; padding: 1rem; }
+.roster-request-body[hidden], .roster-request-body .roster-compare[hidden] { display: none; }
+.roster-request-body .button-row { justify-content: flex-end; }
+.registration-request-note { padding: .75rem .85rem; border-radius: .55rem; background: #f4f6f5; overflow-wrap: anywhere; }
+.registration-request-note p { margin: .3rem 0 0; white-space: pre-wrap; }
+.registration-request-delta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.registration-request-delta > div { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.registration-request-delta p { margin: .2rem 0; }
 .roster-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .roster-compare ul { padding-inline-start: 1.2rem; }
+.roster-request-body .roster-compare > section { padding: .75rem; border: 1px solid var(--border, #dedede); border-radius: .55rem; }
+.roster-request-body .roster-compare h4 { margin: 0 0 .5rem; }
+.roster-request-body .roster-compare ul { margin: 0; max-height: 16rem; overflow: auto; }
+.roster-request-body .roster-compare li { padding-block: .2rem; }
 .tournament-standings-table tr.is-participating-team > * { background: #ffeddc; }
 .draw-viz-team.is-participating-team { outline: 2px solid #f47a26; outline-offset: -2px; }
 @media (max-width: 600px) {
   .team-participation-modal.modal-card { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .registration-request-heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .registration-request-title { grid-column: 1 / -1; }
+  .registration-request-heading .status-pill { justify-self: start; }
   .roster-compare { grid-template-columns: 1fr; }
 }
 .invitation-status-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { isRosterGoalkeeper } from "../../../../packages/shared/src/tournamentRegistrationRoster";
 import { Modal } from "./Modal";
-import { BtcRosterRequests, RosterRequestList, isOpenRosterRequest } from "./RegistrationChangeRequests";
+import { BtcRosterRequests, RosterRequestList, TeamWithdrawalRequestList, isOpenRosterRequest } from "./RegistrationChangeRequests";
 import { getCaptainInvitationCandidates, isRegistrationPeriodOpen, MAX_REGISTRATION_SUPPLEMENTS, registrationRosterReadKey, rosterRequestStage, submittedRegistrationAction, submittedVersions } from "../utils/teamRegistrationActions";
 import { RegistrationSupplementFields } from "./RegistrationSupplementFields";
 import { ApiError, NOTIFICATION_REALTIME_EVENT } from "../api/client";
@@ -248,6 +248,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
   const [withdrawalRequests, setWithdrawalRequests] = useState<TeamWithdrawalRequest[]>([]);
   const [withdrawalDecision, setWithdrawalDecision] = useState<{ request: TeamWithdrawalRequest; decision: "APPROVED" | "REJECTED" } | null>(null);
   const [withdrawalDecisionNote, setWithdrawalDecisionNote] = useState("");
+  const [withdrawalDecisionError, setWithdrawalDecisionError] = useState("");
   const [approvalReviewTarget, setApprovalReviewTarget] = useState<TeamRegistration | null>(null);
   const [approvalReviews, setApprovalReviews] = useState<ApprovalReview[]>([]);
   const [approvalReviewAction, setApprovalReviewAction] = useState<ApprovalReviewAction | null>(null);
@@ -1378,9 +1379,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
 
   async function confirmWithdrawalDecision() {
     if (!withdrawalDecision || submitting) return;
-    if (withdrawalDecision.decision === "REJECTED" && withdrawalDecisionNote.trim().length < 5) return;
+    if (withdrawalDecision.request.status === "PENDING" && withdrawalDecisionNote.trim().length < 5) return;
     setSubmitting(true);
-    setError(null);
+    setWithdrawalDecisionError("");
     try {
       const { withdrawalRequest } = await decideTeamWithdrawalRequest(
         withdrawalDecision.request.id,
@@ -1396,14 +1397,15 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
       setRegistrationReloadRevision((revision) => revision + 1);
       onNotice(withdrawalDecision.decision === "APPROVED" ? "Đã chấp thuận rút đội và cập nhật hồ sơ." : "Đã từ chối yêu cầu rút đội.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể lưu quyết định rút đội.");
-      // A definitive business rejection may return the item to PENDING so BTC
-      // can make a different decision. Close the stale decision modal and
-      // reload the queue while keeping the server error visible.
-      setWithdrawalDecision(null);
-      setWithdrawalDecisionNote("");
+      setWithdrawalDecisionError(err instanceof Error ? err.message : "Không thể lưu quyết định rút đội.");
       setRegistrationReloadRevision((revision) => revision + 1);
     } finally { setSubmitting(false); }
+  }
+
+  function openWithdrawalDecision(request: TeamWithdrawalRequest, decision: "APPROVED" | "REJECTED") {
+    setWithdrawalDecision({ request, decision });
+    setWithdrawalDecisionNote(request.decisionNote ?? "");
+    setWithdrawalDecisionError("");
   }
 
   async function openApprovalReview(registration: TeamRegistration) {
@@ -1700,12 +1702,17 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
           </>
         ) : <div className="empty-state registration-empty-state"><span aria-hidden="true">▤</span><h3>Không có hồ sơ phù hợp</h3><p>{registrationStatusFilter || registrationInstitutionFilter || appliedRegistrationSearch ? "Thử xóa một vài bộ lọc để xem thêm hồ sơ." : "Các đội gửi hồ sơ vào giải này sẽ xuất hiện tại đây để BTC xem xét."}</p><button type="button" className="text-button" onClick={() => { setRegistrationSearch(""); setAppliedRegistrationSearch(""); setRegistrationStatusFilter(""); setRegistrationInstitutionFilter(""); }}>Đặt lại bộ lọc</button></div>
       ) : null}
-      {mode === "btc" && withdrawalRequests.length ? <section className="panel data-panel withdrawal-request-list">
-        <div className="panel-heading"><div><span className="eyebrow">NGOẠI LỆ ĐĂNG KÝ</span><h3>Yêu cầu rút đội</h3><p>Đội đã duyệt vẫn giữ trạng thái cho tới khi BTC quyết định.</p></div></div>
-        <div className="institution-list">{withdrawalRequests.map((request) => <article className="institution-row" key={request.id}>
-          <div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ BTC" : request.status === "PROCESSING" ? "Đang đồng bộ quyết định" : request.status === "APPROVED" ? "Đã chấp thuận" : request.status === "CANCELLED" ? "Đội đã hủy" : "Đã từ chối"}</span><h4>{teamById.get(request.teamId)?.name ?? "Đội bóng"}</h4><p>{new Date(request.createdAt).toLocaleString("vi-VN")}</p><p>{request.reason}</p>{request.decisionNote ? <p>Quyết định: {request.decisionNote}</p> : null}</div>
-          {request.status === "PENDING" ? <div className="button-row"><button className="primary-button" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: "APPROVED" }); setWithdrawalDecisionNote(""); }}>Chấp thuận</button><button className="text-button danger-text-button" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: "REJECTED" }); setWithdrawalDecisionNote(""); }}>Từ chối</button></div> : request.status === "PROCESSING" && request.desiredDecision ? <button className="button-secondary" type="button" disabled={submitting} onClick={() => { setWithdrawalDecision({ request, decision: request.desiredDecision! }); setWithdrawalDecisionNote(request.decisionNote ?? ""); }}>Thử đồng bộ lại quyết định</button> : null}
-        </article>)}</div>
+      {mode === "btc" && selectedTournamentId ? <section className="panel data-panel withdrawal-request-list">
+        <div className="panel-heading"><div><h3>Yêu cầu rút đội</h3><p>Đội vẫn giữ trạng thái đã duyệt cho đến khi yêu cầu rút được chấp thuận.</p></div>
+          <button type="button" className="text-button" disabled={submitting} onClick={() => setRegistrationReloadRevision(value => value + 1)}>Tải lại</button>
+        </div>
+        <TeamWithdrawalRequestList requests={withdrawalRequests} teamLabel={request => teamById.get(request.teamId)?.name ?? "Đội bóng"}
+          actions={request => request.status === "PENDING" ? <div className="button-row">
+            <button className="primary-button" type="button" disabled={submitting} onClick={() => openWithdrawalDecision(request, "APPROVED")}>Chấp thuận</button>
+            <button className="button-secondary" type="button" disabled={submitting} onClick={() => openWithdrawalDecision(request, "REJECTED")}>Từ chối</button>
+          </div> : request.status === "PROCESSING" && request.desiredDecision ? <div className="button-row">
+            <button className="button-secondary" type="button" disabled={submitting} onClick={() => openWithdrawalDecision(request, request.desiredDecision!)}>Tiếp tục áp dụng quyết định</button>
+          </div> : null} />
       </section> : null}
       {mode === "captain" && feedbackRegistration && feedbackAction?.supplement ? <section ref={supplementDetailsRef} className="captain-registration-tracking">
       <button className="primary-button" type="button" aria-expanded={supplementDetailsOpen}
@@ -1990,11 +1997,12 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
         {error ? <p className="form-error" role="alert">{error}</p> : null}
         <div className="modal-actions"><button className="secondary-button" type="button" disabled={submitting} onClick={() => setPlayerWithdrawalDecision(null)}>Quay lại</button><button className="primary-button" type="button" disabled={submitting || (playerWithdrawalDecision.decision === "REJECTED" && playerWithdrawalDecisionNote.trim().length < 5)} onClick={() => void submitPlayerWithdrawalDecision()}>{submitting ? "Đang xử lý…" : playerWithdrawalDecision.decision === "APPROVED" ? "Chấp thuận rút" : "Xác nhận từ chối"}</button></div>
       </Modal> : null}
-      {withdrawalDecision ? <Modal open eyebrow="YÊU CẦU RÚT ĐỘI" title={withdrawalDecision.decision === "APPROVED" ? "Chấp thuận rút đội?" : "Từ chối yêu cầu rút đội?"} description="Quyết định được ghi lịch sử và thông báo cho đội trưởng." onClose={() => { if (!submitting) setWithdrawalDecision(null); }}>
-        <p>{teamById.get(withdrawalDecision.request.teamId)?.name ?? "Đội bóng"} · {withdrawalDecision.request.reason}</p>
-        <label className="field">Ghi chú quyết định / phương án xử lý *<textarea value={withdrawalDecisionNote} maxLength={2000} rows={4} onChange={(event) => setWithdrawalDecisionNote(event.target.value)} placeholder="Ghi căn cứ và phương án theo điều lệ (ít nhất 5 ký tự)" /></label>
+      {withdrawalDecision ? <Modal open eyebrow="YÊU CẦU RÚT ĐỘI" title={withdrawalDecision.decision === "APPROVED" ? "Chấp thuận rút đội?" : "Từ chối yêu cầu rút đội?"} description={teamById.get(withdrawalDecision.request.teamId)?.name ?? "Đội bóng"} onClose={() => { if (!submitting) setWithdrawalDecision(null); }}>
+        <div className="registration-request-note"><strong>Lý do của đội trưởng</strong><p>{withdrawalDecision.request.reason}</p></div>
+        <label className="field">Phản hồi gửi đội trưởng<textarea value={withdrawalDecisionNote} maxLength={2000} rows={4} readOnly={withdrawalDecision.request.status === "PROCESSING"} disabled={submitting} onChange={(event) => setWithdrawalDecisionNote(event.target.value)} placeholder="Ghi căn cứ xử lý theo điều lệ (ít nhất 5 ký tự)" /></label>
         {withdrawalDecision.decision === "APPROVED" ? <p className="form-help">Hồ sơ chỉ chuyển sang Đã rút sau khi Tournament xác nhận cập nhật được. Nếu giải đã xác nhận bảng, công bố lịch hoặc đang thi đấu, hệ thống hiện khóa chấp thuận vì chưa có quy trình điều chỉnh dây chuyền an toàn cho kết quả và nhánh đấu.</p> : null}
-        <div className="modal-actions"><button className="secondary-button" type="button" disabled={submitting} onClick={() => setWithdrawalDecision(null)}>Quay lại</button><button className="primary-button" type="button" disabled={submitting || withdrawalDecisionNote.trim().length < 5} onClick={() => void confirmWithdrawalDecision()}>{submitting ? "Đang lưu…" : "Xác nhận quyết định"}</button></div>
+        {withdrawalDecisionError ? <p className="message-banner message-error" role="alert">{withdrawalDecisionError}</p> : null}
+        <div className="modal-actions"><button className="secondary-button" type="button" disabled={submitting} onClick={() => setWithdrawalDecision(null)}>Quay lại</button><button className="primary-button" type="button" disabled={submitting || (withdrawalDecision.request.status === "PENDING" && withdrawalDecisionNote.trim().length < 5)} onClick={() => void confirmWithdrawalDecision()}>{submitting ? "Đang lưu…" : "Xác nhận quyết định"}</button></div>
       </Modal> : null}
           {approvalReviewTarget ? <Modal open eyebrow="XEM XÉT LẠI PHÊ DUYỆT" title={teamById.get(approvalReviewTarget.teamId)?.name ?? "Hồ sơ đội bóng"} description={teamById.get(approvalReviewTarget.teamId)?.institutionName ?? approvalReviewTarget.institutionName ?? "Chưa xác định trường"} onClose={() => { if (!submitting) { setApprovalReviewTarget(null); setApprovalReviewAction(null); } }} className="approval-review-modal">
         {error ? <p className="form-error" role="alert">{error}</p> : null}
@@ -2344,7 +2352,12 @@ function CaptainRegistrationStatus(props: {
             </div>
           </form>
         </Modal>
-        {teamWithdrawalRequests.length ? <div className="team-withdrawal-history"><h4>Lịch sử yêu cầu rút đội</h4>{teamWithdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ BTC" : request.status === "PROCESSING" ? "Đang xử lý" : request.status === "APPROVED" ? "Đã chấp thuận" : request.status === "REJECTED" ? "Bị từ chối" : "Đã hủy"}</span><p>{request.reason}</p>{request.decisionNote ? <p>Quyết định: {request.decisionNote}</p> : null}<small>Gửi lúc {formatViDateTime(request.createdAt)}{request.decidedAt ? ` · Cập nhật ${formatViDateTime(request.decidedAt)}` : ""}</small></div>{request.status === "PENDING" ? <button type="button" className="text-button" disabled={withdrawalBusy} onClick={() => void cancelTeamWithdrawal(request)}>Hủy yêu cầu</button> : null}</article>)}</div> : null}
+        {teamWithdrawalRequests.length ? <section className="team-withdrawal-history">
+          <h4>Lịch sử yêu cầu rút đội</h4>
+          <TeamWithdrawalRequestList requests={teamWithdrawalRequests} actions={request => request.status === "PENDING" ? <div className="button-row">
+            <button type="button" className="button-secondary" disabled={withdrawalBusy} onClick={() => void cancelTeamWithdrawal(request)}>Hủy yêu cầu</button>
+          </div> : null} />
+        </section> : null}
       </> : null}
       {approvalReviews.filter((review) => ["OPEN", "SUPPLEMENT_REQUIRED"].includes(review.status)).map((review) => <section className="panel data-panel" key={review.id}>
         <h3>{review.status === "SUPPLEMENT_REQUIRED" ? "BTC yêu cầu bổ sung/giải trình hồ sơ đã duyệt" : "BTC yêu cầu giải trình hồ sơ đã duyệt"}</h3><p>{review.decisionNote ?? review.reason}</p><p>Hạn phản hồi: {new Date(review.supplementDeadline ?? review.responseDeadline).toLocaleString("vi-VN")}</p>

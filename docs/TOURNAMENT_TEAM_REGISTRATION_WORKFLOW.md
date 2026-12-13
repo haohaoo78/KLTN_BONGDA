@@ -20,8 +20,10 @@
 - `POST /registrations`: gửi hồ sơ mới; backend chỉ lấy cầu thủ có lời mời `ACCEPTED` và ghi snapshot.
 - `PUT /registrations/:id`: BTC quyết định trên hồ sơ đội.
 - `POST /registrations/:id/resubmit`: captain gửi lại hồ sơ sau yêu cầu bổ sung.
-- `POST /registrations/:id/change-requests`: đội trưởng gửi yêu cầu bổ sung ngoại lệ sau khóa danh sách.
+- `POST /registrations/:id/change-requests`: đội trưởng đề xuất thay đổi danh sách đã duyệt trước khóa, hoặc bổ sung ngoại lệ sau khóa nếu đủ điều kiện.
 - `POST /registration-change-requests/:id/decision`: BTC được phân công chấp thuận hoặc từ chối yêu cầu.
+
+Khi BTC chấp thuận cập nhật, danh sách chính thức và phiên bản hồ sơ được cập nhật trong cùng giao dịch. Nếu từ chối, danh sách chính thức không đổi. Quyết định và phản hồi của BTC xuất hiện trong **Yêu cầu & lịch sử** của đội trưởng; thông báo dẫn đến tab này.
 
 Các API roster cũ cho captain thêm/xóa/sửa trực tiếp và API BTC review từng roster đã được rút khỏi route. Các cột review cũ vẫn còn trong database để tương thích dữ liệu lịch sử, nhưng roster mới không được xem như đã được BTC duyệt từng người.
 

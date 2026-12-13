@@ -737,6 +737,7 @@ export async function decideApprovedTeamWithdrawal(
 ) {
   const request = await findWithdrawalRequest(requestId);
   if (!request) throw new AppError(404, "Withdrawal request not found", "WITHDRAWAL_REQUEST_NOT_FOUND");
+  if (request.status === decision) return request;
   if (request.status !== "PENDING" && !(request.status === "PROCESSING" && request.desiredDecision === decision)) {
     throw new AppError(409, "Withdrawal request has already been decided or is processing another decision", "WITHDRAWAL_REQUEST_ALREADY_DECIDED");
   }
@@ -749,13 +750,14 @@ export async function decideApprovedTeamWithdrawal(
     if (!approvedRegistration?.institutionId) throw new AppError(409, "Registration is missing its school link", "REGISTRATION_SCHOOL_REQUIRED");
   }
   const claimed = await beginWithdrawalDecision({ id: requestId, decision, decidedBy, note });
+  if (claimed.status === decision) return claimed;
   if (decision === "APPROVED" && approvedRegistration?.institutionId) {
     try {
       await approveTournamentTeamWithdrawal({
         registrationId: request.registrationId,
         tournamentId: request.tournamentId,
-        actorId: decidedBy,
-        reason: `${request.reason}${note.trim() ? `\nQuyết định BTC: ${note.trim()}` : ""}`,
+        actorId: claimed.decidedBy ?? decidedBy,
+        reason: `${request.reason}${claimed.decisionNote ? `\nQuyết định BTC: ${claimed.decisionNote}` : ""}`,
       });
     } catch (error) {
       // A definitive downstream rejection (for example, a draw was already
@@ -768,15 +770,6 @@ export async function decideApprovedTeamWithdrawal(
     }
   }
   const updated = await completeWithdrawalDecision(claimed.id, decision);
-  const team = await findTeamById(request.teamId);
-  if (team) {
-    try { await queueOrganizationNotifications([{
-      userId: team.captainId, type: "TOURNAMENT_REGISTRATION",
-      title: decision === "APPROVED" ? "BTC đã chấp thuận rút đội" : "BTC đã từ chối yêu cầu rút đội",
-      body: decision === "APPROVED" ? "Đội đã được rút khỏi danh sách đăng ký giải." : note.trim(),
-      data: { registrationId: request.registrationId, tournamentId: request.tournamentId, withdrawalRequestId: requestId, status: decision },
-    }]); } catch (error) { console.error("[organization-service] withdrawal decision notification enqueue failed", error); }
-  }
   if (decision === "APPROVED") await notifyRegistrationPlayersOfWithdrawal(request.teamId, request.tournamentId, request.registrationId);
   return updated;
 }

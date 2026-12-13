@@ -27,7 +27,7 @@ import { Modal } from "./Modal";
 import { ParticipationRoster } from "./ParticipationRoster";
 import "./team-participation-modal.css";
 import { ActorTabs, ParticipationProgress, actorTournamentStatus } from "./ActorWorkspaceParts";
-import { RosterRequestList, isOpenRosterRequest } from "./RegistrationChangeRequests";
+import { RosterRequestList, TeamWithdrawalHistory, isOpenRosterRequest } from "./RegistrationChangeRequests";
 import { officialThirdPlaceTeamId } from "../utils/tournamentPodium";
 import { NavigationIcon } from "./AccountLayout";
 import { TournamentWorkflowPanel } from "./TournamentWorkflowPanel";
@@ -64,7 +64,7 @@ const registrationHistoryCopy: Record<string, readonly [string, string?]> = {
   LOCKED_ROSTER_PLAYER_ADDED: ["Bổ sung cầu thủ vào danh sách đã chốt", "Ban tổ chức"],
 };
 type TeamTournamentSummary = { groupName: string | null; groupRank: number | null; played: number; remaining: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; points: number; qualification: string; nextMatch: string; lastMatch: string; achievement?: string; error?: string; hasPublishedMatches?: boolean; hasStanding?: boolean };
-type Props = { scopeTeamId?: string; focusRegistrationId?: string; institutions?: Institution[]; userId?: string; onNotice?: (message: string) => void; onOpenMatch?: (matchId: string) => void; canManage: boolean; managedOnly?: boolean; onManage: (teamId: string, tournamentId: string) => void; onViewTournament: (tournamentId: string) => void; onOpenMySchedule?: () => void };
+type Props = { scopeTeamId?: string; focusRegistrationId?: string; focusRequestHistory?: boolean; institutions?: Institution[]; userId?: string; onNotice?: (message: string) => void; onOpenMatch?: (matchId: string) => void; canManage: boolean; managedOnly?: boolean; onManage: (teamId: string, tournamentId: string) => void; onViewTournament: (tournamentId: string) => void; onOpenMySchedule?: () => void };
 
 
 const formats: Record<NonNullable<Tournament["competitionFormat"]>, string> = {
@@ -77,7 +77,7 @@ function formatOf(tournament: Tournament | null) {
   return tournament?.competitionFormat ? formats[tournament.competitionFormat] : "Chưa xác định";
 }
 
-export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTeamId = "", focusRegistrationId = "", institutions = [], userId = "", onNotice, onOpenMatch, onOpenMySchedule }: Props) {
+export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTeamId = "", focusRegistrationId = "", focusRequestHistory = false, institutions = [], userId = "", onNotice, onOpenMatch, onOpenMySchedule }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [teamFilter, setTeamFilter] = useState(scopeTeamId);
   const [tournamentFilter, setTournamentFilter] = useState("");
@@ -294,13 +294,14 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const handledFocus = useRef("");
   useEffect(() => {
     if (!focusRegistrationId) { handledFocus.current = ""; return; }
-    if (loading || handledFocus.current === focusRegistrationId) return;
+    const focusKey = `${focusRegistrationId}:${focusRequestHistory}`;
+    if (loading || handledFocus.current === focusKey) return;
     const entry = entries.find(item => item.registration.id === focusRegistrationId);
     if (!entry) return;
-    handledFocus.current = focusRegistrationId;
-    const tab = registrationTask(entry.registration, entry.tournament, Date.now(), entry.reviews).tab;
+    handledFocus.current = focusKey;
+    const tab = focusRequestHistory ? "requests" : registrationTask(entry.registration, entry.tournament, Date.now(), entry.reviews).tab;
     openEntry(entry, tab);
-  }, [focusRegistrationId, entries, loading]);
+  }, [focusRegistrationId, focusRequestHistory, entries, loading]);
   const inaccessibleRegistration = focusRegistrationId && !loading && !error && !entries.some(entry => entry.registration.id === focusRegistrationId);
   return (
     <>
@@ -432,6 +433,8 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
             {rosterRequestErrors.has(selected.registration.id) ? <p role="alert">Không tải được yêu cầu. <button type="button" className="text-button" onClick={() => setRealtimeRevision(value => value + 1)}>Thử lại</button></p>
               : rosterRequests.has(selected.registration.id) ? <RosterRequestList requests={rosterRequests.get(selected.registration.id) ?? []} /> : <p role="status">Đang tải yêu cầu…</p>}
           </section>}
+          {selectedCanManage && detailTab === "requests" ? <TeamWithdrawalHistory
+            key={selected.registration.id} registrationId={selected.registration.id} revision={realtimeRevision} /> : null}
           </div>
           </div>
         </div> : null}

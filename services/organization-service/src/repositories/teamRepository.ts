@@ -497,7 +497,7 @@ export async function listSupplementRegistrationsForExpiry(limit = 200): Promise
   return result.rows.map(mapTeamRegistration);
 }
 
-export async function listApprovedRegistrationPlayerClaims(): Promise<Array<{
+export async function listApprovedRegistrationPlayerClaims(registrationId?: string): Promise<Array<{
   registrationId: string; tournamentId: string; teamId: string; institutionId: string; playerIds: string[];
     status: "PENDING" | "APPROVED" | "WAITLIST" | "CONFLICT_ADJUSTMENT_REQUIRED";
 }>> {
@@ -513,8 +513,10 @@ export async function listApprovedRegistrationPlayerClaims(): Promise<Array<{
      JOIN rosters roster ON roster.team_id=tr.team_id AND roster.tournament_id=tr.tournament_id
      WHERE tr.status IN ('PENDING','APPROVED','WAITLIST','CONFLICT_ADJUSTMENT_REQUIRED','NEEDS_SUPPLEMENT','REVISION_REQUIRED')
        AND COALESCE(tr.institution_id,t.institution_id) IS NOT NULL
+       AND ($1::uuid IS NULL OR tr.id=$1)
      GROUP BY tr.id, tr.tournament_id, tr.team_id, COALESCE(tr.institution_id,t.institution_id)
      ORDER BY MIN(tr.approved_at) NULLS LAST, tr.id`,
+    [registrationId ?? null],
   );
   return result.rows.map((row) => ({
     registrationId: row.registration_id,

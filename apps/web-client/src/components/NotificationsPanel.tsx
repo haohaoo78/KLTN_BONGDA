@@ -23,7 +23,7 @@ type NavigationProps = {
   captain: boolean;
   onOpenInvitation: (invitationId: string) => void;
   onOpenWithdrawal: (withdrawalId: string) => void;
-  onOpenRegistration: (registrationId: string) => void;
+  onOpenRegistration: (registrationId: string, showRequestHistory?: boolean) => void;
 };
 
 type Props = NavigationProps & { userId: string; section: string; onViewAll: () => void };
@@ -68,7 +68,8 @@ function relatedAction(item: AppNotification, navigation: NavigationProps, refer
     return { label: "Xem lời mời liên quan", open: () => navigation.onOpenInvitation(invitation) };
   }
   if (navigation.captain && item.type === "TOURNAMENT_REGISTRATION" && registration) {
-    return { label: "Mở hồ sơ đăng ký liên quan", open: () => navigation.onOpenRegistration(registration) };
+    const showRequestHistory = Boolean(withdrawal || reference(item, "changeRequestId"));
+    return { label: showRequestHistory ? "Xem yêu cầu và kết quả xử lý" : "Mở hồ sơ đăng ký liên quan", open: () => navigation.onOpenRegistration(registration, showRequestHistory) };
   }
   if (match && navigation.referee) return refereeHref ? { label: "Xem trận", open: () => window.location.assign(refereeHref) } : null;
   if (match) return { label: "Xem trận liên quan", open: () => window.location.assign("/matches/" + encodeURIComponent(match)) };
