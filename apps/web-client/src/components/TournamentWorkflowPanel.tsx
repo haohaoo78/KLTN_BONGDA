@@ -210,6 +210,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const [registrationHistoryLoading, setRegistrationHistoryLoading] = useState(false);
   const [rosters, setRosters] = useState<RosterEntry[]>([]);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [playersLoading, setPlayersLoading] = useState(false);
   const [registrationNotes, setRegistrationNotes] = useState("");
   const [hasRegistrationDraft, setHasRegistrationDraft] = useState(false);
   const [submittedLineup, setSubmittedLineup] = useState<Record<string, { role: "STARTER" | "SUBSTITUTE"; goalkeeper: boolean; competitionRole: "PLAYER" | "PLAYING_CAPTAIN" | "VICE_CAPTAIN"; jerseyNumber: number | null; position: string | null }>>({});
@@ -301,6 +302,12 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const selectedTournament = tournaments.find((item) => item.id === selectedTournamentId);
   const selectedTeam = teams.find((item) => item.id === selectedTeamId);
   const selectedTeamRegistration = registrations.find((item) => item.teamId === selectedTeamId && item.tournamentId === selectedTournamentId);
+  useEffect(() => {
+    if (selectedTeamRegistration?.status === "REJECTED" && selectedTeamRegistration.resubmissionAllowed) {
+      setCaptainRegistrationTab("select");
+      setEditingSubmittedRegistration(false);
+    }
+  }, [selectedTeamRegistration?.status, selectedTeamRegistration?.resubmissionAllowed]);
   useEffect(() => {
     if (mode !== "captain") return;
     const timer = window.setInterval(() => setFormNow(Date.now()), 1000);
@@ -536,15 +543,44 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   }, [embedded, initialTournamentId, mode, selectedTeamId, teams, registrationReloadRevision]);
 
   useEffect(() => {
-    if (mode !== "captain" || !selectedTeamId) return;
+    if (mode !== "captain" || !selectedTeamId) {
+      setPlayers([]);
+      setPlayersLoading(false);
+      return;
+    }
     let active = true;
-    getPlayers(selectedTeamId).then(({ players: teamPlayers }) => {
-      if (active) setPlayers(teamPlayers.filter((player) => !player.leftAt));
-    }).catch((loadError: unknown) => {
-      if (active) setError(loadError instanceof Error ? loadError.message : "Không tải được danh sách cầu thủ của đội.");
-    });
-    return () => { active = false; };
-  }, [mode, selectedTeamId]);
+    const loadPlayers = (showLoading: boolean) => {
+      if (showLoading) setPlayersLoading(true);
+      void getPlayers(selectedTeamId)
+        .then(({ players: teamPlayers }) => {
+          if (active) setPlayers(teamPlayers.filter((player) => !player.leftAt));
+        })
+        .catch((loadError: unknown) => {
+          if (active) setError(loadError instanceof Error ? loadError.message : "Không tải được danh sách cầu thủ của đội.");
+        })
+        .finally(() => {
+          if (active && showLoading) setPlayersLoading(false);
+        });
+    };
+    loadPlayers(true);
+    const refreshTimer = window.setInterval(() => loadPlayers(false), 5000);
+    return () => { active = false; window.clearInterval(refreshTimer); };
+  }, [mode, selectedTeamId, registrationReloadRevision]);
+
+  useEffect(() => {
+    if (mode !== "captain" || embedded || !selectedTeamId || !selectedTournamentId) return;
+    let active = true;
+    const refreshRegistration = () => {
+      void getMyTeamRegistration(selectedTeamId, selectedTournamentId)
+        .then(({ registration }) => {
+          if (active) setRegistrations(current => [registration, ...current.filter(item => item.id !== registration.id)]);
+        })
+        .catch(() => undefined);
+    };
+    refreshRegistration();
+    const timer = window.setInterval(refreshRegistration, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [embedded, mode, selectedTeamId, selectedTournamentId]);
 
   useEffect(() => {
     if (mode !== "btc") {
@@ -698,8 +734,6 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
     let active = true;
     setAvailabilityLoading(true);
     setAvailabilityError(null);
-    setEligiblePlayerIds([]);
-    setUnavailablePlayerIds([]);
     getTournamentEligiblePlayers(selectedTeamId, selectedTournamentId)
       .then(({ eligiblePlayerIds: eligible, unavailablePlayerIds: unavailable }) => {
         if (active) { setEligiblePlayerIds(eligible); setUnavailablePlayerIds(unavailable); }
@@ -981,11 +1015,20 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
   const startingGoalkeeperCount = acceptedInvitations.filter((entry) => entry.lineup_role === "STARTER" && entry.is_goalkeeper).length;
   const rosterGoalkeeperCount = acceptedInvitations.filter(entry => isRosterGoalkeeper(entry.position_snapshot, entry.is_goalkeeper)).length;
   const matchingPlayers = players.filter((player) => {
-    if (availabilityError || player.leftAt || !player.userId || !eligiblePlayerIds.includes(player.id) || unavailablePlayerIds.includes(player.id)) return false;
+    if (player.leftAt || !player.userId || !player.fullName?.trim() || !player.studentId?.trim()) return false;
     if (playerPositionFilter && player.position !== playerPositionFilter) return false;
     if (!`${player.fullName ?? ""} ${player.studentId ?? ""}`.toLocaleLowerCase("vi").includes(playerSearch.trim().toLocaleLowerCase("vi"))) return false;
-    return !invitations.some((item) => item.player_id === player.id && ["PENDING", "ACCEPTED"].includes(item.status));
+    return true;
   });
+  const activeInvitationByPlayerId = new Map(
+    invitations
+      .filter((item) => ["PENDING", "ACCEPTED"].includes(item.status))
+      .map((item) => [item.player_id, item]),
+  );
+  const selectablePlayers = matchingPlayers.filter((player) =>
+    !availabilityLoading && !availabilityError && eligiblePlayerIds.includes(player.id)
+    && !unavailablePlayerIds.includes(player.id) && !activeInvitationByPlayerId.has(player.id),
+  );
   const rosterRequirements = {
     minPlayers: selectedTournament?.minPlayers ?? 1,
     maxPlayers: selectedTournament?.maxPlayersPerTeam ?? 30,
@@ -1358,7 +1401,6 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
               {selectedRegistrationOption.ineligibilityReason ?? "Đội chưa đủ điều kiện đăng ký giải này."}
             </div>
           ) : null}
-          {selectedTournament && selectedTeam ? <div className="field-wide message-banner message-info"><strong>Thông tin giải và CLB được lấy từ ngữ cảnh đăng ký</strong><br />BTC: {selectedTournament.organizerName ?? "Ban tổ chức giải"} · {selectedTournament.footballFormat ?? 7} người · {formatViDate(selectedTournament.startDate)} – {formatViDate(selectedTournament.endDate)} · Roster {selectedTournament.minPlayers ?? "—"}–{selectedTournament.maxPlayersPerTeam ?? "—"} cầu thủ, tối thiểu {selectedTournament.minGoalkeepers ?? 1} thủ môn. Lời mời chỉ hợp lệ khi cầu thủ đang thuộc CLB và chưa xác nhận roster ở giải bị trùng thời gian.</div> : null}
           {!tournaments.length && registrationOptions.length ? (
             <div className="field-wide empty-state">
               <h3>Chưa có giải phù hợp</h3>
@@ -1519,7 +1561,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
         {lockedRoster && !rosterChangeUnavailable && !openChangeRequest && !changeFormOpen
           ? <p>Hệ thống xác minh điều kiện của cầu thủ và hạn bổ sung khi gửi. Hạn cuối là trước khi vòng cuối vòng bảng bắt đầu.</p> : null}
       </section> : null}
-      {mode === "captain" && selectedTournament && selectedTeam && (!selectedTeamRegistration || (editingSubmittedRegistration && canEditCurrentSubmission) || (selectedTeamRegistration.status === "APPROVED" && changeFormOpen && !openChangeRequest && !rosterChangeUnavailable)) ? (
+      {mode === "captain" && selectedTournament && selectedTeam && (!selectedTeamRegistration || (editingSubmittedRegistration && canEditCurrentSubmission) || (selectedTeamRegistration.status === "REJECTED" && Boolean(selectedTeamRegistration.resubmissionAllowed)) || (selectedTeamRegistration.status === "APPROVED" && changeFormOpen && !openChangeRequest && !rosterChangeUnavailable)) ? (
         <div className="roster-review">
           <header className="captain-registration-summary">
             <div><span className="eyebrow">HỒ SƠ THAM GIA</span><h3>{selectedTournament.name}</h3><p>{selectedTournament.organizerName ?? "Ban tổ chức"} · {formatViDate(selectedTournament.startDate)} – {formatViDate(selectedTournament.endDate)} · {selectedTournament.footballFormat ?? 7} người</p></div>
@@ -1535,9 +1577,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, i
             {([ ["select", `Chọn cầu thủ (${matchingPlayers.length})`], ["invitations", `Lời mời (${invitations.length})`], ["roster", `Roster (${acceptedInvitations.length})`], ["withdrawals", `Yêu cầu rút (${playerWithdrawalRequests.length})`] ] as Array<[CaptainRegistrationTab, string]>).map(([tab, label]) => <button key={tab} type="button" className={captainRegistrationTab === tab ? "active" : ""} aria-current={captainRegistrationTab === tab ? "page" : undefined} onClick={() => setCaptainRegistrationTab(tab)}>{label}</button>)}
           </nav>
           {captainRegistrationTab === "select" ? <section className="captain-registration-tab-panel">
-            <div className="form-grid tournament-player-filters"><label className="field">Tìm theo tên hoặc MSSV<input value={playerSearch} onChange={(event) => setPlayerSearch(event.target.value)} placeholder="Nhập tên hoặc mã sinh viên" /></label><label className="field">Vị trí<select value={playerPositionFilter} onChange={(event) => setPlayerPositionFilter(event.target.value)}><option value="">Tất cả vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select></label><div className="tournament-player-filter-actions"><span>{matchingPlayers.length} cầu thủ đủ điều kiện</span><button className="text-button" type="button" disabled={!matchingPlayers.length} onClick={() => setSubmittedLineup((current) => { const next = { ...current }; matchingPlayers.forEach((player) => { next[player.id] = next[player.id] ?? { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; }); return next; })}>Chọn tất cả</button></div></div>
+            <div className="form-grid tournament-player-filters"><label className="field">Tìm theo tên hoặc MSSV<input value={playerSearch} onChange={(event) => setPlayerSearch(event.target.value)} placeholder="Nhập tên hoặc mã sinh viên" /></label><label className="field">Vị trí<select value={playerPositionFilter} onChange={(event) => setPlayerPositionFilter(event.target.value)}><option value="">Tất cả vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select></label><div className="tournament-player-filter-actions"><span>{selectablePlayers.length} có thể mời · {matchingPlayers.length} đang hiển thị</span><button className="text-button" type="button" disabled={!selectablePlayers.length} onClick={() => setSubmittedLineup((current) => { const next = { ...current }; selectablePlayers.forEach((player) => { next[player.id] = next[player.id] ?? { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; }); return next; })}>Chọn tất cả có thể mời</button></div></div>
             {availabilityError ? <p className="message-banner message-error" role="alert">Không thể xác minh xung đột lịch. Hệ thống tạm khóa lời mời: {availabilityError}</p> : null}
-            {availabilityLoading ? <p className="form-help">Đang xác minh cầu thủ theo thời gian tổ chức giải…</p> : <div className="tournament-lineup-list">{matchingPlayers.length ? matchingPlayers.map((player) => { const selection = submittedLineup[player.id]; return <article className="tournament-lineup-row" key={player.id}><label className="tournament-lineup-player"><input type="checkbox" checked={Boolean(selection)} onChange={(event) => setSubmittedLineup((current) => { const next = { ...current }; if (!event.target.checked) delete next[player.id]; else next[player.id] = { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; return next; })} /><span><strong>{player.fullName ?? "Chưa có họ tên"}</strong><small>MSSV {player.studentId ?? "—"} · Số áo {player.jerseyNumber ?? "—"} · {playerPositionLabels[player.position ?? ""] ?? "Chưa khai báo vị trí"}</small></span></label>{selection ? <div className="tournament-lineup-controls"><select aria-label="Vai trò trong giải" value={selection.competitionRole} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], competitionRole: event.target.value as "PLAYER" | "PLAYING_CAPTAIN" | "VICE_CAPTAIN" } }))}><option value="PLAYER">Cầu thủ</option><option value="PLAYING_CAPTAIN">Đội trưởng thi đấu</option><option value="VICE_CAPTAIN">Đội phó</option></select><select aria-label="Vị trí dự kiến" value={selection.position ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], position: event.target.value || null, goalkeeper: current[player.id].role === "STARTER" && event.target.value === "GK" } }))}><option value="">Chọn vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select><select aria-label="Vai trò đội hình" value={selection.role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], role: event.target.value as "STARTER" | "SUBSTITUTE", goalkeeper: event.target.value === "STARTER" && current[player.id].position === "GK" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select><input aria-label="Số áo" type="number" min="1" max="99" value={selection.jerseyNumber ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], jerseyNumber: event.target.value ? Number(event.target.value) : null } }))} placeholder="Số áo" /></div> : null}</article>; }) : <div className="empty-state tournament-player-empty"><h3>Không có cầu thủ phù hợp</h3><p>Cầu thủ đã xác nhận ở giải trùng thời gian và lời mời đang hiệu lực không xuất hiện ở đây.</p></div>}</div>}
+            {playersLoading || availabilityLoading ? <p className="form-help">Đang tải và xác minh danh sách cầu thủ theo thời gian tổ chức giải…</p> : <div className="tournament-lineup-list">{matchingPlayers.length ? matchingPlayers.map((player) => { const selection = submittedLineup[player.id]; const activeInvitation = activeInvitationByPlayerId.get(player.id); const isUnavailable = unavailablePlayerIds.includes(player.id); const isEligible = eligiblePlayerIds.includes(player.id); const canSelect = selectablePlayers.includes(player); const statusText = activeInvitation?.status === "ACCEPTED" ? "Đã đồng ý lời mời · xem trong Roster" : activeInvitation?.status === "PENDING" ? "Đã gửi lời mời · chờ cầu thủ xác nhận" : isUnavailable ? "Không thể mời · trùng lịch với giải khác" : !isEligible ? "Chưa xác minh đủ điều kiện" : null; return <article className={`tournament-lineup-row${!canSelect ? " is-disabled" : ""}`} key={player.id}><label className="tournament-lineup-player"><input type="checkbox" checked={Boolean(selection)} disabled={!canSelect} onChange={(event) => setSubmittedLineup((current) => { const next = { ...current }; if (!event.target.checked) delete next[player.id]; else next[player.id] = { role: "SUBSTITUTE", goalkeeper: false, competitionRole: "PLAYER", jerseyNumber: player.jerseyNumber, position: player.position }; return next; })} /><span><strong>{player.fullName ?? "Chưa có họ tên"}</strong><small>MSSV {player.studentId ?? "—"} · Số áo {player.jerseyNumber ?? "—"} · {playerPositionLabels[player.position ?? ""] ?? "Chưa khai báo vị trí"}</small>{statusText ? <small className="tournament-player-availability">{statusText}</small> : null}</span></label>{selection ? <div className="tournament-lineup-controls"><select aria-label="Vai trò trong giải" value={selection.competitionRole} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], competitionRole: event.target.value as "PLAYER" | "PLAYING_CAPTAIN" | "VICE_CAPTAIN" } }))}><option value="PLAYER">Cầu thủ</option><option value="PLAYING_CAPTAIN">Đội trưởng thi đấu</option><option value="VICE_CAPTAIN">Đội phó</option></select><select aria-label="Vị trí dự kiến" value={selection.position ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], position: event.target.value || null, goalkeeper: current[player.id].role === "STARTER" && event.target.value === "GK" } }))}><option value="">Chọn vị trí</option><option value="GK">Thủ môn</option><option value="DEF">Hậu vệ</option><option value="MID">Tiền vệ</option><option value="FWD">Tiền đạo</option></select><select aria-label="Vai trò đội hình" value={selection.role} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], role: event.target.value as "STARTER" | "SUBSTITUTE", goalkeeper: event.target.value === "STARTER" && current[player.id].position === "GK" } }))}><option value="STARTER">Đá chính</option><option value="SUBSTITUTE">Dự bị</option></select><input aria-label="Số áo" type="number" min="1" max="99" value={selection.jerseyNumber ?? ""} onChange={(event) => setSubmittedLineup((current) => ({ ...current, [player.id]: { ...current[player.id], jerseyNumber: event.target.value ? Number(event.target.value) : null } }))} placeholder="Số áo" /></div> : null}</article>; }) : <div className="empty-state tournament-player-empty"><h3>Không có cầu thủ phù hợp</h3><p>Không có thành viên phù hợp với bộ lọc hiện tại. Cầu thủ đã được mời vẫn giữ trong danh sách kèm trạng thái ở mục Lời mời/Roster.</p></div>}</div>}
             {hasRegistrationDraft && !selectedTeamRegistration ? <button className="text-button danger-text-button" type="button" disabled={savingRegistrationDraft || submitting} onClick={() => { if (!selectedTeamId || !selectedTournamentId) return; setSavingRegistrationDraft(true); void deleteTournamentRegistrationDraft(selectedTeamId, selectedTournamentId).then(() => { setHasRegistrationDraft(false); setSubmittedLineup({}); setRegistrationNotes(""); onNotice("Đã hủy bản nháp đăng ký; đội bóng vẫn được giữ trong CLB."); }).catch((err) => setError(err instanceof Error ? err.message : "Không hủy được bản nháp.")).finally(() => setSavingRegistrationDraft(false)); }}>Hủy bản nháp</button> : null}
             <div className="button-row captain-roster-actions">{selectedTeamRegistration?.status !== "APPROVED" ? <button className="button-secondary" type="button" disabled={savingRegistrationDraft || submitting} onClick={() => void handleSaveRegistrationDraft()}>{savingRegistrationDraft ? "Đang lưu nháp…" : "Lưu nháp"}</button> : <span className="form-help">Roster chính thức chỉ đổi sau khi BTC chấp thuận yêu cầu.</span>}<button className="primary-button" type="button" disabled={submitting || availabilityLoading || Boolean(availabilityError) || selectedRoster.length === 0 || (selectedTeamRegistration?.status === "APPROVED" && ["ROSTER_LOCKED","PREPARING","IN_PROGRESS"].includes(selectedTournament.status) && selectedRoster.length !== 1)} onClick={() => void handleSendInvitations()}>Gửi lời mời ({selectedRoster.length} cầu thủ)</button></div>
           </section> : null}

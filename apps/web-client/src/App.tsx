@@ -1071,7 +1071,7 @@ function App() {
                 }}
               />}
               {user?.roles.includes("TEAM_CAPTAIN") ? (
-                <Modal open={Boolean(registerTournamentId)} title="Đăng ký đội tham gia giải" description="Chọn đội do bạn điều hành và gửi hồ sơ đến ban tổ chức." className="protected-workspace" onClose={() => setRegisterTournamentId("")}>
+                <Modal open={Boolean(registerTournamentId)} title="Chọn danh sách cầu thủ" description="Hoàn thiện roster và gửi hồ sơ tham gia giải đến ban tổ chức." className="modal-wide tournament-registration-modal protected-workspace" onClose={() => setRegisterTournamentId("")}>
                   <TournamentWorkflowPanel
                     mode="captain"
                     assignedTournaments={noAssignedTournaments}
