@@ -1893,6 +1893,7 @@ function CaptainRegistrationStatus(props: {
   const [approvalReviews, setApprovalReviews] = useState<ApprovalReview[]>([]);
   const [teamWithdrawalRequests, setTeamWithdrawalRequests] = useState<TeamWithdrawalRequest[]>([]);
   const [withdrawalReason, setWithdrawalReason] = useState("");
+  const [withdrawFormOpen, setWithdrawFormOpen] = useState(false);
   const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [reviewResponses, setReviewResponses] = useState<Record<string, string>>({});
   const [sendingReviewResponse, setSendingReviewResponse] = useState(false);
@@ -1960,6 +1961,7 @@ function CaptainRegistrationStatus(props: {
         props.onRegistrationChange(updated);
       }
       setWithdrawalReason("");
+      setWithdrawFormOpen(false);
     } catch (err) { setError(err instanceof Error ? err.message : "Không gửi được yêu cầu rút đội."); }
     finally { setWithdrawalBusy(false); }
   }
@@ -1993,12 +1995,24 @@ function CaptainRegistrationStatus(props: {
         {props.teams.find((team) => team.id === registration.teamId)?.name}: {registrationStatusLabels[registration.status]}
       </div>
       {!["WITHDRAWN", "REJECTED", "APPROVAL_REVOKED"].includes(registration.status) ? <section className="panel data-panel team-withdrawal-captain-panel">
-        <h3>{registration.status === "APPROVED" ? "Yêu cầu rút khỏi giải" : "Rút hồ sơ đăng ký"}</h3>
-        <p>{registration.status === "APPROVED"
-          ? "Đội vẫn thuộc danh sách tham gia cho đến khi BTC quyết định. Nếu giải đã chia bảng, lập lịch hoặc thi đấu, BTC cần xác nhận phương án xử lý ảnh hưởng trước khi hoàn tất."
-          : "Hồ sơ sẽ chuyển sang Đã rút, lời mời còn hiệu lực sẽ bị hủy và quyền tham gia cầu thủ trong giải được giải phóng. Đội bóng vẫn được giữ trong CLB."}</p>
-        <label className="field">Lý do {registration.status === "APPROVED" ? "yêu cầu rút" : "rút hồ sơ"} *<textarea rows={3} maxLength={2000} value={withdrawalReason} onChange={(event) => setWithdrawalReason(event.target.value)} placeholder="Nhập lý do (ít nhất 10 ký tự)" /></label>
-        <button className={registration.status === "APPROVED" ? "button-secondary" : "text-button danger-text-button"} type="button" disabled={withdrawalBusy || withdrawalReason.trim().length < 10} onClick={() => void submitTeamWithdrawal()}>{withdrawalBusy ? "Đang gửi…" : registration.status === "APPROVED" ? "Gửi yêu cầu rút BTC" : "Rút hồ sơ"}</button>
+        <div className="participation-section-heading">
+          <div>
+            <h3>{registration.status === "APPROVED" ? "Yêu cầu rút khỏi giải" : "Rút hồ sơ đăng ký"}</h3>
+            <p>{registration.status === "APPROVED"
+              ? "Đội vẫn thuộc danh sách tham gia cho đến khi BTC quyết định. Nếu giải đã chia bảng, lập lịch hoặc thi đấu, BTC cần xác nhận phương án xử lý ảnh hưởng trước khi hoàn tất."
+              : "Hồ sơ sẽ chuyển sang Đã rút, lời mời còn hiệu lực sẽ bị hủy và quyền tham gia cầu thủ trong giải được giải phóng. Đội bóng vẫn được giữ trong CLB."}</p>
+          </div>
+          {!withdrawFormOpen ? <button className={registration.status === "APPROVED" ? "button-secondary" : "text-button danger-text-button"} type="button" onClick={() => setWithdrawFormOpen(true)}>
+            {registration.status === "APPROVED" ? "Xin rút đội" : "Rút hồ sơ"}
+          </button> : null}
+        </div>
+        {withdrawFormOpen ? <div className="participation-withdraw-form">
+          <label className="field">Lý do {registration.status === "APPROVED" ? "yêu cầu rút" : "rút hồ sơ"} *<textarea rows={3} maxLength={2000} value={withdrawalReason} onChange={(event) => setWithdrawalReason(event.target.value)} placeholder="Nhập lý do (ít nhất 10 ký tự)" /></label>
+          <div className="button-row">
+            <button className="button-secondary" type="button" disabled={withdrawalBusy} onClick={() => { setWithdrawFormOpen(false); setWithdrawalReason(""); }}>Hủy</button>
+            <button className={registration.status === "APPROVED" ? "button-secondary" : "text-button danger-text-button"} type="button" disabled={withdrawalBusy || withdrawalReason.trim().length < 10} onClick={() => void submitTeamWithdrawal()}>{withdrawalBusy ? "Đang gửi…" : registration.status === "APPROVED" ? "Gửi yêu cầu rút BTC" : "Xác nhận rút hồ sơ"}</button>
+          </div>
+        </div> : null}
         {teamWithdrawalRequests.length ? <div className="team-withdrawal-history"><h4>Lịch sử yêu cầu rút đội</h4>{teamWithdrawalRequests.map((request) => <article className="institution-row" key={request.id}><div><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status === "PENDING" ? "Chờ BTC" : request.status === "PROCESSING" ? "Đang xử lý" : request.status === "APPROVED" ? "Đã chấp thuận" : request.status === "REJECTED" ? "Bị từ chối" : "Đã hủy"}</span><p>{request.reason}</p>{request.decisionNote ? <p>Quyết định: {request.decisionNote}</p> : null}<small>Gửi lúc {formatViDateTime(request.createdAt)}{request.decidedAt ? ` · Cập nhật ${formatViDateTime(request.decidedAt)}` : ""}</small></div>{request.status === "PENDING" ? <button type="button" className="text-button" disabled={withdrawalBusy} onClick={() => void cancelTeamWithdrawal(request)}>Hủy yêu cầu</button> : null}</article>)}</div> : null}
       </section> : null}
       {approvalReviews.filter((review) => ["OPEN", "SUPPLEMENT_REQUIRED"].includes(review.status)).map((review) => <section className="panel data-panel" key={review.id}>

@@ -20,6 +20,7 @@ export function ParticipationRoster({ teamId, tournamentId, official, status, ca
   const [lineup, setLineup] = useState("");
   const [sort, setSort] = useState<"ascending" | "descending">("ascending");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [avatars, setAvatars] = useState(new Map<string, string>());
   const [invitations, setInvitations] = useState<TournamentPlayerInvitation[]>([]);
   const [invitationError, setInvitationError] = useState(false);
@@ -74,13 +75,15 @@ export function ParticipationRoster({ teamId, tournamentId, official, status, ca
       {!loading && !error && <span className="participation-roster-status">{rows.length} cầu thủ</span>}
     </div>
     <p className="participation-roster-scope">Hồ sơ dự giải · {status}. Không phải đội hình từng trận.</p>
-    {(captainNote || organizerNote) && <details className="participation-notes">
-      <summary>{organizerNote ? "Phản hồi của BTC" : "Ghi chú của đội trưởng"}</summary>
-      <dl>
+    {(captainNote || organizerNote) && <section className="participation-notes">
+      <button className="button-secondary" type="button" aria-expanded={notesOpen} onClick={() => setNotesOpen(open => !open)}>
+        {notesOpen ? "Ẩn phản hồi" : organizerNote ? "Xem phản hồi của BTC" : "Xem ghi chú của đội trưởng"}
+      </button>
+      {notesOpen ? <dl>
         {captainNote && <div><dt>Ghi chú của đội trưởng</dt><dd>{captainNote}</dd></div>}
         {organizerNote && <div><dt>Phản hồi của BTC</dt><dd>{organizerNote}</dd></div>}
-      </dl>
-    </details>}
+      </dl> : null}
+    </section>}
     {loading ? <div className="loading-state" role="status">Đang tải danh sách dự giải…</div> : error ? null : !rows.length
       ? <div className="empty-state"><p>Chưa có danh sách cầu thủ trong hồ sơ dự giải.</p></div> : <>
         <dl className="participation-counts">{counts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
