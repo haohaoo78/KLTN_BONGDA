@@ -1071,16 +1071,14 @@ function App() {
                 }}
               />}
               {user?.roles.includes("TEAM_CAPTAIN") ? (
-                <Modal open={Boolean(registerTournamentId)} title="Chọn danh sách cầu thủ" description="Hoàn thiện roster và gửi hồ sơ tham gia giải đến ban tổ chức." className="modal-wide tournament-registration-modal protected-workspace" onClose={() => setRegisterTournamentId("")}>
+                <Modal open={Boolean(registerTournamentId)} title="Hồ sơ tham gia giải" className="modal-wide tournament-registration-modal protected-workspace" onClose={() => setRegisterTournamentId("")}>
                   <TournamentWorkflowPanel
+                    key={`${registerTeamId}:${registerTournamentId}`}
                     mode="captain"
                     assignedTournaments={noAssignedTournaments}
                     initialTournamentId={registerTournamentId}
                     initialTeamId={registerTeamId}
-                    onNotice={(message) => {
-                      setNotice(message);
-                      if (message.includes("Đã gửi hồ sơ đăng ký giải")) setRegisterTournamentId("");
-                    }}
+                    onNotice={setNotice}
                   />
                 </Modal>
               ) : null}

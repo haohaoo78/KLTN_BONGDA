@@ -29,6 +29,9 @@ API Gateway phải định tuyến `/tournament-invitations/**` tới Organizati
 
 ## Bổ sung hồ sơ và bổ sung cầu thủ sau khi khóa
 
+- Nút **Đăng ký** mở hồ sơ của đúng đội và giải. Nếu đã có hồ sơ, mở hồ sơ đó và hiển thị thao tác cập nhật/rút theo trạng thái, không mở một hồ sơ mới. Nếu tra cứu hồ sơ thất bại, không giả định đội chưa đăng ký.
+- Với hồ sơ **Chờ duyệt**, đội trưởng có thể chọn **Cập nhật hồ sơ** trong kỳ đăng ký để chỉnh roster và gửi lại trên cùng hồ sơ, trước khi BTC ra quyết định. **Gửi bổ sung cho BTC** là thao tác riêng khi BTC đã yêu cầu bổ sung.
+- Với hồ sơ **Đã duyệt**, mọi thay đổi roster đi qua đề xuất cho BTC. Khi hết hạn đăng ký, đội trưởng không được nộp mới hay cập nhật trực tiếp; vẫn có thể gửi đề xuất cho BTC trước khi roster khóa. Danh sách chính thức không thay đổi trong lúc đề xuất đang được xét.
 - BTC trả hồ sơ chờ duyệt về **Cần bổ sung**, không chuyển thành bản nháp mới. BTC ghi hạn và nội dung chung hoặc lý do riêng cho cầu thủ trong phiên bản được xét. Phản hồi nằm trong cùng hồ sơ và lịch sử.
 - Mỗi hồ sơ có tối đa **3 lượt nộp bổ sung thành công theo yêu cầu BTC**. Nộp lần đầu, cập nhật chủ động, lưu nháp và gửi không thành công không tính lượt. Lượt thứ ba vẫn được xét; nếu BTC muốn trả lại vì hồ sơ vẫn chưa đạt, hệ thống từ chối thay vì mở lượt thứ tư. Khi hết hạn mà chưa nộp lại, luồng tự từ chối hiện có vẫn áp dụng.
 - Sau khóa chỉ đề xuất **thêm một cầu thủ đã xác nhận lời mời** trong mỗi yêu cầu, không thay đổi cầu thủ đã có. Match kiểm tra người đã xuất hiện và hạn trước giờ bắt đầu trận sớm nhất của vòng đấu cuối vòng bảng; Organization kiểm tra lại khi BTC duyệt. Giải không có lịch vòng bảng hợp lệ không dùng được ngoại lệ này.
