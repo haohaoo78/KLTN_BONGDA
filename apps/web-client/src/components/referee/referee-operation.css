@@ -66,3 +66,5 @@
 .rf-operation-scoreboard.is-overrun{border-color:#ef6262}.rf-operation-scoreboard.is-overrun .rf-score-center>time{color:#ff7777}
 .rf-clock-phase-alert,.rf-clock-overrun{display:block;font-size:12px;font-weight:700}.rf-clock-phase-alert{color:#ffb15c}.rf-clock-overrun{color:#ff7777}
 .rf-clock-notice.is-overrun{border-color:#ef6262;color:#9d1c1c}
+/* The three quick actions at the bottom are the only entry points for report forms. */
+.rf-stack>.rf-card>.rf-card-header>.rf-button{display:none}
