@@ -42,9 +42,11 @@ test('report tab excludes empty future fixtures but retains results, reports and
 });
 function workflowHarness({startStep=6,tournamentStatus='PREPARING',schedulesPublished=true}={}){
  let step=startStep,readiness={allAssignmentsPublished:false,canOpenOperations:false,stats:{total:2,published:0,ready:0,inProgress:0}};const writes=[], transitions=[];
+ let published=schedulesPublished;
  let tournament={id:'t1',name:'Tournament 1',status:tournamentStatus,competitionFormat:'ROUND_ROBIN',maxTeams:4,minTeams:2};
  const api={getTournament:async()=>({tournament}),getTournamentWorkflowState:async()=>({workflow:{currentStep:step}}),updateTournamentWorkflowStep:async(id,value)=>{writes.push([id,value]);step=value;return{workflow:{currentStep:step}}},getTournamentRegistrations:async()=>({registrations:[]}),getTournamentWithdrawalRequests:async()=>({withdrawalRequests:[]}),getTournamentRegistrationReviewSummary:async()=>({pendingApprovalReviewCount:0}),getDrawManagement:async()=>({latestVersion:{id:'draw',status:'PUBLISHED'}}),getManagedTournamentFixtures:async()=>({stages:[{drawVersionId:'draw',status:'PUBLISHED',matches:[{}]}]}),getAllMatches:async()=>({items:[{id:'match'}]}),getManagedTournamentSchedules:async()=>({schedules:[{matchId:'match',status:'PUBLISHED'}]}),getTournamentOperationsSummary:async()=>({stats:{total:1,resolved:0,needsOrganizer:0},blockers:[{code:'MATCH_UNRESOLVED',matchId:'match'}],canComplete:false,synchronization:{pending:0,disciplinePending:0}})};
- if(!schedulesPublished) api.getManagedTournamentSchedules=async()=>({schedules:[]});
+ const getPublishedSchedules=api.getManagedTournamentSchedules;
+ api.getManagedTournamentSchedules=async()=>published ? getPublishedSchedules() : {schedules:[]};
  api.updateTournament=async(id,patch)=>{
    transitions.push([id,patch.status]);
    tournament={...tournament,...patch};
@@ -58,8 +60,47 @@ function workflowHarness({startStep=6,tournamentStatus='PREPARING',schedulesPubl
  let response;
  const readinessApi={getTournamentOperationReadiness:async()=>response?response:({readiness})};
  const h=harness('BtcTournamentWorkspace.tsx',{'../api/competition':api,'../api/matchOperationReadiness':readinessApi},{view:'mine',assignedTournaments:[tournament],institutions:[],userInstitutionId:null,creating:false,onCreateTournament:async()=>{},teamNames:new Map(),onNotice(){},onOpenSection(){}});
- return Object.assign(h,{writes,transitions,setReadiness:value=>{readiness={...readiness,...value}},defer:promise=>response=promise});
+ return Object.assign(h,{writes,transitions,publishSchedules:()=>{published=true},setReadiness:value=>{readiness={...readiness,...value}},defer:promise=>response=promise});
 }
+test('official schedule publication opens Step 6 once, but reopening Step 5 stays there through refresh', async()=>{
+ const h=workflowHarness({schedulesPublished:false});
+ const panel=(tree,name)=>nodes(tree).find(node=>node.type===name);
+ const step5=tree=>nodes(tree).find(node=>node.type==='button' && node.props.title==='Lập lịch thi đấu');
+ try{
+   let tree=await h.load();
+   assert(panel(tree,'OfficialScheduleWorkspace'));
+   h.notify();
+   tree=await h.load();
+   assert(panel(tree,'OfficialScheduleWorkspace'), 'a draft refresh must not advance');
+   h.publishSchedules();
+   panel(tree,'OfficialScheduleWorkspace').props.onPublished();
+   tree=await h.load();
+   assert(panel(tree,'Step6RefereeWorkspace'));
+   step5(tree).props.onClick();
+   tree=await h.load();
+   assert(panel(tree,'OfficialScheduleWorkspace'));
+   assert.equal(step5(tree).props['aria-current'],'step');
+   h.notify();
+   tree=await h.load();
+   assert(panel(tree,'OfficialScheduleWorkspace'));
+   assert.equal(step5(tree).props['aria-current'],'step');
+   assert.deepEqual(h.transitions,[]);
+   assert.deepEqual(h.writes,[]);
+ }finally{h.close()}
+});
+test('viewing a completed schedule from Step 7 does not write back an older workflow step', async()=>{
+ const h=workflowHarness({startStep:7});
+ h.setReadiness({canOpenOperations:true});
+ try{
+   let tree=await h.load();
+   assert(nodes(tree).some(node=>node.type==='MatchAdministrationWorkspace'));
+   nodes(tree).find(node=>node.type==='button' && node.props.title==='Lập lịch thi đấu').props.onClick();
+   h.notify();
+   tree=await h.load();
+   assert(nodes(tree).some(node=>node.type==='OfficialScheduleWorkspace'));
+   assert.deepEqual(h.writes,[]);
+ }finally{h.close()}
+});
 test('opening Step 5 directly from a published diagram transitions the tournament before saving the step', async()=>{
  const h=workflowHarness({startStep:5,tournamentStatus:'ROSTER_LOCKED',schedulesPublished:false});
  try{

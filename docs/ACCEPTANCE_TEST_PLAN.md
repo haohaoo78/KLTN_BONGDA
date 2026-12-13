@@ -84,6 +84,7 @@ Chọn trận cụ thể theo lịch và trạng thái chính thức trước t�
 | D16 | Hết chờ/không gửi/bỏ đấu | Lập hồ sơ và quyết định đúng thẩm quyền; không tự coi mọi ca vắng là thua 0–3. |
 | D17 | BTC xử lý ngoại lệ trước trận | Lưu lý do/quyết định; kết quả hành chính, BXH và nguồn đội phản ánh đúng sau áp dụng. |
 | D18 | Hai cửa sổ gửi revision cũ | Chặn xung đột, không ghi đè bản mới hoặc cộng trùng. |
+| D19 | Công bố lịch, sau đó mở lại Bước 5 | Chỉ khi công bố lịch thành công mới tự mở Bước 6. Bấm lại Bước 5 để xem lịch chính thức; thông báo làm mới tiến độ không được tự chuyển bước hoặc ghi lùi tiến độ đã lưu. |
 
 ## E. Đồng hồ, bù giờ và diễn biến
 
