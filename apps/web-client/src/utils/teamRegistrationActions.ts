@@ -39,7 +39,7 @@ export function submittedRegistrationAction(registration: TeamRegistration | und
   if (!registration) return null;
   const supplement = ["NEEDS_SUPPLEMENT", "REVISION_REQUIRED"].includes(registration.status);
   const conflict = registration.status === "CONFLICT_ADJUSTMENT_REQUIRED";
-  const pending = registration.status === "PENDING";
+  const pending = registration.status === "PENDING" || registration.status === "WAITLIST";
   if (!supplement && !pending && !conflict && !(registration.status === "REJECTED" && registration.resubmissionAllowed)) return null;
   const label = supplement ? "Bổ sung hồ sơ" : pending ? "Cập nhật hồ sơ" : conflict ? "Điều chỉnh hồ sơ" : "Chỉnh sửa và nộp lại";
   const deadline = registration.supplementDeadline;

@@ -3,6 +3,7 @@ const { randomUUID } = require("node:crypto");
 const test = require("node:test");
 const { resubmitTeamRegistration } = require("../dist/repositories/teamRepository");
 const { listRosters } = require("../dist/repositories/institutionRepository");
+const { saveTournamentRegistrationDraft } = require("../dist/repositories/tournamentRegistrationDraftRepository");
 const { closePool, getPool } = require("../dist/lib/db");
 
 test("resubmission replaces the team snapshot in one transaction without per-player BTC approval", {
@@ -36,6 +37,26 @@ test("resubmission replaces the team snapshot in one transaction without per-pla
     assert.equal(roster[0].isVerified,false);
     assert.equal(roster[0].reviewStatus,"PENDING");
     assert.equal(roster[0].jerseyNumberSnapshot,1);
+
+    await pool.query("UPDATE team_registrations SET status='WAITLIST',waitlist_reason='INSTITUTION_CAPACITY' WHERE id=$1", [registrationId]);
+    const nextRoster = [{
+      playerId, lineupRole:"STARTER", isGoalkeeper:true, competitionRole:"PLAYING_CAPTAIN", jerseyNumber:9, position:"GK",
+      playerName:"Snapshot player", studentId:"SFL-RESUBMIT-TEST",
+    }];
+    const expected = { version:registration.version, status:"WAITLIST" };
+    assert.equal(await resubmitTeamRegistration(registrationId,captainId,nextRoster,expected),null);
+    await saveTournamentRegistrationDraft({
+      teamId,tournamentId,updatedBy:captainId,registrationId,baseVersion:registration.version,editingSubmitted:true,
+      roster:[{ ...nextRoster[0], proposedJerseyNumber:9 }],notes:"",
+    });
+    assert.equal((await listRosters(tournamentId,teamId))[0].jerseyNumberSnapshot,1);
+    const waitlisted = await resubmitTeamRegistration(registrationId,captainId,nextRoster,expected);
+    assert.equal(waitlisted.status,"WAITLIST");
+    assert.equal(waitlisted.waitlistReason,"INSTITUTION_CAPACITY");
+    assert.equal(waitlisted.submissionSequence,registration.submissionSequence);
+    assert.equal(waitlisted.supplementSubmissionCount,registration.supplementSubmissionCount);
+    assert.equal(waitlisted.version,registration.version+1);
+    assert.equal((await listRosters(tournamentId,teamId))[0].jerseyNumberSnapshot,9);
   } finally {
     await pool.query("DELETE FROM teams WHERE id=$1",[teamId]);
     await closePool();

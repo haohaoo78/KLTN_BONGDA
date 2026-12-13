@@ -29,9 +29,11 @@ API Gateway phải định tuyến `/tournament-invitations/**` tới Organizati
 
 ## Bổ sung hồ sơ và bổ sung cầu thủ sau khi khóa
 
+- Khi chưa lấy được kết quả kiểm tra trùng lịch, giao diện không coi đó là kết luận cầu thủ bị trùng lịch. Form giữ nguyên nội dung, tự kiểm tra lại và có nút **Kiểm tra lại**; thao tác gửi chỉ mở lại sau khi có kết quả.
+
 - Nút **Đăng ký** mở hồ sơ của đúng đội và giải. Nếu đã có hồ sơ, mở hồ sơ đó và hiển thị thao tác cập nhật/rút theo trạng thái, không mở một hồ sơ mới. Nếu tra cứu hồ sơ thất bại, không giả định đội chưa đăng ký.
 - Tab **Hồ sơ tham gia** trong **Giải đấu của đội** dùng cùng form và thanh thao tác với nút **Đăng ký**. Tab **Danh sách chính thức** vẫn chỉ hiển thị danh sách đã được BTC duyệt.
-- Với hồ sơ **Chờ duyệt**, đội trưởng có thể chọn **Cập nhật hồ sơ** trong kỳ đăng ký để chỉnh roster và gửi lại trên cùng hồ sơ, trước khi BTC ra quyết định. **Gửi bổ sung cho BTC** là thao tác riêng khi BTC đã yêu cầu bổ sung.
+- Với hồ sơ **Chờ duyệt** hoặc **Chờ suất**, đội trưởng có thể chọn **Cập nhật hồ sơ** trong kỳ đăng ký để chỉnh roster trên bản nháp. Chỉ khi gửi lại mới thay phiên bản đã nộp; hồ sơ giữ nguyên trạng thái hàng chờ và thứ tự nộp. **Gửi bổ sung cho BTC** là thao tác riêng khi BTC đã yêu cầu bổ sung.
 - Với hồ sơ **Đã duyệt**, mọi thay đổi roster đi qua đề xuất cho BTC. Khi hết hạn đăng ký, đội trưởng không được nộp mới hay cập nhật trực tiếp; vẫn có thể gửi đề xuất cho BTC trước khi roster khóa. Danh sách chính thức không thay đổi trong lúc đề xuất đang được xét.
 - BTC trả hồ sơ chờ duyệt về **Cần bổ sung**, không chuyển thành bản nháp mới. BTC ghi hạn và nội dung chung hoặc lý do riêng cho cầu thủ trong phiên bản được xét. Phản hồi nằm trong cùng hồ sơ và lịch sử.
 - Nút **Chỉnh sửa hồ sơ** mở bản nháp bổ sung đã lưu hoặc tải roster đã nộp để chỉnh; không ghi bản nháp chỉ vì mở form. Khi gửi bổ sung thành công, nút **Đã gửi bổ sung** đưa đội trưởng về roster mới và cho sửa tiếp nếu hồ sơ vẫn chờ duyệt và còn hạn. Cầu thủ vừa đồng ý lời mời hiện trong roster chỉnh sửa; đội trưởng có thể chỉnh số áo, vị trí và vai trò trước khi gửi.

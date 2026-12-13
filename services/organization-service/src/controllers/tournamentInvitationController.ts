@@ -33,7 +33,7 @@ async function checkInvitationResponse(invitation: { team_id: string; tournament
     const lockedAddition = registration.status === "APPROVED" && ["ROSTER_LOCKED", "PREPARING", "IN_PROGRESS"].includes(tournament.status);
     const amendment = registration.status === "APPROVED" && ["OPEN_REGISTRATION", "REGISTRATION_CLOSED"].includes(tournament.status);
     if (!["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(registration.status)
-      && !(registration.status === "PENDING" && draft?.editingSubmitted) && !lockedAddition && !amendment) {
+      && !(["PENDING", "WAITLIST"].includes(registration.status) && draft?.editingSubmitted) && !lockedAddition && !amendment) {
       throw new AppError(409, "Danh sách cầu thủ đã được gửi cho BTC và đang khóa", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
     }
     if (lockedAddition && accept) {
@@ -64,9 +64,8 @@ export const tournamentInvitationController = {
       let editableRegistration: Awaited<ReturnType<typeof getTeamRegistration>> | null = null;
       try {
         editableRegistration = await getTeamRegistration(teamId, tournamentId);
-        const editableStatus = ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED", "PENDING"].includes(editableRegistration.status)
-          || (editableRegistration.status === "REJECTED" && editableRegistration.resubmissionAllowed)
-          || (editableRegistration.status === "PENDING" && (await getTournamentRegistrationDraft(teamId, tournamentId))?.editingSubmitted === true);
+        const editableStatus = ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED", "PENDING", "WAITLIST"].includes(editableRegistration.status)
+          || (editableRegistration.status === "REJECTED" && editableRegistration.resubmissionAllowed);
         if (!editableStatus) {
           throw new AppError(409, "Hồ sơ đã gửi cho BTC; không thể lưu bản nháp chỉnh sửa roster", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
         }
@@ -157,7 +156,7 @@ export const tournamentInvitationController = {
         const registration = await getTeamRegistration(teamId, tournamentId);
       const draft = await getTournamentRegistrationDraft(teamId, tournamentId);
       if (!["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(registration.status)
-        && !(registration.status === "PENDING" && draft?.editingSubmitted) && !lockedAdditionMode && !approvedAmendmentMode) throw new AppError(409, "Hồ sơ chỉ được cập nhật trước quyết định BTC khi đang có bản chỉnh sửa mở.", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
+        && !(["PENDING", "WAITLIST"].includes(registration.status) && draft?.editingSubmitted) && !lockedAdditionMode && !approvedAmendmentMode) throw new AppError(409, "Hồ sơ chỉ được cập nhật trước quyết định BTC khi đang có bản chỉnh sửa mở.", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
       } catch (error) {
         if (error instanceof AppError && error.code !== "REGISTRATION_NOT_FOUND") throw error;
       }
@@ -454,7 +453,7 @@ export const tournamentInvitationController = {
         const registration = await getTeamRegistration(req.params.teamId, req.params.tournamentId);
       const draft = await getTournamentRegistrationDraft(req.params.teamId, req.params.tournamentId);
       if (!["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(registration.status)
-        && !(registration.status === "PENDING" && draft?.editingSubmitted)) throw new AppError(409, "Danh sách lời mời đã được chốt trong hồ sơ gửi BTC", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
+        && !(["PENDING", "WAITLIST"].includes(registration.status) && draft?.editingSubmitted)) throw new AppError(409, "Danh sách lời mời đã được chốt trong hồ sơ gửi BTC", "REGISTRATION_ROSTER_SNAPSHOT_LOCKED");
       } catch (error) {
         if (error instanceof AppError && error.code !== "REGISTRATION_NOT_FOUND") throw error;
       }

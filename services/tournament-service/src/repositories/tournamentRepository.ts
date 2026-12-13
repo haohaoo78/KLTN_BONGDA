@@ -472,9 +472,10 @@ export async function reserveTournamentRegistration(input: {
          WHERE registration_id=$1 AND tournament_id=$2 AND team_id=$3 AND persisted_in_organization=TRUE FOR UPDATE`,
         [input.registrationId,input.tournamentId,input.teamId],
       );
-      // A previously submitted PENDING application keeps its place in the
-      // review queue when the captain resubmits a corrected version.
-      const resubmissionStatus = priorReservation.rows[0]?.status === "PENDING" ? "PENDING" : initialStatus;
+      // A captain's update preserves the current queue; only review moves an
+      // existing waitlisted application into an available slot.
+      const priorStatus = priorReservation.rows[0]?.status;
+      const resubmissionStatus = priorStatus === "PENDING" || priorStatus === "WAITLIST" ? priorStatus : initialStatus;
       const existing = await client.query(
         `UPDATE tournament_registration_reservations SET status=$5,roster_player_ids=$2::uuid[],
            conflict_details='[]'::jsonb,updated_at=NOW()

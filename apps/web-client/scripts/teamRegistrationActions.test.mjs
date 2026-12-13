@@ -19,6 +19,22 @@ function loadModule(relativePath, imports = {}) {
 const { getCaptainInvitationCandidates, isRegistrationPeriodOpen, registrationRosterReadKey, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
   loadModule("../src/utils/teamRegistrationActions.ts");
 
+test("the BTC queue effect does not clear the captain's loaded registration", () => {
+  const workflow = readFileSync(new URL("../src/components/TournamentWorkflowPanel.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const effects = [...workflow.matchAll(/useEffect\(\(\) => \{([\s\S]*?)\n  \}, \[/g)].map(match => match[1]);
+  const loadBtcQueue = effects.find(effect => effect.includes("getTournamentRegistrations(selectedTournamentId)"));
+  assert.ok(loadBtcQueue, "expected the BTC registration queue effect");
+
+  const registration = { id: "registration-1", status: "PENDING", supplementSubmissionCount: 1 };
+  let registrations = [registration];
+  const { outputText } = ts.transpileModule(loadBtcQueue, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
+  const runQueueEffect = new Function("mode", "selectedTournamentId", "setRegistrations", "setSchoolCounts", outputText);
+  runQueueEffect("captain", "tournament-1", next => { registrations = next; }, () => {});
+
+  assert.deepEqual(registrations, [registration]);
+  assert.equal(submittedRegistrationAction(registrations[0], true, Date.now())?.label, "Cập nhật hồ sơ");
+});
+
 test("roster load stays scoped to the same registration across list refreshes", () => {
   const registration = { id: "registration-1", status: "NEEDS_SUPPLEMENT", version: 2 };
   const current = registrationRosterReadKey(registration);
@@ -76,6 +92,15 @@ test("a supplement has its own action and must meet both deadlines", () => {
     assert.match(submittedRegistrationAction({ ...registration, supplementSubmissionCount: 3 }, true, deadline - 1).reason, /hết lượt/);
     assert.equal(submittedRegistrationAction(registration, false, deadline - 1).allowed, false);
   }
+});
+
+test("waitlisted applications offer the ordinary update flow only while intake is open", () => {
+  const registration = { status: "WAITLIST" };
+  const open = submittedRegistrationAction(registration, true, closing);
+  assert.equal(open?.label, "Cập nhật hồ sơ");
+  assert.equal(open?.allowed, true);
+  assert.equal(open?.supplement, false);
+  assert.equal(submittedRegistrationAction(registration, false, closing + 1)?.allowed, false);
 });
 
 test("a closed intake window does not imply a locked approved roster", () => {

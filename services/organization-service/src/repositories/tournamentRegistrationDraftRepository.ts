@@ -65,7 +65,7 @@ export async function saveTournamentRegistrationDraft(input: {
       `SELECT id,status,version FROM team_registrations WHERE id=$1 AND team_id=$2 AND tournament_id=$3 FOR UPDATE`,
       [input.registrationId,input.teamId,input.tournamentId],
     );
-    if (!locked.rowCount || !["PENDING","NEEDS_SUPPLEMENT","REVISION_REQUIRED","CONFLICT_ADJUSTMENT_REQUIRED","REJECTED"].includes(locked.rows[0].status)
+    if (!locked.rowCount || !["PENDING","WAITLIST","NEEDS_SUPPLEMENT","REVISION_REQUIRED","CONFLICT_ADJUSTMENT_REQUIRED","REJECTED"].includes(locked.rows[0].status)
       || (input.baseVersion !== null && input.baseVersion !== undefined && Number(locked.rows[0].version) !== input.baseVersion)) {
       await client.query("ROLLBACK");
       throw new AppError(409, "Hồ sơ đã đổi trạng thái hoặc phiên bản; tải lại trước khi chỉnh sửa.", "REGISTRATION_EDIT_CONFLICT");

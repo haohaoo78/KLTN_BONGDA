@@ -542,11 +542,11 @@ async function applyTeamRegistrationStatus(
 
 export async function resubmitTeamRegistrationForCaptain(id: string, captainId: string): Promise<TeamRegistration> {
   const initial = await findTeamRegistrationById(id);
-  if (!initial) throw new AppError(409, "Chỉ hồ sơ đang yêu cầu bổ sung mới được gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
+  if (!initial) throw new AppError(409, "Hồ sơ hiện không được phép gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
   return withTournamentRegistrationReviewLock(initial.tournamentId, async () => {
     const current = await findTeamRegistrationById(id);
     if (!current || !( ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(current.status)
-      || (current.status === "PENDING" && (await getTournamentRegistrationDraft(current.teamId, current.tournamentId))?.editingSubmitted)
+      || ["PENDING", "WAITLIST"].includes(current.status)
       || (current.status === "REJECTED" && current.resubmissionAllowed))) {
       throw new AppError(409, "Hồ sơ hiện không được phép gửi lại", "REGISTRATION_NOT_RESUBMITTABLE");
     }
@@ -562,6 +562,11 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
     if (isSupplement && (current.supplementSubmissionCount ?? 0) >= MAX_SUPPLEMENT_SUBMISSIONS) {
       throw new AppError(409, "Hồ sơ đã hết lượt bổ sung.", "REGISTRATION_SUPPLEMENT_LIMIT");
     }
+    const registrationDraft = await getTournamentRegistrationDraft(current.teamId, current.tournamentId);
+    if (["PENDING", "WAITLIST"].includes(current.status)
+      && (!registrationDraft?.editingSubmitted || registrationDraft.registrationId !== id || registrationDraft.baseVersion !== current.version)) {
+      throw new AppError(409, "Bản nháp không còn khớp hồ sơ đã nộp. Hãy tải lại hồ sơ trước khi cập nhật.", "REGISTRATION_VERSION_CONFLICT");
+    }
     const accepted = await listAcceptedTournamentInvitations(current.teamId, current.tournamentId);
     if (!accepted.length) {
       throw new AppError(409, "Hồ sơ bổ sung chỉ gồm cầu thủ còn hoạt động và đã xác nhận lời mời", "PLAYER_CONFIRMATION_REQUIRED");
@@ -572,9 +577,6 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
     // DRAFT_CHANGES applications. Newly accepted invitations are appended using
     // their confirmed invitation data; withdrawn/unaccepted players can never
     // be reintroduced by stale draft JSON.
-    const registrationDraft = ["PENDING", "NEEDS_SUPPLEMENT", "REVISION_REQUIRED", "CONFLICT_ADJUSTMENT_REQUIRED", "REJECTED"].includes(current.status)
-      ? await getTournamentRegistrationDraft(current.teamId, current.tournamentId)
-      : null;
     let normalized;
     try {
       normalized = buildResubmissionRoster(accepted as Parameters<typeof buildResubmissionRoster>[0], registrationDraft);
@@ -630,7 +632,7 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
         }
       }
     }));
-    if (reservationStatus === "WAITLIST") {
+    if (reservationStatus === "WAITLIST" && current.status !== "WAITLIST") {
       updated = await updateTeamRegistration(id, { status: "WAITLIST", waitlistReason: "TOURNAMENT_CAPACITY", notes: "Giải hoặc trường đã đủ chỉ tiêu; hồ sơ hoàn thiện nằm trong danh sách chờ suất." }, captainId) ?? updated;
       await appendTeamRegistrationHistory({ registrationId: id, action: "WAITLISTED", actorId: captainId, note: "Roster đã điều chỉnh hợp lệ nhưng giải hoặc trường đã đủ chỉ tiêu; hồ sơ chuyển sang chờ suất." });
     }

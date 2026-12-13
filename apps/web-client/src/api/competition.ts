@@ -1040,8 +1040,8 @@ export function getTeamTournamentInvitations(teamId: string, tournamentId: strin
   return apiFetch<{ invitations: TournamentPlayerInvitation[] }>(`/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(tournamentId)}/invitations`);
 }
 
-export function getTournamentEligiblePlayers(teamId: string, tournamentId: string) {
-  return apiFetch<{ eligiblePlayerIds: string[]; unavailablePlayerIds: string[] }>(`/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(tournamentId)}/eligible-players`);
+export function getTournamentEligiblePlayers(teamId: string, tournamentId: string, signal?: AbortSignal) {
+  return apiFetch<{ eligiblePlayerIds: string[]; unavailablePlayerIds: string[] }>(`/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(tournamentId)}/eligible-players`, { signal });
 }
 
 export function manageTeamTournamentInvitation(teamId: string, tournamentId: string, invitationId: string, action: "remind" | "cancel") {

@@ -977,8 +977,9 @@ export async function resubmitTeamRegistration(
         [row?.team_id, row?.tournament_id],
       );
       const canResubmitRejected = row?.status === "REJECTED" && row.resubmission_allowed === true;
-      const canResubmitPending = row?.status === "PENDING" && draft.rows[0]?.registration_id === id && draft.rows[0]?.editing_submitted === true && Number(draft.rows[0]?.base_version) === Number(row.version);
-      if (!row || row.captain_id !== captainId || !(canResubmitPending || canResubmitRejected || ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(row.status))) {
+      const canUpdateSubmitted = ["PENDING", "WAITLIST"].includes(row?.status) && draft.rows[0]?.registration_id === id
+        && draft.rows[0]?.editing_submitted === true && Number(draft.rows[0]?.base_version) === Number(row.version);
+      if (!row || row.captain_id !== captainId || !(canUpdateSubmitted || canResubmitRejected || ["REVISION_REQUIRED", "NEEDS_SUPPLEMENT", "CONFLICT_ADJUSTMENT_REQUIRED"].includes(row.status))) {
       await client.query("ROLLBACK");
       return null;
     }
@@ -1020,9 +1021,10 @@ export async function resubmitTeamRegistration(
     }
     const snapshot = JSON.stringify(roster);
     const saved = await client.query(
-      `UPDATE team_registrations SET status='PENDING',notes=NULL,version=version+1,resubmission_allowed=FALSE,
+      `UPDATE team_registrations SET status=CASE WHEN status='WAITLIST' THEN status ELSE 'PENDING' END,
+       notes=CASE WHEN status='WAITLIST' THEN notes ELSE NULL END,version=version+1,resubmission_allowed=FALSE,
        registration_conflicts='[]'::jsonb,adjustment_deadline=NULL,
-       waitlist_reason=NULL,
+       waitlist_reason=CASE WHEN status='WAITLIST' THEN waitlist_reason ELSE NULL END,
        supplement_completed_at=CASE WHEN status IN ('REVISION_REQUIRED','NEEDS_SUPPLEMENT') THEN NOW() ELSE supplement_completed_at END,
         submitted_roster=$2::jsonb WHERE id=$1 AND (NOT $3::boolean OR supplement_deadline IS NULL OR supplement_deadline > clock_timestamp())`,
        [id, snapshot, supplement],
@@ -1045,7 +1047,7 @@ export async function resubmitTeamRegistration(
     const updated = await client.query(
        `SELECT tr.id,tr.team_id,tr.tournament_id,tr.status,tr.version,tr.registered_at,tr.submitted_at,tr.submission_sequence,
               tr.supplement_deadline,tr.supplement_completed_at,tr.approved_at,tr.approved_by,tr.notes,
-              tr.registration_conflicts,tr.adjustment_deadline,tr.resubmission_allowed,
+               tr.registration_conflicts,tr.adjustment_deadline,tr.resubmission_allowed,tr.waitlist_reason,
               COALESCE(tr.institution_id,t.institution_id) AS institution_id
        FROM team_registrations tr JOIN teams t ON t.id=tr.team_id WHERE tr.id=$1`, [id],
     );
