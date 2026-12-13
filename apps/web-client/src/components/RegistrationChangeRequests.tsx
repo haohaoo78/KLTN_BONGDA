@@ -118,13 +118,14 @@ function rosterChanges(request: RegistrationChangeRequest) {
 }
 
 export function RosterRequestList({
-  requests, teamLabel, busy, onDecision, decisionError,
+  requests, teamLabel, busy, onDecision, decisionError, canRetryApprovedAmendment,
 }: {
   requests: RegistrationChangeRequest[];
   teamLabel?: (request: RegistrationChangeRequest) => string;
   busy?: boolean;
   onDecision?: (request: RegistrationChangeRequest, decision: "APPROVED" | "REJECTED", note: string) => Promise<void>;
   decisionError?: { id: string; message: string } | null;
+  canRetryApprovedAmendment?: (request: RegistrationChangeRequest) => boolean;
 }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [openId, setOpenId] = useState<string | null>(null);
@@ -186,7 +187,7 @@ export function RosterRequestList({
                 void onDecision(request, request.desiredDecision, request.decisionNote);
               }
             }}>Tiếp tục áp dụng quyết định</button> : null}
-          {onDecision && decisionError?.id === request.id && request.decisionNote
+          {onDecision && request.decisionNote && (decisionError?.id === request.id || canRetryApprovedAmendment?.(request))
             && (request.status === "APPROVED" || request.status === "REJECTED") ? <button type="button" className="button-secondary" disabled={busy}
               onClick={() => void onDecision(request, request.status as "APPROVED" | "REJECTED", request.decisionNote!)}>Thử đồng bộ lại</button> : null}
       </RequestCard>;
@@ -252,7 +253,7 @@ export function BtcRosterRequests({ tournamentId, teamNames, onNotice }: {
     }
   }
 
-  const teamByRegistration = new Map(registrations.map(item => [item.id, teamNames.get(item.teamId) ?? "Đội bóng"]));
+  const registrationById = new Map(registrations.map(item => [item.id, item]));
   return <section className="panel data-panel roster-request-panel">
     <header className="panel-heading">
       <div><h3>Yêu cầu thay đổi danh sách</h3>{!loading && !error ? <p>{requests.filter(isOpenRosterRequest).length} yêu cầu cần xử lý</p> : null}</div>
@@ -262,7 +263,12 @@ export function BtcRosterRequests({ tournamentId, teamNames, onNotice }: {
     {busy ? <p role="status">Đang lưu quyết định…</p> : null}
     {error ? <p className="message-banner message-error" role="alert">{error}</p> : null}
     {requests.length || (!loading && !error) ? <RosterRequestList requests={requests}
-      teamLabel={request => teamByRegistration.get(request.registrationId) ?? "Đội bóng"}
+      teamLabel={request => teamNames.get(registrationById.get(request.registrationId)?.teamId ?? "") ?? "Đội bóng"}
+      canRetryApprovedAmendment={request => {
+        const registration = registrationById.get(request.registrationId);
+        return request.status === "APPROVED" && request.requestKind === "APPROVED_AMENDMENT"
+          && registration?.status === "APPROVED" && registration.version === request.baseVersion + 1;
+      }}
       busy={loading || busy || Boolean(error)} onDecision={decide} decisionError={decisionError} /> : null}
   </section>;
 }

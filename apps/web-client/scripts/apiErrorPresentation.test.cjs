@@ -32,3 +32,11 @@ test('event-chain business rejection shows the authoritative reason; stale confl
     global.fetch = originalFetch;
   }
 });
+
+test('withdrawal decision explains stage and team-count rules instead of advising a retry', async t => {
+  const response = (code) => new Response(JSON.stringify({ error: { code } }), { status: 409 });
+  const fetch = t.mock.method(global, 'fetch', async () => response('WITHDRAWAL_REQUIRES_COMPETITION_CHANGE_WORKFLOW'));
+  await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /bốc thăm, bảng đấu hoặc lịch thi đấu/);
+  fetch.mock.mockImplementation(async () => response('MINIMUM_TEAMS_NOT_MET'));
+  await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /thấp hơn mức tối thiểu/);
+});

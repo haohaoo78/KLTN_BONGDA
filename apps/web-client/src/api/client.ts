@@ -54,6 +54,12 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   }
   if (code === "REGISTRATION_DECISION_SYNC_PENDING") return "Quyết định đang được đồng bộ. Hãy tải lại danh sách sau ít phút.";
   if (code === "REGISTRATION_ROSTER_REQUIRED") return "Đội chưa gửi roster cho giải nên chưa thể duyệt hồ sơ.";
+  if (code === "WITHDRAWAL_REQUIRES_COMPETITION_CHANGE_WORKFLOW") return "Không thể chấp thuận rút đội ở giai đoạn hiện tại vì có thể ảnh hưởng đến bốc thăm, bảng đấu hoặc lịch thi đấu. Bạn có thể từ chối yêu cầu và ghi rõ lý do.";
+  if (code === "MINIMUM_TEAMS_NOT_MET") return "Không thể chấp thuận rút đội vì số đội còn lại sẽ thấp hơn mức tối thiểu của giải. Bạn có thể từ chối yêu cầu và ghi rõ lý do.";
+  if (code === "REGISTRATION_SCHOOL_REQUIRED") return "Hồ sơ chưa liên kết với trường nên không thể chấp thuận rút đội.";
+  if (code === "WITHDRAWAL_REQUEST_ALREADY_DECIDED" || code === "WITHDRAWAL_REQUEST_NOT_PROCESSING") {
+    return "Yêu cầu đã được xử lý hoặc đang áp dụng một quyết định khác. Hãy tải lại để xem trạng thái mới nhất.";
+  }
   if (code === "COMPLAINT_WINDOW_CLOSED") return "Đã hết thời hạn khiếu nại theo điều lệ áp dụng cho trận này.";
   if (code === "APPEAL_WINDOW_CLOSED") return "Chưa có quyết định được công bố hoặc đã hết thời hạn kháng nghị theo điều lệ.";
   if (code === "APPEAL_ALREADY_SUBMITTED") return "Hồ sơ đã có kháng nghị. Hãy tải lại để theo dõi quyết định của BTC.";

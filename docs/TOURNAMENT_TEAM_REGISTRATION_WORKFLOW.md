@@ -25,6 +25,8 @@
 
 Khi BTC chấp thuận cập nhật, danh sách chính thức và phiên bản hồ sơ được cập nhật trong cùng giao dịch. Nếu từ chối, danh sách chính thức không đổi. Quyết định và phản hồi của BTC xuất hiện trong **Yêu cầu & lịch sử** của đội trưởng; thông báo dẫn đến tab này.
 
+Roster của đội trưởng và chi tiết hồ sơ đã duyệt đọc phiên bản cập nhật có hiệu lực, không dùng lại bản nộp ban đầu. Với quyết định cũ còn sót dòng roster, BTC có thể mở yêu cầu đã chấp thuận và chọn **Thử đồng bộ lại**. Hệ thống chỉ gỡ các cầu thủ đã được loại trong quyết định đó nếu phiên bản hồ sơ hiện tại vẫn khớp; lịch sử không thay đổi.
+
 Các API roster cũ cho captain thêm/xóa/sửa trực tiếp và API BTC review từng roster đã được rút khỏi route. Các cột review cũ vẫn còn trong database để tương thích dữ liệu lịch sử, nhưng roster mới không được xem như đã được BTC duyệt từng người.
 
 API Gateway phải định tuyến `/tournament-invitations/**` tới Organization Service và yêu cầu session người dùng cho các route này; thiếu ánh xạ này sẽ làm danh sách/phản hồi lời mời của cầu thủ trả 404 dù route service đã có.

@@ -133,6 +133,22 @@ test("pending and processing roster requests block another request; final decisi
   assert.equal(isOpenRosterRequest({ status: "REJECTED" }), false);
 });
 
+test("captain and BTC see the effective roster after approval, not the original submission", () => {
+  const snapshot = (version, action, ids) => ({
+    version, action, rosterSnapshot: ids.map(playerId => ({ playerId })), createdAt: "2026-12-01",
+  });
+  const history = [
+    snapshot(1, "SUBMITTED", ["kept", "removed"]),
+    snapshot(2, "APPROVED_ROSTER_AMENDED", ["kept"]),
+    snapshot(3, "LOCKED_ROSTER_PLAYER_ADDED", ["kept", "new"]),
+    snapshot(4, "APPROVAL_REVIEW_OPENED", ["kept", "removed", "new"]),
+  ];
+  const roster = (status, version) => submittedVersions(history, { status, version })[0].rosterSnapshot.map(row => row.playerId);
+  assert.deepEqual(roster("APPROVED", 2), ["kept"]);
+  assert.deepEqual(roster("APPROVED", 4), ["kept", "new"]);
+  assert.deepEqual(roster("PENDING", 2), ["kept", "removed"]);
+});
+
 test("match service cuts off addition at the start, not the end, of the final group round", async t => {
   const cutoff = new Date("2026-12-05T10:00:00+07:00");
   const groupRows = [{ group_round_count: 5, final_round: 5, final_round_starts_at: cutoff }];

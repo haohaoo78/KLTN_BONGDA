@@ -57,7 +57,10 @@ export function rosterRequestStage(tournament: Tournament | undefined) {
   return tournament?.competitionFormat === "KNOCKOUT" ? "knockout" : "addition-unverified";
 }
 
-export function submittedVersions(history: TeamRegistrationVersion[]) {
-  return history.filter(version => ["SUBMITTED", "RESUBMITTED", "ADJUSTMENT_RESUBMITTED"].includes(version.action))
+export function submittedVersions(history: TeamRegistrationVersion[], registration?: Pick<TeamRegistration, "status" | "version">) {
+  return history.filter(version =>
+    (registration?.version === undefined || version.version <= registration.version)
+    && (["SUBMITTED", "RESUBMITTED", "ADJUSTMENT_RESUBMITTED"].includes(version.action)
+      || (registration?.status === "APPROVED" && ["APPROVED_ROSTER_AMENDED", "LOCKED_ROSTER_PLAYER_ADDED"].includes(version.action))))
     .sort((a, b) => b.version - a.version || b.createdAt.localeCompare(a.createdAt));
 }

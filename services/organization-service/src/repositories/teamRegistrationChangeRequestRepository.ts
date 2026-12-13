@@ -169,6 +169,31 @@ async function applyApprovedAmendment(client: PoolClient, request: {
   return roster;
 }
 
+async function removeLegacyAmendmentRows(client: PoolClient, row: {
+  registration_id: string; registration_status: string; registration_version: number; base_version: number;
+  team_id: string; tournament_id: string; current_roster: unknown;
+  previous_roster: Array<Record<string, unknown>>; proposed_roster: Array<Record<string, unknown>>;
+}) {
+  if (row.registration_status !== "APPROVED" || Number(row.registration_version) !== Number(row.base_version) + 1
+    || !Array.isArray(row.current_roster)) return;
+  const ids = (entries: Array<Record<string, unknown>>) => entries.map(entry => String(entry.playerId ?? entry.player_id ?? "")).filter(Boolean);
+  const proposed = new Set(ids(row.proposed_roster));
+  const current = new Set(ids(row.current_roster));
+  if (!proposed.size || current.size !== proposed.size || [...current].some(id => !proposed.has(id))) return;
+  const removedIds = ids(row.previous_roster).filter(id => !proposed.has(id));
+  if (!removedIds.length) return;
+  // Old approvals saved the snapshot but did not remove these rows. Match
+  // the current persisted version before changing the roster projection.
+  await client.query(
+    `DELETE FROM rosters WHERE team_id=$1 AND tournament_id=$2 AND player_id=ANY($3::uuid[])
+     AND EXISTS (
+       SELECT 1 FROM team_registration_versions WHERE registration_id=$4 AND version=$5
+         AND action='APPROVED_ROSTER_AMENDED' AND roster_snapshot=$6::jsonb
+     )`,
+    [row.team_id, row.tournament_id, removedIds, row.registration_id, row.registration_version, JSON.stringify(row.current_roster)],
+  );
+}
+
 export async function finalizeRegistrationChangeRequest(input: {
   id: string; actorId: string; decision: "APPROVED" | "REJECTED"; note: string; approveBefore?: string | null;
 }) {
@@ -180,7 +205,11 @@ export async function finalizeRegistrationChangeRequest(input: {
       JOIN team_registrations tr ON tr.id=cr.registration_id WHERE cr.id=$1 FOR UPDATE OF cr,tr`,[input.id]);
     if (!result.rowCount) throw new AppError(404,"Không tìm thấy yêu cầu thay đổi","CHANGE_REQUEST_NOT_FOUND");
     const r=result.rows[0];
-    if (r.status === input.decision) { await client.query("COMMIT"); return map(r); }
+    if (r.status === input.decision) {
+      if (r.status === "APPROVED" && r.request_kind === "APPROVED_AMENDMENT") await removeLegacyAmendmentRows(client, r);
+      await client.query("COMMIT");
+      return map(r);
+    }
     if (r.status !== "PROCESSING" || r.desired_decision !== input.decision) throw new AppError(409,"Quyết định chưa được khởi tạo hoặc đã đổi","CHANGE_REQUEST_DECISION_CONFLICT");
     if (input.decision === "APPROVED") {
       if (r.registration_status !== "APPROVED" || Number(r.registration_version)!==Number(r.base_version)) throw new AppError(409,"Phiên bản hồ sơ đã thay đổi","CHANGE_REQUEST_VERSION_CONFLICT");

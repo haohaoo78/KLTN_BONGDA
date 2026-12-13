@@ -130,6 +130,11 @@ test("amendment approval replaces the official roster, records history and queue
   assert.deepEqual(await officialIds(), [original.playerId]);
   const decision = { id: request.id, decision: "APPROVED", actorId: btc, note: "Cầu thủ thay thế đủ điều kiện." };
   assert.equal((await changes.decideRegistrationChange(decision)).status, "APPROVED");
+  // Simulate the old approval path's leftover row, without changing the approved snapshot.
+  await pool.query(
+    "INSERT INTO rosters (team_id,tournament_id,player_id,lineup_role,review_status) VALUES ($1,$2,$3,'SUBSTITUTE','APPROVED')",
+    [teamId, tournamentId, original.playerId],
+  );
   assert.equal((await changes.decideRegistrationChange(decision)).status, "APPROVED");
   assert.deepEqual(await officialIds(), [replacement.playerId]);
   assert.deepEqual((await repository.listTeamRegistrationVersions(registrationId)).map(row => row.action), ["APPROVED_ROSTER_AMENDED"]);

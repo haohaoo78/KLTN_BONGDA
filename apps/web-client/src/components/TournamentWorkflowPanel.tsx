@@ -85,6 +85,7 @@ type RegistrationPlayerSnapshot = {
   studentId?: string | null;
   birthDate?: string | null;
   jerseyNumber?: number | null;
+  proposedJerseyNumber?: number | null;
   position?: string | null;
   lineupRole?: "STARTER" | "SUBSTITUTE";
   isGoalkeeper?: boolean;
@@ -123,6 +124,8 @@ function approvalReviewActionLabel(action: ApprovalReviewAction): string {
 }
 
 function approvalHistoryActionLabel(action: TeamRegistrationVersion["action"]): string {
+  if (action === "APPROVED_ROSTER_AMENDED") return "BTC chấp thuận cập nhật danh sách";
+  if (action === "LOCKED_ROSTER_PLAYER_ADDED") return "BTC chấp thuận bổ sung cầu thủ";
   return action === "APPROVED" ? "BTC duyệt hồ sơ"
     : action === "APPROVAL_REVIEW_OPENED" ? "Mở xem xét lại / yêu cầu bổ sung"
       : action === "APPROVAL_REVIEW_RESPONSE" ? "Đội gửi giải trình"
@@ -249,6 +252,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
   const [withdrawalDecision, setWithdrawalDecision] = useState<{ request: TeamWithdrawalRequest; decision: "APPROVED" | "REJECTED" } | null>(null);
   const [withdrawalDecisionNote, setWithdrawalDecisionNote] = useState("");
   const [withdrawalDecisionError, setWithdrawalDecisionError] = useState("");
+  const [withdrawalApprovalBlocked, setWithdrawalApprovalBlocked] = useState(false);
   const [approvalReviewTarget, setApprovalReviewTarget] = useState<TeamRegistration | null>(null);
   const [approvalReviews, setApprovalReviews] = useState<ApprovalReview[]>([]);
   const [approvalReviewAction, setApprovalReviewAction] = useState<ApprovalReviewAction | null>(null);
@@ -436,7 +440,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
     && Object.values(supplementPlayerNotes).every(reason => reason.trim());
   const scopedRegistrationHistory = mode === "captain" && captainHistoryRegistrationId !== rosterRegistration?.id
     ? [] : registrationHistory;
-  const [latestSubmittedSnapshot, previousSubmittedSnapshot] = submittedVersions(scopedRegistrationHistory);
+  const [latestSubmittedSnapshot, previousSubmittedSnapshot] = submittedVersions(scopedRegistrationHistory, rosterRegistration);
   const previousRoster = (previousSubmittedSnapshot?.rosterSnapshot ?? []) as RegistrationPlayerSnapshot[];
   const submittedRosterSnapshot = (latestSubmittedSnapshot?.rosterSnapshot ?? []) as RegistrationPlayerSnapshot[];
   const addedSubmittedPlayers = submittedRosterSnapshot.filter(player => !previousRoster.some(old => old.playerId === player.playerId));
@@ -447,7 +451,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
       playerName: snapshot.playerName ?? snapshot.fullName ?? null,
       studentId: snapshot.studentId ?? null,
       birthDate: snapshot.birthDate ?? null,
-      jerseyNumber: snapshot.jerseyNumber ?? null,
+      jerseyNumber: snapshot.jerseyNumber ?? snapshot.proposedJerseyNumber ?? null,
       position: snapshot.position ?? null,
       lineupRole: snapshot.lineupRole ?? "SUBSTITUTE" as const,
       isGoalkeeper: snapshot.isGoalkeeper ?? false,
@@ -762,7 +766,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [mode, rosterScope, rosterTournamentId, rosterTeamId, rosterLoadAttempt]);
+  }, [mode, rosterScope, rosterTournamentId, rosterTeamId, rosterLoadAttempt, registrationReloadRevision]);
 
   useEffect(() => {
     setInvitationsReady(false);
@@ -841,7 +845,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Không tải được lịch sử hồ sơ đội."); })
       .finally(() => { if (active) setRegistrationHistoryLoading(false); });
     return () => { active = false; };
-  }, [mode, selectedRegistrationId, selectedTeamRegistration?.id, selectedTeamRegistration?.version, selectedTeamRegistration?.status]);
+  }, [mode, rosterScope, registrationReloadRevision]);
 
   useEffect(() => {
     if (mode !== "btc" || !selectedRegistrationId) { setRegulations([]); setRegulationsLoading(false); return; }
@@ -1378,7 +1382,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
   }
 
   async function confirmWithdrawalDecision() {
-    if (!withdrawalDecision || submitting) return;
+    if (!withdrawalDecision || submitting || withdrawalApprovalBlocked) return;
     if (withdrawalDecision.request.status === "PENDING" && withdrawalDecisionNote.trim().length < 5) return;
     setSubmitting(true);
     setWithdrawalDecisionError("");
@@ -1398,6 +1402,8 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
       onNotice(withdrawalDecision.decision === "APPROVED" ? "Đã chấp thuận rút đội và cập nhật hồ sơ." : "Đã từ chối yêu cầu rút đội.");
     } catch (err) {
       setWithdrawalDecisionError(err instanceof Error ? err.message : "Không thể lưu quyết định rút đội.");
+      setWithdrawalApprovalBlocked(withdrawalDecision.decision === "APPROVED" && err instanceof ApiError
+        && ["WITHDRAWAL_REQUIRES_COMPETITION_CHANGE_WORKFLOW", "MINIMUM_TEAMS_NOT_MET"].includes(err.code ?? ""));
       setRegistrationReloadRevision((revision) => revision + 1);
     } finally { setSubmitting(false); }
   }
@@ -1406,6 +1412,7 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
     setWithdrawalDecision({ request, decision });
     setWithdrawalDecisionNote(request.decisionNote ?? "");
     setWithdrawalDecisionError("");
+    setWithdrawalApprovalBlocked(false);
   }
 
   async function openApprovalReview(registration: TeamRegistration) {
@@ -2002,7 +2009,11 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
         <label className="field">Phản hồi gửi đội trưởng<textarea value={withdrawalDecisionNote} maxLength={2000} rows={4} readOnly={withdrawalDecision.request.status === "PROCESSING"} disabled={submitting} onChange={(event) => setWithdrawalDecisionNote(event.target.value)} placeholder="Ghi căn cứ xử lý theo điều lệ (ít nhất 5 ký tự)" /></label>
         {withdrawalDecision.decision === "APPROVED" ? <p className="form-help">Hồ sơ chỉ chuyển sang Đã rút sau khi Tournament xác nhận cập nhật được. Nếu giải đã xác nhận bảng, công bố lịch hoặc đang thi đấu, hệ thống hiện khóa chấp thuận vì chưa có quy trình điều chỉnh dây chuyền an toàn cho kết quả và nhánh đấu.</p> : null}
         {withdrawalDecisionError ? <p className="message-banner message-error" role="alert">{withdrawalDecisionError}</p> : null}
-        <div className="modal-actions"><button className="secondary-button" type="button" disabled={submitting} onClick={() => setWithdrawalDecision(null)}>Quay lại</button><button className="primary-button" type="button" disabled={submitting || (withdrawalDecision.request.status === "PENDING" && withdrawalDecisionNote.trim().length < 5)} onClick={() => void confirmWithdrawalDecision()}>{submitting ? "Đang lưu…" : "Xác nhận quyết định"}</button></div>
+        <div className="modal-actions">
+          <button className="secondary-button" type="button" disabled={submitting} onClick={() => setWithdrawalDecision(null)}>Quay lại</button>
+          {withdrawalApprovalBlocked ? <button className="primary-button" type="button" onClick={() => openWithdrawalDecision({ ...withdrawalDecision.request, status: "PENDING", decisionNote: null }, "REJECTED")}>Chuyển sang từ chối</button>
+            : <button className="primary-button" type="button" disabled={submitting || (withdrawalDecision.request.status === "PENDING" && withdrawalDecisionNote.trim().length < 5)} onClick={() => void confirmWithdrawalDecision()}>{submitting ? "Đang lưu…" : "Xác nhận quyết định"}</button>}
+        </div>
       </Modal> : null}
           {approvalReviewTarget ? <Modal open eyebrow="XEM XÉT LẠI PHÊ DUYỆT" title={teamById.get(approvalReviewTarget.teamId)?.name ?? "Hồ sơ đội bóng"} description={teamById.get(approvalReviewTarget.teamId)?.institutionName ?? approvalReviewTarget.institutionName ?? "Chưa xác định trường"} onClose={() => { if (!submitting) { setApprovalReviewTarget(null); setApprovalReviewAction(null); } }} className="approval-review-modal">
         {error ? <p className="form-error" role="alert">{error}</p> : null}
