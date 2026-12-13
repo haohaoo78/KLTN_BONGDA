@@ -86,7 +86,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const [teamFilter, setTeamFilter] = useState(scopeTeamId);
   const [tournamentFilter, setTournamentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [detailTab, setDetailTab] = useState<"overview" | "registration" | "matches" | "standings" | "requests" | "complaints">("overview");
+  const [detailTab, setDetailTab] = useState<"overview" | "officialRoster" | "registration" | "matches" | "standings" | "requests" | "complaints">("overview");
   const [registrationOpened, setRegistrationOpened] = useState(false);
   const [history, setHistory] = useState<TeamRegistrationVersion[]>([]);
   const [historyError, setHistoryError] = useState("");
@@ -342,7 +342,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
       || (version.action === "NEEDS_SUPPLEMENT" && version.note?.startsWith(currentNote + "\nHạn bổ sung: ")))) ? currentNote : null;
   function openEntry(entry: Entry, tab: typeof detailTab = "overview") {
     setError(null); setSelected(entry); setWithdrawReason(""); setWithdrawOpen(false); setWithdrawalCheckedId(""); setWithdrawalRequestSent(false); setWithdrawalRequests([]);
-    setRegistrationOpened(tab === "registration"); setDetailTab(tab);
+    setRegistrationOpened(tab === "registration" || tab === "officialRoster"); setDetailTab(tab);
   }
   const handledFocus = useRef("");
   useEffect(() => {
@@ -404,8 +404,8 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
         {selected ? <div className="my-tournament-detail">
           <div className="participation-tab-bar" ref={tabBar}>
             <button className="participation-tab-scroll" type="button" aria-label="Cuộn thanh tab về trước" onClick={() => tabBar.current?.querySelector(".actor-tabs")?.scrollBy({ left: -180 })}>‹</button>
-            <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab => { setDetailTab(tab); if (tab === "registration") setRegistrationOpened(true); }}
-              items={[["overview", "Tổng quan"], ["registration", "Hồ sơ & danh sách cầu thủ"], ["matches", "Lịch & kết quả"], ["standings", "Sơ đồ thi đấu"], ["requests", "Yêu cầu & lịch sử"], ["complaints", "Khiếu nại / Kháng nghị"]]} />
+            <ActorTabs label="Chi tiết tham gia giải của đội" value={detailTab} onChange={tab => { setDetailTab(tab); if (tab === "registration" || tab === "officialRoster") setRegistrationOpened(true); }}
+              items={[["overview", "Tổng quan"], ["officialRoster", "Danh sách chính thức"], ["registration", "Hồ sơ tham gia"], ["matches", "Lịch & kết quả"], ["standings", "Sơ đồ thi đấu"], ["requests", "Yêu cầu & lịch sử"], ["complaints", "Khiếu nại / Kháng nghị"]]} />
             <button className="participation-tab-scroll" type="button" aria-label="Cuộn thanh tab về sau" onClick={() => tabBar.current?.querySelector(".actor-tabs")?.scrollBy({ left: 180 })}>›</button>
           </div>
           <div className="participation-tab-content" ref={scrollArea}>
@@ -433,13 +433,15 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
           </section> : selectedSummary?.error ? <p role="alert">Chưa tải được tiến độ thi đấu của đội.</p>
             : selected.registration.status === "APPROVED" && summaryLoading ? <p role="status">Đang tải tiến độ thi đấu…</p> : null}
           </div>
-          <div hidden={detailTab !== "registration"}>
-          {registrationOpened && <ParticipationRoster key={selected.registration.id} teamId={selected.team.id} tournamentId={selected.registration.tournamentId}
+          <div hidden={detailTab !== "officialRoster"}>
+          {detailTab === "officialRoster" && registrationOpened && <ParticipationRoster key={selected.registration.id} teamId={selected.team.id} tournamentId={selected.registration.tournamentId}
             official={selected.registration.status === "APPROVED"} status={statusLabels[selected.registration.status]}
             captainNote={captainNote} organizerNote={organizerNote}
             roster={rosters.filter(row => row.teamId === selected.team.id && row.tournamentId === selected.registration.tournamentId)} players={players} canManage={selectedCanManage}
             loading={detailLoading} error={detailError} revision={realtimeRevision} />}
-          {registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
+          </div>
+          <div hidden={detailTab !== "registration"}>
+          {detailTab === "registration" && registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
             <TournamentWorkflowPanel embedded key={selected.registration.id} mode="captain" assignedTournaments={noAssignedTournaments}
               initialTeamId={selected.team.id} initialTournamentId={selected.registration.tournamentId}
               onNotice={message => { onNotice?.(message); setRealtimeRevision(value => value + 1); }} />
