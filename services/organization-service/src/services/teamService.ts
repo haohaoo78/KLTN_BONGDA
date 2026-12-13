@@ -566,12 +566,12 @@ export async function resubmitTeamRegistrationForCaptain(id: string, captainId: 
       throw new AppError(409, "Hồ sơ bổ sung chỉ gồm cầu thủ còn hoạt động và đã xác nhận lời mời", "PLAYER_CONFIRMATION_REQUIRED");
     }
     // The accepted invitations define who is eligible to be submitted. For a
-    // PENDING + DRAFT_CHANGES application, preserve the captain's saved roster
-    // choices (lineup, goalkeeper flag, jersey and position) for those eligible
-    // players. Newly accepted invitations are appended using their confirmed
-    // invitation data; withdrawn/unaccepted players can never be reintroduced
-    // by stale draft JSON.
-    const registrationDraft = current.status === "PENDING"
+    // Preserve the captain's saved roster choices (lineup, goalkeeper flag,
+    // jersey and position) for supplement/revision drafts as well as PENDING
+    // DRAFT_CHANGES applications. Newly accepted invitations are appended using
+    // their confirmed invitation data; withdrawn/unaccepted players can never
+    // be reintroduced by stale draft JSON.
+    const registrationDraft = ["PENDING", "NEEDS_SUPPLEMENT", "REVISION_REQUIRED", "CONFLICT_ADJUSTMENT_REQUIRED", "REJECTED"].includes(current.status)
       ? await getTournamentRegistrationDraft(current.teamId, current.tournamentId)
       : null;
     let normalized;
