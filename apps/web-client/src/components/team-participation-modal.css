@@ -119,27 +119,6 @@
 .participation-timeline-meta { color: #545a64; font-size: .83rem; margin-block: 3px; }
 .participation-timeline li p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .participation-withdraw-form { max-width: 680px; }
-.team-participation-modal .captain-registration-summary > .status-pill {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: start;
-}
-.team-participation-modal .captain-registration-facts {
-  grid-column: 1;
-  grid-row: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 0;
-  border: 0;
-}
-.team-participation-modal .captain-registration-footer {
-  position: static;
-  grid-template-columns: minmax(0, 1fr);
-}
-.team-participation-modal .captain-registration-submit .button-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
 .team-participation-modal .team-withdrawal-captain-panel {
   display: grid;
   justify-items: end;
@@ -150,12 +129,6 @@
   width: 100%;
 }
 
-@media (max-width: 600px) {
-  .team-participation-modal .captain-registration-summary > .status-pill {
-    grid-column: 1;
-    grid-row: 2;
-  }
-}
 .participation-complaint-panel .panel-heading { flex-wrap: wrap; gap: 10px; }
 .participation-complaint-panel .panel-heading h2 { font-size: 1.18rem; margin: 0; }
 .participation-complaint-panel .team-complaint-card-heading { align-items: flex-start; flex-wrap: wrap; gap: 6px 12px; }

@@ -5142,7 +5142,7 @@ input[type="time"]:focus {
 .captain-registration-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 18px; border: 1px solid #dfe9e1; border-radius: 16px; background: linear-gradient(135deg, #f7fbf7, #fff 72%); }
 .captain-registration-summary h3 { margin: 4px 0; color: #263d30; font: 750 20px "Manrope", sans-serif; }
 .captain-registration-summary p { margin: 0; color: #64736a; font-size: 13px; }
-.captain-registration-facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid #e5ece6; }
+.captain-registration-facts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 12px; border-top: 1px solid #e5ece6; }
 .captain-registration-facts > span { display: grid; min-width: 0; gap: 4px; }
 .captain-registration-facts strong { overflow-wrap: anywhere; color: #34483b; font-size: 12px; }
 .captain-roster-progress { display: grid; gap: 10px; }
@@ -5192,9 +5192,12 @@ input[type="time"]:focus {
 .invitation-status-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; }
 .roster-condition-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .roster-condition-row > span { padding: 7px 10px; border: 1px solid #e2ebe4; border-radius: 999px; color: #405447; background: #f8fbf8; font-size: 12px; }
+.panel.captain-registration-workspace { min-width: 0; margin-top: 0; overflow: visible; }
+.captain-registration-status { display: contents; }
 .captain-registration-footer { position: sticky; bottom: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, auto); align-items: end; gap: 14px; margin: 4px -2px -2px; padding: 14px; border: 1px solid #dce8de; border-radius: 14px; background: rgb(255 255 255 / 96%); box-shadow: 0 -8px 24px rgb(37 69 47 / 8%); backdrop-filter: blur(8px); }
 .captain-registration-footer .field { margin: 0; }
-.captain-registration-submit { display: grid; justify-items: end; gap: 6px; }
+.captain-registration-submit { grid-column: -2 / -1; display: grid; justify-items: end; gap: 6px; }
+.captain-registration-submit .button-row { flex-wrap: wrap; justify-content: flex-end; }
 .captain-registration-submit p { max-width: 340px; margin: 0; color: #68776d; font-size: 12px; text-align: right; }
 .captain-registration-tracking { display: grid; justify-items: start; gap: 8px; padding: 20px; border: 1px solid #dce8de; border-radius: 16px; background: #f8fbf8; }
 .captain-registration-tracking h3, .captain-registration-tracking p { margin: 0; }
@@ -5204,7 +5207,8 @@ input[type="time"]:focus {
 @media (max-width: 760px) {
   .captain-registration-summary { grid-template-columns: minmax(0, 1fr); }
   .captain-registration-facts, .captain-roster-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .captain-registration-footer { position: static; grid-template-columns: minmax(0, 1fr); }
+  .captain-registration-footer { grid-template-columns: minmax(0, 1fr); }
+  .captain-registration-footer:has(.field) { position: static; }
   .captain-registration-submit { justify-items: stretch; }
   .captain-registration-submit p { text-align: left; }
   .captain-registration-submit .primary-button { width: 100%; }
@@ -5489,15 +5493,14 @@ textarea:focus-visible { outline: 3px solid rgb(34 120 74 / 26%); outline-offset
 .tournament-lineup-controls select, .tournament-lineup-controls > input { min-width: 130px; min-height: 38px; border: 1px solid #dce5de; border-radius: 8px; background: #fff; padding: 7px 9px; color: #263b2e; font-size: 12px; }
 .tournament-lineup-controls > input { min-width: 90px; width: 92px; }
 .tournament-lineup-controls label { color: #53675a; font-size: 12px; }
-.tournament-registration-modal .roster-review { display: grid; gap: 10px; }
-.tournament-registration-modal .roster-review h3 { margin: 10px 0 2px; color: #244433; font-size: 15px; }
-.tournament-registration-modal .institution-row { align-items: flex-start; padding: 13px 15px; }
-.tournament-registration-modal .institution-row p { margin: 5px 0; color: #64746a; font-size: 12px; line-height: 1.55; }
-.tournament-registration-modal .institution-row ul { margin: 8px 0 0; padding-left: 20px; color: #53665a; font-size: 12px; line-height: 1.7; }
+.captain-registration-workspace .roster-review { display: grid; min-width: 0; gap: 10px; }
+.captain-registration-workspace .roster-review h3 { margin: 10px 0 2px; color: #244433; font-size: 15px; }
+:is(.tournament-registration-modal, .captain-registration-workspace) .institution-row { align-items: flex-start; padding: 13px 15px; }
+:is(.tournament-registration-modal, .captain-registration-workspace) .institution-row p { margin: 5px 0; color: #64746a; font-size: 12px; line-height: 1.55; }
+:is(.tournament-registration-modal, .captain-registration-workspace) .institution-row ul { margin: 8px 0 0; padding-left: 20px; color: #53665a; font-size: 12px; line-height: 1.7; }
 .modal-card.tournament-registration-modal { width: min(1180px, calc(100vw - 32px)); max-height: 92vh; }
 .tournament-registration-modal .modal-content { display: grid; gap: 14px; max-height: calc(92vh - 110px); overflow: auto; padding: 18px 22px 22px; }
 .tournament-registration-modal .protected-workspace { min-width: 0; }
-.tournament-registration-modal .roster-review { min-width: 0; }
 .registration-detail-shell { display: grid; gap: 14px; min-width: 0; }
 .registration-detail-button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 190px; padding: 10px 13px; border: 1px solid #dce7df; border-radius: 9px; color: #315c40; background: #fff; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; transition: background-color .16s ease, border-color .16s ease, color .16s ease; }
 .registration-detail-button:hover { border-color: #9cbea7; background: #f7fbf8; }

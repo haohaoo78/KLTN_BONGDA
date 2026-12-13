@@ -1002,8 +1002,8 @@ export type TournamentRegistrationDraft = {
   draftState: "DRAFT" | "DRAFT_CHANGES";
 };
 
-export function getTournamentRegistrationDraft(teamId: string, tournamentId: string) {
-  return apiFetch<{ draft: TournamentRegistrationDraft | null }>(`/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(tournamentId)}/registration-draft`);
+export function getTournamentRegistrationDraft(teamId: string, tournamentId: string, signal?: AbortSignal) {
+  return apiFetch<{ draft: TournamentRegistrationDraft | null }>(`/teams/${encodeURIComponent(teamId)}/tournaments/${encodeURIComponent(tournamentId)}/registration-draft`, { signal });
 }
 
 export function saveTournamentRegistrationDraft(teamId: string, tournamentId: string, roster: TournamentRegistrationDraft["roster"], notes: string) {
