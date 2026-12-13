@@ -951,8 +951,11 @@ export async function approveTournamentTeamWithdrawal(input: {
          AND registration_id <> $2`,
       [input.tournamentId, input.registrationId],
     );
-    if (Number(remainingCount.rows[0]?.count ?? 0) < registration.min_teams) {
-      throw new AppError(409, "Không thể chấp thuận rút đội vì số đội còn lại sẽ thấp hơn mức tối thiểu của giải", "MINIMUM_TEAMS_NOT_MET");
+    const remainingApprovedTeams = Number(remainingCount.rows[0]?.count ?? 0);
+    if (remainingApprovedTeams < registration.min_teams) {
+      throw new AppError(409, "Số đội đã duyệt còn lại sau khi rút thấp hơn mức tối thiểu của giải.", "MINIMUM_TEAMS_NOT_MET", {
+        remainingApprovedTeams, minimumTeams: registration.min_teams,
+      });
     }
 
     let previousSnapshotVersion: number | null = null;

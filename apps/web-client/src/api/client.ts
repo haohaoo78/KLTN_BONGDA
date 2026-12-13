@@ -25,7 +25,7 @@ export class ApiError extends Error {
 
 export const AuthApiError = ApiError;
 
-function friendlyApiMessage(status: number, code: string | undefined, message: string): string {
+function friendlyApiMessage(status: number, code: string | undefined, message: string, details?: Record<string, unknown>): string {
   if (code === "INVALID_CREDENTIALS") return "Email hoặc mật khẩu không chính xác.";
   if (code === "EMAIL_NOT_VERIFIED") return "Email chưa được xác minh. Hãy kiểm tra hộp thư của bạn.";
   if (code === "EMAIL_EXISTS" || code === "EMAIL_ALREADY_EXISTS") return "Email này đã được dùng. Hãy sử dụng tài khoản hiện có hoặc nhập email khác.";
@@ -44,6 +44,7 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   if (status === 404) return "Không tìm thấy dữ liệu yêu cầu.";
   if (status === 408 || status === 429) return "Yêu cầu đang bận hoặc quá thời gian. Vui lòng thử lại sau.";
   if (code === "EMAIL_DELIVERY_DISABLED" && message) return message;
+  if (code === "WITHDRAWAL_LOCAL_SYNC_PENDING") return "Quyết định đang chờ cập nhật hồ sơ và roster. Hãy quay lại yêu cầu và chọn Tiếp tục áp dụng quyết định; không cần gửi yêu cầu mới.";
   if (status >= 500) return "Hệ thống đang gặp sự cố. Vui lòng thử lại sau.";
   if (code === "VALIDATION_ERROR") return "Dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại các trường.";
   if (code === "TEAM_TOURNAMENT_DATE_CONFLICT") return "Không thể duyệt đội: đội này đã được duyệt ở một giải khác có lịch thi đấu trùng.";
@@ -55,7 +56,13 @@ function friendlyApiMessage(status: number, code: string | undefined, message: s
   if (code === "REGISTRATION_DECISION_SYNC_PENDING") return "Quyết định đang được đồng bộ. Hãy tải lại danh sách sau ít phút.";
   if (code === "REGISTRATION_ROSTER_REQUIRED") return "Đội chưa gửi roster cho giải nên chưa thể duyệt hồ sơ.";
   if (code === "WITHDRAWAL_REQUIRES_COMPETITION_CHANGE_WORKFLOW") return "Không thể chấp thuận rút đội ở giai đoạn hiện tại vì có thể ảnh hưởng đến bốc thăm, bảng đấu hoặc lịch thi đấu. Bạn có thể từ chối yêu cầu và ghi rõ lý do.";
-  if (code === "MINIMUM_TEAMS_NOT_MET") return "Không thể chấp thuận rút đội vì số đội còn lại sẽ thấp hơn mức tối thiểu của giải. Bạn có thể từ chối yêu cầu và ghi rõ lý do.";
+  if (code === "MINIMUM_TEAMS_NOT_MET") {
+    const { remainingApprovedTeams, minimumTeams } = details ?? {};
+    if (typeof remainingApprovedTeams === "number" && typeof minimumTeams === "number") {
+      return `Nếu rút đội này, giải còn ${remainingApprovedTeams} đội đã duyệt; điều lệ yêu cầu tối thiểu ${minimumTeams} đội. Bạn có thể từ chối yêu cầu và ghi rõ lý do.`;
+    }
+    return "Không thể chấp thuận rút đội vì số đội còn lại sẽ thấp hơn mức tối thiểu của giải. Bạn có thể từ chối yêu cầu và ghi rõ lý do.";
+  }
   if (code === "REGISTRATION_SCHOOL_REQUIRED") return "Hồ sơ chưa liên kết với trường nên không thể chấp thuận rút đội.";
   if (code === "WITHDRAWAL_REQUEST_ALREADY_DECIDED" || code === "WITHDRAWAL_REQUEST_NOT_PROCESSING") {
     return "Yêu cầu đã được xử lý hoặc đang áp dụng một quyết định khác. Hãy tải lại để xem trạng thái mới nhất.";
@@ -110,7 +117,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const body = await parseJson<ApiErrorBody>(res.clone());
     throw new ApiError(
       res.status,
-      friendlyApiMessage(res.status, body?.error?.code, body?.error?.message ?? res.statusText),
+      friendlyApiMessage(res.status, body?.error?.code, body?.error?.message ?? res.statusText, body?.error?.details),
       body?.error?.code,
       body?.error?.details,
     );

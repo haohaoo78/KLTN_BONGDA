@@ -173,7 +173,7 @@ export async function completeWithdrawalDecision(id: string, expectedDecision: "
     if (row.desired_decision === "APPROVED") {
       if (row.registration_status !== "APPROVED") throw new AppError(409, "Hồ sơ đội không còn ở trạng thái đã duyệt", "REGISTRATION_WITHDRAWAL_CONFLICT");
       await client.query(
-        `UPDATE team_registrations SET status='WITHDRAWN', version=version+1, notes=concat_ws(E'\\n\\n', NULLIF(BTRIM(notes), ''), $2), approved_at=NULL, approved_by=NULL WHERE id=$1`,
+        `UPDATE team_registrations SET status='WITHDRAWN', version=version+1, notes=concat_ws(E'\\n\\n', NULLIF(BTRIM(notes), ''), $2::text), approved_at=NULL, approved_by=NULL WHERE id=$1`,
         [row.registration_id, `BTC đã chấp thuận yêu cầu rút đội: ${row.reason}${row.decision_note?.trim() ? `\\nQuyết định: ${row.decision_note.trim()}` : ""}`],
       );
       await client.query(
@@ -189,6 +189,24 @@ export async function completeWithdrawalDecision(id: string, expectedDecision: "
          WHERE team_id=$1 AND tournament_id=$2 AND status IN ('ACCEPTED','PENDING')`,
         [row.team_id, row.tournament_id],
       );
+      // Only remove the current tournament roster, not club membership or the
+      // historical snapshot. Capture recipients before the roster is gone.
+      const released = await client.query<{ user_id: string }>(
+        `WITH removed AS (
+           DELETE FROM rosters WHERE team_id=$1 AND tournament_id=$2 RETURNING player_id
+         )
+         SELECT DISTINCT p.user_id FROM removed JOIN players p ON p.id=removed.player_id
+         WHERE p.user_id IS NOT NULL`,
+        [row.team_id, row.tournament_id],
+      );
+      for (const { user_id: userId } of released.rows) {
+        await enqueueOrganizationNotification(client, {
+          userId, type: "TOURNAMENT_REGISTRATION", title: "Đội đã rút khỏi giải",
+          body: "Quyền tham gia giải đã được giải phóng. Tư cách thành viên CLB của bạn không thay đổi.",
+          data: { registrationId: row.registration_id, tournamentId: row.tournament_id, status: "WITHDRAWN" },
+          idempotencyKey: `team-withdrawal:${id}:player:${userId}`,
+        });
+      }
     }
     const result = await client.query(
       `UPDATE team_registration_withdrawal_requests

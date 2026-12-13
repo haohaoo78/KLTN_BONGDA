@@ -56,7 +56,7 @@ async function fixture(t, status) {
   const teamId = randomUUID(), captainId = randomUUID(), tournamentId = randomUUID(), registrationId = randomUUID(), btc = randomUUID();
   await pool.query("INSERT INTO teams (id,name,captain_id) VALUES ($1,'Đội kiểm thử',$2)", [teamId, captainId]);
   t.after(async () => {
-    await pool.query("DELETE FROM organization_notification_outbox WHERE user_id=$1", [captainId]);
+    await pool.query("DELETE FROM organization_notification_outbox WHERE user_id=$1 OR data->>'registrationId'=$2", [captainId, registrationId]);
     await pool.query("DELETE FROM team_registrations WHERE id=$1", [registrationId]);
     await pool.query("DELETE FROM teams WHERE id=$1", [teamId]);
   });
@@ -159,6 +159,17 @@ test("withdrawal decisions record the response and change the approved registrat
     assert.equal(registration.status, decision === "APPROVED" ? "WITHDRAWN" : "APPROVED");
     const invitation = await pool.query("SELECT status FROM tournament_player_invitations WHERE id=$1", [original.invitationId]);
     assert.equal(invitation.rows[0].status, decision === "APPROVED" ? "WITHDRAWN" : "ACCEPTED");
+    const roster = await pool.query("SELECT player_id FROM rosters WHERE team_id=$1 AND tournament_id=$2", [teamId, tournamentId]);
+    assert.deepEqual(roster.rows, decision === "APPROVED" ? [] : [{ player_id: original.playerId }]);
+    const membership = await pool.query("SELECT user_id,left_at FROM players WHERE id=$1 AND team_id=$2", [original.playerId, teamId]);
+    assert.equal(membership.rows[0].left_at, null);
+    if (decision === "APPROVED") {
+      const history = await repository.listTeamRegistrationVersions(registrationId);
+      assert.deepEqual(history.find(row => row.action === "WITHDRAWN").rosterSnapshot, [original]);
+      const playerNotice = await pool.query("SELECT user_id FROM organization_notification_outbox WHERE idempotency_key=$1",
+        [`team-withdrawal:${request.id}:player:${membership.rows[0].user_id}`]);
+      assert.deepEqual(playerNotice.rows, [{ user_id: membership.rows[0].user_id }]);
+    }
     const notices = await pool.query("SELECT body FROM organization_notification_outbox WHERE idempotency_key=$1",
       [`team-withdrawal:${request.id}:${decision}`]);
     assert.deepEqual(notices.rows, [{ body: note }]);

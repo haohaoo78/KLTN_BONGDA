@@ -7,6 +7,7 @@
 - Hồ sơ `APPROVED` chỉ tạo yêu cầu rút riêng. Suất và quyền cầu thủ tiếp tục được giữ cho tới khi BTC quyết định.
 - Yêu cầu rút có trạng thái `PENDING`, `PROCESSING`, `APPROVED`, `REJECTED` hoặc `CANCELLED`; đội trưởng chỉ hủy được khi yêu cầu còn `PENDING`.
 - Sau khi đồng bộ `WITHDRAWN`, lời mời `PENDING` chuyển `CANCELLED`, lời mời `ACCEPTED` chuyển `WITHDRAWN`; lịch sử lời mời và hồ sơ không bị xóa.
+- Khi BTC chấp thuận rút đội đã duyệt, hệ thống bỏ toàn bộ roster hiện hành của đội trong giải đó và giải phóng quyền tham gia ở Tournament service. Bản hồ sơ lịch sử và thành viên CLB vẫn giữ nguyên. Nếu một cầu thủ còn bị giữ suất ở đội hoặc giải khác, ràng buộc đó vẫn có hiệu lực.
 - `DISQUALIFIED` là một lý do loại riêng do BTC quyết định, không được đồng nhất với đội chủ động rút.
 - BTC lưu phản hồi trong hộp thoại quyết định. Khi hoàn tất, phản hồi và thông báo cho đội trưởng được ghi cùng giao dịch tại Organization. Đội trưởng có thể mở thông báo để xem trạng thái, lý do gửi và phản hồi trong **Yêu cầu & lịch sử**.
 

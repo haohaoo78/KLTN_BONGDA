@@ -39,4 +39,12 @@ test('withdrawal decision explains stage and team-count rules instead of advisin
   await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /bốc thăm, bảng đấu hoặc lịch thi đấu/);
   fetch.mock.mockImplementation(async () => response('MINIMUM_TEAMS_NOT_MET'));
   await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /thấp hơn mức tối thiểu/);
+  fetch.mock.mockImplementation(async () => new Response(JSON.stringify({
+    error: { code: 'MINIMUM_TEAMS_NOT_MET', details: { remainingApprovedTeams: 3, minimumTeams: 4 } },
+  }), { status: 409 }));
+  await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /còn 3 đội đã duyệt; điều lệ yêu cầu tối thiểu 4 đội/);
+  fetch.mock.mockImplementation(async () => new Response(JSON.stringify({
+    error: { code: 'WITHDRAWAL_LOCAL_SYNC_PENDING' },
+  }), { status: 503 }));
+  await assert.rejects(mod.exports.apiFetch('/withdrawal-requests/example/decision'), /Tiếp tục áp dụng quyết định/);
 });

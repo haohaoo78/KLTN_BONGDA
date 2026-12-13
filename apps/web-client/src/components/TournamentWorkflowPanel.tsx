@@ -1393,8 +1393,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
         withdrawalDecisionNote.trim(),
       );
       setWithdrawalRequests((current) => current.map((item) => item.id === withdrawalRequest.id ? withdrawalRequest : item));
-      if (withdrawalDecision.decision === "APPROVED") {
+      if (withdrawalRequest.status === "APPROVED") {
         setRegistrations((current) => current.map((item) => item.id === withdrawalRequest.registrationId ? { ...item, status: "WITHDRAWN" } : item));
+        setRegistrationStatusFilter("WITHDRAWN");
       }
       setWithdrawalDecision(null);
       setWithdrawalDecisionNote("");
@@ -1719,7 +1720,9 @@ export function TournamentWorkflowPanel({ mode, assignedTournaments, onNotice, o
             <button className="button-secondary" type="button" disabled={submitting} onClick={() => openWithdrawalDecision(request, "REJECTED")}>Từ chối</button>
           </div> : request.status === "PROCESSING" && request.desiredDecision ? <div className="button-row">
             <button className="button-secondary" type="button" disabled={submitting} onClick={() => openWithdrawalDecision(request, request.desiredDecision!)}>Tiếp tục áp dụng quyết định</button>
-          </div> : null} />
+          </div> : request.status === "APPROVED" && registrationById.get(request.registrationId)?.status === "WITHDRAWN"
+            ? <div className="button-row"><button className="button-secondary" type="button" onClick={() => setSelectedRegistrationId(request.registrationId)}>Xem hồ sơ đã rút</button></div>
+            : null} />
       </section> : null}
       {mode === "captain" && feedbackRegistration && feedbackAction?.supplement ? <section ref={supplementDetailsRef} className="captain-registration-tracking">
       <button className="primary-button" type="button" aria-expanded={supplementDetailsOpen}

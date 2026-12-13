@@ -769,9 +769,18 @@ export async function decideApprovedTeamWithdrawal(
       throw error;
     }
   }
-  const updated = await completeWithdrawalDecision(claimed.id, decision);
-  if (decision === "APPROVED") await notifyRegistrationPlayersOfWithdrawal(request.teamId, request.tournamentId, request.registrationId);
-  return updated;
+  try {
+    return await completeWithdrawalDecision(claimed.id, decision);
+  } catch (error) {
+    if (decision !== "APPROVED" || error instanceof AppError) throw error;
+    // Tournament may already have released the slots. Keep PROCESSING
+    // so retrying the same approval can finish the Organization transaction.
+    console.error("[organization-service] team withdrawal local sync failed", {
+      requestId: claimed.id,
+      code: (error as { code?: string } | null)?.code ?? "UNKNOWN",
+    });
+    throw new AppError(503, "Quyết định rút đội đang chờ đồng bộ hồ sơ.", "WITHDRAWAL_LOCAL_SYNC_PENDING");
+  }
 }
 
 export async function openApprovedRegistrationReview(input: {
