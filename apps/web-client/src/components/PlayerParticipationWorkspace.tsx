@@ -28,7 +28,7 @@ import {
 } from "../api/competition";
 import type { Institution } from "../api/institutions";
 import { ActorTabs, ParticipationProgress, actorTournamentStatus } from "./ActorWorkspaceParts";
-import { personalInvitationLabel, personalLineupLabel, personalMatchStatus } from "./playerParticipationPresentation";
+import { officialRosterMembership, personalInvitationLabel, personalLineupLabel, personalMatchStatus, personalRosterLabel } from "./playerParticipationPresentation";
 import { Modal } from "./Modal";
 import { TournamentDetailPanel } from "./TournamentDetailPanel";
 
@@ -118,7 +118,7 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
     setLoading(true); setError("");
     void getMyTournamentInvitations().then(async ({ invitations }) => {
       const rows = await Promise.all(invitations.map(async (invitation) => {
-        if (invitation.status !== "ACCEPTED" || invitation.in_approved_roster !== true) {
+        if (officialRosterMembership(invitation) !== true) {
           return { invitation, fixtures: [], error: "" } satisfies Participation;
         }
         try {
@@ -169,7 +169,7 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
     return () => { active = false; };
   }, [revision,view]);
 
-  const approvedParticipations = items.filter((item) => item.invitation.status === "ACCEPTED" && item.invitation.in_approved_roster === true);
+  const approvedParticipations = items.filter((item) => officialRosterMembership(item.invitation) === true);
   const uniqueParticipations=[...new Map(approvedParticipations.map(item=>[`${item.invitation.tournament_id}:${item.invitation.team_id}:${item.invitation.player_id}`,item])).values()];
   const scheduleTeamId=uniqueParticipations.some(item=>item.invitation.team_id===teamFilter)?teamFilter:uniqueParticipations[0]?.invitation.team_id??"";
   const scheduleTeams=[...new Map(uniqueParticipations.map(item=>[item.invitation.team_id,item.invitation.team_name])).entries()];
@@ -203,7 +203,7 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
   function renderSchedule(item: Participation) {
     const {invitation, fixtures} = item;
     if (item.error) return <div role="alert" className="message-banner message-error">{item.error}<button type="button" className="text-button" onClick={()=>setRevision(value=>value+1)}>Thử lại</button></div>;
-    if (invitation.status !== "ACCEPTED" || invitation.in_approved_roster !== true) return <p className="actor-context-note">{personalInvitationLabel(invitation)}. Lịch cá nhân được đối chiếu khi bạn có tên trong danh sách dự giải chính thức.</p>;
+    if (officialRosterMembership(invitation) !== true) return <p className="actor-context-note">{personalInvitationLabel(invitation)}. Lịch cá nhân được đối chiếu khi bạn có tên trong danh sách dự giải chính thức.</p>;
     const filtered = fixtures.filter(fixture => !dateFilter || dayOf(fixture.scheduledDate) === dateFilter).sort((a,b)=>a.scheduledDate.localeCompare(b.scheduledDate));
     if (!filtered.length) return <div className="empty-state"><p>{dateFilter ? "Không có trận đã công bố trong ngày đã chọn." : "Đội chưa có lịch thi đấu được công bố."}</p></div>;
     const groups = [...new Set(filtered.map(fixture=>dayOf(fixture.scheduledDate)))];
@@ -265,9 +265,27 @@ export function PlayerParticipationWorkspace({ tournaments, institutions = [], t
     <Modal open={Boolean(selected)} title={selected?.invitation.tournament_name ?? detailTournament?.name ?? "Tham gia giải"} description={selected?.invitation.team_name} onClose={()=>setSelectedId("")} className="modal-wide actor-detail-modal actor-workspace" eyebrow="KHÔNG GIAN CẦU THỦ">
       {selected ? <>
         <ActorTabs label="Chi tiết giải của cầu thủ" value={detailTab} onChange={setDetailTab} items={[["overview","Tổng quan giải"],["team","Đội của mình"],["participation","Tình trạng cá nhân"],["matches","Lịch & kết quả"],["standings",detailTournament?.competitionFormat==="KNOCKOUT" ? "Sơ đồ thi đấu" : "BXH / Sơ đồ"],["requests","Yêu cầu & lịch sử"]]} />
-        <div hidden={detailTab!=="overview"}><ParticipationProgress tournament={detailTournament} registration={selected.invitation.registration_status} invitation={selected.invitation.status} rosterKnown={selected.invitation.in_approved_roster} scheduleKnown={selected.error ? undefined : selected.invitation.status==="ACCEPTED" && selected.invitation.in_approved_roster===true ? selected.fixtures.length>0 : undefined} /><dl className="actor-details"><div><dt>Thể thức</dt><dd>{competitionFormatLabel(detailTournament?.competitionFormat)}</dd></div><div><dt>Thời gian giải</dt><dd>{selected.invitation.tournament_start_date ? new Date(selected.invitation.tournament_start_date).toLocaleDateString("vi-VN") : "Chưa cập nhật"}{selected.invitation.tournament_end_date ? ` – ${new Date(selected.invitation.tournament_end_date).toLocaleDateString("vi-VN")}` : ""}</dd></div><div><dt>Bảng / nhánh của đội</dt><dd>{selected.groupLabel ?? "Xem dữ liệu đã công bố trong BXH / Sơ đồ"}</dd></div></dl></div>
+        <div hidden={detailTab!=="overview"}><ParticipationProgress tournament={detailTournament} registration={selected.invitation.registration_status} invitation={selected.invitation.status} rosterKnown={officialRosterMembership(selected.invitation)} scheduleKnown={selected.error ? undefined : officialRosterMembership(selected.invitation) === true ? selected.fixtures.length>0 : undefined} /><dl className="actor-details"><div><dt>Thể thức</dt><dd>{competitionFormatLabel(detailTournament?.competitionFormat)}</dd></div><div><dt>Thời gian giải</dt><dd>{selected.invitation.tournament_start_date ? new Date(selected.invitation.tournament_start_date).toLocaleDateString("vi-VN") : "Chưa cập nhật"}{selected.invitation.tournament_end_date ? ` – ${new Date(selected.invitation.tournament_end_date).toLocaleDateString("vi-VN")}` : ""}</dd></div><div><dt>Bảng / nhánh của đội</dt><dd>{selected.groupLabel ?? "Xem dữ liệu đã công bố trong BXH / Sơ đồ"}</dd></div></dl></div>
         <div hidden={detailTab!=="team"}><h3>{selected.invitation.team_name ?? "Đội mời bạn"}</h3><dl className="actor-details"><div><dt>Trường trực thuộc</dt><dd>{selectedTeam?.institutionName ?? institutions.find(item=>item.id===selectedTeam?.institutionId)?.name ?? "Chưa có thông tin trong hồ sơ được cấp"}</dd></div><div><dt>Người đại diện</dt><dd>{selectedTeam?.representativeName ?? "Chưa cập nhật"}</dd></div><div><dt>Thành viên CLB</dt><dd>{selectedTeam?.isPlayer ? "Bạn đang là thành viên của đội" : "Lời mời dự giải không xác nhận tư cách thành viên CLB"}</dd></div></dl><p className="actor-context-note">Yêu cầu gia nhập hoặc rời CLB được quản lý riêng trong Lời mời & yêu cầu.</p></div>
-        <div hidden={detailTab!=="participation"}><h3>{personalInvitationLabel(selected.invitation)}</h3><dl className="actor-details"><div><dt>Vai trò trong hồ sơ giải</dt><dd>{selected.invitation.competition_role==="PLAYING_CAPTAIN" ? "Đội trưởng thi đấu" : selected.invitation.competition_role==="VICE_CAPTAIN" ? "Đội phó" : "Cầu thủ"}{selected.invitation.is_goalkeeper ? " · Thủ môn" : ""}</dd></div><div><dt>Số áo đề xuất</dt><dd>{selected.invitation.proposed_jersey_number ?? "Chưa có"}</dd></div><div><dt>Xác nhận lời mời</dt><dd>{selected.invitation.responded_at ? new Date(selected.invitation.responded_at).toLocaleString("vi-VN") : "Chưa phản hồi"}</dd></div><div><dt>Roster chính thức</dt><dd>Chưa xác minh được danh sách chính thức của bạn. Vui lòng đối chiếu với đội trưởng.</dd></div></dl>{selected.invitation.status_reason ? <p className="message-banner message-info">{selected.invitation.status_reason}</p> : null}<p className="actor-context-note">Vị trí xuất phát / dự bị trong hồ sơ giải là dự kiến đăng ký, không phải đội hình trận hay xác nhận đã ra sân.</p></div>
+        {detailTab === "participation" ? <section>
+          <h3>Thông tin đăng ký của bạn</h3>
+          <dl className="actor-details">
+            <div>
+              <dt>Vai trò trong hồ sơ giải</dt>
+              <dd>{selected.invitation.competition_role === "PLAYING_CAPTAIN" ? "Đội trưởng thi đấu" : selected.invitation.competition_role === "VICE_CAPTAIN" ? "Đội phó" : "Cầu thủ"}{selected.invitation.is_goalkeeper ? " · Thủ môn" : ""}</dd>
+            </div>
+            <div><dt>Số áo đề xuất</dt><dd>{selected.invitation.proposed_jersey_number ?? "Chưa có"}</dd></div>
+            <div>
+              <dt>Tình trạng lời mời</dt>
+              <dd>{selected.invitation.status === "ACCEPTED"
+                ? selected.invitation.responded_at ? `Đã xác nhận · ${new Date(selected.invitation.responded_at).toLocaleString("vi-VN")}` : "Đã xác nhận"
+                : personalInvitationLabel(selected.invitation)}</dd>
+            </div>
+            <div><dt>Danh sách chính thức</dt><dd>{personalRosterLabel(selected.invitation)}</dd></div>
+          </dl>
+          {selected.invitation.status_reason ? <p className="message-banner message-info">{selected.invitation.status_reason}</p> : null}
+          <p className="actor-context-note">Danh sách dự giải không xác nhận bạn có tên trong đội hình từng trận hay đã ra sân.</p>
+        </section> : null}
         <div hidden={detailTab!=="matches"}>{renderSchedule(selected)}</div>
         <div hidden={detailTab!=="standings"}>{detailTab==="standings" ? <TournamentDetailPanel tournamentId={selected.invitation.tournament_id} institutions={institutions} publicTabs initialPublicTab="standings" onClose={()=>setSelectedId("")} onOpenMatch={onOpenMatch} /> : null}</div>
         <div hidden={detailTab!=="requests"}><h3>Lời mời và lịch sử yêu cầu</h3>{selected.invitation.message ? <p>{selected.invitation.message}</p> : null}<p>{personalInvitationLabel(selected.invitation)} · Hạn phản hồi: {new Date(selected.invitation.expires_at).toLocaleString("vi-VN")}</p>{historyError ? <p role="alert" className="form-error">{historyError}</p> : selectedHistory.length ? <ol className="actor-history-list">{selectedHistory.map(request=><li key={request.id}><strong>{requestStatus[request.status]}</strong><p>{request.reason}</p><time>{new Date(request.createdAt).toLocaleString("vi-VN")}</time>{request.decisionNote ? <p>Phản hồi: {request.decisionNote}</p> : null}</li>)}</ol> : <p>Chưa có yêu cầu rút giải được trả về cho lời mời này.</p>}{onOpenRequests ? <button type="button" className="primary-button" onClick={()=>onOpenRequests(selected.invitation.id)}>Mở lời mời và xử lý yêu cầu</button> : null}</div>

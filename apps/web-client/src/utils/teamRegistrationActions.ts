@@ -1,6 +1,22 @@
-import type { TeamRegistration, TeamRegistrationVersion, Tournament } from "../api/competition";
+import type { Player, RosterEntry, TeamRegistration, TeamRegistrationVersion, Tournament, TournamentPlayerInvitation } from "../api/competition";
 
 export const MAX_REGISTRATION_SUPPLEMENTS = 3;
+
+export function getCaptainInvitationCandidates(
+  players: readonly Player[],
+  eligiblePlayerIds: readonly string[],
+  unavailablePlayerIds: readonly string[],
+  invitations: readonly Pick<TournamentPlayerInvitation, "player_id" | "status">[],
+  roster: readonly Pick<RosterEntry, "playerId">[],
+) {
+  const eligible = new Set(eligiblePlayerIds);
+  const excluded = new Set([...unavailablePlayerIds, ...roster.map(entry => entry.playerId)]);
+  for (const invitation of invitations) {
+    if (invitation.status === "PENDING" || invitation.status === "ACCEPTED") excluded.add(invitation.player_id);
+  }
+  return players.filter(player => eligible.has(player.id) && !excluded.has(player.id)
+    && !player.leftAt && player.userId && player.fullName?.trim() && player.studentId?.trim());
+}
 
 export function isRegistrationPeriodOpen(tournament: Tournament | undefined, now = Date.now()): boolean {
   if (tournament?.status !== "OPEN_REGISTRATION") return false;

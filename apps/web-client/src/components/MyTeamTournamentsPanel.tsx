@@ -15,16 +15,12 @@ import {
   getPublicFixtureGroupStandings,
   getPublishedTournamentDraw,
   getMatchResult,
-  withdrawTeamRegistration,
-  requestTeamRegistrationWithdrawal,
-  getRegistrationWithdrawalRequests,
   getRegistrationChangeRequests,
   type RegistrationChangeRequest,
   type Player,
   type RosterEntry,
   type Team,
   type TeamRegistration,
-  type TeamWithdrawalRequest,
   type Tournament,
 } from "../api/competition";
 import { Modal } from "./Modal";
@@ -100,12 +96,6 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [withdrawReason, setWithdrawReason] = useState("");
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
-  const [withdrawalCheckedId, setWithdrawalCheckedId] = useState("");
-  const [withdrawalRequestSent, setWithdrawalRequestSent] = useState(false);
-  const [withdrawalRequests, setWithdrawalRequests] = useState<TeamWithdrawalRequest[]>([]);
   const [realtimeRevision, setRealtimeRevision] = useState(0);
   const [summaries, setSummaries] = useState<Map<string, TeamTournamentSummary>>(new Map());
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -128,35 +118,6 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
     stream.addEventListener("sync-required", refresh);
     return () => { window.clearTimeout(timer); stream.close(); };
   }, []);
-
-  async function handleWithdraw(entry: Entry) {
-    if (withdrawReason.trim().length < 10) { setError("Nhập lý do rút hồ sơ (ít nhất 10 ký tự)."); return; }
-    setWithdrawing(true); setError(null);
-    try {
-      const result = await withdrawTeamRegistration(entry.registration.id, withdrawReason);
-      setEntries((current) => current.map((item) => item.registration.id === result.registration.id ? { ...item, registration: result.registration } : item));
-      setSelected((current) => current?.registration.id === result.registration.id ? { ...current, registration: result.registration } : current);
-      setWithdrawReason("");
-      setWithdrawOpen(false);
-      setRealtimeRevision(value => value + 1);
-    } catch (withdrawError) {
-      setError(withdrawError instanceof Error ? withdrawError.message : "Không thể rút hồ sơ lúc này.");
-    } finally { setWithdrawing(false); }
-  }
-
-  async function handleApprovedWithdrawalRequest(entry: Entry) {
-    if (withdrawReason.trim().length < 10) { setError("Nhập lý do xin rút đội (ít nhất 10 ký tự)."); return; }
-    setWithdrawing(true); setError(null);
-    try {
-      const { withdrawalRequest } = await requestTeamRegistrationWithdrawal(entry.registration.id, withdrawReason);
-      setWithdrawalRequests((current) => [withdrawalRequest, ...current]);
-      setWithdrawalRequestSent(true);
-      setWithdrawReason("");
-      setWithdrawOpen(false);
-    } catch (withdrawError) {
-      setError(withdrawError instanceof Error ? withdrawError.message : "Không thể gửi yêu cầu rút đội.");
-    } finally { setWithdrawing(false); }
-  }
 
   useEffect(() => {
     let active = true;
@@ -281,26 +242,22 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   }, [entries]);
 
   useEffect(() => {
-    if (!selected) { setRosters([]); setPlayers([]); return; }
+    if (!selected || selected.registration.status !== "APPROVED") {
+      setRosters([]); setPlayers([]); setDetailLoading(false); setDetailError(""); return;
+    }
     let active = true;
     setDetailLoading(true);
     setDetailError("");
-    const withdrawalRequestQuery = canManage && managedTeamIds.has(selected.team.id)
-      ? getRegistrationWithdrawalRequests(selected.registration.id)
-      : Promise.resolve({ withdrawalRequests: [] as TeamWithdrawalRequest[] });
-    Promise.all([getTournamentRosters(selected.registration.tournamentId, selected.team.id), getPlayers(selected.team.id), withdrawalRequestQuery])
-      .then(([rosterResult, playerResult, withdrawalResult]) => {
+    Promise.all([getTournamentRosters(selected.registration.tournamentId, selected.team.id), getPlayers(selected.team.id)])
+      .then(([rosterResult, playerResult]) => {
         if (!active) return;
         setRosters(rosterResult.rosters);
         setPlayers(playerResult.players);
-        setWithdrawalRequests(withdrawalResult.withdrawalRequests);
-        setWithdrawalCheckedId(selected.registration.id);
-        setWithdrawalRequestSent(withdrawalResult.withdrawalRequests.some((request) => request.status === "PENDING" || request.status === "PROCESSING"));
       })
       .catch((cause: unknown) => { if (active) setDetailError(cause instanceof Error ? cause.message : "Không tải được danh sách cầu thủ giải."); })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
-  }, [selected, canManage, managedTeamIds, realtimeRevision]);
+  }, [selected, realtimeRevision]);
 
   useEffect(() => { let active = true; setHistory([]); setHistoryError(""); setHistoryLoading(Boolean(selected)); if(selected) getTeamRegistrationHistory(selected.registration.id).then(result => { if(active) setHistory(result.versions); }).catch(() => { if(active) setHistoryError("Chưa tải được lịch sử xét duyệt. Hãy tải lại hồ sơ."); }).finally(()=>{if(active)setHistoryLoading(false);}); return () => { active=false; }; }, [selected?.registration.id, realtimeRevision]);
   useEffect(() => { setSelected(current => current ? entries.find(entry=>entry.registration.id===current.registration.id) ?? current : null); }, [entries]);
@@ -314,8 +271,6 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
   const scrollArea = useRef<HTMLDivElement>(null);
   const tabBar = useRef<HTMLDivElement>(null);
   const historyNewestFirst = useMemo(() => [...history].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.version - a.version), [history]);
-  const canWithdrawPending = selectedCanManage && ["PENDING", "REVISION_REQUIRED", "NEEDS_SUPPLEMENT"].includes(selected?.registration.status ?? "");
-  const canRequestWithdrawal = selectedCanManage && selected?.registration.status === "APPROVED";
   useEffect(() => {
     if (scrollArea.current) scrollArea.current.scrollTop = 0;
     const strip = tabBar.current?.querySelector(".actor-tabs");
@@ -332,16 +287,8 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
     resize.observe(strip);
     return () => resize.disconnect();
   }, [detailTab, registrationId]);
-  const latestAction = !historyLoading && !historyError && historyNewestFirst[0]?.action;
-  const captainNote = selected?.registration.status === "PENDING" && latestAction === "SUBMITTED"
-    ? selected.registration.notes : null;
-  const decisionActions = ["APPROVED", "REJECTED", "NEEDS_SUPPLEMENT", "REVISION_REQUIRED", "APPROVAL_REVOKED"];
-  const currentNote = selected?.registration.notes?.trim();
-  const organizerNote = currentNote && !historyLoading && !historyError && decisionActions.includes(selected?.registration.status ?? "")
-    && history.some(version => version.action === selected?.registration.status && (version.note?.trim() === currentNote
-      || (version.action === "NEEDS_SUPPLEMENT" && version.note?.startsWith(currentNote + "\nHạn bổ sung: ")))) ? currentNote : null;
   function openEntry(entry: Entry, tab: typeof detailTab = "overview") {
-    setError(null); setSelected(entry); setWithdrawReason(""); setWithdrawOpen(false); setWithdrawalCheckedId(""); setWithdrawalRequestSent(false); setWithdrawalRequests([]);
+    setError(null); setSelected(entry);
     setRegistrationOpened(tab === "registration" || tab === "officialRoster"); setDetailTab(tab);
   }
   const handledFocus = useRef("");
@@ -400,7 +347,7 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
           <span>Giải đấu <strong>{actorTournamentStatus[selected.tournament?.status ?? ""] ?? "Chưa xác định"}</strong></span>
           <span>Hồ sơ đội <strong>{statusLabels[selected.registration.status]}</strong></span>
         </div>}
-        onClose={() => { setSelected(null); setWithdrawalRequestSent(false); }} className="modal-wide actor-detail-modal actor-workspace team-participation-modal">
+        onClose={() => setSelected(null)} className="modal-wide actor-detail-modal actor-workspace team-participation-modal">
         {selected ? <div className="my-tournament-detail">
           <div className="participation-tab-bar" ref={tabBar}>
             <button className="participation-tab-scroll" type="button" aria-label="Cuộn thanh tab về trước" onClick={() => tabBar.current?.querySelector(".actor-tabs")?.scrollBy({ left: -180 })}>‹</button>
@@ -434,9 +381,8 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
             : selected.registration.status === "APPROVED" && summaryLoading ? <p role="status">Đang tải tiến độ thi đấu…</p> : null}
           </div>
           <div hidden={detailTab !== "officialRoster"}>
-          {detailTab === "officialRoster" && registrationOpened && <ParticipationRoster key={selected.registration.id} teamId={selected.team.id} tournamentId={selected.registration.tournamentId}
-            official={selected.registration.status === "APPROVED"} status={statusLabels[selected.registration.status]}
-            captainNote={captainNote} organizerNote={organizerNote}
+          {detailTab === "officialRoster" && selected.registration.status === "APPROVED" && <ParticipationRoster key={selected.registration.id} teamId={selected.team.id} tournamentId={selected.registration.tournamentId}
+            official status={statusLabels.APPROVED}
             roster={rosters.filter(row => row.teamId === selected.team.id && row.tournamentId === selected.registration.tournamentId)} players={players} canManage={selectedCanManage}
             loading={detailLoading} error={detailError} revision={realtimeRevision} />}
           </div>
@@ -444,6 +390,11 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
           {detailTab === "registration" && registrationOpened && selectedCanManage && !selectedTournamentEnded && selected.tournament ? <div className="protected-workspace">
             <TournamentWorkflowPanel embedded key={selected.registration.id} mode="captain" assignedTournaments={noAssignedTournaments}
               initialTeamId={selected.team.id} initialTournamentId={selected.registration.tournamentId}
+              onRegistrationChange={registration => {
+                const update = (entry: Entry) => entry.registration.id === registration.id ? { ...entry, registration } : entry;
+                setEntries(current => current.map(update));
+                setSelected(current => current ? update(current) : null);
+              }}
               onNotice={message => { onNotice?.(message); setRealtimeRevision(value => value + 1); }} />
           </div> : selectedTournamentEnded ? <p>Giải đã đóng thao tác cập nhật danh sách. Bạn vẫn có thể xem danh sách và lịch sử.</p> : null}
           </div>
@@ -476,33 +427,6 @@ export function MyTeamTournamentsPanel({ canManage, managedOnly = false, scopeTe
           {selectedCanManage && <section className="actor-history"><h3>Yêu cầu thay đổi danh sách</h3>
             {rosterRequestErrors.has(selected.registration.id) ? <p role="alert">Không tải được yêu cầu. <button type="button" className="text-button" onClick={() => setRealtimeRevision(value => value + 1)}>Thử lại</button></p>
               : rosterRequests.has(selected.registration.id) ? <RosterRequestList requests={rosterRequests.get(selected.registration.id) ?? []} /> : <p role="status">Đang tải yêu cầu…</p>}
-          </section>}
-          {(canWithdrawPending || canRequestWithdrawal) && <section className="withdraw-registration-box">
-            <div className="participation-section-heading">
-              <h3>{canWithdrawPending ? "Rút hồ sơ đăng ký" : "Yêu cầu rút đội"}</h3>
-              {!withdrawalRequestSent && !withdrawOpen && (canWithdrawPending || (!detailLoading && !detailError && withdrawalCheckedId === selected.registration.id)) && <button type="button" className="button-secondary" onClick={() => setWithdrawOpen(true)}>{canWithdrawPending ? "Rút hồ sơ" : "Xin rút đội"}</button>}
-            </div>
-            {withdrawalRequestSent ? <p className="message-banner message-info">Đã gửi yêu cầu rút đội. Đội vẫn được xem là đã đăng ký cho tới khi BTC quyết định và đồng bộ xong.</p>
-              : withdrawOpen && <form className="participation-withdraw-form" onSubmit={event => {
-                event.preventDefault();
-                if (withdrawing || withdrawalRequestSent || withdrawReason.trim().length < 10) return;
-                if (canWithdrawPending) void handleWithdraw(selected);
-                else if (canRequestWithdrawal && !detailError && withdrawalCheckedId === selected.registration.id) void handleApprovedWithdrawalRequest(selected);
-              }}>
-                <p>{canWithdrawPending ? "Xác nhận sẽ rút hồ sơ đang chờ xét duyệt của đội." : "BTC sẽ xem xét yêu cầu. Thao tác này không tự xóa kết quả hay lịch đã công bố."}</p>
-                <label>{canWithdrawPending ? "Lý do rút hồ sơ" : "Lý do gửi BTC"}
-                  <textarea value={withdrawReason} onChange={event => setWithdrawReason(event.target.value)} rows={3} minLength={10} maxLength={canWithdrawPending ? 1000 : 2000} required placeholder="Nhập lý do (ít nhất 10 ký tự)" />
-                </label>
-                <div className="form-actions">
-                  <button className="button-secondary" type="button" disabled={withdrawing} onClick={() => { setWithdrawOpen(false); setWithdrawReason(""); setError(null); }}>Hủy</button>
-                  <button className="primary-button" type="submit" disabled={withdrawing || withdrawReason.trim().length < 10}>{withdrawing ? "Đang gửi…" : canWithdrawPending ? "Xác nhận rút hồ sơ" : "Gửi yêu cầu cho BTC"}</button>
-                </div>
-              </form>}
-            {canRequestWithdrawal && withdrawalRequests.map(request => <article className="institution-row" key={request.id}>
-              <div><strong>{request.status === "PENDING" ? "Đang chờ BTC" : request.status === "PROCESSING" ? "BTC đang đồng bộ quyết định" : request.status === "APPROVED" ? "BTC đã chấp thuận" : "BTC đã từ chối"}</strong>
-                <p>{taskTime(request.createdAt)} · {request.reason}</p>{request.decisionNote && <p>Phản hồi BTC: {request.decisionNote}</p>}
-              </div>
-            </article>)}
           </section>}
           </div>
           </div>

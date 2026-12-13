@@ -4,7 +4,7 @@ import { listRoleApplications, listUsers } from "../api/users";
 import { getManagedInstitutions } from "../api/institutions";
 import { getTournament, getTeamRegistrationApprovalReviews, getMyTeams, getMyManagedTeams, getMyTournaments, getMyTeamTournamentRegistrations, getMyTournamentInvitations, getMyClubRequests, getTeamPlayerRequests, getTeamPlayerLeaveRequests, getTournamentWorkflowState, getTournamentRegistrations, getPublicTournamentFixtures, getPublicTournamentSchedules, getPublishedTournamentTeams } from "../api/competition";
 import { invitationOpen, registrationLabels, registrationNeedsCaptain, registrationTask, taskTime } from "./actorTaskPresentation";
-import { personalInvitationLabel } from "./playerParticipationPresentation";
+import { officialRosterMembership, personalInvitationLabel } from "./playerParticipationPresentation";
 import { visibleWorkflowStep } from "./BtcTournamentWorkspace";
 import { GuestArrow, GuestDataMessage, GuestSkeleton } from "./GuestPublicLayout";
 import { canOpenSection, type Section } from "./accountNavigation";
@@ -91,7 +91,7 @@ async function readOverview(role: UserRole, roles: UserRole[]): Promise<Snapshot
   } else if (role === "PLAYER") {
     const [membership, invitations] = await Promise.all([getMyTeams(), getMyTournamentInvitations()]);
     const teams = membership.teams.filter(team => team.isPlayer);
-    const accepted = invitations.invitations.filter(row => row.status === "ACCEPTED" && row.in_approved_roster === true && !["COMPLETED", "CANCELLED"].includes(row.tournament_status ?? ""));
+    const accepted = invitations.invitations.filter(row => officialRosterMembership(row) === true && !["COMPLETED", "CANCELLED"].includes(row.tournament_status ?? ""));
     const waiting = invitations.invitations.filter(row => invitationOpen(row)).sort((a,b) => a.expires_at.localeCompare(b.expires_at));
     data.metrics = [
       { label: "Đội đang tham gia", value: teams.length, section: "myTeams" },
@@ -102,7 +102,7 @@ async function readOverview(role: UserRole, roles: UserRole[]): Promise<Snapshot
       title: row.tournament_name ?? "Giải đấu", detail: (row.team_name ?? "Đội gửi lời mời") + " · Hạn phản hồi: " + taskTime(row.expires_at),
       section: "playerRequests", action: "Xem lời mời" }));
     data.participating = invitations.invitations.filter(row => row.status === "ACCEPTED" && !["COMPLETED", "CANCELLED"].includes(row.tournament_status ?? ""))
-      .sort((a,b) => Number(b.in_approved_roster === true) - Number(a.in_approved_roster === true)).slice(0,6).map(row => ({
+      .sort((a,b) => Number(officialRosterMembership(b) === true) - Number(officialRosterMembership(a) === true)).slice(0,6).map(row => ({
         id: row.id, invitationId: row.id, title: row.tournament_name ?? "Giải đấu",
         detail: (row.team_name ?? "Đội bóng") + " · " + personalInvitationLabel(row), section: "playerWorkspace", action: "Xem tham gia",
       }));

@@ -10,7 +10,7 @@ function load(file) {
   new Function('require', 'exports', 'module', compiled)(require, mod.exports, mod);
   return mod.exports;
 }
-const { personalLineupLabel, personalInvitationLabel, personalMatchStatus } = load('playerParticipationPresentation.ts');
+const { officialRosterMembership, personalLineupLabel, personalInvitationLabel, personalMatchStatus, personalRosterLabel } = load('playerParticipationPresentation.ts');
 const { participationGuidance } = load('ActorWorkspaceParts.tsx');
 
 test('missing or opponent-only lineups never claim a player was omitted', () => {
@@ -26,10 +26,29 @@ test('only this team and this player determine published selection', () => {
   assert.deepEqual(lineups.map(row=>row.playerId), ['me','reserve']);
 });
 test('accepting an invitation and approving a team do not prove official roster or match selection', () => {
-  assert.equal(personalInvitationLabel({status:'ACCEPTED',registration_status:'APPROVED'}), 'Đã xác nhận · hồ sơ đội đã duyệt');
-  assert.doesNotMatch(personalInvitationLabel({status:'ACCEPTED',registration_status:'APPROVED'}), /Đủ điều kiện|đội hình|ra sân/);
+  const approved = {status:'ACCEPTED',registration_status:'APPROVED'};
+  const cases = [
+    [undefined, 'Chưa xác minh được tên bạn trong danh sách dự giải chính thức'],
+    [false, 'Bạn chưa có tên trong danh sách dự giải chính thức'],
+    [true, 'Bạn có tên trong danh sách dự giải chính thức'],
+  ];
+  for (const [in_approved_roster, expected] of cases) {
+    const invitation = {...approved, in_approved_roster};
+    assert.equal(officialRosterMembership(invitation), in_approved_roster);
+    assert.equal(personalRosterLabel(invitation), expected);
+    assert.equal(personalInvitationLabel(invitation), expected);
+    assert.doesNotMatch(expected, /Đủ điều kiện|đội hình|ra sân/);
+  }
   assert.match(personalInvitationLabel({status:'ACCEPTED',registration_status:'APPROVAL_REVOKED'}), /không còn được duyệt/);
   assert.match(personalInvitationLabel({status:'INVALIDATED',registration_status:'APPROVED'}), /không còn hiệu lực/);
+});
+test('a stale roster flag cannot make a withdrawn invitation or a supplement request official', () => {
+  const invitation = {status:'ACCEPTED',in_approved_roster:true};
+  assert.equal(officialRosterMembership({...invitation, registration_status:'NEEDS_SUPPLEMENT'}), false);
+  assert.equal(officialRosterMembership({...invitation, status:'WITHDRAWN', registration_status:'APPROVED'}), false);
+  assert.match(personalRosterLabel({...invitation, registration_status:'NEEDS_SUPPLEMENT'}), /chưa được BTC duyệt/);
+  assert.match(personalInvitationLabel({...invitation, registration_status:'APPROVAL_REVOKED'}), /không còn được duyệt/);
+  assert.match(personalRosterLabel({...invitation, status:'WITHDRAWN', registration_status:'APPROVED'}), /chưa có xác nhận tham gia còn hiệu lực/);
 });
 test('work guidance respects invitation, registration and tournament states without granting actions', () => {
   assert.equal(participationGuidance('APPROVED','PENDING','IN_PROGRESS').waiting, 'Cầu thủ');

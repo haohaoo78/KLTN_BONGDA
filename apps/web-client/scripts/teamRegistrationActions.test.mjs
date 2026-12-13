@@ -16,8 +16,26 @@ function loadModule(relativePath, imports = {}) {
   return exports;
 }
 
-const { isRegistrationPeriodOpen, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
+const { getCaptainInvitationCandidates, isRegistrationPeriodOpen, rosterRequestStage, submittedRegistrationAction, submittedVersions } =
   loadModule("../src/utils/teamRegistrationActions.ts");
+
+test("the captain can only select eligible new players, including a player whose previous invitation was declined", () => {
+  const players = ["new", "rostered", "accepted", "pending", "declined", "conflict", "ineligible", "left"].map(id => ({
+    id, userId: id, fullName: id, studentId: id, leftAt: id === "left" ? "2026-12-02" : null,
+  }));
+  const candidates = getCaptainInvitationCandidates(
+    players,
+    players.filter(player => player.id !== "ineligible").map(player => player.id),
+    ["conflict"],
+    [
+      { player_id: "accepted", status: "ACCEPTED" },
+      { player_id: "pending", status: "PENDING" },
+      { player_id: "declined", status: "DECLINED" },
+    ],
+    [{ playerId: "rostered" }],
+  );
+  assert.deepEqual(candidates.map(player => player.id), ["new", "declined"]);
+});
 const opening = Date.parse("2026-12-01T00:00:00+07:00");
 const closing = Date.parse("2026-12-05T23:59:59.999+07:00");
 const tournament = {
